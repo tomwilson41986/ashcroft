@@ -2053,6 +2053,16 @@ first on the execution fixes of 24 Nov (PR #501: no unknown order state, no kill
   to +0.0034), not resolved (ledger `model-error-stn-1127`).
 - **The record (the horse trader):** 49 days, +GBP7,292.62, 38 up.
 
+**The fifty-ninth full day** (28 Nov, a Saturday; ledger `live-day-1128`), the seventh priced by gate_stn.
+- **+GBP153.01 after commission** on 522 fills on 165 horses, GBP3,999.99 matched (the GBP4,000 day limit, reached at
+  09:06 UTC), 44 races, CLV +2.80% (first backs +6.9%, top-ups +0.6%); 4 backs refused EXPIRED. The cap of 3 top-ups
+  held (94 horses at 4 fills, none over).
+- **The account.** Session start GBP7,157.99 (GBP1.90 under the night before) -> GBP7,081.38 (-GBP76.61): the horse
+  trader +GBP153.01 and the greyhound lay at the SP -GBP225.29 (160 lays); the football trader no bet. GBP4.33 untraced,
+  and GBP13.51 since 26 Nov, which no trader's ledger explains (ledger `account-day-1128`).
+- **gate_stn against its shadow:** 28 Nov not yet joined; to 27 Nov the served 0.0008 closer (not resolved).
+- **The record (the horse trader):** 50 days, +GBP7,445.63, 39 up.
+
 **21 Nov: gate_stn served from 22 Nov** (ledger `serve-stn-1121`). The owner, 21 Nov: "Serve the Phase 6 result."
 From the 03:00 UTC predictions of 22 Nov the served blend is the stack blend with collateral, future_form and
 nbl_rating in all three members (bfsp-model-72/73/71, 1,263 features, trained through 16 Nov, the gate unchanged).
