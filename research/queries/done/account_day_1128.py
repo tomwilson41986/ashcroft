@@ -86,7 +86,7 @@ def show(name, prefix, by):
             if "market_id" in df.columns:
                 print(f"     markets: {df['market_id'].nunique()}")
             tcol = next((c for c in ("time_utc", "ts") if c in df.columns), None)
-            if tcol:
+            if tcol and len(df):
                 print(f"     first row {df[tcol].astype(str).min()[:19]}, last {df[tcol].astype(str).max()[:19]}")
 
 
