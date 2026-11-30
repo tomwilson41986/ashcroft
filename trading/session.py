@@ -17,7 +17,7 @@ import csv
 import logging
 import math
 import time as _time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -94,6 +94,13 @@ class Position:
     hedge_failures: int = 0              # lays at BSP refused; after MAX_HEDGE_TRIES the position is left to settle
     fills: int = 0                       # matched backs today: the first back and its top-ups (cfg.max_topups)
     settled: bool = False
+    # cfg.topup_pretake: the read before our own fills on the horse (the closing model's 1 / E[BSP], the best back
+    # and best lay then, the runner's matched money then) and our matched since it; None until a fill under the flag
+    pre_p_pool: float | None = None
+    pre_back: float | None = None
+    pre_lay: float | None = None
+    pre_traded: float = 0.0
+    pre_own: float = 0.0
 
     @property
     def avg_price(self) -> float:
@@ -236,12 +243,33 @@ class Session:
         """Back the difference between a decision's target and what is matched already, within the limits."""
         key = (m.market_id, d.selection_id)
         pos = self.positions.get(key)
+        win = self.cfg.target
+        if self.cfg.strategy == "closing_clv" and getattr(self.cfg, "target_by_hours", None) and d.price \
+                and d.price > 1.0:
+            # the to-win target by hours to the off (off by default): the stake to win it at the price now, with the
+            # floor and the cap as ever
+            win = self._target_now(m, now)
+            d = replace(d, target=min(max(win / (d.price - 1.0), getattr(self.cfg, "stake_floor", 0.0)),
+                                      self.cfg.limits.max_stake))
         want = d.target - (pos.matched if pos else 0.0)
         if self.cfg.strategy == "closing_clv" and pos and pos.matched > 0 and not getattr(self.cfg, "topups", True):
             return                                          # one back a horse (the owner, 9 Oct): no top-ups
         if self.cfg.strategy == "closing_clv" and pos and pos.matched > 0 and \
                 getattr(self.cfg, "max_topups", None) is not None and pos.fills >= self.cfg.max_topups + 1:
             return                                          # the horse has had its top-ups (the owner, 21 Oct)
+        pre = None
+        if self.cfg.strategy == "closing_clv" and pos and pos.matched > 0:
+            # a top-up (both off by default): judged on the book as read before our own take (topup_pretake), and at
+            # its own bar (topup_clv_bar), its ladder levels too (_ladder)
+            if getattr(self.cfg, "topup_pretake", False) and d.price and d.price > 1.0:
+                pre = self._pretake(pos, book.runners.get(d.selection_id) if book is not None else None)
+                if pre is not None:
+                    d = replace(d, p_pool=pre, edge=d.price * pre - 1.0)
+            tbar = getattr(self.cfg, "topup_clv_bar", None)
+            if pre is not None or tbar is not None:
+                bar = self.cfg.clv_bar if tbar is None else max(self.cfg.clv_bar, tbar)
+                if not (d.edge >= bar - 1e-12):
+                    return
         if self.cfg.strategy == "closing_clv" and pos and pos.matched > 0:
             if getattr(self.cfg, "topup_to", "winnings") == "stake":
                 # the owner, 17 Oct: up to the stake that wins the target at the price now (with the floor and the
@@ -250,7 +278,7 @@ class Session:
             else:
                 # a fixed win: only what is left to win, at the price now, within the per-bet limit, so a horse
                 # that has shortened since it was backed is not topped up beyond the target
-                left = self.cfg.target - pos.matched * (pos.avg_price - 1.0)
+                left = win - pos.matched * (pos.avg_price - 1.0)
                 want = min(left / (d.price - 1.0), self.cfg.limits.max_stake - pos.matched)
         if want < self.cfg.limits.min_stake:
             return
@@ -301,6 +329,8 @@ class Session:
             # a horse laid already is open again by this fill's winnings: if its lay fails, the next poll sends it
             # again (until 11 Nov the flag stayed up from the earlier lay, and a top-up's failed lay never was)
             pos.hedged = pos.hedge_liability >= round(pos.matched * (pos.avg_price - 1.0), 2) - 0.01
+            if getattr(self.cfg, "topup_pretake", False) and self.cfg.strategy == "closing_clv":
+                self._note_pretake(pos, book, d, pre, fill.matched)
             self.state.record(m.market_id, fill.matched)
             if self.available is not None:
                 self.available = max(0.0, self.available - fill.matched)
@@ -322,6 +352,11 @@ class Session:
         limit, offered = d.price, d.back_size
         if not (self.cfg.strategy == "closing_clv" and getattr(self.cfg, "ladder", False)):
             return limit, offered
+        bar = self.cfg.clv_bar
+        tbar = getattr(self.cfg, "topup_clv_bar", None)
+        held = self.positions.get((book.market_id, d.selection_id))
+        if tbar is not None and held is not None and held.matched > 0:
+            bar = max(bar, tbar)                              # a top-up's levels at the top-ups' own bar
         q = book.runners.get(d.selection_id)
         if q is None or not q.back or not (d.price and d.price > 1.0) or not (d.p_pool > 0) \
                 or not math.isfinite(d.move):
@@ -329,10 +364,52 @@ class Session:
         ours = d.price / math.exp(d.move)                    # the model's predicted BFSP, as the plan read it
         size = 0.0
         for p, s in q.back:                                   # best (highest) first
-            if p * d.p_pool - 1.0 < self.cfg.clv_bar or math.log(p / ours) < self.cfg.min_move - 1e-12:
+            if p * d.p_pool - 1.0 < bar or math.log(p / ours) < self.cfg.min_move - 1e-12:
                 break
             limit, size = p, size + s
         return (limit, size) if size > 0 else (d.price, offered)
+
+    def _target_now(self, m: Market, now: datetime) -> float:
+        """cfg.target_by_hours: the to-win target of the first pair (most hours first) whose hours the time to the off
+        reaches; cfg.target when none is."""
+        hours = (m.start - now).total_seconds() / 3600.0
+        for h, t in self.cfg.target_by_hours:
+            if hours >= float(h):
+                return float(t)
+        return float(self.cfg.target)
+
+    @staticmethod
+    def _pretake(pos: Position, q) -> float | None:
+        """cfg.topup_pretake: the closing model's 1 / E[BSP] as read before our own fills on the horse, while the
+        runner's book has moved by no more than our take: the same best lay, no better best back than then, and its
+        matched money grown by no more than our own fills since (GBP1 of rounding; not tested where the feed carries
+        no matched money). None once the market itself has moved, or with no such read (a session that started
+        again): the book as read now."""
+        if pos.pre_p_pool is None or q is None:
+            return None
+        lay = q.best_lay[0] if q.best_lay else None
+        if (lay is None) != (pos.pre_lay is None) or (lay is not None and abs(lay - pos.pre_lay) > 1e-9):
+            return None
+        back = q.best_back[0] if q.best_back else None
+        if back is not None and pos.pre_back is not None and back > pos.pre_back + 1e-9:
+            return None
+        traded = float(q.traded or 0.0)
+        if traded > 0 and pos.pre_traded > 0 and traded - pos.pre_traded > pos.pre_own + 1.0:
+            return None
+        return pos.pre_p_pool
+
+    @staticmethod
+    def _note_pretake(pos: Position, book: Book | None, d, pre: float | None, matched: float) -> None:
+        """After a fill under cfg.topup_pretake: a top-up judged on an earlier read keeps that read (our take since
+        it grows by this fill); any other fill makes this read (before this fill) the one later top-ups are judged on."""
+        if pre is not None:
+            pos.pre_own += matched
+            return
+        q = book.runners.get(d.selection_id) if book is not None else None
+        pos.pre_p_pool, pos.pre_back = float(d.p_pool), float(d.price)
+        pos.pre_lay = q.best_lay[0] if q is not None and q.best_lay else None
+        pos.pre_traded = float(q.traded or 0.0) if q is not None else 0.0
+        pos.pre_own = float(matched)
 
     def _funds(self) -> dict | None:
         try:

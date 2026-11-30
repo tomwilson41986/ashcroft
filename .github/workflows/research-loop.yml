@@ -193,6 +193,93 @@ jobs:
         run: |
           { echo "### Fold plan"; echo '```'; cat reports/fit/folds.json 2>/dev/null || echo "no fold plan: the loop is idle"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+  switched:
+    # A variant with "env" (the feature switch, model/feature_fixes.py) is fitted on a matrix built with the switch
+    # on, keyed apart from the base's (model/feature_cache.cache_key). Built here beside prepare, not after it, so the
+    # wall clock is one build; with no switched variant every step is skipped and the job ends at once.
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      fixes: ${{ steps.sw.outputs.fixes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Which switch, if any
+        id: sw
+        run: |
+          python scripts/research_loop.py switch
+          SD=$(python -c "import json; print(json.load(open('research/loop.json')).get('start_date') or '${{ env.START_DATE }}')")
+          echo "START_DATE=$SD" >> "$GITHUB_ENV"
+
+      - name: Free disk space
+        if: steps.sw.outputs.fixes != ''
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h / /mnt 2>/dev/null || df -h /
+      - name: Add swap
+        if: steps.sw.outputs.fixes != ''
+        continue-on-error: true
+        run: |
+          AVAIL=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+          SIZE=16; [ "${AVAIL:-0}" -lt 30 ] && SIZE=8
+          if [ "${AVAIL:-0}" -ge 14 ] && [ ! -e /ashcroft_swap ]; then
+            (sudo fallocate -l ${SIZE}G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+          fi
+          sudo swapon --show || true; free -h; df -h / | tail -1
+
+      - name: Download historic database from S3
+        if: steps.sw.outputs.fixes != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+
+      - name: Switched matrix key
+        if: steps.sw.outputs.fixes != ''
+        id: skey
+        env:
+          ASHCROFT_FEATURE_FIXES: ${{ steps.sw.outputs.fixes }}
+        run: |
+          KEY=$(python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '$START_DATE'))")
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "Switched feature cache key (ASHCROFT_FEATURE_FIXES=$ASHCROFT_FEATURE_FIXES): $KEY"
+
+      - name: Restore the switched matrix
+        if: steps.sw.outputs.fixes != ''
+        id: scache
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.skey.outputs.key }}
+
+      - name: Build the switched matrix
+        if: steps.sw.outputs.fixes != '' && steps.scache.outputs.cache-hit != 'true'
+        env:
+          ASHCROFT_FEATURE_FIXES: ${{ steps.sw.outputs.fixes }}
+        run: |
+          set -o pipefail
+          ( while sleep 60; do free -m | awk -v t="$(date -u +%H:%M)" 'NR==2{u=$3; a=$7} NR==3{print t, "mem used", u, "MB avail", a, "MB swap used", $3, "MB"}'; done ) &
+          SAMPLER=$!
+          python evaluate_oos.py --start-date "$START_DATE" --feature-cache .feature_cache \
+            --build-cache-only 2>&1 | grep -v PerformanceWarning | tail -30
+          kill $SAMPLER || true
+
+      - name: Save the switched matrix
+        if: steps.sw.outputs.fixes != '' && steps.scache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.skey.outputs.key }}
+
   outcome:
     # The win model on top of the market and the residual screen, beside the
     # price-forecast fits rather than in front of them: an outcome run takes an
@@ -312,8 +399,8 @@ jobs:
 
   fit:
     # One arm on one fold: the fold the serial walk would fit (evaluate_oos.py
-    # --fold), on the cached matrix.
-    needs: prepare
+    # --fold), on the cached matrix (an arm with "env": the switched job's matrix).
+    needs: [prepare, switched]
     if: needs.prepare.outputs.bfsp == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -361,11 +448,25 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
         run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
 
+      - name: The arm's switch and matrix
+        id: amat
+        env:
+          START_DATE: ${{ needs.prepare.outputs.start_date }}
+        run: |
+          FIX=$(python scripts/research_loop.py switch --arm "${{ matrix.arm }}" | sed -n 's/^fixes=//p' | tail -1)
+          if [ -n "$FIX" ]; then
+            KEY=$(ASHCROFT_FEATURE_FIXES="$FIX" python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '$START_DATE'))")
+          else
+            KEY="${{ needs.prepare.outputs.fkey }}"
+          fi
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "matrix key for ${{ matrix.arm }}: $KEY (ASHCROFT_FEATURE_FIXES='$FIX')"
+
       - name: Restore the feature matrix
         uses: actions/cache/restore@v4
         with:
           path: .feature_cache
-          key: features-${{ needs.prepare.outputs.fkey }}
+          key: features-${{ steps.amat.outputs.key }}
           fail-on-cache-miss: true
 
       - name: Fit ${{ matrix.arm }}, fold ${{ matrix.fold }}

@@ -1,0 +1,9 @@
+{
+  "mode": "const",
+  "a": 0.0759,
+  "b": 0.0,
+  "centre": 2.302585092994046,
+  "n": 141867,
+  "source": "research-query 46388915859 (price-level-1130: const fitted on every development fold of gate_stn OOS, iter131 run 44715810929); confirmed on the live record 22-29 Nov by research-query 46390996805 (price-level-live-1130 PASS)",
+  "written_utc": "2026-11-30T09:32:15Z"
+}
