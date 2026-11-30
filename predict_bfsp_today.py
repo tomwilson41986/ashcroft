@@ -738,7 +738,35 @@ OUTPUT_COLS = [
     "official_rating", "pounds", "horse_age", "days_since_lr", "headgear", "odds",
     "predicted_bfsp", "predicted_win_prob_norm", "model_rank",
     "actual_bfsp", "bfsp_diff_pct", "value_edge", "placing_numerical",
+    "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
 ]
+
+#: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
+#: the levelled price is written to its own column, predicted_bfsp_level, and predicted_bfsp is left as it was;
+#: only with PRICE_LEVEL_REPLACE=yes (or --price-level-replace) does the level take predicted_bfsp's place, the
+#: book-1 price kept in predicted_bfsp_raw. The probability and the rank stay the book-1 model's either way.
+PRICE_LEVEL_ENV = "PRICE_LEVEL_FILE"
+PRICE_LEVEL_REPLACE_ENV = "PRICE_LEVEL_REPLACE"
+
+
+def with_price_level(predictions: pd.DataFrame, level_file: str | None = None,
+                     replace: bool = False) -> pd.DataFrame:
+    """The predictions with the price level's column added (model/price_level.apply), or unchanged when no level
+    file is named. ``replace`` also writes the level into predicted_bfsp, keeping the book-1 price beside."""
+    if not level_file:
+        return predictions
+    from model import price_level
+    cal = price_level.load(level_file)
+    out = predictions.copy()
+    raw = out["predicted_bfsp_raw"] if "predicted_bfsp_raw" in out.columns else out["predicted_bfsp"]
+    out["predicted_bfsp_level"] = price_level.apply(raw, cal)
+    if replace:
+        out["predicted_bfsp_raw"] = raw
+        out["predicted_bfsp"] = out["predicted_bfsp_level"]
+    log.info(f"price level {level_file} ({cal['mode']}, a {float(cal['a']):+.4f}, b {float(cal.get('b', 0)):+.4f}): "
+             f"predicted_bfsp_level written" + ("; predicted_bfsp replaced by it" if replace else
+                                                "; predicted_bfsp unchanged"))
+    return out
 
 
 def with_model_rank(predictions: pd.DataFrame) -> pd.DataFrame:
@@ -816,6 +844,9 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
         p = p / p.groupby(r).transform("sum")
         out.loc[hit, "predicted_win_prob_norm"] = p
         out.loc[hit, "predicted_bfsp"] = 1.0 / p
+        for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
+            if col in out.columns:
+                out.loc[hit, col] = np.nan
         if "number_of_runners" in out.columns:
             out.loc[hit, "number_of_runners"] = r.map(r.value_counts())
         if "model_rank" in out.columns:
@@ -823,13 +854,23 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
     return out.reset_index(drop=True), non_runners, unpriced.reset_index(drop=True)
 
 
-def update_for_non_runners(base_csv: str, output_csv: str, card: pd.DataFrame) -> pd.DataFrame:
+def update_for_non_runners(base_csv: str, output_csv: str, card: pd.DataFrame,
+                           level_file: str | None = None, level_replace: bool = False) -> pd.DataFrame:
     """Write base_csv's predictions without the runners the card no longer lists (without_non_runners),
     and beside them <output>_non_runners.csv, the runners taken out. Returns the non-runners."""
     base = pd.read_csv(base_csv, dtype={"race_time": str})
     card = card.copy()
     card["race_time"] = card["race_time"].astype(str)
+    replaced = "predicted_bfsp_raw" in base.columns
+    if replaced:                     # the book-1 price is the one re-normalised; the level is read off it again
+        base["predicted_bfsp"] = base["predicted_bfsp_raw"]
+        base = base.drop(columns=["predicted_bfsp_raw"])
     out, nr, unpriced = without_non_runners(base, card)
+    if "predicted_bfsp_level" in out.columns:
+        out = out.drop(columns=["predicted_bfsp_level"])
+        if not level_file:
+            log.warning("the earlier run carried a price level; none is named now, so the level column is not written")
+    out = with_price_level(out, level_file, level_replace or replaced)
     out.to_csv(output_csv, index=False)
     nr_csv = os.path.splitext(output_csv)[0] + "_non_runners.csv"
     nr.to_csv(nr_csv, index=False)
@@ -1114,7 +1155,20 @@ def main():
         help="With --non-runners: the card as it stands from a file, a racecard CSV or the HTML card page "
              "(predict-now's probe_card saves it), in place of a fetch from HRB",
     )
+    parser.add_argument(
+        "--price-level", type=str, default=os.environ.get(PRICE_LEVEL_ENV) or None, metavar="JSON",
+        help="a fitted price level (model/price_level.py): adds predicted_bfsp_level to --output-csv. "
+             f"Default off (or ${PRICE_LEVEL_ENV})",
+    )
+    parser.add_argument(
+        "--price-level-replace", action="store_true",
+        default=(os.environ.get(PRICE_LEVEL_REPLACE_ENV, "").strip().lower() in ("1", "yes", "true")),
+        help="with --price-level: write the level into predicted_bfsp too (the book-1 price kept in "
+             f"predicted_bfsp_raw). Default off (or ${PRICE_LEVEL_REPLACE_ENV}=yes)",
+    )
     args = parser.parse_args()
+    if args.price_level_replace and not args.price_level:
+        parser.error("--price-level-replace needs --price-level (or PRICE_LEVEL_FILE)")
 
     target_date = (
         date.fromisoformat(args.date) if args.date else date.today()
@@ -1132,7 +1186,7 @@ def main():
         if len(card) == 0:
             log.error("No card to check the predictions against")
             sys.exit(1)
-        update_for_non_runners(args.non_runners, args.output_csv, card)
+        update_for_non_runners(args.non_runners, args.output_csv, card, args.price_level, args.price_level_replace)
         return
 
     if not os.path.exists(args.db):
@@ -1179,7 +1233,7 @@ def main():
             print(report)
 
             if args.output_csv:
-                out = with_model_rank(combined)
+                out = with_price_level(with_model_rank(combined), args.price_level, args.price_level_replace)
                 out[[c for c in OUTPUT_COLS if c in out.columns]].to_csv(args.output_csv, index=False)
                 log.info(f"Saved predictions to {args.output_csv}")
         else:
@@ -1243,7 +1297,7 @@ def main():
 
     # Save to CSV if requested
     if args.output_csv:
-        out = with_model_rank(predictions)
+        out = with_price_level(with_model_rank(predictions), args.price_level, args.price_level_replace)
         out[[c for c in OUTPUT_COLS if c in out.columns]].to_csv(args.output_csv, index=False)
         log.info(f"Saved predictions to {args.output_csv}")
         if LAST_SERVING_CHECKS is not None and not os.environ.get(SERVING_CHECKS_ENV):
