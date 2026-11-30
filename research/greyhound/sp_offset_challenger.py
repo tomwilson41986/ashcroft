@@ -1,0 +1,475 @@
+"""The residual on the BSP refitted each month, on paper: a challenger that shows when the frozen model decays.
+
+The forward test (research/greyhound/sp_offset_forward.py, ledger greyhound-sp-offset-forward-1120) froze one fit on
+20 Nov 2026 and never fits it again. Beside it, and changing nothing of it, the same recipe is fitted again at the
+start of each month on everything through the end of the month before, served from the same card the same way, and
+settled at the same SP on the same races. Where the refitted model's lay_bottom10 return runs ahead of the frozen
+model's, the frozen model has decayed.
+
+- ``--refit [--month YYYY-MM]``: the freeze's own fit (``sp_offset_forward.freeze_fit``: the mean of one fit a seed,
+  each early-stopped on the last tenth of the days, the six rules' cuts read off those days) on the fast-loop cache's
+  wholly priced races through the last day of the month before ``--month`` (default the UK month now), less the races
+  a twin row touches, without the features the cut check barred. The shared fast-loop cache is read when it reaches
+  that day; otherwise the cache is built again in memory to that day (``fastloop.build_cache``: nothing of the build
+  is written to S3). Stored once a month under ``challenger/<YYYY-MM>/``; never fitted again.
+- ``--serve``: the frozen serve itself (``sp_offset_forward.serve``) run through a store that reads the challenger's
+  fits and writes ``challenger/served/<day>.csv``: the same card, the same centring, the same first-serve-wins rule.
+  A day's model is fixed at its first serve (``challenger/served/<day>.json``, with the cuts).
+- ``--settle``: a completed day's challenger picks with the forward test's settlement (``settle_day``), alone, and
+  paired with the frozen model's picks on the races both served and both had wholly priced, written to
+  ``challenger/paired/<day>.csv``. ``--read``: each rule for both models on the paired races, and the daily
+  difference in return (challenger less frozen) with its running mean and 90% interval by day.
+
+Paper only: S3, no Betfair key, no order. Nothing here writes a key of the frozen test (``Redirect`` refuses one).
+
+    python -m research.greyhound.sp_offset_challenger --refit --month 2026-11
+    python -m research.greyhound.sp_offset_challenger --serve [--date 2026-12-01]
+    python -m research.greyhound.sp_offset_challenger --settle --days 4 --read
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import logging
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from research.greyhound import sp_offset_forward as fw
+
+log = logging.getLogger(__name__)
+
+TAG = "greyhound-sp-offset-challenger-1130"
+CPREFIX = f"{fw.PREFIX}/challenger"
+MONTHS_BACK = 12                  # a serve looks this many months back for the latest refit
+Z90 = 1.6448536                   # the 90% interval by day, as research/greyhound/sp_harness.py ratio_t
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Months and paths
+# --------------------------------------------------------------------------------------------------------------------
+
+def month_of(day: date) -> str:
+    return f"{day:%Y-%m}"
+
+
+def fit_cutoff(month: str) -> date:
+    """The last day a month's refit reads: the last day of the month before ``month`` (YYYY-MM)."""
+    first = date.fromisoformat(f"{month}-01")
+    return first - timedelta(days=1)
+
+
+def months_back(day: date, n: int = MONTHS_BACK) -> list[str]:
+    """``day``'s month and the ``n`` months before it, newest first."""
+    out, y, m = [], day.year, day.month
+    for _ in range(n + 1):
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return out
+
+
+def model_key(month: str) -> str:
+    return f"{CPREFIX}/{month}/models.json"
+
+
+def meta_key(month: str) -> str:
+    return f"{CPREFIX}/{month}/meta.json"
+
+
+def served_key(ds: str, dry: bool = False) -> str:
+    return f"{CPREFIX}/{'served_dry' if dry else 'served'}/{ds}.csv"
+
+
+def pin_key(ds: str, dry: bool = False) -> str:
+    return f"{CPREFIX}/{'served_dry' if dry else 'served'}/{ds}.json"
+
+
+def settled_key(ds: str) -> str:
+    return f"{CPREFIX}/settled/{ds}.csv"
+
+
+def paired_key(ds: str) -> str:
+    return f"{CPREFIX}/paired/{ds}.csv"
+
+
+def is_frozen_key(key: str) -> bool:
+    """A key of the frozen forward test (its fits, meta, study days, served, settled): never written here."""
+    return key.startswith(f"{fw.PREFIX}/") and not key.startswith(f"{CPREFIX}/")
+
+
+def choose_month(metas: dict[str, dict | None], day: date) -> str | None:
+    """The refit that serves ``day``: the newest month whose fit ends before ``day`` (``metas``: month -> meta or
+    None, any order)."""
+    ds = f"{day:%Y-%m-%d}"
+    ok = [m for m, meta in metas.items() if meta and str(meta.get("fit_to", "9999")) < ds and m <= month_of(day)]
+    return max(ok) if ok else None
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Stores
+# --------------------------------------------------------------------------------------------------------------------
+
+class _Parquet:
+    def get_parquet(self, key: str):
+        raw = self.get(key)
+        return None if raw is None else pd.read_parquet(io.BytesIO(raw))
+
+    def put_parquet(self, key: str, df) -> None:
+        buf = io.BytesIO()
+        df.to_parquet(buf, index=False)
+        self.put(key, buf.getvalue())
+
+
+class Redirect(_Parquet):
+    """The store the frozen serve is run through for a challenger month: the frozen fits' keys read the month's
+    fits, the frozen served folders are the challenger's, every other key passes through. A write that would land on
+    a key of the frozen test is refused."""
+
+    def __init__(self, base, month: str):
+        self.base = base
+        self.exact = {fw.MODEL_KEY: model_key(month), fw.META_KEY: meta_key(month)}
+        self.prefixes = ((f"{fw.PREFIX}/served/", f"{CPREFIX}/served/"),
+                         (f"{fw.PREFIX}/served_dry/", f"{CPREFIX}/served_dry/"))
+
+    def key(self, k: str) -> str:
+        if k in self.exact:
+            return self.exact[k]
+        for a, b in self.prefixes:
+            if k.startswith(a):
+                return b + k[len(a):]
+        return k
+
+    def get(self, k: str):
+        return self.base.get(self.key(k))
+
+    def put(self, k: str, data: bytes) -> None:
+        to = self.key(k)
+        if is_frozen_key(to):
+            raise PermissionError(f"the challenger never writes the frozen test's key {to}")
+        self.base.put(to, data)
+
+    def listing(self, prefix: str) -> dict[str, int]:
+        return self.base.listing(prefix)
+
+
+class Overlay(_Parquet):
+    """Reads through to ``base``; every write is kept in memory (the cache built for a refit, and the GBGB day files
+    the build fetches, never reach S3)."""
+
+    def __init__(self, base):
+        self.base, self.mem = base, {}
+
+    def get(self, k: str):
+        return self.mem[k] if k in self.mem else self.base.get(k)
+
+    def put(self, k: str, data: bytes) -> None:
+        self.mem[k] = bytes(data)
+
+    def listing(self, prefix: str) -> dict[str, int]:
+        out = dict(self.base.listing(prefix))
+        out.update({k: len(v) for k, v in self.mem.items() if k.startswith(prefix)})
+        return out
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Refit
+# --------------------------------------------------------------------------------------------------------------------
+
+def load_month(store, month: str):
+    """A month's fits (a list of boosters) and meta; (None, None) when that month was not refitted."""
+    return fw.load_frozen(Redirect(store, month))
+
+
+def fit_rows(df: pd.DataFrame, cmeta: dict, cutoff: date) -> tuple[pd.DataFrame, list[str], int]:
+    """The freeze's rows and features (sp_offset_forward.freeze) through ``cutoff``: the card-safe features less the
+    barred ones; the wholly priced races to ``cutoff`` less those a twin row or a short gap touches (read on every
+    row). Returns the rows, the features and the number of priced races left out as touched."""
+    from greyhound import fastloop as fl
+    from research.greyhound.twin_check import flags
+    feats = [f for f in fl.feature_set(cmeta, "card_safe") if f in df.columns and f not in fl.LABELS
+             and f not in fw.DROP_FEATURES]
+    if "day" not in df:
+        df = df.assign(day=pd.to_datetime(df.t).dt.strftime("%Y-%m-%d"))
+    upto = (df.day <= f"{cutoff:%Y-%m-%d}").to_numpy()
+    keep = df.bsp_p_norm.notna().to_numpy() & upto
+    touched = flags(df).touched.to_numpy()
+    left_out = int(df.race_id[keep & touched].nunique())
+    return df[keep & ~touched], feats, left_out
+
+
+def load_data(store, cutoff: date, cache: str = "auto"):
+    """The feature rows a refit reads: the shared fast-loop cache when it reaches ``cutoff`` (``auto``, ``shared``),
+    else (``auto``, ``build``) the cache built again to ``cutoff`` in memory. Returns (frame, cache meta, source)."""
+    from greyhound import fastloop as fl
+    shared = fl.cache_meta(store)
+    covers = bool(shared and str(shared.get("last_day", "")) >= f"{cutoff:%Y-%m-%d}")
+    if cache == "shared" and not covers:
+        raise SystemExit(f"the shared feature cache ends {shared and shared.get('last_day')}: before {cutoff}")
+    if cache in ("auto", "shared") and covers:
+        df, cmeta = fl.load_cache(store)
+        return df, cmeta, "shared"
+    ov = Overlay(store)
+    fl.build_cache(ov, cutoff)
+    df, cmeta = fl.load_cache(ov)
+    ov.mem.clear()
+    return df, cmeta, "built"
+
+
+def refit(store, month: str, cache: str = "auto", seeds: tuple[int, ...] = fw.SEEDS, today: date | None = None) -> dict:
+    from greyhound import fastloop as fl
+    if store.get(meta_key(month)):
+        return {"note": f"{month} already refitted: not fitted again",
+                **{k: v for k, v in json.loads(store.get(meta_key(month))).items() if k != "features"}}
+    cutoff = fit_cutoff(month)
+    if cutoff >= (today or fw.uk_today()):
+        raise SystemExit(f"{month} has not started: its refit reads to {cutoff}")
+    t0 = time.monotonic()
+    df, cmeta, source = load_data(store, cutoff, cache)
+    d, feats, left_out = fit_rows(df, cmeta, cutoff)
+    del df
+    log.info("refit %s: %d rows of %d races to %s (%s cache %s to %s); %d features; %d seeds", month, len(d),
+             d.race_id.nunique(), d.day.max(), source, cmeta.get("hash"), cmeta.get("last_day"), len(feats), len(seeds))
+    models, meta = fw.freeze_fit(d, feats, seeds=seeds)
+    raw = store.get(fw.META_KEY)                       # read only: the frozen features, to say whether they match
+    frozen = json.loads(raw) if raw else None
+    meta.update({"tag": TAG, "month": month, "cutoff": str(cutoff), "cache_source": source,
+                 "cache_hash": cmeta.get("hash"), "cache_last_day": cmeta.get("last_day"), "code_hash": fl.code_hash(),
+                 "touched_races_left_out": left_out, "features_barred": list(fw.DROP_FEATURES),
+                 "features_as_frozen": None if frozen is None else list(feats) == list(frozen.get("features") or []),
+                 "seconds": round(time.monotonic() - t0),
+                 "refit_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    store.put(model_key(month), json.dumps([m.model_to_string(num_iteration=m.best_iteration) for m in models]).encode())
+    store.put(meta_key(month), json.dumps(meta, indent=1).encode())
+    return {k: v for k, v in meta.items() if k != "features"}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Serve
+# --------------------------------------------------------------------------------------------------------------------
+
+def serve(store, day: date, now: datetime | None = None, dry: bool = False) -> dict:
+    """The frozen serve on the challenger's fits. The day's model is the one its first serve used."""
+    ds = f"{day:%Y-%m-%d}"
+    raw = store.get(pin_key(ds, dry))
+    pin = json.loads(raw) if raw else None
+    if pin:
+        month = pin["month"]
+    else:
+        metas = {}
+        for m in months_back(day):
+            r = store.get(meta_key(m))
+            metas[m] = json.loads(r) if r else None
+        month = choose_month(metas, day)
+    if month is None:
+        return {"day": ds, "note": "no challenger refit ends before this day: not served (run --refit)"}
+    res = fw.serve(Redirect(store, month), day, now=now, dry=dry)
+    if not pin and "note" not in res:
+        meta = json.loads(store.get(meta_key(month)))
+        store.put(pin_key(ds, dry), json.dumps({"day": ds, "month": month, "fit_to": meta.get("fit_to"),
+                                                "cuts": meta["cuts"], "first_serve_utc":
+                                                    (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                                               indent=1).encode())
+    return {**res, "model_month": month, "served_key": served_key(ds, dry)}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Settle and read
+# --------------------------------------------------------------------------------------------------------------------
+
+def wholly_priced(served: pd.DataFrame, close: pd.DataFrame) -> set:
+    """The races of ``served`` where every served runner has an SP above 1 (as ``sp_offset_forward.settle_day``)."""
+    s = served.assign(market_id=served.market_id.astype(str), selection_id=pd.to_numeric(served.selection_id,
+                                                                                         errors="coerce"))
+    cl = close.assign(market_id=close.market_id.astype(str), selection_id=pd.to_numeric(close.selection_id, errors="coerce"))
+    j = s.merge(cl[["market_id", "selection_id", "bsp"]], on=["market_id", "selection_id"], how="left")
+    ok = (pd.to_numeric(j.bsp, errors="coerce") > 1).groupby(j.race_id.astype(str)).all()
+    return set(ok[ok].index)
+
+
+def paired_races(frozen: pd.DataFrame, challenger: pd.DataFrame, close: pd.DataFrame) -> set:
+    """The races both models served and both had wholly priced: the races the two are compared on."""
+    return wholly_priced(frozen, close) & wholly_priced(challenger, close)
+
+
+def settle_paired(frozen: pd.DataFrame, challenger: pd.DataFrame, close: pd.DataFrame, cuts_f: dict, cuts_c: dict,
+                  comm: float) -> tuple[pd.DataFrame, dict]:
+    """Each model's picks on the paired races, settled by the forward test's settlement: (model, rule, day, race_id,
+    risk, gross, net), and the counts."""
+    common = paired_races(frozen, challenger, close)
+    parts = []
+    for name, served, cuts in (("frozen", frozen, cuts_f), ("challenger", challenger, cuts_c)):
+        s = served[served.race_id.astype(str).isin(common)]
+        per_race, _ = fw.settle_day(s, close, cuts, comm)
+        parts.append(per_race.assign(model=name))
+    cols = ["model", "rule", "day", "race_id", "risk", "gross", "net"]
+    out = pd.concat(parts, ignore_index=True)[cols] if parts else pd.DataFrame(columns=cols)
+    both = set(frozen.race_id.astype(str)) & set(challenger.race_id.astype(str))
+    return out, {"races_frozen": int(frozen.race_id.nunique()), "races_challenger": int(challenger.race_id.nunique()),
+                 "races_both_served": len(both), "races_paired": len(common)}
+
+
+def settle(store, day: date, today: date | None = None) -> dict:
+    """A COMPLETED day only, as the forward test's settle."""
+    from greyhound import fav_back
+    from greyhound.costs import commission
+    ds = f"{day:%Y-%m-%d}"
+    if day >= (today or fw.uk_today()):
+        return {"day": ds, "note": "not settled: the day is not over"}
+    raw_c, raw_pin = store.get(served_key(ds)), store.get(pin_key(ds))
+    if not raw_c or not raw_pin:
+        return {"day": ds, "note": "not served by the challenger"}
+    pin = json.loads(raw_pin)
+    read_csv = lambda raw: pd.read_csv(io.BytesIO(raw), dtype={"market_id": str, "race_id": str})
+    served_c = read_csv(raw_c)
+    close = fav_back.closing(day)
+    if not len(close):
+        return {"day": ds, "note": "no data found: no settled books yet"}
+    comm = commission()
+    own, counts = fw.settle_day(served_c, close, pin["cuts"], comm)
+    buf = io.StringIO()
+    own.to_csv(buf, index=False)
+    store.put(settled_key(ds), buf.getvalue().encode())
+    out = {"day": ds, "model_month": pin["month"], **counts}
+    raw_f, raw_meta = store.get(f"{fw.PREFIX}/served/{ds}.csv"), store.get(fw.META_KEY)    # read only
+    if not raw_f or not raw_meta:
+        return {**out, "paired": "not paired: the frozen test served nothing this day"}
+    paired, pc = settle_paired(read_csv(raw_f), served_c, close, json.loads(raw_meta)["cuts"], pin["cuts"], comm)
+    buf = io.StringIO()
+    paired.to_csv(buf, index=False)
+    store.put(paired_key(ds), buf.getvalue().encode())
+    by = paired.groupby(["model", "rule"])[["risk", "net"]].sum() if len(paired) else pd.DataFrame()
+    return {**out, "paired": pc, "rules": {f"{m}:{r}": {"bets": int(v.risk), "net": round(float(v.net), 2)}
+                                           for (m, r), v in by.iterrows()}}
+
+
+def paired_difference(paired: pd.DataFrame, rule: str = fw.PRIMARY) -> pd.DataFrame:
+    """The rule's return a day for each model on the paired races (net / money at risk), the difference challenger
+    less frozen, and the difference's running mean with its 90% interval by day (mean +/- 1.645 standard errors of
+    the daily differences). A day on which either model made no bet of the rule is left out."""
+    cols = ["day", "frozen", "challenger", "diff", "days", "mean", "lo", "hi"]
+    x = paired[paired.rule == rule] if len(paired) else paired
+    if not len(x):
+        return pd.DataFrame(columns=cols)
+    g = x.groupby(["day", "model"])[["net", "risk"]].sum()
+    g = g[g.risk > 0]
+    r = (g.net / g.risk).unstack("model").reindex(columns=["frozen", "challenger"])
+    r = r.dropna().sort_index()
+    if not len(r):
+        return pd.DataFrame(columns=cols)
+    out = r.reset_index().rename(columns={"index": "day"})
+    out["diff"] = out.challenger - out.frozen
+    n = np.arange(1, len(out) + 1)
+    out["days"] = n
+    out["mean"] = out["diff"].expanding().mean()
+    se = out["diff"].expanding().std(ddof=1) / np.sqrt(n)
+    out["lo"], out["hi"] = out["mean"] - Z90 * se, out["mean"] + Z90 * se
+    return out[cols]
+
+
+def read(paired: pd.DataFrame, n_trials: int) -> dict:
+    """Each rule for both models on the paired races (the forward test's reading of a rule), and each rule's paired
+    daily difference; the primary rule's running series."""
+    from research.greyhound.sp_harness import read as read_rule
+    from research.greyhound.sp_offset import STAGE2
+    out = {"tag": TAG, "n_trials": int(n_trials), "days": int(paired.day.nunique()) if len(paired) else 0, "rules": []}
+    for name, _, _ in STAGE2:
+        row = {"rule": name}
+        for model in ("frozen", "challenger"):
+            x = paired[(paired.rule == name) & (paired.model == model)] if len(paired) else paired
+            row[model] = read_rule(x[["day", "race_id", "risk", "net"]], n_trials) if len(x) else \
+                {"bets": 0, "note": "no data found"}
+        pdiff = paired_difference(paired, name)
+        last = pdiff.iloc[-1] if len(pdiff) else None
+        f = lambda v: None if v is None or not np.isfinite(v) else round(100 * float(v), 3)
+        row["diff"] = {"days": 0} if last is None else {"days": int(last["days"]), "mean_%": f(last["mean"]),
+                                                         "mean_90%": [f(last["lo"]), f(last["hi"])]}
+        out["rules"].append(row)
+    out["primary"] = fw.PRIMARY
+    out["primary_by_day"] = paired_difference(paired, fw.PRIMARY).round(6).to_dict("records")
+    return out
+
+
+def markdown(res: dict) -> str:
+    md = [f"## The residual refitted monthly against the frozen one, on paper ({TAG})", "",
+          (f"{res['days']} paired days: the races both models served and both had wholly priced. A back of 1 or a "
+           "lay risking 1 at the SP, commission off a race's gain. Difference: the challenger's return a day less the "
+           "frozen model's, its mean over the days and 90% by day."), "",
+          ("| Rule | Frozen bets | Frozen return % | 90% | Challenger bets | Challenger return % | 90% | Days | "
+           "Mean difference % | 90% |"), "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in res["rules"]:
+        a, b, d = r["frozen"], r["challenger"], r["diff"]
+        md.append(f"| {r['rule']} | {a.get('bets')} | {a.get('roi_%')} | {a.get('roi_90%')} | {b.get('bets')} | "
+                  f"{b.get('roi_%')} | {b.get('roi_90%')} | {d.get('days')} | {d.get('mean_%')} | {d.get('mean_90%')} |")
+    rows = res.get("primary_by_day") or []
+    if rows:
+        pc = lambda v: "" if v is None or (isinstance(v, float) and not np.isfinite(v)) else f"{100 * v:.3f}"
+        md += ["", f"### {res['primary']} by day (return %)", "",
+               "| Day | Frozen | Challenger | Difference | Days | Running mean | 90% low | 90% high |",
+               "|---|---|---|---|---|---|---|---|"]
+        for x in rows:
+            md.append(f"| {x['day']} | {pc(x['frozen'])} | {pc(x['challenger'])} | {pc(x['diff'])} | {x['days']} | "
+                      f"{pc(x['mean'])} | {pc(x['lo'])} | {pc(x['hi'])} |")
+    return "\n".join(md)
+
+
+def load_paired(store, last: str | None = None) -> pd.DataFrame:
+    """Every paired day to ``last`` (default yesterday, UK)."""
+    last = last or f"{fw.uk_today() - timedelta(days=1):%Y-%m-%d}"
+    keys = sorted(k for k in store.listing(f"{CPREFIX}/paired/") if k.endswith(".csv") and k[-14:-4] <= last)
+    out = [pd.read_csv(io.BytesIO(store.get(k)), dtype={"race_id": str, "day": str}) for k in keys]
+    out = [x for x in out if len(x)]
+    return pd.concat(out, ignore_index=True) if out else \
+        pd.DataFrame(columns=["model", "rule", "day", "race_id", "risk", "gross", "net"])
+
+
+def main(argv=None) -> int:
+    from sources.common import Store
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--refit", action="store_true")
+    ap.add_argument("--serve", action="store_true")
+    ap.add_argument("--settle", action="store_true")
+    ap.add_argument("--read", action="store_true")
+    ap.add_argument("--month", help="--refit: the month the refit serves, YYYY-MM (default the UK month now); it reads "
+                                    "to the last day of the month before")
+    ap.add_argument("--cache", choices=("auto", "shared", "build"), default="auto",
+                    help="--refit: the shared fast-loop cache if it reaches the cutoff (auto), it or fail (shared), or "
+                         "a build to the cutoff in memory (build)")
+    ap.add_argument("--seeds", type=int, default=len(fw.SEEDS), help="--refit: seeds 1..N (the frozen model: 20)")
+    ap.add_argument("--dry-run", action="store_true", help="--serve: a rehearsal, written to served_dry/, never settled")
+    ap.add_argument("--date", help="UK racing day, YYYY-MM-DD (default today)")
+    ap.add_argument("--days", type=int, default=4, help="--settle: this many completed days back from --date")
+    ap.add_argument("--out", default="out/sp_offset_challenger")
+    a = ap.parse_args(argv)
+    store = Store()
+    day = date.fromisoformat(a.date) if a.date else fw.uk_today()
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    res: dict = {}
+    if a.refit:
+        month = a.month or month_of(fw.uk_today())
+        if len(month) != 7 or month[4] != "-":
+            raise SystemExit("--month must be YYYY-MM")
+        res["refit"] = refit(store, month, cache=a.cache, seeds=tuple(range(1, a.seeds + 1)))
+    if a.serve:
+        res["serve"] = serve(store, day, dry=a.dry_run)
+    if a.settle:
+        res["settle"] = [settle(store, day - timedelta(days=i)) for i in range(1, a.days + 1)]
+    md = ["```", json.dumps(res, indent=1, default=str), "```"]
+    if a.read:
+        from research.greyhound.trial_count import greyhound_trials
+        res["read"] = read(load_paired(store), greyhound_trials())
+        md = [markdown(res["read"]), ""] + md
+    (out / "report.json").write_text(json.dumps(res, indent=1, default=str))
+    (out / "report.md").write_text("\n".join(md))
+    print("\n".join(md))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

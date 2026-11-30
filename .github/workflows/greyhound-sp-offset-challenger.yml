@@ -1,0 +1,115 @@
+name: Greyhound residual on the BSP, monthly refit challenger (read-only)
+
+# The challenger to the frozen forward test (research/greyhound/sp_offset_challenger.py): the same recipe refitted on
+# the 1st of each month on everything through the month before, served from the same card the same way and settled
+# at the same SP on the same races as the frozen model (greyhound-sp-offset.yml, which this workflow never changes,
+# never waits on and never cancels: its own concurrency groups). Reads and writes S3 only, under
+# sources/greyhound/sp_offset/challenger/; holds no Betfair key: nothing reaches Betfair, no order is placed.
+
+on:
+  schedule:
+    - cron: '13 3 1 * *'            # refit: the month's model on everything through the last day of the month before
+    - cron: '52 7,10,13,16 * * *'   # serve: five minutes after each frozen serve (47 past), the same cadence
+    - cron: '41 12 * * *'           # settle: after the frozen settle (26 past 12), the last days, paired, and the read
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'refit (the month''s fit; refuses a second), serve (the day''s card), rehearse (a serve written to served_dry, never settled), or settle (the last days, paired with the frozen model, and the reading)'
+        type: choice
+        options: [serve, rehearse, settle, refit]
+        default: serve
+      date:
+        description: 'serve, rehearse, settle: UK racing day, YYYY-MM-DD (default today)'
+        required: false
+        type: string
+      month:
+        description: 'refit only: the month the model serves, YYYY-MM (default the UK month now); it reads to the last day of the month before'
+        required: false
+        type: string
+      cache:
+        description: 'refit only: auto (the shared fast-loop cache if it reaches the cutoff, else a build to the cutoff in memory), shared, or build'
+        type: choice
+        options: [auto, shared, build]
+        default: auto
+      seeds:
+        description: 'refit only: seeds 1..N (the frozen model: 20, its fit 34 minutes in run 44759069462)'
+        required: false
+        type: string
+        default: '20'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greyhound-spo-challenger-${{ github.event.schedule || inputs.task || 'serve' }}
+  cancel-in-progress: false
+
+jobs:
+  challenger:
+    runs-on: ubuntu-latest
+    # the frozen fit of 20 seeds took 34 minutes (run 44759069462); a refit that builds the cache adds that build
+    # (about 15 minutes: greyhound-fastloop.yml); a serve takes 20 to 35 minutes (the frozen serves, 24-29 Nov 2026)
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The challenger
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TASK: ${{ inputs.task }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DAY: ${{ inputs.date }}
+          MONTH: ${{ inputs.month }}
+          CACHE: ${{ inputs.cache || 'auto' }}
+          SEEDS: ${{ inputs.seeds || '20' }}
+        run: |
+          if [ -z "$TASK" ]; then
+            case "$SCHEDULE" in '41 12 * * *') TASK=settle ;; '13 3 1 * *') TASK=refit ;; *) TASK=serve ;; esac
+          fi
+          ARGS=(--out out/challenger)
+          if [ -n "$DAY" ]; then
+            [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "date must be YYYY-MM-DD"; exit 1; }
+            ARGS+=(--date "$DAY")
+          fi
+          case "$TASK" in
+            serve)    python -m research.greyhound.sp_offset_challenger --serve "${ARGS[@]}" ;;
+            rehearse) python -m research.greyhound.sp_offset_challenger --serve --dry-run "${ARGS[@]}" ;;
+            settle)   python -m research.greyhound.sp_offset_challenger --settle --days 4 --read "${ARGS[@]}" ;;
+            refit)    if [ -n "$MONTH" ]; then
+                        [[ "$MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]] || { echo "month must be YYYY-MM"; exit 1; }
+                        ARGS+=(--month "$MONTH")
+                      fi
+                      [[ "$CACHE" =~ ^(auto|shared|build)$ ]] || { echo "cache must be auto, shared or build"; exit 1; }
+                      [[ "$SEEDS" =~ ^[0-9]{1,2}$ ]] || { echo "seeds must be a number"; exit 1; }
+                      python -m research.greyhound.sp_offset_challenger --refit --cache "$CACHE" --seeds "$SEEDS" "${ARGS[@]}" ;;
+            *) echo "unknown task"; exit 1 ;;
+          esac
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/challenger/report.md ] && cat out/challenger/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-sp-offset-challenger-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
