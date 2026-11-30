@@ -1,0 +1,210 @@
+name: 2yo model research
+
+# The UK/IE two-year-old model (docs/juvenile_model_plan.md), research only: nothing here places, records or
+# serves anything. It reads the sale lots out of every 2yo's dam from the Blandford sales store's public GET
+# route (juvenile/sources/sale_lots.py; the owner's choice, 30 Nov 2026: "Seed files + public API"), matches
+# them to runners, and scores the walk-forward arms A0 (the full model), A1 (fitted on 2yo races) and A2 (A1
+# with the four 2yo blocks) on 2yo races up to the locked holdout (1 Apr 2026, never read).
+#
+# The sale lots are private (the owner's compiled sales database) and this repository is public: they live in
+# S3 only (s3://$S3_BUCKET/juvenile/), never in an artifact or a commit. Artifacts carry counts and scores only.
+#
+# Push-triggered on the 2yo branch because a workflow only on a feature branch cannot be dispatched. A run is
+# a commit to juvenile/run.json.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/confident-mayer-heljuo']
+    paths:
+      - 'juvenile/run.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: juvenile-research
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: '3.12'
+  S3_BUCKET: horseracingresults
+  S3_DB_KEY: horse_racing.db
+  START_DATE: '2021-01-01'
+  EVAL_FROM: '2022-03-01'
+  EVAL_UNTIL: '2026-04-01'      # the locked holdout starts here; never scored
+
+jobs:
+  sales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Download historic database from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+      - name: Can these keys read the daily scraper's bucket? (read-only probe, the owner's ask)
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          mkdir -p reports/juvenile
+          if aws s3 ls s3://horse-racing-daily-records/raw/ --page-size 5 2>&1 | head -5; then
+            echo '{"horse-racing-daily-records": "listed"}' > reports/juvenile/scraper_bucket_probe.json
+          else
+            echo '{"horse-racing-daily-records": "refused"}' > reports/juvenile/scraper_bucket_probe.json
+          fi
+          cat reports/juvenile/scraper_bucket_probe.json
+      - name: Restore the per-dam cache from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: aws s3 sync "s3://$S3_BUCKET/juvenile/dams/" .juvenile_cache/dams/ --only-show-errors || true
+      - name: Read the sale lots (one GET a second, resumable)
+        run: python -m juvenile.sources.sale_lots --db horse_racing.db --from-date 2015-01-01 --max-minutes 270
+      - name: Store the cache and the lots in S3 (private; never an artifact)
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          aws s3 sync .juvenile_cache/dams/ "s3://$S3_BUCKET/juvenile/dams/" --only-show-errors
+          [ -f data/juvenile/sale_lots.parquet ] && aws s3 cp data/juvenile/sale_lots.parquet "s3://$S3_BUCKET/juvenile/sale_lots.parquet" --only-show-errors || true
+      - name: Match the lots to 2yo runners; coverage
+        run: python -m juvenile.match --db horse_racing.db --from-date 2015-01-01
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juvenile-sales-coverage
+          path: |
+            reports/juvenile/sales_coverage.json
+            reports/juvenile/sale_lots_summary.json
+            reports/juvenile/scraper_bucket_probe.json
+
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      key: ${{ steps.fkey.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          (sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+      - name: Download historic database from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+      - name: Feature cache key
+        id: fkey
+        run: echo "key=$(python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '$START_DATE'))")" >> "$GITHUB_OUTPUT"
+      - id: fcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkey.outputs.key }}
+      - name: Build the feature matrix
+        if: steps.fcache.outputs.cache-hit != 'true'
+        run: |
+          python evaluate_oos.py --start-date "$START_DATE" --feature-cache .feature_cache --build-cache-only \
+            2>&1 | grep -v PerformanceWarning | tail -30
+      - if: steps.fcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkey.outputs.key }}
+
+  arm:
+    needs: [sales, features]
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [A0, A1, A2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          (sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+      - name: Download the database and the sale lots from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+          mkdir -p data/juvenile
+          aws s3 cp "s3://$S3_BUCKET/juvenile/sale_lots.parquet" data/juvenile/sale_lots.parquet --only-show-errors
+      - uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ needs.features.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Walk forward (quick recipe, quarterly folds, 2yo races)
+        run: |
+          mkdir -p out
+          python -m juvenile.evaluate --arm ${{ matrix.arm }} -- --start-date "$START_DATE" \
+            --feature-cache .feature_cache --recipe quick --val-window 91 --step-days 91 \
+            --eval-from "$EVAL_FROM" --eval-until "$EVAL_UNTIL" \
+            --output-csv out/juv_${{ matrix.arm }}.csv 2>&1 | grep -v PerformanceWarning | tail -60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-arm-${{ matrix.arm }}
+          path: out/juv_${{ matrix.arm }}.csv
+          retention-days: 14
+
+  compare:
+    needs: arm
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: juvenile-arm-*
+          path: out
+          merge-multiple: true
+      - name: Paired comparisons on the same 2yo rows
+        run: |
+          mkdir -p reports/juvenile
+          for pair in "A0 A1" "A0 A2" "A1 A2"; do
+            set -- $pair
+            python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
+              --note "2yo races, $2 vs $1" --json-out reports/juvenile/compare_$2_vs_$1.json | tail -40
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-compare
+          path: reports/juvenile/compare_*.json

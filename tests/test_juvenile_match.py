@@ -107,3 +107,29 @@ def test_race_kinds_from_the_name():
     assert list(st["novice"]) == [0, 1, 0, 0, 0]
     assert list(st["nursery"]) == [0, 0, 1, 0, 0]
     assert list(st["stakes"]) == [0, 0, 0, 1, 0]
+
+
+def test_two_year_old_races_are_whole_races():
+    from juvenile.evaluate import two_year_old_races
+    df = pd.DataFrame({"race_date": ["2024-06-01"] * 4, "track": ["York"] * 4, "race_time": ["2.00", "2.00", "3.00", "3.00"],
+                       "horse_name": list("abcd"), "horse_age_num": [2, 2, 2, 3]})
+    assert list(two_year_old_races(df)) == [True, True, False, False]
+
+
+def test_the_wrapper_filters_rows_for_a1_and_predictions_for_a0(monkeypatch):
+    import evaluate_oos
+    from juvenile import evaluate as ev
+    seen = {}
+
+    def fake(df, cols, *a, **k):
+        seen["rows"] = len(df)
+        return df.assign(predicted_bfsp=1.0)
+
+    monkeypatch.setattr(evaluate_oos, "walk_forward_predict", fake)
+    df = pd.DataFrame({"race_date": ["2024-06-01"] * 4, "track": ["York"] * 4, "race_time": ["2.00", "2.00", "3.00", "3.00"],
+                       "horse_name": list("abcd"), "horse_age_num": [2, 2, 2, 3]})
+    out = ev.wrap("A1").walk_forward_predict(df, [])
+    assert seen["rows"] == 2 and len(out) == 2
+    monkeypatch.setattr(evaluate_oos, "walk_forward_predict", fake)
+    out = ev.wrap("A0").walk_forward_predict(df, [])
+    assert seen["rows"] == 4 and len(out) == 2

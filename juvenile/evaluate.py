@@ -1,0 +1,85 @@
+"""The 2yo model's walk-forward arms, on the full Ashcroft evaluation (evaluate_oos.py), unchanged.
+
+    A0  the full model, fitted on every race, its predictions kept for 2yo races only (the baseline)
+    A1  the full feature set, fitted on 2yo races only, scored on 2yo races
+    A2  A1 with the four 2yo blocks (juv_sales, juv_trainer, juv_track, juv_race)
+
+A 2yo race is one whose every runner is two (horse_age_num). The feature matrix is built on the whole
+history as always (every as-of feature reads all earlier races); the arm only chooses which rows a fold is
+fitted on and which predictions are kept. Folds are anchored at one date for every arm (--fold-anchor), so
+a 2yo row is priced by models fitted to the same day in each. evaluate_oos.py is not edited: this wraps its
+walk_forward_predict for the run.
+
+    python -m juvenile.evaluate --arm A0 -- --feature-cache .feature_cache --output-csv out/juv_A0.csv
+    python -m juvenile.evaluate --arm A2 -- --feature-cache .feature_cache --output-csv out/juv_A2.csv
+    python scripts/compare_oos_runs.py --base out/juv_A0.csv --variant out/juv_A2.csv --json-out out/juv_A2_vs_A0.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+
+import numpy as np
+import pandas as pd
+
+log = logging.getLogger("juvenile.evaluate")
+
+BLOCKS = ("juv_sales", "juv_trainer", "juv_track", "juv_race")
+FOLD_ANCHOR = "2016-01-01"
+JUV_AGE = 2
+
+
+def two_year_old_races(df: pd.DataFrame, age: int = JUV_AGE) -> np.ndarray:
+    """True on every row of a race whose runners are all `age`."""
+    from model.race_shape import race_key
+    col = "horse_age_num" if "horse_age_num" in df.columns else "horse_age"
+    a = pd.to_numeric(df[col], errors="coerce")
+    return (a == age).groupby(race_key(df).to_numpy()).transform("all").to_numpy()
+
+
+def wrap(arm: str):
+    import evaluate_oos
+    original = evaluate_oos.walk_forward_predict
+
+    def walk(df, feature_cols, *args, **kwargs):
+        juv = two_year_old_races(df)
+        log.info("2yo races: %d of %d rows (%d races)", int(juv.sum()), len(df),
+                 int(pd.Series(juv).groupby(df["race_date"].astype(str).to_numpy()).any().sum()))
+        if arm == "A0":
+            oos = original(df, feature_cols, *args, **kwargs)
+            keep = two_year_old_races(oos)
+            log.info("A0: kept %d of %d out-of-sample rows (2yo races)", int(keep.sum()), len(oos))
+            return oos[keep]
+        return original(df[juv].copy(), feature_cols, *args, **kwargs)
+
+    evaluate_oos.walk_forward_predict = walk
+    return evaluate_oos
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    rest = argv[argv.index("--") + 1:] if "--" in argv else []
+    own = argv[:argv.index("--")] if "--" in argv else argv
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2"])
+    a = ap.parse_args(own)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if "--fold-anchor" not in rest:
+        rest += ["--fold-anchor", FOLD_ANCHOR]
+    if a.arm == "A2":
+        if "--blocks" in rest:
+            i = rest.index("--blocks")
+            rest[i + 1] = ",".join([rest[i + 1], *BLOCKS])
+        else:
+            rest += ["--blocks", ",".join(BLOCKS)]
+    evaluate_oos = wrap(a.arm)
+    log.info("arm %s: evaluate_oos.py %s", a.arm, " ".join(rest))
+    sys.argv = ["evaluate_oos.py", *rest]
+    evaluate_oos.main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
