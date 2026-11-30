@@ -52,7 +52,7 @@ def b2l_day(store, day: str) -> dict:
     out["orders"] = rows
     for mode in ("live", "paper"):
         b = tr[(tr["kind"] == "back") & (tr["mode"] == mode)] if len(tr) else tr
-        ok = b[b.get("status", pd.Series(dtype=str)) == "SUCCESS"] if len(b) else b
+        ok = b[b["status"] == "SUCCESS"] if len(b) and "status" in b else b.iloc[:0]   # a day of skips has no status
         out[f"{mode}_backs_matched"] = int(len(ok))
         out[f"{mode}_staked_gbp"] = float(pd.to_numeric(ok.get("matched", pd.Series(dtype=float)), errors="coerce").sum()) if len(ok) else 0.0
     return out
