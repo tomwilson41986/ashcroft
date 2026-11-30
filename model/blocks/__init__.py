@@ -63,6 +63,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
+
 _HERE = Path(__file__).resolve().parent
 
 
@@ -219,6 +221,9 @@ def attach_as_trained(df: pd.DataFrame, block_names, card=None) -> tuple[pd.Data
                 raise ValueError(f"block {name} reads {lacking[:5]}, which this frame lacks: its features "
                                  f"would be built on nothing")
         use = list(dict.fromkeys(reads)) if reads is not None else list(df.columns)
+        flag = getattr(mod, "CARD_FLAG", None)
+        if flag and flag in df.columns and flag not in use and feature_fixes.active():
+            use.append(flag)        # FA-02 (1130 switch): which rows are the card's, whose weight is as printed
         sub = df[use].iloc[idx]
         out = mod.build(sub)
         missing = [c for c in mod.FEATURES if c not in out.columns]

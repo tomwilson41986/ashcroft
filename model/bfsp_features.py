@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from model import feature_fixes
 from model.draw_curve import DRAW_CURVE_FEATURES, DRAW_STYLE_FEATURES
 from model.draw_metrics import ALL_DRAW_FEATURES, GP_DRAW_FEATURES
 from model.financial_features import FINANCIAL_FEATURES, FINANCIAL_RANK_FEATURES
@@ -695,6 +696,25 @@ def categorical_vocab(df: pd.DataFrame) -> dict[str, list[str]]:
     return {c: _levels(df[c]) for c in CATEGORICAL_COLS if c in df.columns}
 
 
+def encode_categoricals(df: pd.DataFrame, vocab: dict[str, list[str]], index=None) -> dict[str, "pd.Series"]:
+    """The `<col>_cat` codes of `df`'s category columns against `vocab`, as build_context_features makes them
+    (a level outside the vocabulary is -1). Returned, not written: the caller puts them where it fits.
+
+    BF-1 / MT-1 (audit 24 Nov): the matrix's codes are made against the whole history's levels from 2018, while the
+    trainer stores the levels of the rows it kept (2021 on); a course seen only before (Towcester) shifts every
+    course after it by one code on the live card. Under the 1130 switch the trainer and the evaluation re-encode the
+    rows they fit with the vocabulary that is stored, so the codes fitted are the codes served."""
+    out = {}
+    for col in CATEGORICAL_COLS:
+        if col in df.columns:
+            cats = vocab.get(col)
+            if cats is None:
+                cats = _levels(df[col])
+            codes = pd.Categorical(df[col].astype("string"), categories=cats).codes
+            out[f"{col}_cat"] = pd.Series(codes, index=df.index if index is None else index)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Feature engineering
 # ---------------------------------------------------------------------------
@@ -755,7 +775,9 @@ def build_context_features(df: pd.DataFrame, vocab: dict | None = None) -> pd.Da
                 return val
         return 4.0
 
-    df["going_numeric"] = df["going_description"].apply(encode_going)
+    # CMB-3 (audit 24 Nov): the same substring-order defect as the engine's; under the switch, by exact name
+    df["going_numeric"] = df["going_description"].apply(
+        feature_fixes.going_code if feature_fixes.active() else encode_going)
 
     # Encode categoricals against a fixed vocabulary.
     #

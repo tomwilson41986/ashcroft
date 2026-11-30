@@ -98,7 +98,9 @@ from model.bfsp_features import (  # noqa: E402,F401
     assert_no_post_race_features,
     build_context_features,
     categorical_vocab,
+    encode_categoricals,
 )
+from model import feature_fixes  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -393,6 +395,13 @@ class BFSPTrainer:
         # Step 1: Prepare data
         df = self.prepare_data(df, prepared=prepared)
         log.info(f"Prepared {len(df):,} rows with valid BFSP")
+        if feature_fixes.active():
+            # BF-1 / MT-1 (1130 switch, off by default): fit on the codes the stored vocabulary makes. The matrix's
+            # codes count the levels of the whole history from 2018 and the vocabulary stored below counts those of
+            # the rows kept (--train-from), so a course seen only before shifted every course after it on the card.
+            for col, codes in encode_categoricals(df, categorical_vocab(df)).items():
+                df[col] = codes.to_numpy()
+            log.info("1130 fixes: the category codes re-made with the vocabulary this model stores")
 
         if len(df) < 200:
             log.error("Insufficient data for training (need >= 200 rows)")

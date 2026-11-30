@@ -43,6 +43,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.blocks import _resid
 from model.blocks import time_figure as _tf
 from model.blocks.cond_form import GOING, classify_going
@@ -94,6 +95,18 @@ def _fit_k(key, value, fit, default):
     n, mean, var = g.size(), g.mean(), g.var()
     big = n >= 2
     within = float((var[big] * (n[big] - 1)).sum() / max((n[big] - 1).sum(), 1))
+    if feature_fixes.active():
+        # PED-1 (audit 24 Nov): the one-way ANOVA moment estimator. The line below takes an n-weighted spread of the
+        # means about their unweighted mean and subtracts within x mean(1/n), whose right term is within x G/N; with
+        # a few sires of thousands of runs and many of a handful that drives `between` to zero and K to its bound.
+        nb, mb = n[big].to_numpy(float), mean[big].to_numpy(float)
+        big_n, groups = float(nb.sum()), len(nb)
+        grand = float((nb * mb).sum() / big_n) if big_n > 0 else 0.0
+        ssb = float((nb * (mb - grand) ** 2).sum())
+        denom = big_n - float((nb ** 2).sum()) / big_n if big_n > 0 else 0.0
+        between = (ssb - (groups - 1) * within) / denom if denom > 0 else 0.0
+        k = within / between if between > 1e-9 else K_BOUNDS[1]
+        return float(np.clip(k, *K_BOUNDS)), float(np.sqrt(max(within, 1e-12)))
     between = float(np.average((mean[big] - mean[big].mean()) ** 2, weights=n[big])) - within * float((1.0 / n[big]).mean())
     k = within / between if between > 1e-9 else K_BOUNDS[1]
     return float(np.clip(k, *K_BOUNDS)), float(np.sqrt(max(within, 1e-12)))
