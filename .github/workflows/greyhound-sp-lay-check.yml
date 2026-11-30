@@ -1,0 +1,92 @@
+name: Greyhound lay at the SP, unsettled markets (read-only)
+
+# The SP lay's markets its reconciliation never found settled (research/greyhound/sp_lay_unsettled.py): for each
+# market, Betfair's cleared orders of this account in every status (SETTLED, VOIDED, LAPSED, CANCELLED), the market's
+# book with the account's current orders and its removed runners, beside the live ledger in S3; the conclusion, money
+# at stake or not. trading.exchange.BetfairData on the delayed key (BETFAIR_APP_KEY): it refuses every method but the
+# reads of catalogues, books and settled bets, so no order is placed, changed or cancelled. On the UK server's
+# greyhound runner (vars.PAPER_MODELS_RUNNER, never the horse racing runner): Betfair refuses the login from GitHub's
+# runners (403, 6 Nov 2026: greyhound-commission.yml). A job there waits for the day's paper-models run to end.
+
+on:
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: '<market id>:<YYYY-MM-DD>, comma separated (empty: the six never settled, 22, 23 and 25 Nov 2026)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greyhound-sp-lay-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+    timeout-minutes: 15
+    steps:
+      - name: Not on the live trader's runner
+        id: runner_guard
+        env:
+          PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+          LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
+        run: |
+          if [ -n "$LIVE_RUNNER_LABEL" ] && [ "$PAPER_RUNNER_LABEL" = "$LIVE_RUNNER_LABEL" ]; then
+            echo "PAPER_MODELS_RUNNER is the live trader's runner ($LIVE_RUNNER_LABEL): the paper models do not run there"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Python (its own environment)
+        run: |
+          VENV="$HOME/.venvs/ashcroft-paper"
+          if ! "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+            UV="$HOME/.venvs/uv-paper"
+            [ -x "$UV/bin/uv" ] || { python3 -m venv "$UV" && "$UV/bin/pip" install -q uv==0.8.17; }
+            rm -rf "$VENV"
+            "$UV/bin/uv" venv --seed --python 3.12 "$VENV"
+          fi
+          echo "$VENV/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: pip install -q -e ".[pipeline]" && pip install -q -r requirements.txt
+      - name: Write the Betfair certificate (its own folder)
+        env:
+          BETFAIR_CERT: ${{ secrets.BETFAIR_CERT }}
+          BETFAIR_KEY: ${{ secrets.BETFAIR_KEY }}
+        run: |
+          if [ -n "$BETFAIR_CERT" ] && [ -n "$BETFAIR_KEY" ]; then
+            D="$HOME/.betfair/certs-sp-lay-check"
+            mkdir -p "$D"
+            printf '%s\n' "$BETFAIR_CERT" > "$D/betfair.crt"
+            printf '%s\n' "$BETFAIR_KEY" > "$D/betfair.key"
+            chmod 600 "$D/betfair.key"
+            echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
+            echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
+          fi
+      - name: Read the markets
+        env:
+          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
+          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
+          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          MARKETS: ${{ inputs.markets }}
+        run: |
+          if [ -n "$MARKETS" ] && ! [[ "$MARKETS" =~ ^(1\.[0-9]+:[0-9]{4}-[0-9]{2}-[0-9]{2},?)+$ ]]; then
+            echo "markets must be <market id>:<YYYY-MM-DD>, comma separated"; exit 1
+          fi
+          ARGS=(--out out/sp_lay_check)
+          [ -n "$MARKETS" ] && ARGS+=(--markets "$MARKETS")
+          python -m research.greyhound.sp_lay_unsettled "${ARGS[@]}"
+          cat out/sp_lay_check/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-sp-lay-check-${{ github.run_number }}
+          path: out/sp_lay_check/
+          if-no-files-found: ignore
+          retention-days: 30
