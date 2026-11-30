@@ -3016,3 +3016,8 @@ there would be most of the place SP pool.**
 
 **Back side (item 6)** is registered in the residual forward test (back_top10, read with lay_bottom10 at its dates).
 **Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, first refit 1 Dec 2026, paper only.
+
+**The markets never found settled (item 4)** (run 46389272387, read-only). Six markets in three races (22, 23 and
+25 Nov) had every runner removed: Betfair lapsed the 22 Nov lays and voided the 23 and 25 Nov lays (profit 0.0).
+Nothing is paid or owed and no money is missing; they read as unsettled only because the reconcile asks Betfair for
+SETTLED bets alone.
