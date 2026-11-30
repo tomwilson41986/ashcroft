@@ -332,14 +332,42 @@ def card_tables(store, day: date, card: pd.DataFrame, fits: dict | None = None,
 CARD_TABLES_PREFIX = f"{PREFIX}/card_tables"
 
 
-def card_tables_inputs(store) -> str:
+def card_tables_inputs(store, day: date | None = None) -> str:
     """The tables' other inputs as stored now: the size of each Betfair price table and GreyhoundAPI runner table
-    (``load_prices``, greyhound/pit/irish.py ``load_context``). A file rewritten is a new size and so a new key."""
+    (``load_prices``, greyhound/pit/irish.py ``load_context``). A file rewritten is a new size and so a new key.
+    GreyhoundAPI's runner tables of ``day``'s year are rewritten through the day (greyhoundapi.yml, about 15 runs a day,
+    each adding the day's results): for those, the key is the content of the rows run before ``day``, the only rows a
+    card table reads (each card row gets its run's features from earlier days), so a refresh that adds only the day's
+    own results does not rebuild the tables (25-29 Nov 2026: a full build of about 50 minutes on a card that had not
+    changed, the price runs queued behind it)."""
     parts = []
     for prefix in ("greyhound_prices/", "greyhoundapi/runs_"):
-        got = store.listing(prefix)
-        parts += [f"{k}={v}" for k, v in sorted(got.items()) if k.endswith(".parquet")]
+        # listed by folder (a local store lists folders only), then cut to the prefix
+        got = store.listing(prefix.rsplit("/", 1)[0] + "/")
+        for k, v in sorted(got.items()):
+            if not k.endswith(".parquet") or not k.startswith(prefix):
+                continue
+            if day is not None and prefix == "greyhoundapi/runs_" and k.endswith(f"_{day.year}.parquet"):
+                parts.append(f"{k}={_rows_before_digest(store, k, day, v)}")
+            else:
+                parts.append(f"{k}={v}")
     return "|".join(parts)
+
+
+def _rows_before_digest(store, key: str, day: date, size) -> str:
+    """A digest of a GreyhoundAPI runner table's rows run before ``day`` (by ``start_local``); the file's size where the
+    table cannot be read or has no ``start_local`` (the old key, never a wrong one)."""
+    import hashlib
+    try:
+        t = store.get_parquet(key)
+    except Exception:
+        return f"size:{size}"
+    if t is None or "start_local" not in t.columns:
+        return f"size:{size}"
+    before = t[t.start_local.astype(str).str[:10] < f"{day:%Y-%m-%d}"]
+    before = before[sorted(before.columns)]
+    h = hashlib.sha256(pd.util.hash_pandas_object(before.astype(str), index=False).to_numpy().tobytes())
+    return f"rows:{len(before)}:{h.hexdigest()[:16]}"
 
 
 def card_tables_key(day: date, card: pd.DataFrame, history: str, fits: dict, fetch_lag: pd.Series | None = None,
@@ -419,7 +447,7 @@ def card_table_columns(store, day: date, card: pd.DataFrame, keys: pd.DataFrame,
     from greyhound.pit import core
     fits = pit.stored_fits(store, sm.PIT_TABLES)
     lag = core.raw_fetch_lag(store)
-    inputs = card_tables_inputs(store)
+    inputs = card_tables_inputs(store, day)
     base = card_tables_key(day, None, history, fits, lag, inputs)
     key = card_tables_key(day, card, history, fits, lag, inputs)
     folder = f"{CARD_TABLES_PREFIX}/{day:%Y-%m-%d}/{base}"
