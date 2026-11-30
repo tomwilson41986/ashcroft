@@ -44,7 +44,7 @@ from research.greyhound import sp_offset_forward as fw
 
 log = logging.getLogger(__name__)
 
-TAG = "greyhound-sp-offset-challenger"
+TAG = "greyhound-sp-offset-challenger-1130"
 CPREFIX = f"{fw.PREFIX}/challenger"
 MONTHS_BACK = 12                  # a serve looks this many months back for the latest refit
 Z90 = 1.6448536                   # the 90% interval by day, as research/greyhound/sp_harness.py ratio_t
