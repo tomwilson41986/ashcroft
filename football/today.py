@@ -77,6 +77,38 @@ def value_day(store, day: str) -> dict:
     return out
 
 
+def period(per: dict) -> dict:
+    """The back-to-lay trades of several days: each back with its lay, the locked result, the skips by reason."""
+    trades, skips, cleared, fc = [], {}, 0, 0
+    for d, x in per.items():
+        b = x["b2l"]
+        if isinstance(b.get("trades"), str):
+            continue
+        cleared += b.get("cells_cleared", 0)
+        fc += b.get("forecasts", 0)
+        backs = {}
+        for o in b.get("orders", []):
+            out = o.get("outcome")
+            if isinstance(out, str):
+                k = out.split(":")[0]
+                skips[k] = skips.get(k, 0) + 1
+                continue
+            key = (o["market_id"], o["selection_id"])
+            if o["kind"] == "back":
+                backs[key] = {"day": d, "mode": o["mode"], "cell": o.get("cell"), "back": o.get("avg_price"),
+                              "matched": o.get("matched"), "lay": None, "locked": None}
+            elif o["kind"] == "lay" and key in backs:
+                backs[key]["lay"] = o.get("avg_price")
+                backs[key]["locked"] = o.get("locked_profit_before_commission")
+        trades += list(backs.values())
+    filled = [t for t in trades if (t["matched"] or 0) > 0]
+    closed = [t for t in filled if isinstance(t["locked"], (int, float)) and t["locked"] == t["locked"]]
+    return {"forecasts": fc, "cells_cleared": cleared, "skips": skips, "backs_filled": len(filled),
+            "closed": len(closed), "staked_gbp": round(sum(t["matched"] for t in filled), 2),
+            "locked_before_commission_gbp": round(sum(t["locked"] for t in closed), 4),
+            "open_or_unlaid": [t for t in filled if t not in closed], "trades": filled}
+
+
 def markdown(res: dict) -> str:
     b, v = res["b2l"], res["value"]
     lines = [f"# racing² football - the traders' day, {res['day']}", "", "Source: S3 `football/b2l/trades/` and "
@@ -109,9 +141,20 @@ def main(argv=None) -> int:
     ap.add_argument("--day", default=date.today().isoformat())
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", default=None)
+    ap.add_argument("--days", type=int, default=1, help="this many UK days back to --day, each read as one")
     a = ap.parse_args(argv)
+    from datetime import timedelta
     from sources.common import Store
     s = Store()
+    if a.days > 1:                                          # a period: each day read, then the closed trades summed
+        d0 = date.fromisoformat(a.day)
+        days = [(d0 - timedelta(days=i)).isoformat() for i in range(a.days - 1, -1, -1)]
+        per = {d: {"b2l": b2l_day(s, d), "value": value_day(s, d)} for d in days}
+        res = {"day": a.day, "days": days, "per_day": per, "period": period(per)}
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(res, indent=1, default=str) + "\n")
+        print(json.dumps(res["period"], indent=1, default=str))
+        return 0
     res = {"day": a.day, "b2l": b2l_day(s, a.day), "value": value_day(s, a.day)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1, default=str) + "\n")
