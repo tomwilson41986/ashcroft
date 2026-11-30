@@ -52,6 +52,17 @@ renormalised:
     "ensembles": [{"name": "gate_step", "arms": ["base", "dml"],
                    "gate": {"arm": "rx", "weights": [1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0]}}]
 
+A variant (or an ensemble) with `"against": "<arm>"` is read paired against that arm or ensemble instead of the
+base, in its own line of the table: a set of members against the same members with one thing changed.
+
+A variant with `"env": {"ASHCROFT_FEATURE_FIXES": "1130"}` is fitted on a feature matrix built with that switch on
+(model/feature_fixes.py): the engine's features, the drop-in blocks and the fold's encoding as the switch makes them.
+The matrix is keyed apart (model/feature_cache.cache_key), built once by the workflow's `switched` job and restored
+by that arm's fits. Only the names in ARM_ENV are accepted, and one value of each across the config:
+
+    "variants": [{"name": "fx_stn", "blocks": "...", "args": "...", "env": {"ASHCROFT_FEATURE_FIXES": "1130"}}],
+    "ensembles": [{"name": "gate_fx", "arms": ["fx_stn", "fx_dml"], "gate": {...}, "against": "gate_stn"}]
+
 Every step reads the same config, so the YAML only wires jobs together.
 """
 
@@ -151,12 +162,23 @@ def common_args(cfg: dict) -> list[str]:
 
 BASE_ARMS = ("base", "base_rep")
 
+#: the environment a variant may set for its fits (and its matrix's build): the feature switch alone
+ARM_ENV = ("ASHCROFT_FEATURE_FIXES",)
+
+
+def _env(v: dict, where: str) -> dict:
+    env = v.get("env") or {}
+    if not isinstance(env, dict) or any(k not in ARM_ENV or not isinstance(x, str) for k, x in env.items()):
+        raise SystemExit(f"{where}: env may set only {ARM_ENV}, as strings, not {env!r}")
+    return dict(env)
+
 
 def variants(cfg: dict) -> list[dict]:
-    """The variant arms, each {name, blocks, drop, withhold, args}."""
+    """The variant arms, each {name, blocks, drop, withhold, args, env, against}."""
     if "variants" not in cfg:
         return [{"name": "blocks", "blocks": cfg.get("blocks", ""), "drop": cfg.get("bfsp_variant_drop", ""),
-                 "withhold": cfg.get("bfsp_variant_withhold", ""), "args": cfg.get("bfsp_variant_args", "")}]
+                 "withhold": cfg.get("bfsp_variant_withhold", ""), "args": cfg.get("bfsp_variant_args", ""),
+                 "env": {}, "against": ""}]
     out, seen = [], set()
     for v in cfg["variants"]:
         name = v.get("name", "")
@@ -164,10 +186,35 @@ def variants(cfg: dict) -> list[dict]:
             raise SystemExit(f"variant name {name!r}: lower-case, unique, not {BASE_ARMS}")
         seen.add(name)
         out.append({"name": name, "blocks": v.get("blocks", ""), "drop": v.get("drop", ""),
-                    "withhold": v.get("withhold", ""), "args": v.get("args", "")})
+                    "withhold": v.get("withhold", ""), "args": v.get("args", ""),
+                    "env": _env(v, f"variant {name!r}"), "against": v.get("against", "")})
     if not out:
         raise SystemExit("variants is empty")
+    values = {}
+    for v in out:
+        for k, x in v["env"].items():
+            values.setdefault(k, set()).add(x)
+    if any(len(x) > 1 for x in values.values()):
+        raise SystemExit(f"variants: one value of each env name across the config, not {values}")
     return out
+
+
+def arm_env(cfg: dict, arm: str) -> dict:
+    """The environment an arm's fits run in (and its matrix was built in): {} for the base and most variants."""
+    if arm in BASE_ARMS:
+        return {}
+    for v in variants(cfg):
+        if v["name"] == arm:
+            return dict(v["env"])
+    raise SystemExit(f"unknown arm {arm!r}")
+
+
+def switched_env(cfg: dict) -> dict:
+    """The one switched environment any variant asks for ({} if none): the matrix the `switched` job builds."""
+    env = {}
+    for v in variants(cfg):
+        env.update(v["env"])
+    return env
 
 
 def is_figure(v: dict) -> bool:
@@ -229,7 +276,8 @@ def ensembles(cfg: dict) -> list[dict]:
                 raise SystemExit(f"ensemble {name!r}: the gate's weights by rank lie between 0 and 1")
             gate = {"arm": gate["arm"], "weights": [float(w) for w in weights]}
         seen.add(name)
-        out.append({"name": name, "arms": arms, **({"gate": gate} if gate else {})})
+        out.append({"name": name, "arms": arms, **({"gate": gate} if gate else {}),
+                    **({"against": e["against"]} if e.get("against") else {})})
     return out
 
 
@@ -517,8 +565,19 @@ def cmd_fit(args) -> None:
     cmd = [sys.executable, "evaluate_oos.py", "--db", args.db, *common_args(cfg),
            "--fold", str(args.fold), "--tag", f"{args.arm}_f{args.fold}", *arm_args(cfg, args.arm),
            "--output-csv", f"{FIT_DIR}/oos.csv", "--output-json", f"{FIT_DIR}/summary.json"]
-    print("+", shlex.join(cmd), flush=True)
-    raise SystemExit(subprocess.run(cmd, cwd=REPO).returncode)
+    env = arm_env(cfg, args.arm)
+    # every arm runs with exactly its own switch: set where it asks for it, cleared where it does not
+    run_env = {**{k: v for k, v in os.environ.items() if k not in ARM_ENV}, **env}
+    print("+", " ".join(f"{k}={v}" for k, v in env.items()), shlex.join(cmd), flush=True)
+    raise SystemExit(subprocess.run(cmd, cwd=REPO, env=run_env).returncode)
+
+
+def cmd_switch(args) -> None:
+    """Step outputs for the switch: with --arm, that arm's (the fit job); without, the one any variant asks for (the
+    `switched` job, which builds its matrix). `fixes` is the ASHCROFT_FEATURE_FIXES value, empty for none."""
+    cfg = load_config(args.config)
+    env = arm_env(cfg, args.arm) if args.arm else switched_env(cfg)
+    _outputs({"fixes": env.get("ASHCROFT_FEATURE_FIXES", "")})
 
 
 def _fold_files(src: str, arm: str, kind: str, ext: str) -> list[tuple[int, str]]:
@@ -587,7 +646,8 @@ def _note(cfg: dict, v: dict, base_cached: bool) -> str:
     base = f"production features{' + ' + bb if bb else ''}{' without ' + bwh if bwh else ''}"
     return (f"{cfg.get('tag', '')} / {v['name']}: {base} vs the same"
             f"{' + ' + v['blocks'] if v['blocks'] else ''}{' without ' + v['drop'] if v['drop'] else ''}"
-            f"{' without ' + v['withhold'] if v['withhold'] else ''}{' with ' + v['args'] if v['args'] else ''}; "
+            f"{' without ' + v['withhold'] if v['withhold'] else ''}{' with ' + v['args'] if v['args'] else ''}"
+            f"{''.join(f' with {k}={x}' for k, x in v.get('env', {}).items())}; "
             f"recipe {recipe(cfg)}{'; base from the cache' if base_cached else ''}")
 
 
@@ -613,13 +673,23 @@ def cmd_compare(args) -> None:
     cached = args.base_cached == "true"
     from concurrent.futures import ThreadPoolExecutor
 
+    against = {v["name"]: v["against"] for v in variants(cfg) if v.get("against")}
+    against.update({e["name"]: e["against"] for e in ensembles(cfg) if e.get("against")})
+    known = set(all_arms(cfg)) | {e["name"] for e in ensembles(cfg)}
+    for name, ref in against.items():
+        if ref not in known or ref == name:
+            raise SystemExit(f"{name}: against {ref!r}, which is not another arm or ensemble of this config")
+
     def one(arm):
         name, note = arm
         md, js = out / f"compare_{name}.md", out / f"compare_{name}.json"
-        subprocess.run([sys.executable, "scripts/compare_oos_runs.py", "--base", str(base),
+        ref = out / f"oos_{against[name]}.csv" if name in against else base
+        if name in against:
+            note = f"{note}; read against {against[name]}, not the base"
+        subprocess.run([sys.executable, "scripts/compare_oos_runs.py", "--base", str(ref),
                         "--variant", str(out / f"oos_{name}.csv"), "--out", str(md), "--json-out", str(js),
                         "--note", note], check=True, cwd=REPO, capture_output=True)
-        return name, json.loads(js.read_text()), md.read_text()
+        return (f"{name} vs {against[name]}" if name in against else name), json.loads(js.read_text()), md.read_text()
 
     arms = [(v["name"], _note(cfg, v, cached)) for v in variants(cfg) if not is_figure(v)]
     for e in ensembles(cfg):
@@ -681,11 +751,13 @@ def main() -> None:
     g = sub.add_parser("gather")
     g.add_argument("--src", default="fits")
     g.add_argument("--folds", default=None, help="JSON list of the planned fold indices")
+    w = sub.add_parser("switch")
+    w.add_argument("--arm", default="")
     c = sub.add_parser("compare")
     c.add_argument("--base-cached", default="false")
     args = ap.parse_args()
     {"plan": cmd_plan, "arms": cmd_arms, "fit": cmd_fit, "gather": cmd_gather,
-     "compare": cmd_compare}[args.cmd](args)
+     "compare": cmd_compare, "switch": cmd_switch}[args.cmd](args)
 
 
 if __name__ == "__main__":

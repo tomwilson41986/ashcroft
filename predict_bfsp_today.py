@@ -643,6 +643,16 @@ def prepare_and_predict(
         # the card's own text and the horses', jockeys' and tracks' earlier rows.
         from model.card_enrich import enrich_card
         target_runners = enrich_card(target_runners, historical_df)
+        from model import feature_fixes
+        if feature_fixes.active():
+            # FA-02 (1130 switch, off by default): these rows are the card's, their weight as printed (before the
+            # claim); a block trained on the card's weight reads them as they are and the table's rows with the
+            # claim put back (model/blocks/handicap_angles.py)
+            from model.card_enrich import _as_table_parts
+            if _as_table_parts(None)[1]:
+                raise ValueError("ASHCROFT_FEATURE_FIXES=1130 reads the card's weight as printed: CARD_AS_TABLE's "
+                                 "weight part (after the claim) contradicts it; serve CARD_AS_TABLE=stall")
+            target_runners[feature_fixes.CARD_ROW] = 1.0
 
         # Ensure compatible schemas
         for col in historical_df.columns:

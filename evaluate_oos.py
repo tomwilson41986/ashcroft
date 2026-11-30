@@ -48,7 +48,9 @@ from model.bfsp_model import (
     predict_prices,
     resolve_feature_columns,
 )
-from model.bfsp_features import INTENT_CARD_UNSAFE, PRODUCTION_BLOCKS, RESEARCH_BLOCKS
+from model import feature_fixes
+from model.bfsp_features import (CATEGORICAL_COLS, INTENT_CARD_UNSAFE, PRODUCTION_BLOCKS, RESEARCH_BLOCKS,
+                                 categorical_vocab, encode_categoricals)
 from model.custom_metrics import CustomMetricsEngine
 from train_bfsp import (
     ALL_FEATURE_COLS,
@@ -252,6 +254,21 @@ def walk_forward_predict(
         fit_cols = list(dict.fromkeys(list(feature_cols) + [
             c for c in ("race_date", "race_time", "track", "raceid", "bfsp") if c in df.columns]))
         rows = [df.loc[tr_mask, fit_cols]]
+        if feature_fixes.active():
+            # BF-1 / MT-1 (1130 switch, off by default): as the trainer under the switch, the codes of the fold's
+            # training rows' own vocabulary (what a model fitted on them stores and the card is served with); the
+            # fold's scored rows encoded with it, a level the fit never saw as -1, as on the card
+            cat_src = [c for c in CATEGORICAL_COLS if c in df.columns]
+            lacking = [c for c in CATEGORICAL_COLS if f"{c}_cat" in feature_cols and c not in df.columns]
+            if lacking:
+                raise ValueError(f"1130 fixes: the fold re-encodes the category codes but the frame lacks {lacking}")
+            vocab = categorical_vocab(df.loc[tr_mask, cat_src])
+            for col, codes in encode_categoricals(df.loc[tr_mask, cat_src], vocab).items():
+                if col in rows[0].columns:
+                    rows[0][col] = codes.to_numpy()
+            for col, codes in encode_categoricals(val_df, vocab).items():
+                if col in val_df.columns:
+                    val_df[col] = codes.to_numpy()
         if release_frame and only_fold is not None:
             # One fold is fitted and its rows are copied out (val_df, rows): the matrix itself is not read again.
             # Where the caller handed over its only name on it (main, a loop job), dropping it here frees 5 GB before
@@ -1295,7 +1312,7 @@ def main():
     # price and result, and the race metadata the prediction file carries. Every
     # other column of the matrix is carried into each fold's copies for nothing
     # (a history from 2018 did not fit in a runner's memory with them).
-    carry = list(CARRY)
+    carry = list(CARRY) + (list(CATEGORICAL_COLS) if feature_fixes.active() else [])   # MT-1: the folds re-encode
     df = df[list(dict.fromkeys(list(feature_cols_full) + [c for c in carry if c in df.columns]))]
     feature_cache.release_memory()
 

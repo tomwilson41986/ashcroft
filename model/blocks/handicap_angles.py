@@ -19,6 +19,10 @@ Sep, found them worth -2.3 x 10^-4 jointly, resolved):
     hca_mark_vs_last_win        today's mark less the mark of its last win
     hca_wins_off_higher_mark    has won off a higher mark than today's
 
+Under the 1130 switch (model/feature_fixes.py, off by default) hca_wt_vs_mark is the runner's weight less its
+mark against the race's mode of that (FA-01), on the weight as the card prints it, before the claim (FA-02): the
+claim is its own input (jockeys_claim_num), and a penalty or a run from out of the handicap still reads +.
+
 "Last run" is the horse's last run on an earlier day, so a day's own results reach
 none of its features; the weights and marks are the card's.
 """
@@ -28,6 +32,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.race_shape import day_index, race_key
 
 FEATURES = ["hca_wt_vs_mark", "hca_lr_won", "hca_lr_win_margin_lbs", "hca_days_since_lr", "hca_lr_handicap",
@@ -35,8 +40,28 @@ FEATURES = ["hca_wt_vs_mark", "hca_lr_won", "hca_lr_win_margin_lbs", "hca_days_s
             "hca_wins_off_higher_mark"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "race_type", "race_name", "official_rating",
-         "pounds", "placing_numerical", "total_dst_bt", "dist_furlongs"]
+         "pounds", "placing_numerical", "total_dst_bt", "dist_furlongs", "jockeys_claim"]
 ASSUMED_PENALTY_LBS = 6.0
+#: under the 1130 switch the live path marks the card's rows (feature_fixes.CARD_ROW), whose weight is as printed;
+#: attach_as_trained passes the column to a block that names it here
+CARD_FLAG = feature_fixes.CARD_ROW
+
+
+def _mode_reference(d: np.ndarray, race: np.ndarray, orr: np.ndarray, use: np.ndarray) -> np.ndarray:
+    """FA-01: each race's reference (weight less rating), from the runners in `use`: the value most of them share;
+    a tie for most between values goes to the one the top-rated runner holds (the highest rating among the tied
+    values' runners); no value shared by two runners, the median. NaN where the race has no such runner."""
+    out = np.full(len(d), np.nan)
+    if not use.any():
+        return out
+    t = pd.DataFrame({"race": race[use], "v": np.round(d[use], 1), "orr": orr[use]})
+    cell = t.groupby(["race", "v"], sort=True).agg(cnt=("orr", "size"), top=("orr", "max")).reset_index()
+    cell = cell.sort_values(["race", "cnt", "top", "v"], ascending=[True, False, False, False], kind="stable")
+    best = cell.drop_duplicates("race").set_index("race")
+    med = t.groupby("race")["v"].median()
+    ref = best["v"].where(best["cnt"] >= 2, med.reindex(best.index))
+    out[:] = pd.Series(race).map(ref).to_numpy(float)
+    return out
 
 
 def _name_codes(s: pd.Series) -> np.ndarray:
@@ -64,9 +89,25 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     margin_lbs = np.where(pos == 1, winning_margin(src).to_numpy(float) * lbs_per_length(dist), np.nan)
 
     # today's card: weight against mark, within handicaps
-    top_wt = pd.Series(wt).groupby(race).transform("max").to_numpy(float)
-    top_or = pd.Series(orr).groupby(race).transform("max").to_numpy(float)
-    wt_vs_mark = np.where(hcap > 0, wt - (top_wt - (top_or - orr)), np.nan)
+    if feature_fixes.active():
+        # FA-02 (audit 24 Nov): the weight as the card prints it, before the jockey's claim, in training as live.
+        # The results table records the weight after the claim (it differs from the card's by exactly the claim on
+        # 21.3% of runners: ledger card-inputs-swap-1110); the 06:00 card prints it before, and serving it after
+        # the claim was tested and refused (card-weight-check-1111). So the table's rows get their claim back and
+        # the card's rows (feature_fixes.CARD_ROW, set by the live path) are read as printed.
+        claim = pd.to_numeric(df["jockeys_claim"], errors="coerce").fillna(0.0).clip(lower=0.0).to_numpy(float)
+        on_card = (pd.to_numeric(df[CARD_FLAG], errors="coerce").fillna(0.0).to_numpy(float) > 0
+                   if CARD_FLAG in df.columns else np.zeros(n, dtype=bool))
+        wt_card = np.where(on_card, wt, wt + claim)
+        # FA-01: each runner's (weight - rating) against the race's mode of it over the rated runners, not the top
+        # weight less the top rating (two different runners: one claim or penalty on either moved the whole field)
+        d = wt_card - orr
+        ref = _mode_reference(d, race, orr, (hcap > 0) & np.isfinite(d))
+        wt_vs_mark = np.where(hcap > 0, d - ref, np.nan)
+    else:
+        top_wt = pd.Series(wt).groupby(race).transform("max").to_numpy(float)
+        top_or = pd.Series(orr).groupby(race).transform("max").to_numpy(float)
+        wt_vs_mark = np.where(hcap > 0, wt - (top_wt - (top_or - orr)), np.nan)
 
     # each row's last run on an earlier day (sorted position), and the horse's wins up to it
     o = np.lexsort((race, day, h))

@@ -24,6 +24,13 @@ This is the gate in between. It fails (exit 1) unless:
    where better is decided. A `--served-dir` holding no loadable served model
    (plain, `.lgb.xz` or a manifest) fails the gate rather than skipping the
    comparison.
+4. the category codes it was fitted on are the ones its stored vocabulary makes (BF-1 / MT-1, audit 24 Nov): no
+   `<col>_cat` the booster was fitted on reaches a code the stored list cannot produce (its feature_infos against
+   the vocabulary's length), and the matrix's codes on the checked days are compared with those the live path
+   makes from the stored vocabulary. A model trained before the 1130 fix fails the first part by construction (its
+   codes count the history's levels from 2018, its list the rows kept from 2021), so with ASHCROFT_FEATURE_FIXES
+   unset both parts are reported as warnings; with ASHCROFT_FEATURE_FIXES=1130 (the trainer then fits the stored
+   vocabulary's codes) a mismatch fails the gate, and the prices are checked on the codes the live path serves.
 
 The report says what was checked and what was found either way.
 """
@@ -129,6 +136,70 @@ def check_live_path(cols: list[str]) -> list[str]:
     return problems
 
 
+def _members(model) -> list[tuple[str, object]]:
+    """(name, booster) of a model: an averaged model's members, or the booster itself."""
+    if hasattr(model, "members"):
+        return [(name, b) for name, b, _ in model.members]
+    return [("model", model)]
+
+
+def _cat_ranges(booster) -> dict[str, float]:
+    """The largest value each `<col>_cat` feature took in the booster's training data (its feature_infos)."""
+    head = booster.model_to_string(num_iteration=1).split("\nTree=", 1)[0]     # the header: feature_infos
+    names = infos = None
+    for line in head.splitlines():
+        if line.startswith("feature_names="):
+            names = line.split("=", 1)[1].split()
+        elif line.startswith("feature_infos="):
+            infos = line.split("=", 1)[1].split()
+    out = {}
+    for name, info in zip(names or [], infos or []):
+        if name.endswith("_cat") and info.startswith("[") and ":" in info:
+            out[name] = float(info.strip("[]").split(":")[1])
+    return out
+
+
+def check_vocab(model, meta, frame: pd.DataFrame | None, fixes_on: bool) -> tuple[list[str], list[str], pd.DataFrame | None]:
+    """BF-1 / MT-1: the codes fitted against the stored vocabulary, and the matrix's codes against the live path's.
+
+    Returns (problems, notes, frame), the frame with its codes re-made from the stored vocabulary under the switch
+    (the codes the live path serves and, under the switch, the trainer fitted). Off, the findings are warnings."""
+    from model.bfsp_features import encode_categoricals
+    problems, notes = [], []
+    vocab = meta.get("categorical_vocab") or {}
+    found = []
+    for name, booster in _members(model):
+        for col, top in _cat_ranges(booster).items():
+            levels = vocab.get(col[:-len("_cat")])
+            if levels is not None and top >= len(levels):
+                found.append(f"{name}: {col} fitted on codes to {top:g}, the stored vocabulary has {len(levels)} "
+                             f"levels (codes 0-{len(levels) - 1})")
+    if frame is not None and vocab:
+        live = encode_categoricals(frame, vocab)
+        differ = {c: int((frame[c].to_numpy() != v.to_numpy()).sum()) for c, v in live.items() if c in frame.columns}
+        moved = {c: n for c, n in differ.items() if n}
+        notes.append("category codes on the checked days, the matrix's against the stored vocabulary's (the live "
+                     "path's): " + (", ".join(f"{c} {n:,} of {len(frame):,} rows differ" for c, n in moved.items())
+                                    if moved else "identical"))
+        if fixes_on:
+            frame = frame.copy()
+            for c, v in live.items():
+                if c in frame.columns:
+                    frame[c] = v.to_numpy()
+            notes.append("ASHCROFT_FEATURE_FIXES=1130: prices checked on the stored vocabulary's codes, as served")
+        elif moved:
+            found.append("the matrix's codes differ from the stored vocabulary's on the checked days: "
+                         + ", ".join(moved))
+    if found and fixes_on:
+        problems += [f"category vocabulary (BF-1/MT-1): {f}" for f in found]
+    elif found:
+        notes += [f"WARNING, category vocabulary (BF-1/MT-1; a failure under ASHCROFT_FEATURE_FIXES=1130): {f}"
+                  for f in found]
+    else:
+        notes.append("category vocabulary: every fitted code is one the stored vocabulary makes")
+    return problems, notes, frame
+
+
 def check_prices(new, new_meta, served, served_meta, frame: pd.DataFrame) -> tuple[list[str], list[str]]:
     from model.bfsp_model import predict_prices
     problems, notes = [], []
@@ -214,7 +285,9 @@ def main() -> None:
         for b in drop_in:                      # a block without READS reads anything: the whole matrix
             r = getattr(blocks.load(b), "READS", None)
             reads += sorted(have) if r is None else list(r)
-        cols = list(dict.fromkeys(c for c in KEY + ["raceid", "bfsp"] + want + reads if c in have))
+        from model.bfsp_features import CATEGORICAL_COLS
+        cols = list(dict.fromkeys(c for c in KEY + ["raceid", "bfsp"] + want + reads + list(CATEGORICAL_COLS)
+                                  if c in have))
         frame = pd.read_parquet(path, columns=cols)
         if drop_in:
             # on the whole matrix, as training built them: their windows need the history
@@ -225,6 +298,10 @@ def main() -> None:
                 problems.append(f"the drop-in blocks {drop_in} could not be built on the matrix: {exc}")
         last = pd.to_datetime(frame["race_date"]).max()
         frame = frame[pd.to_datetime(frame["race_date"]) > last - pd.Timedelta(days=a.days)].reset_index(drop=True)
+        from model import feature_fixes
+        p3, n3, frame = check_vocab(new, meta, frame, feature_fixes.active())
+        problems += p3
+        notes += n3
         p2, n2 = check_prices(new, meta, served, served_meta, frame)
         problems += p2
         notes += n2
