@@ -118,7 +118,7 @@ def run(store) -> dict:
                                                          p[ok][(sc["cp_min"] == cp).to_numpy()],
                                                          base=p0[(sc["cp_min"] == cp).to_numpy()])
                                     for cp, s in sc.groupby("cp_min") if len(s) >= 500}
-            arm["keeps_its_place"] = bool((arm["skill"].get("lo95") or -1) > 0)
+            arm["keeps_its_place"] = bool((arm["skill"].get("vs_base_lo95") or -1) > 0)   # the change, not the level
         res["arms"][k] = arm
     res["passes"] = sorted(f"{a} / {c}" for a, v in res["arms"].items() for c, x in v["cells"].items() if x["pass"])
     return res
