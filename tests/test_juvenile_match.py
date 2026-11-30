@@ -67,3 +67,43 @@ def test_withdrawn_and_other_foals_ignored():
     ])
     out, _ = match(pd.DataFrame([_runner("Mum", "Frankel", "2024-06-01")]), lots)
     assert out.empty
+
+
+def test_juv_sales_values_on_a_known_horse(tmp_path, monkeypatch):
+    import numpy as np
+    from model.blocks import juv_sales
+    lots = _lots([
+        ("MUM", 2023, "Goffs Orby", "yearling", "1", "Frankel", "colt", 2022, "Tally-Ho Stud, Ireland", "B", "sold", 1, "EUR", 100000, ""),
+        ("MUM", 2024, "Tattersalls Craven Breeze-Up", "2yo", "2", "Frankel", "colt", 2022, "Pinhook Co", "Buyer X", "sold", 1, "GNS", 200000, ""),
+    ])
+    p = tmp_path / "lots.csv"
+    lots.to_csv(p, index=False)
+    monkeypatch.setattr(juv_sales, "LOTS_PATH", str(p))
+    juv_sales._lots.cache_clear()
+    df = pd.DataFrame([{**_runner("Mum (IRE)", "Frankel (GB)", "2024-06-10"), "horse_name": "A", "race_time": "2.00",
+                        "track": "York", "trainer": "T", "placing_numerical": 1, "number_of_runners": 2, "bfsp": 2.0,
+                        "dist_furlongs": 6.0, "total_dst_bt": "0"},
+                       {**_runner("Other", "Dubawi", "2024-06-10"), "horse_name": "B", "race_time": "2.00",
+                        "track": "York", "trainer": "T", "placing_numerical": 2, "number_of_runners": 2, "bfsp": 2.0,
+                        "dist_furlongs": 6.0, "total_dst_bt": "1"}])
+    out = juv_sales.build(df)
+    a, b = out.iloc[0], out.iloc[1]
+    assert a["js_known"] == 1 and a["js_sold"] == 1 and a["js_stage"] == 2
+    assert np.isclose(a["js_ln_price"], np.log(200000)) and np.isclose(a["js_pinhook"], np.log(2))
+    assert a["js_days_since"] == 41                      # 30 April (Craven's month end) to 10 June
+    assert a["js_n_offers"] == 2 and a["js_rna_last"] == 0
+    assert np.isnan(b["js_known"])                       # no lot: unknown, not unsold
+    juv_sales._lots.cache_clear()
+
+
+def test_race_kinds_from_the_name():
+    from juvenile.common import subtypes
+    df = pd.DataFrame({"race_name": ["EBF Maiden Stakes", "Weatherbys Auction Novice Stakes", "Nursery Handicap",
+                                     "Coventry Stakes (Group 2)", "Median Auction Maiden"],
+                       "race_type": [""] * 5, "major": [""] * 5, "race_class": ["4", "5", "4", "1", "6"]})
+    st = subtypes(df)
+    assert list(st["maiden"]) == [1, 0, 0, 0, 1]
+    assert list(st["auction"]) == [0, 1, 0, 0, 1]
+    assert list(st["novice"]) == [0, 1, 0, 0, 0]
+    assert list(st["nursery"]) == [0, 0, 1, 0, 0]
+    assert list(st["stakes"]) == [0, 0, 0, 1, 0]
