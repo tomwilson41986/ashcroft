@@ -555,3 +555,9 @@ def test_the_back_to_lay_trader_skips_thin_books():
     """The owner, 26 Nov 2026: "Apply the thin books fix" (GBP 5,000 matched in the market at the back)."""
     src = (ROOT / "football" / "b2l_trader.py").read_text()
     assert "MIN_MARKET_MATCHED = 5000.0" in src and "if not mm >= MIN_MARKET_MATCHED:" in src
+
+
+def test_the_back_to_lay_trader_backs_nothing_over_ten():
+    """football-b2l-refine-1130 (30 Nov 2026): the live back is capped at a price of 10."""
+    src = (ROOT / "football" / "b2l_trader.py").read_text()
+    assert "MAX_BACK_PRICE = 10.0" in src and "if price > MAX_BACK_PRICE:" in src

@@ -43,6 +43,9 @@ on:
           - b2l_paper
           - historic_probe
           - b2l_live_model
+          - b2l_refine
+          - b2l_cadence
+          - b2l_teamnews
           - warehouse
           - warehouse_models
           - team_news
@@ -277,6 +280,21 @@ jobs:
         run: |
           mkdir -p out
           python -m research.open_close.football_b2l_live_model --out-json out/b2l_live_model.json
+      - name: The live back-to-lay cells refined on history (football-b2l-refine-1130)
+        if: inputs.job == 'b2l_refine'
+        run: |
+          mkdir -p out
+          python -m research.open_close.football_b2l_refine --out-json out/b2l_refine.json
+      - name: Finer polling before six hours out (football-b2l-cadence-1130)
+        if: inputs.job == 'b2l_cadence'
+        run: |
+          mkdir -p out
+          timeout 230m python -m research.open_close.football_b2l_cadence --out-json out/b2l_cadence.json
+      - name: Team news and the line-up surprise in the move model (football-b2l-teamnews-1130)
+        if: inputs.job == 'b2l_teamnews'
+        run: |
+          mkdir -p out
+          timeout 230m python -m research.open_close.football_b2l_teamnews --out-json out/b2l_teamnews.json
       - name: Summary
         if: ${{ !cancelled() }}
         run: |

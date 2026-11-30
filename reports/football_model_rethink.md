@@ -1542,3 +1542,58 @@ added). Reading: with the live model every cell stays profitable in both halves,
 0.95 with all 475 football rules counted, so by the registered reading nothing goes live. The nearest is 15 minutes
 with a forecast over 0.08 (0.94). All prices are last traded; the paper test at the recorded quotes is the next
 evidence.
+
+## Back-to-lay refinements on history: price cap, stakes, feed cadence, team news (30 Nov 2026)
+
+These are three registered studies (`football-b2l-refine-1130`, `football-b2l-cadence-1130`,
+`football-b2l-teamnews-1130`). Each was in the ledger before its run.
+- **Rows:** the live-feed model and the four live cells on 403,245 Betfair checkpoint rows, scored on 518 match days.
+- **Prices:** last traded prices, a tick worse each side, with 2% commission.
+- **Leads and passes:** odd months find and even months confirm. A pass also needs a deflated Sharpe of at least 0.95
+  with all 543 football rules counted.
+- **Sources:** football-research.yml runs 46387038862, 46387060520 and 46388648541; outputs in
+  `reports/football_runs/b2l_*_1130.json`.
+
+**Price cap and stakes (refine).** Return a bet, a tick worse:
+
+| Cell | All | Under 3 | 3-10 | 10-20 | 20 and over | Cap 10 | Pass? |
+|---|---|---|---|---|---|---|---|
+| 360 over 0.05 | +4.9% (1,665) | +0.8% | +3.0% | +4.8% | +34.7% | +1.7%, lead | stakes by forecast |
+| 360 over 0.03 | +1.8% (4,535) | +0.1% | +1.1% | +5.0% | +24.2% | +0.5%, lead | stakes by forecast |
+| 15 over 0.05 | +6.4% (2,371) | -0.6% | +1.7% | +4.1% | +35.2% | +1.2%, no lead | - |
+| 15 over 0.08 | +20.5% (771) | +2.1% | +7.0% | +7.2% | +64.0% | +6.2%, **pass** | cap 10, cap 20 |
+
+- **Where the history's returns come from:** the longest prices and the quietest runners. In the busiest third of
+  runners the cells make -0.6% to +3.1%.
+- **That contradicts the live record.** The first live days lost £3.88 on the four backs priced over 20. This matches
+  the artefact found on 12 Nov: in a quiet runner the last traded price is a stale print, not a price anyone could
+  have taken.
+- **Decision:** cap the live back at a price of 10 (`football/b2l_trader.py MAX_BACK_PRICE`).
+  - With the cap, both 360-minute cells still lead and 15 over 0.08 passes.
+  - 15 over 0.05 does not hold with the cap (even months' 90% interval below zero).
+  - Stakes by forecast pass on the 360-minute cells, but lean harder on the same long, quiet rows. Not adopted.
+
+**Feed cadence.**
+- Polling every 10 minutes from 24 hours out raises the model's skill by +0.005 points (95% -0.029 to +0.037), at 182
+  polls a market a day against 110.
+- Polling every 5 minutes from 12 hours out raises it by +0.029 points (-0.022 to +0.080), at 242 polls.
+- Not worth the request budget. The feed's cadence stays as it is.
+
+**Team news in the move model** (318,738 linked rows):
+
+| Arm | Skill change (points) | 95% interval |
+|---|---|---|
+| Team news (5 columns) | +0.024 | -0.047 to +0.100 |
+| Line-up surprise (15-minute checkpoint) | +0.004 | -0.022 to +0.032 |
+| Both | +0.040 | -0.032 to +0.116 |
+
+- No arm keeps its place and no cell passes.
+- The team news the market already knows does not explain the move to the close.
+- The line-up signal is about the moment of release. The paper test (`football-lineup-trader-1130`, from 1 Dec) reads
+  that at real quotes.
+- The live model stays price-only.
+
+**Also changed today:**
+- No back is left unlaid: open backs are carried into the next run, and no back is placed for a kick-off between
+  04:50 and 06:00 UTC.
+- Sportmonks' elevens are recorded every minute beside the trader.
