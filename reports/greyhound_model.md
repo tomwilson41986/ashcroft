@@ -2976,3 +2976,43 @@ It does not test stack_mlsitd itself; its own out-of-sample record is the locked
 
 Both tests price these days worse than batch 18's test window (1 Jun to 5 Nov 2026: stack3_all3 0.3396). live08's
 error is biased short (-0.081) and is worst on the outsiders (BSP 15 and over: RMSE 0.729, bias -0.516).
+
+## 67. The live SP lay reviewed (30 Nov 2026)
+
+The owner, 30 Nov 2026: "all 8 items" (the SP lay review). Two studies were registered before their runs
+(`reports/research_ledger.jsonl`: greyhound-sp-lay-review-1130, 2 rules; greyhound-sp-lay-impact-1130, descriptive),
+and a read-only check of Betfair's settlement (greyhound-sp-lay-unsettled-1130). Nothing live changed.
+
+**The backtest, re-read on the 20-seed residual** (run 46388754526; cache 296fa691e4b2; folds 2024, 2025, Jan-May
+2026; 64,910 lay_bottom10 picks; 2% off a gain; deflated Sharpe at 38,051 trials):
+
+| Rule | Lays | Return on liability | 90% by day | t | Deflated Sharpe | Folds positive |
+|---|---|---|---|---|---|---|
+| lay_sp | 64,910 | +1.195% | +0.902 to +1.489 | 6.71 | 0.994 | 3 of 3 |
+| lay_place_sp | 64,799 | +2.354% | +1.837 to +2.870 | 7.50 | 0.9997 | 3 of 3 |
+| lay_sp_withdrawn (registered) | 1 | - | - | - | - | not readable |
+| lay_place_withdrawn (registered) | 1 | - | - | - | - | not readable |
+
+- **Place lay (item 1).** Positive in every field size, place SP band, win SP band, strength tier and fold. One split
+  loses: place markets paying 3 places, place lays -25.6% (184 lays, 90% -34.8 to -16.4, t -4.57). This is a
+  descriptive split read after the fact, not a registered rule.
+- **Withdrawn races (item 3).** Betfair's price files list a removed selection in 2 of 120,092 races, so the backtest
+  cannot answer whether to lay in a race with a removal: no data found. The live skip stays.
+- **Sizing by strength (item 5).** Liability 3/2/1 by tier at the same mean: win t 6.58 against flat 6.71, place 7.14
+  against 7.50, with a wider day. No gain; keep flat.
+- **Fair-price cap (item 2).** No card-time BSP forecast covers the folds (20 stores probed, the earliest from
+  1 Jun 2026): no data found, no cap rule read.
+- **A day at GBP50 a lay, every pick, no daily limit** (74 a day a market): win and place together mean GBP131.34, SD
+  GBP484.18, 5th percentile day -GBP610.79, worst day -GBP1,434.90, 38.6% of days below zero, worst 3 days
+  -GBP2,240.53. The live trader's GBP1,000 worst-case limit takes fewer lays than this.
+
+**Price impact and capacity (item 4)** (run 46389202508; 21-29 Nov live records). Books at the lay time are thin
+(31 of 592 win lays had a book within 120 s). The picks drift out after the lay (log BSP over the mid at the lay
++0.0974, 90% +0.0230 to +0.1578), almost all of it the exchange's own move before the off (+0.0910); BSP against the
+last pre-off mid +0.0058 (-0.0169 to +0.0265): no measured SP impact. The SP pool (Exchange Stream SP_TRADED, 9 days):
+win laid runners SP backs median GBP704.01, SP lays GBP97.17, our GBP50 a median 51.5% of the SP lays; place laid
+runners SP backs median GBP128.69, SP lays GBP54.27, our share 92.1%. **The place lay is capacity-bound: a stake rise
+there would be most of the place SP pool.**
+
+**Back side (item 6)** is registered in the residual forward test (back_top10, read with lay_bottom10 at its dates).
+**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, first refit 1 Dec 2026, paper only.
