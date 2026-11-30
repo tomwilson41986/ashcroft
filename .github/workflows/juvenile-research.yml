@@ -38,6 +38,8 @@ jobs:
   sales:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    outputs:
+      complete: ${{ steps.done.outputs.complete }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,6 +75,15 @@ jobs:
         run: aws s3 sync "s3://$S3_BUCKET/juvenile/dams/" .juvenile_cache/dams/ --only-show-errors || true
       - name: Read the sale lots (one GET a second, resumable)
         run: python -m juvenile.sources.sale_lots --db horse_racing.db --from-date 2015-01-01 --max-minutes 270
+      - name: Is every dam read? (the arms wait for a complete read; a partial one is resumed by the next run)
+        id: done
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          f = json.load(open("reports/juvenile/sale_lots_summary.json"))["fetch"]
+          print(f"complete={'true' if f.get('left', 1) == 0 and f.get('failed', 1) == 0 else 'false'}")
+          PY
+          cat "$GITHUB_OUTPUT"
       - name: Store the cache and the lots in S3 (private; never an artifact)
         if: always()
         env:
@@ -136,6 +147,7 @@ jobs:
 
   arm:
     needs: [sales, features]
+    if: needs.sales.outputs.complete == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:

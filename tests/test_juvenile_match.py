@@ -133,3 +133,27 @@ def test_the_wrapper_filters_rows_for_a1_and_predictions_for_a0(monkeypatch):
     monkeypatch.setattr(evaluate_oos, "walk_forward_predict", fake)
     out = ev.wrap("A0").walk_forward_predict(df, [])
     assert seen["rows"] == 4 and len(out) == 2
+
+
+def test_the_match_command_runs_end_to_end(tmp_path):
+    import json
+    import sqlite3
+    from juvenile import match as jm
+    db = tmp_path / "r.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE race_results (race_date TEXT, race_time TEXT, track TEXT, horse_name TEXT, horse_age TEXT,"
+                " dam TEXT, stallion TEXT, trainer TEXT)")
+    con.executemany("INSERT INTO race_results VALUES (?,?,?,?,?,?,?,?)", [
+        ("2024-06-01", "2.00", "York", "A (IRE)", "2", "Mum (IRE)", "Frankel (GB)", "T"),
+        ("2024-06-01", "2.00", "York", "B", "2", "Other", "Dubawi", "T"),
+        ("2024-06-01", "3.00", "York", "C", "4", "Mum", "Frankel", "T")])
+    con.commit(); con.close()
+    lots = _lots([("MUM", 2023, "Goffs Orby", "yearling", "1", "Frankel", "colt", 2022, "V", "B", "sold", 1, "EUR", 9, "")])
+    lp = tmp_path / "lots.parquet"
+    lots.to_parquet(lp)
+    out, rep = tmp_path / "m.parquet", tmp_path / "cov.json"
+    assert jm.main(["--db", str(db), "--lots", str(lp), "--out", str(out), "--report", str(rep)]) == 0
+    r = json.loads(rep.read_text())
+    assert r["runner_rows"] == 2 and r["rows_with_lot_before_race"] == 1
+    m = pd.read_parquet(out)
+    assert list(m["horse_name"]) == ["A (IRE)"] and list(m["race_time"]) == ["2.00"]

@@ -120,7 +120,8 @@ def main(argv=None) -> int:
     runners = two_year_old_runners(a.db, a.from_date)
     matched, counts = match(runners, pd.read_parquet(a.lots))
     key = runners[["race_date", "race_time", "track", "horse_name"]]
-    matched = matched.join(key, on="row")
+    # `matched` already carries race_date (runner_keys); join only what it lacks
+    matched = matched.join(key[["race_time", "track", "horse_name"]], on="row")
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     matched.to_parquet(a.out, index=False)
     rep = {"db": a.db, "lots": a.lots, "duplicate_runner_rows": int(key.duplicated().sum()),
