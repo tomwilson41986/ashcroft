@@ -226,3 +226,15 @@ def test_no_back_on_a_match_whose_off_falls_while_no_trader_runs():
     x.starts["1.5"] = datetime(2026, 11, 27, 6, 15, tzinfo=timezone.utc)
     x.back("1.5", 1, 360, "360 over 0.05", "2026-11-27")
     assert ("1.5", 1) in x.backed
+
+
+def test_no_back_over_the_price_cap():
+    """football-b2l-refine-1130 (30 Nov 2026): no back over 10."""
+    x = bt.B2L(None, None, "paper", lambda: False)
+    t = KO - timedelta(minutes=15)
+    x.observe([row(t, 1, 12.0, mid="1.5")])
+    x.back("1.5", 1, 15, "15 over 0.08", "2026-11-30")
+    assert ("1.5", 1) not in x.backed and "over the cap" in x.log[-1]["outcome"]
+    x.observe([row(t, 1, 9.8, mid="1.5")])
+    x.back("1.5", 1, 15, "15 over 0.08", "2026-11-30")
+    assert ("1.5", 1) in x.backed
