@@ -45,7 +45,11 @@ RELOAD_SECONDS = 3600.0
 #: the owner, 26 Nov 2026 ("Apply the thin books fix"): no back in a match-odds market with less than this matched
 #: at the moment of the back (the first live day's loss came from a youth match whose price went 48 to 128 in 13
 #: minutes; the liquid Europa League trades moved a tick or two)
-MIN_MARKET_MATCHED = 5000.0                         # the model and memory read again hourly
+MIN_MARKET_MATCHED = 5000.0
+#: no back on a match whose off falls while no trader runs to lay it: the run ends at 04:50 UTC and the next starts at
+#: 05:40 (football-trade.yml); 27 Nov 2026, two backs placed at 02:30 and 04:00 UTC for 08:30 and 10:00 offs were
+#: never laid (the next run read only its own day's trades). Minutes of the UTC day, (after, up to and including]
+DOWN_UTC_MIN = (4 * 60 + 50, 6 * 60)                         # the model and memory read again hourly
 TRADES_PREFIX = "football/b2l/trades"
 
 
@@ -151,6 +155,7 @@ class B2L:
         self.log: list[dict] = []
         self.loaded_day = None
         self.loaded_at = 0.0
+        self.starts: dict = {}                          # market id -> its scheduled off (the down-window guard)
         self.now = now or (lambda: datetime.now(timezone.utc))
 
     # ---- inputs --------------------------------------------------------------------------------------------------
@@ -162,6 +167,7 @@ class B2L:
         self.loaded_at = mono
         if self.loaded_day != day:
             self.restore(day)
+            self.restore_open(day)
         from football import b2l
         self.model = b2l.load(self.store) or self.model
         raw = self.store.get(b2l.MEMORY_KEY) if self.store is not None else None
@@ -199,6 +205,42 @@ class B2L:
         self.spent.setdefault(day, 0.0)
         log.info("b2l restored %d records, %d backs, GBP %.0f spent", len(recs), len(self.backed), self.spent[day])
 
+    def restore_open(self, day: str) -> int:
+        """The previous UK day's backs of this mode still without a lay (a back placed before the last run ended for
+        an off after it: 27 Nov 2026), held so this run lays them at their close. Their stake counted on their own
+        day, not this one."""
+        from datetime import date as _date, timedelta as _td
+        prev = (_date.fromisoformat(day) - _td(days=1)).isoformat()
+        try:
+            raw = self.store.get(f"{TRADES_PREFIX}/{prev}.jsonl") if self.store is not None else None
+        except Exception as exc:
+            log.warning("b2l previous day's trades not read (%s)", exc)
+            return 0
+        if not raw:
+            return 0
+        backs, laid = {}, set()
+        for x in raw.decode().splitlines():
+            if not x.strip():
+                continue
+            r = json.loads(x)
+            if r.get("mode") != self.mode or r.get("kind") not in ("back", "lay"):
+                continue
+            key = (str(r["market_id"]), int(r["selection_id"]))
+            if r["kind"] == "back" and r.get("status") == "SUCCESS" and float(r.get("matched") or 0) > 0:
+                backs[key] = {"price": r.get("price"), "matched": float(r["matched"]),
+                              "avg": r.get("avg_price") or r.get("price"), "status": "SUCCESS", "ref": r.get("ref"),
+                              "lay": None, "carried_from": prev}
+            elif r["kind"] == "lay":
+                laid.add(key)
+        n = 0
+        for key, pos in backs.items():
+            if key not in laid and key not in self.backed:
+                self.backed[key] = pos
+                n += 1
+        if n:
+            log.info("b2l carried %d open backs from %s", n, prev)
+        return n
+
     def observe(self, rows: list[dict]) -> None:
         for r in rows:
             mid = str(r.get("market_id"))
@@ -219,6 +261,7 @@ class B2L:
             if (meta.get("description") or {}).get("marketType", meta.get("marketType")) != "MATCH_ODDS":
                 continue
             mins = (mk["start"] - now).total_seconds() / 60.0
+            self.starts[mid] = mk["start"]
             for cp in PREV_CHECKPOINT:
                 if (mid, cp) not in self.decided and cp - self.tolerance_min(cp) <= mins <= cp:
                     self.decided.add((mid, cp))
@@ -290,6 +333,12 @@ class B2L:
         if self.stop():
             self.log.append({**rec, "outcome": "STOP"})
             return
+        off = self.starts.get(mid)
+        if off is not None:
+            om = off.hour * 60 + off.minute + off.second / 60.0
+            if DOWN_UTC_MIN[0] < om <= DOWN_UTC_MIN[1]:
+                self.log.append({**rec, "outcome": f"off at {off:%H:%M} UTC, while no trader runs to lay it"})
+                return
         if self.spent.get(day, 0.0) + STAKE > DAY_CAP + 1e-9:
             self.log.append({**rec, "outcome": f"day cap GBP {DAY_CAP:.0f} reached"})
             return

@@ -190,3 +190,39 @@ def test_no_back_in_a_thin_book():
     x.observe([row(t, 1, 3.0, mid="1.5", matched=5000.0)])
     x.back("1.5", 1, 15, "15 over 0.05", "2026-11-26")
     assert ("1.5", 1) in x.backed
+
+
+def test_an_open_back_from_the_previous_day_is_carried_and_laid(monkeypatch):
+    """27 Nov 2026: backs placed before a run ended, for offs after it, were never laid by the next run."""
+    import json
+    from football import b2l
+    monkeypatch.setattr(b2l, "load", lambda store: {"m": 1})
+    prev = [{"kind": "back", "market_id": "1.9", "selection_id": 5, "mode": "live", "price": 3.4, "status": "SUCCESS",
+             "matched": 2.0, "avg_price": 3.4, "ref": "b2l-1.9-5-360"},
+            {"kind": "back", "market_id": "1.8", "selection_id": 6, "mode": "live", "price": 2.0, "status": "SUCCESS",
+             "matched": 2.0, "avg_price": 2.0, "ref": "b2l-1.8-6-360"},
+            {"kind": "lay", "market_id": "1.8", "selection_id": 6, "mode": "live", "price": 1.9, "status": "SUCCESS",
+             "matched": 2.1}]
+
+    class Store:
+        def get(self, key):
+            return ("\n".join(json.dumps(r) for r in prev) + "\n").encode() if key.endswith("2026-11-26.jsonl") else None
+    x = bt.B2L(None, Store(), "live", lambda: False)
+    x.load("2026-11-27")
+    assert ("1.9", 5) in x.backed and x.backed[("1.9", 5)]["lay"] is None     # open: laid at its close
+    assert ("1.8", 6) not in x.backed                                          # laid already
+    assert x.spent.get("2026-11-27", 0.0) == 0.0                               # its stake counted on its own day
+
+
+def test_no_back_on_a_match_whose_off_falls_while_no_trader_runs():
+    x = bt.B2L(None, None, "paper", lambda: False)
+    t = KO - timedelta(minutes=360)
+    for sid in (1, 2, 3):
+        x.observe([row(t, sid, 3.0, mid="1.5")])
+    from datetime import datetime, timezone
+    x.starts["1.5"] = datetime(2026, 11, 27, 5, 30, tzinfo=timezone.utc)
+    x.back("1.5", 1, 360, "360 over 0.05", "2026-11-27")
+    assert ("1.5", 1) not in x.backed and "no trader runs" in x.log[-1]["outcome"]
+    x.starts["1.5"] = datetime(2026, 11, 27, 6, 15, tzinfo=timezone.utc)
+    x.back("1.5", 1, 360, "360 over 0.05", "2026-11-27")
+    assert ("1.5", 1) in x.backed
