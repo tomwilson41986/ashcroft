@@ -151,3 +151,20 @@ def test_field_diff_finds_the_tables_that_read_the_field():
     away = less.assign(**{f"{kf}a": [3.0, 3.0, 9.0, 2.0]})
     assert live.field_diff("ability", full, away, {1})["rows_differ_untouched_races"] == 1
 
+
+
+def test_a_refresh_that_adds_only_the_days_results_keeps_the_key(tmp_path):
+    """greyhoundapi.yml rewrites the year's runner tables through the day; a row of the card's day is not read by any
+    card table, a row of an earlier day is."""
+    store, day = Store(root=tmp_path), date(2026, 11, 29)
+    rows = pd.DataFrame({"race_id": [1, 2], "dog_id": [10, 11], "start_local": ["2026-11-27T19:00:00", "2026-11-28T20:00:00"]})
+    store.put_parquet("greyhoundapi/runs_IE_2026.parquet", rows)
+    k1 = live.card_tables_inputs(store, day)
+    today = pd.concat([rows, pd.DataFrame({"race_id": [3], "dog_id": [12], "start_local": ["2026-11-29T19:30:00"]})])
+    store.put_parquet("greyhoundapi/runs_IE_2026.parquet", today)
+    assert live.card_tables_inputs(store, day) == k1                  # the day's own result: same key
+    late = pd.concat([today, pd.DataFrame({"race_id": [4], "dog_id": [13], "start_local": ["2026-11-28T21:00:00"]})])
+    store.put_parquet("greyhoundapi/runs_IE_2026.parquet", late)
+    assert live.card_tables_inputs(store, day) != k1                  # a late result of an earlier day: new key
+    store.put_parquet("greyhoundapi/runs_IE_2025.parquet", rows)      # another year: by size, as before
+    assert "runs_IE_2025.parquet=" in live.card_tables_inputs(store, day)
