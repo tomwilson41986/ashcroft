@@ -49,7 +49,11 @@ MIN_MARKET_MATCHED = 5000.0
 #: no back on a match whose off falls while no trader runs to lay it: the run ends at 04:50 UTC and the next starts at
 #: 05:40 (football-trade.yml); 27 Nov 2026, two backs placed at 02:30 and 04:00 UTC for 08:30 and 10:00 offs were
 #: never laid (the next run read only its own day's trades). Minutes of the UTC day, (after, up to and including]
-DOWN_UTC_MIN = (4 * 60 + 50, 6 * 60)                         # the model and memory read again hourly
+DOWN_UTC_MIN = (4 * 60 + 50, 6 * 60)
+#: no back over this price (football-b2l-refine-1130, 30 Nov 2026: on history the returns over 20 are the thin-market
+#: artefact, a stale last traded price, and the first live days lost GBP 3.88 on four backs over 20; with backs at 10
+#: or under every 360-minute cell still leads and 15 over 0.08 passes)
+MAX_BACK_PRICE = 10.0                         # the model and memory read again hourly
 TRADES_PREFIX = "football/b2l/trades"
 
 
@@ -356,6 +360,9 @@ class B2L:
             self.log.append({**rec, "outcome": "no price to back"})
             return
         price = lv[0][0]
+        if price > MAX_BACK_PRICE:
+            self.log.append({**rec, "outcome": f"price {price:g} over the cap {MAX_BACK_PRICE:g}"})
+            return
         ref = f"{REF_PREFIX}{mid}-{sid}-{cp}"
         matched, avg, status, error = back_fok(self.ex, mid, sid, price, STAKE, ref, row)
         self.spent[day] = self.spent.get(day, 0.0) + (STAKE if status == "SUCCESS" else 0.0)
