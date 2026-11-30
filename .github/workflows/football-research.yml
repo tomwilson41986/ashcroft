@@ -47,6 +47,7 @@ on:
           - warehouse_models
           - team_news
           - today
+          - traders_period
           - news_timing
           - sportmonks_lineup_timing
       days:
@@ -119,6 +120,13 @@ jobs:
         run: |
           mkdir -p out
           python -m football.today --day "$(TZ=Europe/London date +%F)" --out out/football_today.json --md out/football_today.md
+      - name: The football traders' last days (back-to-lay trades closed and skipped, value bets; read-only)
+        if: inputs.job == 'traders_period'
+        env:
+          DAYS: ${{ inputs.days }}
+        run: |
+          mkdir -p out
+          python -m football.today --day "$(TZ=Europe/London date +%F)" --days "$DAYS" --out out/football_period.json
       - name: When team news arrives and when the price takes it in (descriptive; nothing traded)
         if: inputs.job == 'news_timing'
         env:
