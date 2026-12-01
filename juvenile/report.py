@@ -56,7 +56,7 @@ def load(arm_csv: str, db: str, runner_lots: str | None = None) -> pd.DataFrame:
             "race_class FROM race_results WHERE race_date >= ? AND race_date < ?", con,
             params=(str(p["race_date"].min())[:10], HOLDOUT_FROM))
         bf = pd.read_sql_query(
-            "SELECT race_results_id AS rr_id, bsp AS bf_bsp, ppwap, morningwap, ipmin, morning_vol, pp_vol "
+            "SELECT race_results_id AS rr_id, bsp AS bf_bsp, ppwap, morningwap, ipmin, morning_vol, pp_vol, ip_vol "
             "FROM betfair_prices WHERE race_results_id IS NOT NULL AND race_date >= ? AND race_date < ? "
             "AND LOWER(market_type) NOT LIKE '%place%'", con,
             params=(str(p["race_date"].min())[:10], HOLDOUT_FROM))
@@ -220,6 +220,32 @@ def bets_for(p: pd.DataFrame, sel, entry: str, staking: str, exit_rule=None, unf
     return b
 
 
+def inplay_check(p: pd.DataFrame) -> dict:
+    """Can the in-play low support a back-to-lay reading? A winner trades to about 1.01 in running, so a lay at any
+    target under its BSP should fill on (nearly) every winner; where it does not, ipmin is missing or thin."""
+    bsp = pd.to_numeric(p["bf_bsp"].fillna(p["bsp"]), errors="coerce").to_numpy(float)
+    ipmin = pd.to_numeric(p["ipmin"], errors="coerce").to_numpy(float)
+    won = p["won"].to_numpy(float) == 1
+    out = {"runners": int(len(p)), "ipmin_null_pct": round(100 * float(np.mean(~np.isfinite(ipmin))), 2),
+           "ipmin_at_or_over_bsp_pct": round(100 * float(np.mean(np.isfinite(ipmin) & (ipmin >= bsp))), 2)}
+    if "ip_vol" in p.columns:
+        v = pd.to_numeric(p["ip_vol"], errors="coerce")
+        out["ip_vol_quantiles"] = {str(q): (None if not np.isfinite(x) else round(float(x), 2))
+                                   for q, x in zip((0.1, 0.25, 0.5, 0.75), v.quantile([0.1, 0.25, 0.5, 0.75]))}
+        out["ip_vol_zero_or_null_pct"] = round(100 * float(((v.fillna(0)) <= 0).mean()), 2)
+    fills = {}
+    for rule in [("pct", x) for x in PCT_EXITS] + [("ticks", n) for n in TICK_EXITS]:
+        t = lay_target(bsp, rule)
+        f = np.isfinite(t) & np.isfinite(ipmin) & (ipmin <= core.tick_under(t))
+        key = f"{rule[0]}{rule[1]}"
+        fills[key] = {"winners_pct": round(100 * float(f[won].mean()), 2) if won.any() else None,
+                      "losers_pct": round(100 * float(f[~won].mean()), 2) if (~won).any() else None}
+    out["fill_at_bsp_entry"] = fills
+    w = [v["winners_pct"] for v in fills.values() if v["winners_pct"] is not None]
+    out["supports_back_to_lay"] = bool(w) and min(w) >= 95.0
+    return out
+
+
 def grid() -> list[dict]:
     """Every strategy the reading counts (the trial count of juvenile-report-1201)."""
     out = []
@@ -230,8 +256,9 @@ def grid() -> list[dict]:
                 if entry != "bsp":
                     out.append(dict(sel=sname, staking=staking, entry=entry, exit=("bsp", 0), unfilled="result"))
                 for rule in [("pct", x) for x in PCT_EXITS] + [("ticks", n) for n in TICK_EXITS]:
-                    for unf in (("result",) if entry == "bsp" else ("result", "bsp")):
-                        out.append(dict(sel=sname, staking=staking, entry=entry, exit=rule, unfilled=unf))
+                    # an unfilled in-play lay runs to the result: closing it at the BSP instead would need to know
+                    # before the off that the lay will not fill (a look-ahead; attempt 2, job 142528325637)
+                    out.append(dict(sel=sname, staking=staking, entry=entry, exit=rule, unfilled="result"))
     return out
 
 
@@ -239,7 +266,7 @@ def name_of(s: dict) -> str:
     ex = "hold" if s["exit"] is None else ("out@BSP" if s["exit"][0] == "bsp" else
                                           (f"lay-{int(s['exit'][1] * 100)}%" if s["exit"][0] == "pct"
                                            else f"lay-{s['exit'][1]}t"))
-    tail = "" if s["exit"] is None or s["exit"][0] == "bsp" else f"/else-{s['unfilled']}"
+    tail = ""
     return f"{s['sel']}|{s['staking']}|{s['entry']}|{ex}{tail}"
 
 
@@ -291,6 +318,11 @@ def to_markdown(rep: dict) -> str:
                      ("debut_by_sale_status", "Debutants by sale status"),
                      ("debut_by_race_kind", "Debutants by race kind")):
         out.append(f"\n## {title}\n\n" + tab(rep["tables"][k], mcols))
+    ic = rep.get("inplay_check", {})
+    out.append(f"\n## In-play data check (back-to-lay)\n\n```\n{json.dumps(ic, indent=1)}\n```\n")
+    if not ic.get("supports_back_to_lay", False):
+        out.append("\n**The in-play lows do not support a back-to-lay reading for these races** (winners do not fill "
+                   "at every target): back-to-lay rows below are not a result.\n")
     scols = ["strategy", "bets", "fill_rate_pct", "pnl", "staked", "roi_pct", "roi_ci90", "daily_sharpe", "dsr",
              "passes"]
     best = sorted(rep["strategies"], key=lambda r: -(r["roi_pct"] if r["roi_pct"] is not None else -1e9))
@@ -318,7 +350,7 @@ def main(argv=None) -> int:
            "date_min": str(p["day"].min()), "date_max": str(p["day"].max()),
            "with_betfair_prices": int(p["bf_bsp"].notna().sum()), "with_ipmin": int(p["ipmin"].notna().sum()),
            "with_morningwap": int(p["morningwap"].notna().sum()),
-           "n_trials": max(len(grid()), a.n_trials or 0), "tables": tables(p),
+           "n_trials": max(len(grid()), a.n_trials or 0), "inplay_check": inplay_check(p), "tables": tables(p),
            "strategies": score_all(p, n_trials=a.n_trials)}
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out + ".json", "w") as f:

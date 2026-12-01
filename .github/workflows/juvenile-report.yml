@@ -67,7 +67,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p reports/juvenile
-          N=$(( 560 * $(echo ${{ steps.cfg.outputs.arms }} | wc -w) ))   # every arm's grid counted
+          N=$(( 364 * $(echo ${{ steps.cfg.outputs.arms }} | wc -w) ))   # every arm's grid counted
           for arm in ${{ steps.cfg.outputs.arms }}; do
             python -m juvenile.report --arm-csv out/juv_$arm.csv --arm $arm --db horse_racing.db \
               --runner-lots data/juvenile/runner_lots.parquet --n-trials $N \

@@ -96,13 +96,13 @@ def test_the_command_runs_on_the_arm_csv_columns(tmp_path):
     con.execute("CREATE TABLE race_results (id INTEGER PRIMARY KEY, race_date TEXT, race_time TEXT, track TEXT,"
                 " horse_name TEXT, career_runs INTEGER, race_name TEXT, race_type TEXT, major TEXT, race_class TEXT)")
     con.execute("CREATE TABLE betfair_prices (race_results_id INTEGER, market_type TEXT, race_date TEXT, bsp REAL,"
-                " ppwap REAL, morningwap REAL, ipmin REAL, morning_vol REAL, pp_vol REAL)")
+                " ppwap REAL, morningwap REAL, ipmin REAL, morning_vol REAL, pp_vol REAL, ip_vol REAL)")
     con.executemany("INSERT INTO race_results VALUES (?,?,?,?,?,?,?,?,?,?)",
                     [(1, "2024-06-01", "2.00", "York", "a", 0, "EBF Maiden Stakes", "Maiden", "", "5"),
                      (2, "2024-06-01", "2.00", "York", "b", 3, "EBF Maiden Stakes", "Maiden", "", "5")])
-    con.executemany("INSERT INTO betfair_prices VALUES (?,?,?,?,?,?,?,?,?)",
-                    [(1, "win", "2024-06-01", 4.0, 4.2, 4.5, 1.6, 100, 500),
-                     (2, "win", "2024-06-01", 2.5, 2.4, 2.3, 2.4, 100, 500)])
+    con.executemany("INSERT INTO betfair_prices VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    [(1, "win", "2024-06-01", 4.0, 4.2, 4.5, 1.6, 100, 500, 300),
+                     (2, "win", "2024-06-01", 2.5, 2.4, 2.3, 2.4, 100, 500, 50)])
     con.commit(); con.close()
     out = tmp_path / "rep"
     assert rp.main(["--arm-csv", str(csv), "--db", str(db), "--runner-lots", str(tmp_path / "none.parquet"),
@@ -111,3 +111,21 @@ def test_the_command_runs_on_the_arm_csv_columns(tmp_path):
     assert r["rows"] == 2 and r["with_ipmin"] == 2
     assert r["tables"]["by_runs"][0]["group"] == "debut"
     assert r["tables"]["debut_by_race_kind"][0]["group"] == "maiden"
+    assert "inplay_check" in r and r["inplay_check"]["ipmin_null_pct"] == 0.0
+
+
+def test_no_variant_closes_pre_off_on_an_in_play_outcome():
+    """An unfilled in-play lay runs to the result; closing it at the BSP would need to know before the off that the
+    lay will not fill (the look-ahead found on attempt 2)."""
+    for s in rp.grid():
+        if s["exit"] is not None and s["exit"][0] != "bsp":
+            assert s["unfilled"] == "result"
+    assert not any("else-bsp" in rp.name_of(s) for s in rp.grid())
+
+
+def test_the_in_play_check_reads_winner_fills():
+    p = _frame()
+    c = rp.inplay_check(p)
+    assert c["fill_at_bsp_entry"]["pct0.5"]["winners_pct"] == 100.0       # winners a (1.5 vs 2.0) and d (1.2 vs 3.0)
+    q = p.copy(); q.loc[q["horse_name"] == "d", "ipmin"] = np.nan          # a winner with no in-play low
+    assert rp.inplay_check(q)["supports_back_to_lay"] is False
