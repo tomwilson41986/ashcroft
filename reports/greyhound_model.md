@@ -3021,3 +3021,5 @@ there would be most of the place SP pool.**
 25 Nov) had every runner removed: Betfair lapsed the 22 Nov lays and voided the 23 and 25 Nov lays (profit 0.0).
 Nothing is paid or owed and no money is missing; they read as unsettled only because the reconcile asks Betfair for
 SETTLED bets alone.
+
+**A future win stake step (registered, not started)** (the owner, 1 Dec 2026: "keep GBP50", "register anything needed if we wanted to increase in future"; ledger greyhound-sp-lay-size-step-1201). The win lay stays at GBP50. A step would be GBP50 to GBP100 on the win lay only, on the owner's word, with the daily limit set by the owner. Before it: a read-only check of the spare SP back money per pick (a GBP100 lay must fit on at least 90% of picks). After 20 racing days: the SP's move against the last pre-off mid on our lays, against the GBP50 reading (+0.0058, -0.0169 to +0.0265); keep GBP100 if the rise is under +0.005 and its 90% upper bound under +0.012, else back to GBP50. GBP200 only after a pass, the same way. The place lay stays at GBP50.
