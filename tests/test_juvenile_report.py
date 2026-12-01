@@ -129,3 +129,11 @@ def test_the_in_play_check_reads_winner_fills():
     assert c["fill_at_bsp_entry"]["pct0.5"]["winners_pct"] == 100.0       # winners a (1.5 vs 2.0) and d (1.2 vs 3.0)
     q = p.copy(); q.loc[q["horse_name"] == "d", "ipmin"] = np.nan          # a winner with no in-play low
     assert rp.inplay_check(q)["supports_back_to_lay"] is False
+
+
+def test_a_target_at_the_ladder_foot_does_not_fail_the_data_check():
+    p = _frame()
+    p.loc[p["horse_name"] == "a", ["bsp", "bf_bsp", "ipmin"]] = [1.4, 1.4, 1.01]   # 65% under 1.4 is the floor
+    c = rp.inplay_check(p)
+    assert c["fill_at_bsp_entry"]["pct0.65"]["unfillable_pct"] > 0
+    assert c["supports_back_to_lay"] is True

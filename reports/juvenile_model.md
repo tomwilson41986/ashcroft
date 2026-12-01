@@ -77,6 +77,65 @@ Source: run 46591194600 on commit `fe055334`, jobs `arm` A3 142491782977, A0 142
 - **Top pick at flat stakes: no edge either way.** A0 returns -3.18% (-7.07 to +1.01) and A3 -3.41% (-7.01 to +0.57).
 - **Not yet confirmed.** This pass is on the quick recipe, so it needs confirming on the served recipe before anything else is built on it.
 
+## How the 2yo model does: ranks, debutants, staking, back-to-lay
+
+Source:
+- `juvenile-report.yml` run 46616839263, job 142536035528 (attempt 3), artifact `juvenile-report`.
+- Predictions: A3 from research run 46591194600.
+- Sample: 49,307 runners in 5,428 races, 26 Mar 2022 - 28 Mar 2026. Betfair prices are joined for 49,217.
+- Returns are at the Betfair SP after 2% commission.
+- The test was registered as `juvenile-report-1201` and amended before attempt 3. No strategy passes: the deflated Sharpe is 0.0 for all 728, with every one counted.
+
+By the model's rank in the race:
+
+| Rank | Win % | Place % | A/E vs BSP | Level ROI | To-win £100 ROI | Morning CLV |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 34.8 | 70.9 | 0.996 | -1.46% | -0.77% | +2.13% |
+| 2 | 20.8 | 57.9 | 1.005 | -0.93% | -1.23% | +1.21% |
+| 3 | 13.8 | 47.4 | 0.987 | -5.23% | -3.06% | +0.83% |
+| 4 | 9.9 | 37.6 | 0.963 | -8.00% | -5.20% | -0.67% |
+| 5-7 | 6.1 | 24.4 | 1.038 | -5.75% | +1.61% | -6.70% |
+| 8+ | 2.1 | 9.3 | 1.035 | -6.91% | +0.68% | -29.44% |
+
+Debutants (14,787 runners):
+- **Overall:** A/E 0.998, level ROI -7.64%, to-win ROI -2.61%.
+- **The model's top-rated debutant** (671 bets): wins 31.6%, level ROI -0.31% (-11.11 to +10.99).
+- **By sale history:**
+  - sold: A/E 0.991, ROI -1.08%;
+  - never offered (homebred or private): A/E 1.018, ROI -20.09%;
+  - bought back: A/E 0.972, ROI -24.49%.
+
+Staking to win a set amount, against level stakes:
+- **Model's top pick:** to win £100 -0.77% (-3.27 to +1.71), level -1.46% (-5.11 to +2.16).
+- **Every runner:** to win £100 -0.03%, level -4.31%.
+
+Morning price traded out at the SP (backed at the morning weighted price, taken 2% worse, and laid at the SP):
+
+| Selection | Bets | ROI (90% interval) |
+|---|---:|---:|
+| Model price ≥20% shorter than the morning price | 15,040 | +8.67% (+7.64 to +9.70) |
+| Model price ≥10% shorter | 18,268 | +6.66% (+5.78 to +7.54) |
+| Model's top pick | 5,417 | +1.92% (+1.34 to +2.50) |
+| Every runner | 48,200 | -7.77% (-8.23 to -7.30) |
+
+- This is the strongest reading. It is still descriptive.
+- The model reads no price from the race itself: its only market inputs, the `fw_mkt_` features, are earlier races' prices.
+- The fills assume the morning volume could take the stake.
+- It needs its own registered test, with a capacity cap and a fresh window, before anything trades on it.
+
+Back-to-lay (back at the SP, a resting lay below it in running, unfilled bets run to the result) loses for every selection and target:
+
+| Selection | Lay 2 ticks under | Lay 20% under | Lay 50% under |
+|---|---:|---:|---:|
+| Model's top pick | -16.92% (fill 80.8%) | -22.33% (60.6%) | -17.91% (30.5%) |
+| Every runner | -27.81% (67.8%) | -30.63% (54.3%) | -34.01% (31.2%) |
+
+- **The data supports this reading.**
+  - In-play lows are missing for 0.18% of runners.
+  - Winners fill at 2, 4 and 8 ticks under 99.4-99.6% of the time.
+  - At 50% and 65% under, winners fill less often, because for short-priced horses the target sits at the ladder's floor and cannot fill.
+- **Attempt 2 is withdrawn.** It closed unfilled lays at the SP, which requires knowing before the off that the lay will not fill. That variant showed a false +24% even on every runner.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.

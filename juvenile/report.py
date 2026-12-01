@@ -236,12 +236,18 @@ def inplay_check(p: pd.DataFrame) -> dict:
     fills = {}
     for rule in [("pct", x) for x in PCT_EXITS] + [("ticks", n) for n in TICK_EXITS]:
         t = lay_target(bsp, rule)
-        f = np.isfinite(t) & np.isfinite(ipmin) & (ipmin <= core.tick_under(t))
+        u = core.tick_under(t)
+        f = np.isfinite(t) & np.isfinite(ipmin) & (ipmin <= u)
+        # a target at the foot of the ladder (no full tick under it) can never fill under K8: it says nothing about
+        # the data, so the winners' check reads only the fillable targets
+        able = np.isfinite(u) & (u >= 1.01)
         key = f"{rule[0]}{rule[1]}"
         fills[key] = {"winners_pct": round(100 * float(f[won].mean()), 2) if won.any() else None,
-                      "losers_pct": round(100 * float(f[~won].mean()), 2) if (~won).any() else None}
+                      "losers_pct": round(100 * float(f[~won].mean()), 2) if (~won).any() else None,
+                      "winners_fillable_pct": round(100 * float(f[won & able].mean()), 2) if (won & able).any() else None,
+                      "unfillable_pct": round(100 * float((~able).mean()), 2)}
     out["fill_at_bsp_entry"] = fills
-    w = [v["winners_pct"] for v in fills.values() if v["winners_pct"] is not None]
+    w = [v["winners_fillable_pct"] for v in fills.values() if v["winners_fillable_pct"] is not None]
     out["supports_back_to_lay"] = bool(w) and min(w) >= 95.0
     return out
 
