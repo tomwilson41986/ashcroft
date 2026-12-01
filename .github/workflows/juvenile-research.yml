@@ -167,7 +167,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [A3, A4]   # run 4: A4 (stud fee + homebred value) against A3; A0-A2 read on earlier runs
+        arm: [A3, A5]   # run 5: A5 (the trainer blocks) against A3; A0-A4 read on earlier runs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -208,6 +208,44 @@ jobs:
           path: out/juv_${{ matrix.arm }}.csv
           retention-days: 14
 
+  screen:
+    # single-feature screens of the trainer blocks (lbsc first, nfp beside: the owner's rule of 18 Nov 2026)
+    needs: [features]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          (sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+      - name: Download the database from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ needs.features.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Screen the trainer blocks
+        run: |
+          set -o pipefail
+          python -m juvenile.screen --feature-cache .feature_cache --start-date "$START_DATE" \
+            --blocks juv_trainer_runs,juv_trainer_intent,juv_trainer_ped,juv_trainer_imp,juv_trainer_rating \
+            --out reports/juvenile/screen_trainer 2>&1 | grep -v PerformanceWarning | tail -120
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-screen
+          path: reports/juvenile/screen_trainer.*
+
   compare:
     needs: arm
     runs-on: ubuntu-latest
@@ -227,7 +265,7 @@ jobs:
       - name: Paired comparisons on the same 2yo rows
         run: |
           mkdir -p reports/juvenile
-          for pair in "A3 A4"; do
+          for pair in "A3 A5"; do
             set -- $pair
             python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
               --note "2yo races, $2 vs $1" --json-out reports/juvenile/compare_$2_vs_$1.json | tail -40

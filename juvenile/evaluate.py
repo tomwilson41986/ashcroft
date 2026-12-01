@@ -6,6 +6,7 @@
     A3  the full model fitted on every race with the four blocks (missing off 2yo rows), 2yo predictions kept:
         the pooled version, after run b9105e0 found the blocks add (A2 vs A1) but a 2yo-only fit loses more
     A4  A3 with the stud fee at conception (juv_studfee) and the homebred value (juv_value): the owner, 1 Dec 2026
+    A5  A3 with the trainer blocks (runs, intent, pedigree, improvement, the trainer juvenile rating): 1 Dec 2026
 
 A 2yo race is one whose every runner is two (horse_age_num). The feature matrix is built on the whole
 history as always (every as-of feature reads all earlier races); the arm only chooses which rows a fold is
@@ -31,6 +32,8 @@ log = logging.getLogger("juvenile.evaluate")
 
 BLOCKS = ("juv_sales", "juv_trainer", "juv_track", "juv_race")
 NEW_BLOCKS = ("juv_studfee", "juv_value")
+TRAINER_BLOCKS = ("juv_trainer_runs", "juv_trainer_intent", "juv_trainer_ped", "juv_trainer_imp",
+                  "juv_trainer_rating")
 FOLD_ANCHOR = "2016-01-01"
 JUV_AGE = 2
 
@@ -51,7 +54,7 @@ def wrap(arm: str):
         juv = two_year_old_races(df)
         log.info("2yo races: %d of %d rows (%d races)", int(juv.sum()), len(df),
                  int(pd.Series(juv).groupby(df["race_date"].astype(str).to_numpy()).any().sum()))
-        if arm in ("A0", "A3", "A4"):
+        if arm in ("A0", "A3", "A4", "A5"):
             oos = original(df, feature_cols, *args, **kwargs)
             keep = two_year_old_races(oos)
             log.info(arm + ": kept %d of %d out-of-sample rows (2yo races)", int(keep.sum()), len(oos))
@@ -67,13 +70,13 @@ def main(argv=None) -> int:
     rest = argv[argv.index("--") + 1:] if "--" in argv else []
     own = argv[:argv.index("--")] if "--" in argv else argv
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2", "A3", "A4"])
+    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2", "A3", "A4", "A5"])
     a = ap.parse_args(own)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if "--fold-anchor" not in rest:
         rest += ["--fold-anchor", FOLD_ANCHOR]
-    if a.arm in ("A2", "A3", "A4"):
-        add = BLOCKS + (NEW_BLOCKS if a.arm == "A4" else ())
+    if a.arm in ("A2", "A3", "A4", "A5"):
+        add = BLOCKS + {"A4": NEW_BLOCKS, "A5": TRAINER_BLOCKS}.get(a.arm, ())
         if "--blocks" in rest:
             i = rest.index("--blocks")
             rest[i + 1] = ",".join([rest[i + 1], *add])

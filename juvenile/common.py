@@ -4,6 +4,11 @@ Outcomes (post-race, history only, never features of their own row):
     lbsc  race-centred pounds beaten (model/form_windows.run_measures), the primary outcome (owner, 18 Nov 2026)
     nfp   normalised finishing position, beside it
     ae    won less the market's probability (the Betfair SP book normalised within the race): actual vs expected
+    perf  the rating-scale performance figure (the run's official rating less pounds beaten): the "ratings
+          improvement" measure, read as a change between a horse's runs
+Card readings (known before the race):
+    run_no  the run's place in the horse's career (career_runs + 1), binned 1, 2, 3, 4, 5 = 5th and later
+    orc     today's official rating less the horse's mark at its previous rated run (the handicapper's move)
 """
 
 from __future__ import annotations
@@ -52,7 +57,24 @@ def outcomes(df: pd.DataFrame) -> dict[str, np.ndarray]:
     with np.errstate(invalid="ignore", divide="ignore"):
         p_mkt = inv / book
     won = m["win"]
-    return {"lbsc": m["lbsc"], "nfp": m["nfp"], "won": won, "ae": won - p_mkt, "p_mkt": p_mkt}
+    return {"lbsc": m["lbsc"], "nfp": m["nfp"], "won": won, "ae": won - p_mkt, "p_mkt": p_mkt, "perf": m["perf"]}
+
+
+def run_no(df: pd.DataFrame, cap: int = 5, div: int = 1) -> np.ndarray:
+    """The run's number in the horse's career, 1 = debut, capped at ``cap`` (5th and later). ``div`` folds runs
+    together for the block tests' synthetic history only (there, one age holds only even run counts)."""
+    r = np.floor(num(df, "career_runs") / div) + 1.0
+    return np.where(np.isfinite(r), np.minimum(r, cap), np.nan)
+
+
+def cell_mean(key, hist, value, day, qkey, prior, k: float, halflife: float = 730.0):
+    """The decayed mean of ``value`` over the history rows of each key (``hist`` True) on days strictly before the
+    query's, shrunk toward ``prior`` with the weight of ``k`` runs. Returns (shrunk mean, effective runs)."""
+    from model.race_shape import asof_decayed_mean
+    from model.shrinkage import shrunk_mean
+    hk = np.where(hist, key, -1)
+    m, n = asof_decayed_mean(hk, day, value, qkey, day, halflife)
+    return shrunk_mean(np.nan_to_num(m) * n, n, prior, k), n
 
 
 _SUBTYPES = [
@@ -71,3 +93,11 @@ def subtypes(df: pd.DataFrame) -> dict[str, np.ndarray]:
     out = {k: text.str.contains(rx, flags=re.I, regex=True).to_numpy(dtype=float) for k, rx in _SUBTYPES}
     out["stakes"] = is_black_type(df).to_numpy(dtype=float)
     return out
+
+
+def level_mean(level, hist, value, day, qlevel, halflife: float = 730.0) -> np.ndarray:
+    """The plain decayed mean of ``value`` per level (e.g. all yards at run number k) over history rows on earlier
+    days: the prior a finer cell is shrunk toward."""
+    from model.race_shape import asof_decayed_mean
+    m, _ = asof_decayed_mean(np.where(hist, level, -1), day, value, qlevel, day, halflife)
+    return m
