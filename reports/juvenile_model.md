@@ -211,6 +211,103 @@ Which signals carry the information. Each feature alone is correlated with the r
 - **These correlations are descriptive:** they include the yard quality the market already sees. The A5 test is the measure of what the blocks add.
 - **Confirmation needed:** the gain needs confirming on the served recipe before it counts.
 
+## Served-recipe confirmation: A3, A4 and A5 hold
+
+Source: `juvenile-served.yml` run 46670674239 on commit 6bf0d8f0. That is the served recipe (3,000 rounds, learning rate 0.03), one job per arm and fold, with 68 fit jobs, all green.
+- Prepare job: 142724699044.
+- Compare job: 142795779078.
+- Every arm has the same 49,307 runners in 17 folds, with no runner counted twice.
+- Ledger: `juvenile-served-1201`.
+
+| Comparison | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A3 vs A0 | 0.5009 → 0.4811 | -0.0198 (-0.0214 to -0.0184) | +0.0045 (+0.0030 to +0.0062) | +0.0024 (+0.0005 to +0.0041) | Pass |
+| A4 vs A3 | 0.4811 → 0.4785 | -0.0025 (-0.0035 to -0.0014) | -0.0000 (-0.0011 to +0.0010) | +0.0006 (-0.0008 to +0.0022) | Pass |
+| A5 vs A3 | 0.4811 → 0.4769 | -0.0042 (-0.0053 to -0.0031) | -0.0003 (-0.0014 to +0.0008) | -0.0003 (-0.0018 to +0.0011) | Pass |
+| A5 vs A0 (descriptive) | 0.5009 → 0.4769 | -0.0240 (-0.0256 to -0.0224) | +0.0043 | +0.0020 | |
+
+- **All three quick-recipe passes hold.**
+- **A3, the full model pooled with the four 2yo blocks, is the real step.** It improves every rank, and Brier skill and concordance both improve.
+- **A4 (stud fee and homebred value) and A5 (trainer blocks)** each add a little more:
+  - their gains are mostly at ranks 8 and over;
+  - neither moves Brier skill or concordance;
+  - A5's gain on the served recipe is smaller than on the quick one (-0.0042 against -0.0063).
+- **A4 and A5 were tested separately on A3.** The two together are untested.
+- **The market still prices 2yo races better than every arm** (Brier skill -0.047).
+- **Top pick, flat stakes (descriptive):** A0 -3.95%, A3 -2.52%, A4 -0.71%, A5 -3.16%. All intervals are wide.
+
+## Pedigree block (A6): no gain
+
+Source: research run 46672165757 on commit 87a5d437.
+- Jobs: sales 142730042974, arm A5 142734337980, arm A6 142734338134, compare 142786374309, screen 142734337787.
+- Ledger: `juvenile-a6-pedigree-1201`.
+
+`juv_pedigree` (`jp_`, 56 features) covers:
+- the sire's, dam's and damsire's 2yos, by every outcome;
+- first time out, winners to runners, first crop;
+- the sire by sex, trip, surface, going and season;
+- run-to-run improvement;
+- the age in days from the foaling date.
+
+**Foaling dates** come from the Timeform feed in the database (`blandford_results`):
+- 63,278 horses, from 682,854 feed rows;
+- dropped: 25,233 rows with no date, and 36 names with two dates;
+- coverage of 2yo runner rows: 99.8% or more each season from 2018 on, against 79% in 2017, 41% in 2016 and 26% in 2015.
+
+| | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A6 vs A5 | 0.4926 → 0.4933 | +0.0007 (-0.0013 to +0.0027) | +0.0012 (-0.0010 to +0.0036) | -0.0009 (-0.0031 to +0.0014) | Fail, A5 stands |
+
+A5 reproduced its run-5 error exactly (0.4926).
+
+**Screen** (62,263 2yo runners; Spearman correlation, lbsc first, nfp beside):
+
+| Feature | rho lbsc (90%) | rho nfp |
+|---|---|---|
+| Sire x damsire nick | 0.210 (0.204 to 0.217) | 0.216 |
+| Sire against the field | 0.171 | 0.177 |
+| Sire by sex / trip / surface / season | 0.149 to 0.160 | 0.153 to 0.164 |
+| Sire's 2yos | 0.148 | 0.154 |
+| Sire's 2yos first time out | 0.136 | 0.144 |
+| Damsire's 2yos | 0.082 | 0.082 |
+| Age in days against the field | 0.055 | 0.057 |
+| Dam's other foals | 0.035 | 0.036 |
+| Any run-to-run step, any A/E | 0.02 or less | |
+
+- **Every pedigree reading is weaker than the yard-by-sire records A5 already holds (0.279).**
+- What the block measures is already carried by the full model's sire and damsire features and by A5's trainer-by-pedigree records.
+- Age in days is weak on its own.
+
+## Pedigree juvenile rating (A7): no gain
+
+Source: research run 46673958664 on commit 6506e7ce.
+- Jobs: arm A6 142793035203, arm A7 142793035261, compare 142842011146, screen 142793035244.
+- Ledger: `juvenile-a7-pedrating-1201`.
+
+`juv_pedigree_rating` (`pjr_`) blends seven shrunk 2yo pedigree records, standardised across the day's juveniles, with weights fixed before the test:
+
+| Weight | Record |
+|---|---|
+| 0.30 | Sire lbsc |
+| 0.20 | Dam's other foals' lbsc |
+| 0.15 | Sire's debutants' lbsc |
+| 0.10 | Sire's run-to-run step |
+| 0.10 | Damsire lbsc |
+| 0.10 | Sire nfp |
+| 0.05 | Sire A/E |
+
+| | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A7 vs A6 | 0.4933 → 0.4926 | -0.0006 (-0.0024 to +0.0015) | -0.0029 (-0.0050 to -0.0007) | -0.0018 (-0.0043 to +0.0005) | Fail, A6 stands |
+
+- **A6, refitted in this run, gave 0.4933, identical to run 6.** The quick-recipe fit is deterministic on the same data.
+- **Screen** (rho lbsc, nfp beside):
+  - rating against the field 0.184 (0.173 to 0.194), nfp 0.190;
+  - rating 0.165;
+  - recent rating 0.166;
+  - debut rating 0.150.
+- **The rating ranks horses better than any single pedigree record**, apart from the nick. It is still well below the trainer juvenile rating against the field (0.267), and it makes the model's win probabilities worse against the market.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
