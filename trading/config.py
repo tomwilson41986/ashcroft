@@ -61,6 +61,16 @@ class TradingConfig:
     ladder: bool = False                 # closing_clv: each back's limit at the lowest of the best backs still at the bar
                                          # (expected CLV at its own price) and the guard (min_move), so one order takes
                                          # the levels below the best back too (the owner, 20 Oct); False: the best back
+    topup_pretake: bool = False          # closing_clv top-ups: judged on the expected CLV of the book as read before our
+                                         # own latest fill on the horse, until that book has moved by more than our take
+                                         # (audit MC-1 / EL-04 / DP4: a top-up read our own take from the best back as
+                                         # the market shortening); False: the book as read now (the rule to 30 Nov 2026)
+    topup_clv_bar: float | None = None   # closing_clv: the expected-CLV bar of a top-up and of its ladder levels; None:
+                                         # clv_bar. It can only raise the bar: the plan is made at clv_bar
+    target_by_hours: list | None = None  # closing_clv: the to-win target by hours to the off, [[hours, target], ...]: the
+                                         # target of the first pair, from the most hours down, whose hours the time to
+                                         # the off reaches (e.g. [[6, 800], [3, 400], [0, 200]]); none reached: target.
+                                         # The floor, the cap and the day's limit as ever; None: target at every hour
     clv_draws: int = 20000               # closing_clv: draws of the BSP book per race
     commission: float = 0.05
     trade_from: str = "08:00"            # UK time: the tested edge is on the morning price
@@ -84,6 +94,16 @@ class TradingConfig:
             raise ValueError("stake_floor is at least 0")
         if self.max_topups is not None and int(self.max_topups) < 0:
             raise ValueError("max_topups is at least 0, or null for no cap")
+        if self.topup_clv_bar is not None:
+            self.topup_clv_bar = float(self.topup_clv_bar)
+        if self.target_by_hours is not None:
+            try:
+                pairs = [[float(h), float(t)] for h, t in self.target_by_hours]
+            except (TypeError, ValueError):
+                raise ValueError("target_by_hours: [[hours, target], ...] or null") from None
+            if not pairs or any(not (h >= 0) or not (t > 0) for h, t in pairs):
+                raise ValueError("target_by_hours: at least one pair, hours at least 0 and a target over 0")
+            self.target_by_hours = sorted(pairs, key=lambda p: -p[0])
         if self.trade_out_at not in ("fill", "before_off"):
             raise ValueError("trade_out_at: fill or before_off")
         if not 0 < self.kelly_fraction <= 1:
@@ -96,6 +116,10 @@ class TradingConfig:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+#: settings whose default is None, read from a TRADING_* variable by their own parser (a list as JSON)
+_PARSE = {"topup_clv_bar": float, "target_by_hours": json.loads}
 
 
 def _coerce(value: str, like):
@@ -123,7 +147,8 @@ def load_config(path: str | None = None, env: dict | None = None, overrides: dic
             continue
         key = f"TRADING_{f.name.upper()}"
         if env.get(key, "") != "":
-            setattr(cfg, f.name, _coerce(env[key], getattr(cfg, f.name)))
+            parse = _PARSE.get(f.name)
+            setattr(cfg, f.name, parse(env[key]) if parse else _coerce(env[key], getattr(cfg, f.name)))
     for f in fields(Limits):
         key = f"TRADING_{f.name.upper()}"
         if env.get(key, "") != "":

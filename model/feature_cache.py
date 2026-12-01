@@ -126,6 +126,9 @@ def database_fingerprint(db_path: str) -> str:
 
 def cache_key(db_path: str, start_date: str | None = None, extra: str = "") -> str:
     parts = [feature_code_hash(), database_fingerprint(db_path), str(start_date), extra]
+    from model import feature_fixes
+    if feature_fixes.key_extra():           # a matrix built with the 1130 fixes on is its own; off, the key is as was
+        parts.append(feature_fixes.key_extra())
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:20]
 
 
