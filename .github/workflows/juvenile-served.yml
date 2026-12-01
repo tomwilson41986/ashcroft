@@ -1,0 +1,178 @@
+name: 2yo model served-recipe confirmation
+
+# The quick-recipe passes of the 2yo arms (A3 vs A0, A4 vs A3, A5 vs A3) count only once the served recipe, the
+# one the 06:00 model trains with, confirms them (ledger juvenile-served-1201). The served recipe is about seven
+# times slower, so each (arm, fold) is its own job, as scripts/research_loop.py does; the predictions are a serial
+# run's. Research only: nothing is served, recorded or traded. The sale lots stay in S3, never in an artifact.
+#
+# Push-triggered on the 2yo branch (a workflow only on a feature branch cannot be dispatched): a run is a commit
+# to juvenile/served.json.
+
+on:
+  push:
+    branches: ['claude/confident-mayer-heljuo']
+    paths:
+      - 'juvenile/served.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: juvenile-served
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: '3.12'
+  S3_BUCKET: horseracingresults
+  S3_DB_KEY: horse_racing.db
+  START_DATE: '2021-01-01'
+  EVAL_FROM: '2022-03-01'
+  EVAL_UNTIL: '2026-04-01'      # the locked holdout starts here; never scored
+  WINDOW: '--val-window 91 --step-days 91'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      key: ${{ steps.fkey.outputs.key }}
+      folds: ${{ steps.plan.outputs.folds }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          (sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+      - name: Download historic database from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+      - name: Feature cache key
+        id: fkey
+        run: echo "key=$(python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '$START_DATE'))")" >> "$GITHUB_OUTPUT"
+      - id: fcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkey.outputs.key }}
+      - name: Build the feature matrix
+        if: steps.fcache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          python evaluate_oos.py --start-date "$START_DATE" --feature-cache .feature_cache --build-cache-only \
+            2>&1 | grep -v PerformanceWarning | tail -30
+      - if: steps.fcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkey.outputs.key }}
+      - name: Plan the folds
+        id: plan
+        run: |
+          mkdir -p out
+          python -m juvenile.evaluate --arm A0 -- --start-date "$START_DATE" --feature-cache .feature_cache \
+            $WINDOW --eval-from "$EVAL_FROM" --eval-until "$EVAL_UNTIL" --list-folds out/folds.json
+          echo "folds=$(python -c "import json; print(json.dumps([p['fold'] for p in json.load(open('out/folds.json'))]))")" >> "$GITHUB_OUTPUT"
+          cat out/folds.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-served-folds
+          path: out/folds.json
+
+  fit:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        arm: [A0, A3, A4, A5]
+        fold: ${{ fromJSON(needs.prepare.outputs.folds) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          (sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+      - name: Download the database and the 2yo tables from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+          mkdir -p data/juvenile
+          for f in sale_lots stud_fees value; do
+            aws s3 cp "s3://$S3_BUCKET/juvenile/$f.parquet" "data/juvenile/$f.parquet" --only-show-errors
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ needs.prepare.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Fit one fold on the served recipe
+        run: |
+          set -o pipefail
+          mkdir -p out
+          python -m juvenile.evaluate --arm ${{ matrix.arm }} -- --start-date "$START_DATE" \
+            --feature-cache .feature_cache --recipe served --float32 --fold ${{ matrix.fold }} $WINDOW \
+            --eval-from "$EVAL_FROM" --eval-until "$EVAL_UNTIL" \
+            --output-csv out/juv_${{ matrix.arm }}_f${{ matrix.fold }}.csv 2>&1 | grep -v PerformanceWarning | tail -40
+          # a fold with no two-year-old race writes no file: an empty one keeps the merge's completeness check honest
+          [ -f out/juv_${{ matrix.arm }}_f${{ matrix.fold }}.csv ] || \
+            echo "race_date,race_time,track,horse_name,predicted_bfsp,bfsp" > out/juv_${{ matrix.arm }}_f${{ matrix.fold }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-served-${{ matrix.arm }}-f${{ matrix.fold }}
+          path: out/juv_${{ matrix.arm }}_f${{ matrix.fold }}.csv
+          retention-days: 14
+
+  compare:
+    needs: fit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: juvenile-served-*
+          path: out
+          merge-multiple: true
+      - name: Merge each arm's folds (complete, no runner twice)
+        run: |
+          for arm in A0 A3 A4 A5; do
+            python -m juvenile.merge_folds --plan out/folds.json --arm $arm --dir out --out out/juv_$arm.csv
+          done
+      - name: Paired comparisons on the same 2yo rows
+        run: |
+          set -o pipefail
+          mkdir -p reports/juvenile
+          for pair in "A0 A3" "A3 A4" "A3 A5" "A0 A5"; do
+            set -- $pair
+            python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
+              --note "2yo races, served recipe, $2 vs $1" --json-out reports/juvenile/served_$2_vs_$1.json | tail -40
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-served-compare
+          path: |
+            reports/juvenile/served_*.json
+            out/juv_A?.csv

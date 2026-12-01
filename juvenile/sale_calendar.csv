@@ -1,0 +1,32 @@
+pattern,sale_type,month_lo,month_hi,source
+tattersalls october book,yearling,10,10,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:20-23 (month 10)
+tattersalls somerville,yearling,10,10,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:24
+tattersalls december yearling,yearling,12,12,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:25
+tattersalls december foal,foal,12,12,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:26
+craven breeze,2yo,4,4,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:28; tomwilson41986/equineeconomics Sales/Tattersalls/Craven_Breeze_Up_Sale_2019.json date_start 2019-04
+guineas breeze,2yo,4,5,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:29 (month 4); tomwilson41986/equineeconomics Sales/Tattersalls Guineas 2019/2024 date_start month 5
+tattersalls july,hit,7,7,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:31
+tattersalls september,hit,9,9,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:32
+tattersalls autumn horses in training,hit,10,10,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:33
+goffs uk premier,yearling,8,8,Abiqb93/HorseRacesBackend sales/goffs.mjs:74
+goffs uk silver,yearling,8,8,Abiqb93/HorseRacesBackend sales/goffs.mjs:75
+goffs uk breeze,2yo,4,4,Abiqb93/HorseRacesBackend sales/goffs.mjs:76
+goffs orby book 2,yearling,10,10,Abiqb93/HorseRacesBackend sales/goffs.mjs:82
+goffs orby,yearling,9,9,Abiqb93/HorseRacesBackend sales/goffs.mjs:83
+goffs sportsman,yearling,10,10,Abiqb93/HorseRacesBackend sales/goffs.mjs:84
+goffs november foal,foal,11,11,Abiqb93/HorseRacesBackend sales/goffs.mjs:99
+goffs london,hit,6,6,Abiqb93/HorseRacesBackend sales/goffs.mjs:102
+goffs arc,mixed,10,10,Abiqb93/HorseRacesBackend sales/goffs.mjs:103
+arqana breeze,2yo,5,5,Abiqb93/HorseRacesBackend sales/arqana.mjs:33
+tattersalls ireland september,yearling,9,9,Abiqb93/HorseRacesBackend sales/tattersallsireland.mjs:38
+tattersalls ireland breeze,2yo,5,5,Abiqb93/HorseRacesBackend sales/tattersallsireland.mjs:40
+tattersalls ireland flat foal,foal,11,11,Abiqb93/HorseRacesBackend sales/tattersallsireland.mjs:42
+bbag premier,yearling,9,9,Abiqb93/HorseRacesBackend sales/bbag.mjs:34
+bbag spring,mixed,5,5,Abiqb93/HorseRacesBackend sales/bbag.mjs:35
+bbag sales & racing festival,mixed,10,10,Abiqb93/HorseRacesBackend sales/bbag.mjs:36
+tattersalls february,mixed,2,2,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:30
+tattersalls december mare,breeding,12,12,Abiqb93/HorseRacesBackend sales/tattersalls.mjs:27
+goffs breeding stock,mixed,11,11,Abiqb93/HorseRacesBackend sales/goffs.mjs:100
+goffs february,mixed,2,2,Abiqb93/HorseRacesBackend sales/goffs.mjs:101
+arqana august,yearling,8,8,Abiqb93/HorseRacesBackend sales/arqana.mjs:28-29
+arqana october,yearling,10,10,Abiqb93/HorseRacesBackend sales/arqana.mjs:31

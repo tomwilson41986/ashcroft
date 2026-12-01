@@ -43,3 +43,8 @@ data/blandford_raw/
 results_report.log
 .sectionals_site/
 .football_cache/
+
+# 2yo model: sales lots read from the Blandford store are private; never commit them (public repo)
+.juvenile_cache/
+data/juvenile/
+reports/juvenile/*.parquet
