@@ -15,7 +15,9 @@ Strategies (TradingConfig.strategy):
               only where they raise the bank's growth; always staked by Kelly
   closing_clv the owner's rule: back where the expected CLV at the best back price, under the closing
               model (model/race_book.py), is at least `clv_bar`; always staked to win `target` before
-              commission (target / (price - 1)), at most the per-bet limit
+              commission (target / (price - 1)), at most the per-bet limit; its top-ups and its target by hours to
+              the off (topup_pretake, topup_clv_bar, target_by_hours, each off by default) are the session's
+              (trading/session.py execute), which alone knows our own fills and the time to the off
 
 Stakes (TradingConfig.staking) for the first three: level (`unit` each), to_win (enough to win
 `target` after commission), or kelly (single-runner Kelly on the pooled price, a fraction of it).

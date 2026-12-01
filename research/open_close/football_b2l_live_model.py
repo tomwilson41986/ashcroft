@@ -54,7 +54,7 @@ CELLS = {"360 over 0.05": (360, 0.05), "360 over 0.03": (360, 0.03), "15 over 0.
          "15 over 0.08": (15, 0.08)}
 
 
-def poll_path(store) -> pd.DataFrame:
+def poll_path(store, cadence=None) -> pd.DataFrame:
     """gold/path's columns rebuilt from the history thinned to the feed's polling times, every partition."""
     from football import live_features as lf
     from football.warehouse import gold_path as gp
@@ -73,7 +73,7 @@ def poll_path(store) -> pd.DataFrame:
         t = tick.to_pandas()
         t["pt"] = (pd.to_datetime(t["pt"], utc=True) - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)
         t = t[t["market_type"].isin(gp.MARKET_TYPES)]
-        thin = lf.thin_ticks(t, kickoff)
+        thin = lf.thin_ticks(t, kickoff, cadence=cadence)
         if thin.empty:
             continue
         import pyarrow as pa
@@ -88,7 +88,7 @@ def poll_path(store) -> pd.DataFrame:
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
 
 
-def frame(store) -> tuple[pd.DataFrame, list[str], list[str]]:
+def frame(store, cadence=None) -> tuple[pd.DataFrame, list[str], list[str]]:
     """The rows with both column sets: (frame, the full model's columns, the live model's columns)."""
     from research.open_close import football_bf_features2 as f2
     old = bf.MEMORY_LAG_MIN
@@ -104,7 +104,7 @@ def frame(store) -> tuple[pd.DataFrame, list[str], list[str]]:
     full_cols = [c for v in fam.values() for c in v] + new.get("imp_delta", [])
     lag = d_lag[bf.KEY + MEMORY].rename(columns={c: f"lv_{c}" for c in MEMORY})
     d = d.merge(lag, on=bf.KEY, how="left")
-    pp = poll_path(store)
+    pp = poll_path(store, cadence)
     keep = [c for c in POLL_PATH if c in pp.columns]
     d = d.merge(pp[bf.KEY + keep].rename(columns={c: f"pp_{c}" for c in keep}), on=bf.KEY, how="left")
     live_cols = (LEVEL + IMPLIED + [f"pp_{c}" for c in keep] + [f"lv_{c}" for c in MEMORY]

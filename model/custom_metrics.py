@@ -18,6 +18,7 @@ import pandas as pd
 from model.lagsafe import (race_lagged_expanding_count, race_lagged_expanding_mean,
                            race_lagged_expanding_sum)
 from model.perf_figures import MARGIN_WORDS
+from model import feature_fixes
 
 from model.draw_curve import add_draw_curve
 from model.draw_metrics import DrawMetricsEngine
@@ -834,7 +835,13 @@ class CustomMetricsEngine:
         grp = df.groupby("horse_name", group_keys=False)
 
         # Days between consecutive runs
-        df["_date_num"] = df["race_date"].astype(np.int64) // 10**9 // 86400
+        if feature_fixes.active():
+            # CMB-1 (audit 24 Nov): real days whatever the datetime unit. The line below assumes nanoseconds; under
+            # pandas 3 the dates are microseconds, so it counts 1,000-day periods and DSLR1-4 read 0 almost always.
+            df["_date_num"] = (pd.to_datetime(df["race_date"]).to_numpy().astype("datetime64[D]")
+                               .astype(np.int64))
+        else:
+            df["_date_num"] = df["race_date"].astype(np.int64) // 10**9 // 86400
         for i in range(1, 5):
             lag_date = grp["_date_num"].shift(i)
             df[f"DSLR{i}"] = df["_date_num"] - lag_date
@@ -1288,7 +1295,10 @@ class CustomMetricsEngine:
                     return val
             return 4.0
 
-        df["_going_num"] = df["going_description"].apply(encode_going)
+        # CMB-3 (audit 24 Nov): under the switch, the going by exact name (feature_fixes.going_code); the map above
+        # matched by substring in its own order, so Good to Soft read as Soft and Good to Firm as Good
+        df["_going_num"] = df["going_description"].apply(
+            feature_fixes.going_code if feature_fixes.active() else encode_going)
 
         df = df.sort_values(
             ["horse_name", "race_date", "race_time"]

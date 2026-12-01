@@ -22,7 +22,7 @@ from football.exchange_feed import cadence_seconds
 LOOKBACK_MIN = 1440.0                 # the feed's catalogue looks 24 hours ahead: no poll before that
 
 
-def poll_times(ko_ms: int, first_ms: int, lookback_min: float = LOOKBACK_MIN) -> np.ndarray:
+def poll_times(ko_ms: int, first_ms: int, lookback_min: float = LOOKBACK_MIN, cadence=None) -> np.ndarray:
     """The feed's polling times for a market kicking off at ``ko_ms`` (ms), oldest first: counted back from the
     kick-off with the feed's cadence, no earlier than ``first_ms`` or ``lookback_min`` before the off."""
     start = max(int(first_ms), int(ko_ms - lookback_min * 60_000))
@@ -30,7 +30,7 @@ def poll_times(ko_ms: int, first_ms: int, lookback_min: float = LOOKBACK_MIN) ->
     while t >= start:
         out.append(t)
         mins = (ko_ms - t) / 60_000.0
-        t -= int(cadence_seconds(mins) * 1000)
+        t -= int((cadence_seconds(mins) if cadence is None else cadence_seconds(mins, cadence)) * 1000)
     return np.array(out[::-1], dtype=np.int64)
 
 
@@ -47,7 +47,7 @@ def sample_runner(pt: np.ndarray, ltp: np.ndarray, grid: np.ndarray) -> tuple[np
     return g[keep], p[keep]
 
 
-def thin_ticks(tick: pd.DataFrame, kickoff_ms: dict) -> pd.DataFrame:
+def thin_ticks(tick: pd.DataFrame, kickoff_ms: dict, cadence=None) -> pd.DataFrame:
     """silver/tick rows (market_id, market_type, selection_id, handicap, pt in ms, seq, ltp, pre_off) thinned to the
     feed's polling times; the same columns back. ``kickoff_ms``: market_id -> scheduled kick-off (ms). Markets with no
     kick-off are left out."""
@@ -57,7 +57,7 @@ def thin_ticks(tick: pd.DataFrame, kickoff_ms: dict) -> pd.DataFrame:
     for (mid, sid, hc), g in t.groupby(["market_id", "selection_id", "handicap"], sort=False):
         pt, ltp = g["pt"].to_numpy(np.int64), g["ltp"].to_numpy(float)
         ko = kickoff_ms[mid]
-        times, prices = sample_runner(pt, ltp, poll_times(ko, pt[0]))
+        times, prices = sample_runner(pt, ltp, poll_times(ko, pt[0], cadence=cadence))
         if not len(times):
             continue
         out.append(pd.DataFrame({"market_id": mid, "market_type": g["market_type"].iloc[0], "selection_id": sid,
