@@ -163,6 +163,54 @@ Source: run on commit `b852c20d`, jobs `arm` A3 142527744625, A4 142527744572 an
   - Fees cover 2,008 sire-years for 948 sires.
   - 15 sire-years where the roster and the workbook disagree by over 25% are listed in the summary, for checking.
 
+## Trainer blocks and the trainer juvenile rating (A5): pass
+
+Five blocks read a yard's two-year-olds. They use earlier days only, weight recent seasons more (half-life two years) and pull small samples toward the average:
+
+- **`juv_trainer_runs`:** the yard's record at each run number, first time out to fifth and later. It is read on race-centred pounds beaten, finishing position, the performance figure, A/E and win rate, plus rating moves.
+- **`juv_trainer_intent`:** track and race placement, the gap between runs, debut timing against earlier seasons, and jockey booking.
+- **`juv_trainer_ped`:** the yard by sire, by damsire and by the dam's other foals, plus the sire's own curve by run number.
+- **`juv_trainer_imp`:** steps between runs by yard, sire, dam and gap, the horse's form cycle, and the yard's peak run number.
+- **`juv_trainer_rating`:** a fixed-weight composite of five standardised records, set before the test. The weights are pounds beaten 0.35, A/E 0.20, debut pounds beaten 0.15, run-to-run step 0.15 and finishing position 0.15.
+
+The test was preregistered as `juvenile-a5-trainer-1201`.
+
+Source: run on commit `444fdab9`, jobs `arm` A3 142631666081, A5 142631666140, `compare` 142666547803 and `screen` 142628637539.
+
+| | Error | Change in error | Brier skill change | Concordance change | Verdict |
+|---|---:|---:|---:|---:|---|
+| A5 vs A3 | 0.4989 → 0.4926 | -0.0063 (-0.0083 to -0.0045) | +0.0006 (-0.0016 to +0.0027) | +0.0019 (-0.0007 to +0.0042) | Pass |
+
+- **Size:** the gain is about two and a half times the quick recipe's noise bar.
+- **Where it shows:**
+  - rank 3: -0.0106 (-0.0156 to -0.0057);
+  - ranks 8 and over: -0.0071 (-0.0119 to -0.0026);
+  - ranks 1 and 2: no change.
+- **Top pick at flat stakes:** A5 -1.46% (-4.82 to +2.47), against A3's -5.10%.
+
+Which signals carry the information. Each feature alone is correlated with the run's race-centred pounds beaten (and finishing position) across 62,263 two-year-old runners, 2021-2026, with 90% intervals by season.
+
+| Signal | Correlation with pounds beaten | Finishing position |
+|---|---:|---:|
+| Yard with this damsire's 2yos | 0.279 (0.275 to 0.283) | 0.287 |
+| Yard with this sire's 2yos | 0.279 (0.274 to 0.283) | 0.287 |
+| Trainer juvenile rating against the field | 0.267 (0.260 to 0.274) | 0.276 |
+| Yard with sires of this precocity | 0.250 | 0.259 |
+| Trainer juvenile rating, pounds | 0.247 | 0.255 |
+| Yard at this run number | 0.243 | 0.247 |
+| Trainer juvenile rating | 0.239 | 0.248 |
+| Yard's debutants (first time out) | 0.219 | 0.223 |
+| Dam's other foals with the same yard (6% of runners) | 0.179 | 0.191 |
+| Runs before or past the yard's peak run number | -0.154 | -0.155 |
+| Intent: prize, class, gap, debut timing, jockey | 0.08 or less | |
+| Any A/E against the SP | about 0 | |
+
+- **The yard's two-year-old record carries the information**, read by sire, by run number and as the composite rating.
+- **The A/E readings are near zero**, because the market already prices a yard's skill.
+- **Intent signals are weak.**
+- **These correlations are descriptive:** they include the yard quality the market already sees. The A5 test is the measure of what the blocks add.
+- **Confirmation needed:** the gain needs confirming on the served recipe before it counts.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
