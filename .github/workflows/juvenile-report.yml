@@ -1,0 +1,80 @@
+name: 2yo model report
+
+# The owner's ask (1 Dec 2026): how the 2yo model does per rank in the race, on debutants, at level and to-win
+# stakes, and as back-to-lay trades (juvenile/report.py). Research only: it reads one juvenile-research run's
+# out-of-sample predictions (the arm artifacts, named in juvenile/report.json, so nothing is refitted), the
+# database and the sale lots, and writes aggregate tables only. Nothing places, records or serves a bet; the
+# sale lots stay in S3 and never reach an artifact.
+#
+# Push-triggered on the 2yo branch (a workflow only on a feature branch cannot be dispatched): a run is a commit
+# to juvenile/report.json.
+
+on:
+  push:
+    branches: ['claude/confident-mayer-heljuo']
+    paths:
+      - 'juvenile/report.json'
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHON_VERSION: '3.12'
+  S3_BUCKET: horseracingresults
+  S3_DB_KEY: horse_racing.db
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Read the run to report on
+        id: cfg
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          c = json.load(open("juvenile/report.json"))
+          print(f"run_id={c['run_id']}")
+          print(f"arms={' '.join(c['arms'])}")
+          PY
+          cat juvenile/report.json
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: juvenile-arm-*
+          path: out
+          merge-multiple: true
+          run-id: ${{ steps.cfg.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download the database and the sale lots from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
+          mkdir -p data/juvenile
+          aws s3 cp "s3://$S3_BUCKET/juvenile/sale_lots.parquet" data/juvenile/sale_lots.parquet --only-show-errors
+      - name: Sale status of each runner
+        run: python -m juvenile.match --db horse_racing.db --from-date 2015-01-01 > /dev/null
+      - name: The reading, one arm at a time
+        run: |
+          mkdir -p reports/juvenile
+          for arm in ${{ steps.cfg.outputs.arms }}; do
+            python -m juvenile.report --arm-csv out/juv_$arm.csv --arm $arm --db horse_racing.db \
+              --runner-lots data/juvenile/runner_lots.parquet \
+              --source "juvenile-research run ${{ steps.cfg.outputs.run_id }}, arm $arm" \
+              --out reports/juvenile/report_$arm | head -150
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juvenile-report
+          path: |
+            reports/juvenile/report_*.json
+            reports/juvenile/report_*.md
