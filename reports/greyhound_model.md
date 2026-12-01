@@ -3015,7 +3015,7 @@ runners SP backs median GBP128.69, SP lays GBP54.27, our share 92.1%. **The plac
 there would be most of the place SP pool.**
 
 **Back side (item 6)** is registered in the residual forward test (back_top10, read with lay_bottom10 at its dates).
-**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, first refit 1 Dec 2026, paper only.
+**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, paper only. Its first refit ran 1 Dec 2026 (run 46568782445, 04:00 to 04:43 UTC): 316,102 races, 20 seeds, 406 features, code and cache hash 296fa691e4b2, 47 touched races left out; the cutoff is 30 Nov but the last race with a BSP in the cache was 28 Nov (fit_to 2026-11-28; the 29 and 30 Nov BSPs were not yet joined). Its first serve (run 46602528819): 102 races, 572 runners, code_changed_since_freeze false; picks back_top10 49, back_top5 27, back_top2 13, lay_bottom10 53, lay_bottom5 30, lay_bottom2 7 (greyhound/sp_offset/challenger/served/2026-12-01.csv). The frozen forward model is unchanged.
 
 **The markets never found settled (item 4)** (run 46389272387, read-only). Six markets in three races (22, 23 and
 25 Nov) had every runner removed: Betfair lapsed the 22 Nov lays and voided the 23 and 25 Nov lays (profit 0.0).
