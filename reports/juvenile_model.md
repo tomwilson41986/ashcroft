@@ -2,10 +2,9 @@
 
 *Research only. Nothing here bets, records or serves. 1 December 2026.*
 
-**Result:** the four 2yo feature blocks carry real information. Fitted on 2yo races alone they lose to the full model, but pooled into the full model (A3) they price 2yo races closer to the BSP than it does, on every rank band. The market still prices them best. Below, the first reading (a model fitted on 2yo races alone prices
-them worse than the full Ashcroft model. The full model still prices 2yo races best, and the Betfair SP
-still beats every arm. The next test (A3, preregistered as `juvenile-a3-1130`) adds the blocks to the
-full model.
+**Result:** the four 2yo feature blocks carry real information. Fitted on 2yo races alone they lose to the full
+Ashcroft model. Pooled into the full model, fitted on every race (A3), they price 2yo races closer to the Betfair
+SP than the full model does, on every rank band. The Betfair SP still beats every arm.
 
 Sources:
 - Every number below is from the `juvenile-research.yml` run on commit `b9105e0` (30 Nov 2026).
