@@ -136,6 +136,33 @@ Back-to-lay (back at the SP, a resting lay below it in running, unfilled bets ru
   - At 50% and 65% under, winners fill less often, because for short-priced horses the target sits at the ladder's floor and cannot fill.
 - **Attempt 2 is withdrawn.** It closed unfilled lays at the SP, which requires knowing before the off that the lay will not fill. That variant showed a false +24% even on every runner.
 
+## Stud fee at conception and the homebred value (A4): within noise
+
+Arm A4 is A3 plus two blocks:
+- `juv_studfee`: the sire's fee in the covering year, from the Blandford workbook and the stallion roster.
+- `juv_value`: whether the horse sold, was bought back or never went through a ring, plus an estimated yearling value for every runner.
+
+A4 was compared with A3 on the same 49,307 runners. The test was preregistered as `juvenile-a4-1201`.
+
+Source: run on commit `b852c20d`, jobs `arm` A3 142527744625, A4 142527744572 and `compare` 142564165100.
+
+| | Error | Change in error | Brier skill change | Concordance change | Verdict |
+|---|---:|---:|---:|---:|---|
+| A4 vs A3 | 0.4989 → 0.4964 | -0.0025 (-0.0045 to -0.0005) | +0.0018 (-0.0004 to +0.0038) | +0.0003 (-0.0020 to +0.0027) | Pass, at the noise bar |
+
+- **The test passes, but the gain may be noise.**
+  - The gain matches the quick recipe's noise bar of about 0.0025.
+  - Every rank band's interval includes zero: rank 1 +0.0002, rank 2 -0.0017, rank 3 -0.0035, ranks 8 and over -0.0010.
+  - A3 alone moved by 0.0009 between two runs a day apart.
+- **Verdict:** stud fees and the homebred value add little, perhaps nothing. They count only once the served recipe confirms them.
+- **The value estimate on its own** (sales job 142524246987):
+  - It prices sold yearlings with a median absolute log error of 0.69-0.80 per season.
+  - Using only the sire's median price gives 0.70-0.80, so it is better in 7 of 10 seasons, mostly narrowly.
+- **Coverage:**
+  - 36,811 of 44,055 runner keys have an estimate.
+  - Fees cover 2,008 sire-years for 948 sires.
+  - 15 sire-years where the roster and the workbook disagree by over 25% are listed in the summary, for checking.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
