@@ -74,7 +74,7 @@ def main(argv=None) -> int:
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out + ".json", "w") as f:
         json.dump(rep, f, indent=1)
-    lines = [f"# racing² - 2yo trainer feature screen\n\n{rep['rows']} two-year-old runners, {rep['date_min']} to "
+    lines = [f"# racing² - 2yo feature screen ({', '.join(rep['blocks'])})\n\n{rep['rows']} two-year-old runners, {rep['date_min']} to "
              f"{rep['date_max']}; Spearman rank correlation with the run's race-centred pounds beaten (lbsc) and "
              "normalised finishing position (nfp), mean over seasons, 90% interval by season bootstrap.\n\n",
              "| feature | coverage % | rho lbsc | 90% | rho nfp | 90% |\n|---|---|---|---|---|---|\n"]

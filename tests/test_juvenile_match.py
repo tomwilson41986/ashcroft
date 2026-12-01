@@ -208,3 +208,20 @@ def test_list_folds_and_fold_pass_through_the_wrapper(monkeypatch):
     ev.main(["--arm", "A5", "--", "--fold", "3", "--recipe", "served", "--float32", "--list-folds", "p.json"])
     a = seen["argv"]
     assert a[a.index("--fold") + 1] == "3" and "--list-folds" in a and "served" in a and "--float32" in a
+    blocks = a[a.index("--blocks") + 1].split(",")
+    assert "juv_trainer_rating" in blocks and "juv_pedigree" not in blocks
+
+
+def test_a6_is_a5_with_the_pedigree_block(monkeypatch):
+    import sys
+    import evaluate_oos
+    from juvenile import evaluate as ev
+    seen = {}
+    monkeypatch.setattr(evaluate_oos, "main", lambda: seen.update(argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", list(sys.argv))
+    monkeypatch.setattr(evaluate_oos, "walk_forward_predict", evaluate_oos.walk_forward_predict)
+    ev.main(["--arm", "A6", "--", "--recipe", "quick"])
+    a = seen["argv"]
+    blocks = a[a.index("--blocks") + 1].split(",")
+    assert blocks == list(ev.BLOCKS + ev.TRAINER_BLOCKS + ("juv_pedigree",))
+    assert "A6" in ev.POOLED                                  # fitted on every race, 2yo predictions kept
