@@ -240,7 +240,7 @@ def name_of(s: dict) -> str:
     return f"{s['sel']}|{s['staking']}|{s['entry']}|{ex}{tail}"
 
 
-def score_all(p: pd.DataFrame, draws: int = core.DRAWS) -> list[dict]:
+def score_all(p: pd.DataFrame, draws: int = core.DRAWS, n_trials: int | None = None) -> list[dict]:
     sels = selections(p)
     specs = grid()
     days = sorted(p["day"].unique())
@@ -261,7 +261,7 @@ def score_all(p: pd.DataFrame, draws: int = core.DRAWS) -> list[dict]:
                      "roi_ci90": [None if not np.isfinite(lo) else round(100 * lo, 2),
                                   None if not np.isfinite(hi) else round(100 * hi, 2)],
                      "daily_sharpe": None if not np.isfinite(sr) else round(sr, 4), "_daily": d["pnl"].to_numpy()})
-    n = len(rows)
+    n = max(len(rows), n_trials or 0)
     finite = [x for x in sharpes if np.isfinite(x)]
     for r in rows:
         res = overfit.dsr_check(r.pop("_daily"), n, finite or None)
@@ -306,6 +306,8 @@ def main(argv=None) -> int:
     ap.add_argument("--runner-lots", default="data/juvenile/runner_lots.parquet")
     ap.add_argument("--source", default="", help="the run this reading cites (commit, job)")
     ap.add_argument("--out", required=True, help="path stem: writes <out>.json and <out>.md")
+    ap.add_argument("--n-trials", type=int, default=None,
+                    help="strategies counted for the deflated Sharpe (default: this arm's grid)")
     a = ap.parse_args(argv)
     p = load(a.arm_csv, a.db, a.runner_lots)
     arm = a.arm or os.path.basename(a.arm_csv).rsplit(".", 1)[0]
@@ -313,7 +315,8 @@ def main(argv=None) -> int:
            "date_min": str(p["day"].min()), "date_max": str(p["day"].max()),
            "with_betfair_prices": int(p["bf_bsp"].notna().sum()), "with_ipmin": int(p["ipmin"].notna().sum()),
            "with_morningwap": int(p["morningwap"].notna().sum()),
-           "tables": tables(p), "strategies": score_all(p)}
+           "n_trials": max(len(grid()), a.n_trials or 0), "tables": tables(p),
+           "strategies": score_all(p, n_trials=a.n_trials)}
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out + ".json", "w") as f:
         json.dump(rep, f, indent=1)
