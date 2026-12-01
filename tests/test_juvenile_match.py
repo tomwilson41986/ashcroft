@@ -225,3 +225,8 @@ def test_a6_is_a5_with_the_pedigree_block(monkeypatch):
     blocks = a[a.index("--blocks") + 1].split(",")
     assert blocks == list(ev.BLOCKS + ev.TRAINER_BLOCKS + ("juv_pedigree",))
     assert "A6" in ev.POOLED                                  # fitted on every race, 2yo predictions kept
+
+
+def test_a7_is_a6_with_the_pedigree_rating():
+    from juvenile import evaluate as ev
+    assert ev.ARM_BLOCKS["A7"] == ev.ARM_BLOCKS["A6"] + ("juv_pedigree_rating",) and "A7" in ev.POOLED

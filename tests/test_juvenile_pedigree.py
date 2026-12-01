@@ -106,3 +106,52 @@ def test_foal_table_drops_a_name_with_two_dates():
     t, rep = foal_dates.build(feed)
     assert t["horse_norm"].tolist() == ["alpha"]
     assert rep["ambiguous_dropped"] == 1 and rep["null_date"] == 1 and rep["duplicates"] == 0
+
+
+from model.blocks import juv_pedigree_rating as pjr
+
+
+@pytest.fixture
+def exact_rating(monkeypatch):
+    def fake(df):
+        lbsc = df["_lbsc"].to_numpy(float)
+        won = df["_won"].to_numpy(float)
+        return {"lbsc": lbsc, "nfp": lbsc / 10.0, "won": won, "ae": won - 0.1, "p_mkt": np.full(len(df), 0.1),
+                "perf": lbsc + 50.0}
+    monkeypatch.setattr(pjr, "outcomes", fake)
+    for name in ("K", "K_DAM"):
+        monkeypatch.setattr(pjr, name, 0.0)
+    for name in ("HALFLIFE", "RECENT_HALFLIFE"):
+        monkeypatch.setattr(pjr, name, 1e9)
+    return monkeypatch
+
+
+def test_rating_weights_are_fixed_and_sum_to_one():
+    assert sum(pjr.WEIGHTS.values()) == pytest.approx(1.0)
+    assert sum(pjr.FTO_WEIGHTS.values()) == pytest.approx(1.0)
+    assert sum(pjr.LBS_WEIGHTS.values()) == pytest.approx(1.0)
+
+
+def test_the_better_bred_horse_rates_higher(exact_rating):
+    hist = [("2024-05-01", "g1", 0, 6.0, 1, {"sire": "GOOD", "dam": "M1", "ds": "D1"}),
+            ("2024-05-02", "p1", 0, -6.0, 0, {"sire": "POOR", "dam": "M2", "ds": "D2"}),
+            ("2024-05-03", "g2", 0, 4.0, 1, {"sire": "GOOD", "dam": "M1", "ds": "D1"}),
+            ("2024-05-04", "p2", 0, -4.0, 0, {"sire": "POOR", "dam": "M2", "ds": "D2"})]
+    today = [("2024-06-01", "gx", 0, 0.0, 0, {"sire": "GOOD", "dam": "M1", "ds": "D1"}),
+             ("2024-06-01", "px", 0, 0.0, 0, {"sire": "POOR", "dam": "M2", "ds": "D2"})]
+    df = _rows(hist + today)
+    df.loc[df["race_date"] == "2024-06-01", "race_time"] = "3.00"      # one race
+    out = pjr.build(df).set_index("horse_name")
+    g, p = out.loc["gx"], out.loc["px"]
+    assert g["pjr_rating"] > 0 > p["pjr_rating"]
+    assert g["pjr_vs_field"] == pytest.approx(g["pjr_rating"] - p["pjr_rating"])
+    assert g["pjr_pct"] == 1.0 and p["pjr_pct"] == 0.5
+    # pounds: sire 5, dam (other foals g1, g2) 5, damsire 5 -> 5
+    assert g["pjr_lbs"] == pytest.approx(5.0)
+    assert g["pjr_n_sire"] == pytest.approx(2.0) and g["pjr_n_dam"] == pytest.approx(2.0)
+
+
+def test_the_dam_component_never_reads_the_horse(exact_rating):
+    df = _rows([("2024-05-01", "x", 0, 9.0, 1, {"dam": "M"}), ("2024-05-20", "x", 1, 0.0, 0, {"dam": "M"})])
+    out = pjr.build(df)
+    assert out.iloc[1]["pjr_n_dam"] == pytest.approx(0.0)              # x's own debut is not its dam's record
