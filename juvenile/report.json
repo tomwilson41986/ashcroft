@@ -1,1 +1,1 @@
-{"run_id": 46591194600, "arms": ["A0", "A3"], "note": "A commit to this file runs .github/workflows/juvenile-report.yml (research only) over that juvenile-research run's arm artifacts; preregistered as juvenile-report-1201."}
+{"run_id": 46591194600, "arms": ["A0", "A3"], "note": "A commit to this file runs .github/workflows/juvenile-report.yml (research only) over that juvenile-research run's arm artifacts; preregistered as juvenile-report-1201. Attempt 2: attempt 1 (job 142524862016) failed reading the SP column (bfsp) and the race keys; fixed.", "attempt": 2}

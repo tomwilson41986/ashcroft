@@ -47,7 +47,7 @@ ENTRIES = {"bsp": ("bsp", "sp"), "ppwap": ("ppwap", "wap"), "morning": ("morning
 # ------------------------------------------------------------------------------------------------- the frame
 
 def load(arm_csv: str, db: str, runner_lots: str | None = None) -> pd.DataFrame:
-    p = pd.read_csv(arm_csv)
+    p = pd.read_csv(arm_csv, dtype={"race_date": str, "race_time": str, "track": str, "horse_name": str})
     p = p[p["race_date"].astype(str).str[:10] < HOLDOUT_FROM].copy()
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -66,6 +66,7 @@ def load(arm_csv: str, db: str, runner_lots: str | None = None) -> pd.DataFrame:
     key = ["race_date", "race_time", "track", "horse_name"]
     for k in key:
         p[k], rr[k] = p[k].astype(str), rr[k].astype(str)
+    rr = rr[key + [c for c in rr.columns if c not in p.columns]]       # the CSV's own race fields win
     p = p.merge(rr, on=key, how="left").merge(bf, on="rr_id", how="left")
     if runner_lots and os.path.exists(runner_lots):
         rl = pd.read_parquet(runner_lots)
@@ -83,6 +84,8 @@ def load(arm_csv: str, db: str, runner_lots: str | None = None) -> pd.DataFrame:
 def enrich(p: pd.DataFrame) -> pd.DataFrame:
     """Race keys, ranks, the market's chance and the outcome columns every table reads."""
     p = p.copy()
+    if "bsp" not in p.columns and "bfsp" in p.columns:          # evaluate_oos.py writes the SP as bfsp
+        p["bsp"] = p["bfsp"]
     p["race_key"] = p["race_date"].astype(str) + "|" + p["race_time"].astype(str) + "|" + p["track"].astype(str)
     p["day"] = p["race_date"].astype(str).str[:10]
     p["won"] = pd.to_numeric(p["won"], errors="coerce")

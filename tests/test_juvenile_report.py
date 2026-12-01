@@ -72,3 +72,42 @@ def test_tables_and_the_whole_grid_run():
     rows = rp.score_all(p, draws=50)
     assert len(rows) == len(rp.grid()) and all("dsr" in r for r in rows)
     assert len({r["strategy"] for r in rows}) == len(rows)                # every strategy named apart
+
+
+def test_the_arm_csv_names_the_sp_bfsp():
+    raw = _frame().drop(columns=["bsp", "race_key", "day", "model_rank", "market_rank", "p_mkt"])
+    p = rp.enrich(raw.rename(columns={"bf_bsp": "bf_bsp"}).assign(bfsp=[4.0, 2.5, 3.0, 6.0]))
+    assert list(p["bsp"]) == [4.0, 2.5, 3.0, 6.0] and list(p["model_rank"]) == [2, 1, 1, 2]
+
+
+def test_the_command_runs_on_the_arm_csv_columns(tmp_path):
+    """The arm CSV as evaluate_oos.py writes it (out_cols) and a small database: main() end to end."""
+    import json
+    import sqlite3
+    cols = ["race_date", "race_time", "track", "horse_name", "predicted_bfsp", "bfsp", "overlay_pct",
+            "predicted_win_prob_norm", "placing_numerical", "won", "fold_idx", "predicted_bfsp_raw", "race_type",
+            "race_code", "surface_type", "going_description", "dist_furlongs", "number_of_runners", "race_class"]
+    rows = [["2024-06-01", "2.00", "York", n, pr, sp, 0, q, pos, w, 1, pr, "Maiden", "F", "Turf", "Good", 6, 2, "5"]
+            for n, pr, sp, q, pos, w in [("a", 3.0, 4.0, 0.4, 1, 1), ("b", 2.0, 2.5, 0.6, 2, 0)]]
+    csv = tmp_path / "juv_A3.csv"
+    pd.DataFrame(rows, columns=cols).to_csv(csv, index=False)
+    db = tmp_path / "r.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE race_results (id INTEGER PRIMARY KEY, race_date TEXT, race_time TEXT, track TEXT,"
+                " horse_name TEXT, career_runs INTEGER, race_name TEXT, race_type TEXT, major TEXT, race_class TEXT)")
+    con.execute("CREATE TABLE betfair_prices (race_results_id INTEGER, market_type TEXT, race_date TEXT, bsp REAL,"
+                " ppwap REAL, morningwap REAL, ipmin REAL, morning_vol REAL, pp_vol REAL)")
+    con.executemany("INSERT INTO race_results VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    [(1, "2024-06-01", "2.00", "York", "a", 0, "EBF Maiden Stakes", "Maiden", "", "5"),
+                     (2, "2024-06-01", "2.00", "York", "b", 3, "EBF Maiden Stakes", "Maiden", "", "5")])
+    con.executemany("INSERT INTO betfair_prices VALUES (?,?,?,?,?,?,?,?,?)",
+                    [(1, "win", "2024-06-01", 4.0, 4.2, 4.5, 1.6, 100, 500),
+                     (2, "win", "2024-06-01", 2.5, 2.4, 2.3, 2.4, 100, 500)])
+    con.commit(); con.close()
+    out = tmp_path / "rep"
+    assert rp.main(["--arm-csv", str(csv), "--db", str(db), "--runner-lots", str(tmp_path / "none.parquet"),
+                    "--out", str(out)]) == 0
+    r = json.loads((tmp_path / "rep.json").read_text())
+    assert r["rows"] == 2 and r["with_ipmin"] == 2
+    assert r["tables"]["by_runs"][0]["group"] == "debut"
+    assert r["tables"]["debut_by_race_kind"][0]["group"] == "maiden"

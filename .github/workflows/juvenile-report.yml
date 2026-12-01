@@ -65,6 +65,7 @@ jobs:
         run: python -m juvenile.match --db horse_racing.db --from-date 2015-01-01 > /dev/null
       - name: The reading, one arm at a time
         run: |
+          set -o pipefail
           mkdir -p reports/juvenile
           N=$(( 560 * $(echo ${{ steps.cfg.outputs.arms }} | wc -w) ))   # every arm's grid counted
           for arm in ${{ steps.cfg.outputs.arms }}; do
