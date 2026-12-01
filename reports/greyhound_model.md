@@ -3015,9 +3015,11 @@ runners SP backs median GBP128.69, SP lays GBP54.27, our share 92.1%. **The plac
 there would be most of the place SP pool.**
 
 **Back side (item 6)** is registered in the residual forward test (back_top10, read with lay_bottom10 at its dates).
-**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, first refit 1 Dec 2026, paper only.
+**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, paper only. Its first refit ran 1 Dec 2026 (run 46568782445, 04:00 to 04:43 UTC): 316,102 races, 20 seeds, 406 features, code and cache hash 296fa691e4b2, 47 touched races left out; the cutoff is 30 Nov but the last race with a BSP in the cache was 28 Nov (fit_to 2026-11-28; the 29 and 30 Nov BSPs were not yet joined). Its first serve (run 46602528819): 102 races, 572 runners, code_changed_since_freeze false; picks back_top10 49, back_top5 27, back_top2 13, lay_bottom10 53, lay_bottom5 30, lay_bottom2 7 (greyhound/sp_offset/challenger/served/2026-12-01.csv). The frozen forward model is unchanged.
 
 **The markets never found settled (item 4)** (run 46389272387, read-only). Six markets in three races (22, 23 and
 25 Nov) had every runner removed: Betfair lapsed the 22 Nov lays and voided the 23 and 25 Nov lays (profit 0.0).
 Nothing is paid or owed and no money is missing; they read as unsettled only because the reconcile asks Betfair for
 SETTLED bets alone.
+
+**A future win stake step (registered, not started)** (the owner, 1 Dec 2026: "keep GBP50", "register anything needed if we wanted to increase in future"; ledger greyhound-sp-lay-size-step-1201). The win lay stays at GBP50. A step would be GBP50 to GBP100 on the win lay only, on the owner's word, with the daily limit set by the owner. Before it: a read-only check of the spare SP back money per pick (a GBP100 lay must fit on at least 90% of picks). After 20 racing days: the SP's move against the last pre-off mid on our lays, against the GBP50 reading (+0.0058, -0.0169 to +0.0265); keep GBP100 if the rise is under +0.005 and its 90% upper bound under +0.012, else back to GBP50. GBP200 only after a pass, the same way. The place lay stays at GBP50.
