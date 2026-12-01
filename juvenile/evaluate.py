@@ -3,6 +3,8 @@
     A0  the full model, fitted on every race, its predictions kept for 2yo races only (the baseline)
     A1  the full feature set, fitted on 2yo races only, scored on 2yo races
     A2  A1 with the four 2yo blocks (juv_sales, juv_trainer, juv_track, juv_race)
+    A3  the full model fitted on every race with the four blocks (missing off 2yo rows), 2yo predictions kept:
+        the pooled version, after run b9105e0 found the blocks add (A2 vs A1) but a 2yo-only fit loses more
 
 A 2yo race is one whose every runner is two (horse_age_num). The feature matrix is built on the whole
 history as always (every as-of feature reads all earlier races); the arm only chooses which rows a fold is
@@ -47,10 +49,10 @@ def wrap(arm: str):
         juv = two_year_old_races(df)
         log.info("2yo races: %d of %d rows (%d races)", int(juv.sum()), len(df),
                  int(pd.Series(juv).groupby(df["race_date"].astype(str).to_numpy()).any().sum()))
-        if arm == "A0":
+        if arm in ("A0", "A3"):
             oos = original(df, feature_cols, *args, **kwargs)
             keep = two_year_old_races(oos)
-            log.info("A0: kept %d of %d out-of-sample rows (2yo races)", int(keep.sum()), len(oos))
+            log.info(arm + ": kept %d of %d out-of-sample rows (2yo races)", int(keep.sum()), len(oos))
             return oos[keep]
         return original(df[juv].copy(), feature_cols, *args, **kwargs)
 
@@ -63,12 +65,12 @@ def main(argv=None) -> int:
     rest = argv[argv.index("--") + 1:] if "--" in argv else []
     own = argv[:argv.index("--")] if "--" in argv else argv
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2"])
+    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2", "A3"])
     a = ap.parse_args(own)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if "--fold-anchor" not in rest:
         rest += ["--fold-anchor", FOLD_ANCHOR]
-    if a.arm == "A2":
+    if a.arm in ("A2", "A3"):
         if "--blocks" in rest:
             i = rest.index("--blocks")
             rest[i + 1] = ",".join([rest[i + 1], *BLOCKS])

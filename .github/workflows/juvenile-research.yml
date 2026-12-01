@@ -3,8 +3,9 @@ name: 2yo model research
 # The UK/IE two-year-old model (docs/juvenile_model_plan.md), research only: nothing here places, records or
 # serves anything. It reads the sale lots out of every 2yo's dam from the Blandford sales store's public GET
 # route (juvenile/sources/sale_lots.py; the owner's choice, 30 Nov 2026: "Seed files + public API"), matches
-# them to runners, and scores the walk-forward arms A0 (the full model), A1 (fitted on 2yo races) and A2 (A1
-# with the four 2yo blocks) on 2yo races up to the locked holdout (1 Apr 2026, never read).
+# them to runners, and scores the walk-forward arms (juvenile/evaluate.py: A0 the full model, A1 fitted on 2yo
+# races, A2 A1 with the four 2yo blocks, A3 the full model with the blocks) on 2yo races up to the locked
+# holdout (1 Apr 2026, never read). The matrix names the arms a run scores.
 #
 # The sale lots are private (the owner's compiled sales database) and this repository is public: they live in
 # S3 only (s3://$S3_BUCKET/juvenile/), never in an artifact or a commit. Artifacts carry counts and scores only.
@@ -153,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [A0, A1, A2]
+        arm: [A0, A3]   # run 3: A1 and A2 were read on run b9105e0 (ledger juvenile-arms-1130)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -211,7 +212,7 @@ jobs:
       - name: Paired comparisons on the same 2yo rows
         run: |
           mkdir -p reports/juvenile
-          for pair in "A0 A1" "A0 A2" "A1 A2"; do
+          for pair in "A0 A3"; do
             set -- $pair
             python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
               --note "2yo races, $2 vs $1" --json-out reports/juvenile/compare_$2_vs_$1.json | tail -40

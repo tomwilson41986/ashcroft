@@ -157,3 +157,24 @@ def test_the_match_command_runs_end_to_end(tmp_path):
     assert r["runner_rows"] == 2 and r["rows_with_lot_before_race"] == 1
     m = pd.read_parquet(out)
     assert list(m["horse_name"]) == ["A (IRE)"] and list(m["race_time"]) == ["2.00"]
+
+
+def test_a3_fits_on_every_race_and_keeps_2yo_predictions_with_the_blocks(monkeypatch):
+    import sys
+    import evaluate_oos
+    from juvenile import evaluate as ev
+    seen = {}
+
+    def fake(df, cols, *a, **k):
+        seen["rows"] = len(df)
+        return df.assign(predicted_bfsp=1.0)
+
+    monkeypatch.setattr(evaluate_oos, "walk_forward_predict", fake)
+    df = pd.DataFrame({"race_date": ["2024-06-01"] * 4, "track": ["York"] * 4, "race_time": ["2.00", "2.00", "3.00", "3.00"],
+                       "horse_name": list("abcd"), "horse_age_num": [2, 2, 2, 3]})
+    out = ev.wrap("A3").walk_forward_predict(df, [])
+    assert seen["rows"] == 4 and len(out) == 2
+    monkeypatch.setattr(evaluate_oos, "main", lambda: seen.update(argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", list(sys.argv))
+    ev.main(["--arm", "A3", "--", "--output-csv", "x.csv"])
+    assert "--blocks" in seen["argv"] and "juv_sales" in seen["argv"][seen["argv"].index("--blocks") + 1]

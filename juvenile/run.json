@@ -1,1 +1,1 @@
-{"tag": "juvenile-arms-1130", "run": 2, "note": "A commit to this file runs .github/workflows/juvenile-research.yml (research only). Preregistered in reports/research_ledger.jsonl before the run. Run 2 resumes the sale-lot read (13,711 of 21,218 dams cached in S3 by run 1) after the match-command fix."}
+{"tag": "juvenile-a3-1130", "run": 3, "note": "A commit to this file runs .github/workflows/juvenile-research.yml (research only). Run 3 scores A3 (the full model with the four 2yo blocks) against A0; preregistered in reports/research_ledger.jsonl before the run."}
