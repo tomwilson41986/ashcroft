@@ -96,6 +96,17 @@ jobs:
           [ -f data/juvenile/sale_lots.parquet ] && aws s3 cp data/juvenile/sale_lots.parquet "s3://$S3_BUCKET/juvenile/sale_lots.parquet" --only-show-errors || true
       - name: Match the lots to 2yo runners; coverage
         run: python -m juvenile.match --db horse_racing.db --from-date 2015-01-01
+      - name: Stud fees at conception, and every runner's estimated yearling value (the owner, 1 Dec 2026)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          python -m juvenile.sources.stud_fees --out data/juvenile/stud_fees.parquet | tail -40
+          python -m juvenile.value --db horse_racing.db --lots data/juvenile/sale_lots.parquet \
+            --fees data/juvenile/stud_fees.parquet --out data/juvenile/value.parquet
+          aws s3 cp data/juvenile/stud_fees.parquet "s3://$S3_BUCKET/juvenile/stud_fees.parquet" --only-show-errors
+          aws s3 cp data/juvenile/value.parquet "s3://$S3_BUCKET/juvenile/value.parquet" --only-show-errors
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -104,6 +115,8 @@ jobs:
             reports/juvenile/sales_coverage.json
             reports/juvenile/sale_lots_summary.json
             reports/juvenile/scraper_bucket_probe.json
+            reports/juvenile/stud_fees_summary.json
+            reports/juvenile/value_reading.json
 
   features:
     runs-on: ubuntu-latest
@@ -154,7 +167,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [A0, A3]   # run 3: A1 and A2 were read on run b9105e0 (ledger juvenile-arms-1130)
+        arm: [A3, A4]   # run 4: A4 (stud fee + homebred value) against A3; A0-A2 read on earlier runs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -175,6 +188,8 @@ jobs:
           python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
           mkdir -p data/juvenile
           aws s3 cp "s3://$S3_BUCKET/juvenile/sale_lots.parquet" data/juvenile/sale_lots.parquet --only-show-errors
+          aws s3 cp "s3://$S3_BUCKET/juvenile/stud_fees.parquet" data/juvenile/stud_fees.parquet --only-show-errors
+          aws s3 cp "s3://$S3_BUCKET/juvenile/value.parquet" data/juvenile/value.parquet --only-show-errors
       - uses: actions/cache/restore@v4
         with:
           path: .feature_cache
@@ -212,7 +227,7 @@ jobs:
       - name: Paired comparisons on the same 2yo rows
         run: |
           mkdir -p reports/juvenile
-          for pair in "A0 A3"; do
+          for pair in "A3 A4"; do
             set -- $pair
             python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
               --note "2yo races, $2 vs $1" --json-out reports/juvenile/compare_$2_vs_$1.json | tail -40
