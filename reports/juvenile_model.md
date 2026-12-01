@@ -2,7 +2,7 @@
 
 *Research only. Nothing here bets, records or serves. 1 December 2026.*
 
-**Result:** the four 2yo feature blocks carry real information, but a model fitted on 2yo races alone prices
+**Result:** the four 2yo feature blocks carry real information. Fitted on 2yo races alone they lose to the full model, but pooled into the full model (A3) they price 2yo races closer to the BSP than it does, on every rank band. The market still prices them best. Below, the first reading (a model fitted on 2yo races alone prices
 them worse than the full Ashcroft model. The full model still prices 2yo races best, and the Betfair SP
 still beats every arm. The next test (A3, preregistered as `juvenile-a3-1130`) adds the blocks to the
 full model.
@@ -62,6 +62,21 @@ was not read. The error is |log(predicted / BFSP)|, with 90% race-bootstrap inte
 - **What the 2yo-only fit loses.** Fitting on 2yo races alone gives up more than the blocks win back.
 - **The market.** A0's Brier skill against the market is -0.0548, so the SP is still the better forecast.
 - **Top pick at flat stakes.** A0 -3.18%, A1 -5.58%, A2 -2.52% on 5,428 bets; every interval spans zero. This is reported, not decisive.
+
+## The pooled arm (A3): pass
+
+A3 is the full model fitted on every race, with the four 2yo blocks added. On the same 49,307 runners and 5,428 races, it prices 2yo races closer to the BSP than the full model alone. The test was preregistered as `juvenile-a3-1130`.
+
+Source: run 46591194600 on commit `fe055334`, jobs `arm` A3 142491782977, A0 142491780429 (re-run once after its runner was lost) and `compare` 142523394207.
+
+| | Error | Change in error | Brier skill change | Concordance change | Verdict |
+|---|---:|---:|---:|---:|---|
+| A3 vs A0 | 0.5167 → 0.4980 | -0.0186 (-0.0208 to -0.0166) | +0.0033 (+0.0009 to +0.0057) | +0.0039 (+0.0014 to +0.0066) | Pass |
+
+- **Every rank band improves.** Rank 1 -0.0093, rank 2 -0.0120, rank 3 -0.0142, ranks 8 and over -0.0217, all with intervals below zero.
+- **The market still prices 2yo races better.** A3's Brier skill against the market is -0.0515.
+- **Top pick at flat stakes: no edge either way.** A0 returns -3.18% (-7.07 to +1.01) and A3 -3.41% (-7.01 to +0.57).
+- **Not yet confirmed.** This pass is on the quick recipe, so it needs confirming on the served recipe before anything else is built on it.
 
 ## Not yet in
 
