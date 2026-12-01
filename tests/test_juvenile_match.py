@@ -178,3 +178,33 @@ def test_a3_fits_on_every_race_and_keeps_2yo_predictions_with_the_blocks(monkeyp
     monkeypatch.setattr(sys, "argv", list(sys.argv))
     ev.main(["--arm", "A3", "--", "--output-csv", "x.csv"])
     assert "--blocks" in seen["argv"] and "juv_sales" in seen["argv"][seen["argv"].index("--blocks") + 1]
+
+
+def test_merge_folds_refuses_a_missing_or_doubled_fold(tmp_path):
+    import pytest
+    from juvenile.merge_folds import merge
+    plan = [{"fold": 0}, {"fold": 1}, {"fold": 2}]
+    row = lambda h: {"race_date": "2024-06-01", "race_time": "2.00", "track": "York", "horse_name": h, "predicted_bfsp": 3.0}  # noqa: E731
+    pd.DataFrame([row("a"), row("b")]).to_csv(tmp_path / "juv_A3_f0.csv", index=False)
+    pd.DataFrame(columns=["race_date", "race_time", "track", "horse_name", "predicted_bfsp"]).to_csv(
+        tmp_path / "juv_A3_f1.csv", index=False)                              # a winter fold: no 2yo races
+    with pytest.raises(SystemExit):
+        merge(plan, "A3", str(tmp_path))                                      # fold 2 missing
+    pd.DataFrame([row("c")]).to_csv(tmp_path / "juv_A3_f2.csv", index=False)
+    out, rep = merge(plan, "A3", str(tmp_path))
+    assert rep["rows"] == 3 and rep["rows_by_fold"] == {0: 2, 1: 0, 2: 1}
+    pd.DataFrame([row("a")]).to_csv(tmp_path / "juv_A3_f2.csv", index=False)
+    with pytest.raises(SystemExit):
+        merge(plan, "A3", str(tmp_path))                                      # 'a' twice
+
+
+def test_list_folds_and_fold_pass_through_the_wrapper(monkeypatch):
+    import sys
+    import evaluate_oos
+    from juvenile import evaluate as ev
+    seen = {}
+    monkeypatch.setattr(evaluate_oos, "main", lambda: seen.update(argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", list(sys.argv))
+    ev.main(["--arm", "A5", "--", "--fold", "3", "--recipe", "served", "--float32", "--list-folds", "p.json"])
+    a = seen["argv"]
+    assert a[a.index("--fold") + 1] == "3" and "--list-folds" in a and "served" in a and "--float32" in a
