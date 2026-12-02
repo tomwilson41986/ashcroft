@@ -46,6 +46,7 @@ on:
           - b2l_refine
           - b2l_cadence
           - b2l_teamnews
+          - b2l_busy
           - warehouse
           - warehouse_models
           - team_news
@@ -295,6 +296,11 @@ jobs:
         run: |
           mkdir -p out
           timeout 230m python -m research.open_close.football_b2l_teamnews --out-json out/b2l_teamnews.json
+      - name: Back-to-lay on busy markets only (football-b2l-busy-1202)
+        if: inputs.job == 'b2l_busy'
+        run: |
+          mkdir -p out
+          timeout 230m python -m research.open_close.football_b2l_busy --out-json out/b2l_busy.json
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
