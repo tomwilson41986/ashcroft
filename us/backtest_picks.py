@@ -190,10 +190,18 @@ def main(argv=None) -> int:
             if df is not None:
                 frames[m].append(df)
     win = prices(pd.concat(frames["usawin"], ignore_index=True))
-    place = prices(pd.concat(frames["usaplace"], ignore_index=True)) if frames["usaplace"] else win.iloc[:0]
+    raw_pl = pd.concat(frames["usaplace"], ignore_index=True) if frames["usaplace"] else None
+    try:
+        place = prices(raw_pl) if raw_pl is not None else win.iloc[:0]
+        place_error = None
+    except Exception as exc:                            # the place file read is reported, never fatal to the win side
+        place, place_error = win.iloc[:0], f"{type(exc).__name__}: {exc}"
     j, rep = join(picks, win, place)
     report = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "commission": COMMISSION,
               "files": files, "join": rep}
+    if place_error:
+        report["place_error"] = {"error": place_error[:300], "columns": list(raw_pl.columns),
+                                 "sample": raw_pl.head(3).to_dict("records")}
     if not j.empty:
         r = returns(j)
         w = r[r["won"] == 1]
