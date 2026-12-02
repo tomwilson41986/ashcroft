@@ -343,6 +343,21 @@ Source: research run 46891540462 on commit 13b56b31.
 - **The strongest readings are the price, and cells that carry the price or the sire again.** The price is already in A3 (`js_ln_price`).
 - **The vendor's and the sale's own records are weak** beside the trainer records in A5 (0.279).
 
+## Vendor juvenile rating (A12): no gain
+
+Source: research run 46893926201 on commit 2e24ad31.
+- Jobs: A5 143563996222, A12 143563996323, compare 143617170615, screen 143563996094.
+- Ledger: `juvenile-a12-vendorrating-1202`.
+- A5 reproduced run 9's 0.4928 exactly.
+
+| | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A12 = A5 + vendor juvenile rating | 0.4928 → 0.4928 | +0.0001 (-0.0019 to +0.0018) | +0.0026 (+0.0005 to +0.0045) | -0.0013 | Fail |
+
+- **Screen** (rho lbsc, nfp beside): recent rating 0.117, against the field 0.115, rating 0.107, first consignor 0.092, debut blend 0.084.
+- **The rating is no stronger than the vendor's own pounds-beaten record it is built from** (0.109), and well below the trainer records in A5 (0.279).
+- **Top pick, flat stakes (descriptive):** A5 -3.51%, A12 -4.96%.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
