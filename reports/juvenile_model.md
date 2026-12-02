@@ -358,6 +358,23 @@ Source: research run 46893926201 on commit 2e24ad31.
 - **The rating is no stronger than the vendor's own pounds-beaten record it is built from** (0.109), and well below the trainer records in A5 (0.279).
 - **Top pick, flat stakes (descriptive):** A5 -3.51%, A12 -4.96%.
 
+## Sale juvenile rating (A14): worse
+
+Source: research run 46919087575, attempt 2, on commit 4018a6a5.
+- Attempt 1's A5 runner was lost (job 143623373735) and was re-run once.
+- Jobs: A5 143661069374, A14 143661136468, compare 143712937423, screen 143661185482.
+- Ledger: `juvenile-a14-salerating-1202`.
+- A5 reproduced 0.4928.
+
+| | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A14 = A5 + sale juvenile rating | 0.4928 → 0.4950 | **+0.0022 (+0.0002 to +0.0041)** | +0.0017 | -0.0005 | Fail, resolved worse |
+
+- **The whole interval is above zero**, so this is not "no gain": the rating makes A5 worse. Ranks 8+ carry it: +0.0057 (+0.0014 to +0.0107).
+- **Screen** (rho lbsc): rating against the field 0.101, rating 0.087, the sale-and-year crop 0.078, debut blend 0.070.
+- **Why:** the rating carries no more than the sale's own pounds-beaten record (0.087), so the trees fit noise in it, most at the long-priced end.
+- **Top pick, flat stakes (descriptive):** A5 -3.51%, A14 -3.99%.
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
