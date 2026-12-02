@@ -115,6 +115,33 @@ jobs:
         run: |
           python -m juvenile.sources.foal_dates --db horse_racing.db --out data/juvenile/foal_dates.parquet
           aws s3 cp data/juvenile/foal_dates.parquet "s3://$S3_BUCKET/juvenile/foal_dates.parquet" --only-show-errors
+      - name: Is the breeze sheet readable? (YEARLINGSALES_TOKEN, read-only; the owner, 2 Dec 2026)
+        id: ys
+        env:
+          YS_TOKEN: ${{ secrets.YEARLINGSALES_TOKEN }}
+        run: |
+          if [ -n "$YS_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning::YEARLINGSALES_TOKEN not set: breeze times skipped"; fi
+      - name: Check out the breeze sheet (private repository; never committed or uploaded as an artifact)
+        if: steps.ys.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/yearlingsales
+          token: ${{ secrets.YEARLINGSALES_TOKEN }}
+          path: .yearlingsales
+          sparse-checkout: data/breezeups
+          persist-credentials: false
+      - name: Breeze-up times to S3 (juvenile/sources/breeze.py; S3 only)
+        if: steps.ys.outputs.ok == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        run: |
+          python -m juvenile.sources.breeze --sheet .yearlingsales/data/breezeups/breeze_benchmark_sheet.csv \
+            --lots data/juvenile/sale_lots.parquet --out data/juvenile/breeze.parquet
+          aws s3 cp data/juvenile/breeze.parquet "s3://$S3_BUCKET/juvenile/breeze.parquet" --only-show-errors
+          rm -rf .yearlingsales
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -126,6 +153,7 @@ jobs:
             reports/juvenile/stud_fees_summary.json
             reports/juvenile/value_reading.json
             reports/juvenile/foal_dates_summary.json
+            reports/juvenile/breeze_summary.json
 
   features:
     runs-on: ubuntu-latest
@@ -200,6 +228,7 @@ jobs:
           aws s3 cp "s3://$S3_BUCKET/juvenile/stud_fees.parquet" data/juvenile/stud_fees.parquet --only-show-errors
           aws s3 cp "s3://$S3_BUCKET/juvenile/value.parquet" data/juvenile/value.parquet --only-show-errors
           aws s3 cp "s3://$S3_BUCKET/juvenile/foal_dates.parquet" data/juvenile/foal_dates.parquet --only-show-errors
+          aws s3 cp "s3://$S3_BUCKET/juvenile/breeze.parquet" data/juvenile/breeze.parquet --only-show-errors || true
       - uses: actions/cache/restore@v4
         with:
           path: .feature_cache
@@ -245,6 +274,7 @@ jobs:
           for f in foal_dates sale_lots stud_fees value; do
             aws s3 cp "s3://$S3_BUCKET/juvenile/$f.parquet" "data/juvenile/$f.parquet" --only-show-errors
           done
+          aws s3 cp "s3://$S3_BUCKET/juvenile/breeze.parquet" data/juvenile/breeze.parquet --only-show-errors || true
       - uses: actions/cache/restore@v4
         with:
           path: .feature_cache
