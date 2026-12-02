@@ -170,7 +170,8 @@ def test_only_the_trader_runs_on_the_live_key():
     # Australian greyhound book recorder alone, read-only (test_the_australian_paper_test_only_records below)
     assert named <= {"live-trade.yml", "greyhound-trade.yml", "football-trade.yml", "paper-models.yml",
                      "morning-models.yml", "greyhound-au-paper.yml",
-                     "sports-stream.yml"}, named   # the owner, 26 Nov 2026: every sport's main markets, read-only
+                     "sports-stream.yml",           # the owner, 26 Nov 2026: every sport's main markets, read-only
+                     "us-stream.yml"}, named        # the owner, 2 Dec 2026: the US markets in detail, read-only
     # the greyhound stream recorder too (the owner, 5 Nov 2026, the audit C1): read-only, no order subscription; and
     # the horse WIN markets' stream beside the horse trader (the owner, 10 Nov 2026): read-only, no delayed key opens it
     traders = ("auto_trade.py", "greyhound.live --trade", "football.live --trade", "greyhound.book_record",
@@ -178,7 +179,8 @@ def test_only_the_trader_runs_on_the_live_key():
                "greyhound.early_lay --trade", "greyhound.quote_mid --trade", "greyhound.fav_back --trade",
                "greyhound.take_close --trade", "morning.live",
                "greyhound.sp_lay --trade",                    # the owner, 21 Nov 2026: the residual's lay at the SP
-               "allsports.stream")                            # the owner, 26 Nov 2026: read-only, no order route
+               "allsports.stream",                            # the owner, 26 Nov 2026: read-only, no order route
+               "us.stream_record")                            # the owner, 2 Dec 2026: read-only, no order route
     for name in named:
         text = (WORKFLOWS / name).read_text()
         for ln in text.splitlines():
