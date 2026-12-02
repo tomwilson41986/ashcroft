@@ -105,20 +105,26 @@ def join(picks: pd.DataFrame, win: pd.DataFrame, place: pd.DataFrame) -> tuple[p
         if race.empty:
             why["race not found"] += 1
             continue
-        hit = race[race["cloth_k"] == cloth_key(p.program)]
-        if len(hit) != 1:
-            why["program not found"] += 1
-            continue
+        a = name_key(p.horse)                            # our names can be cut short ('Campaign Mi'): a prefix
+        hit = race[race["horse"].map(name_key).str.startswith(a)] if a else race.iloc[:0]
+        if len(hit) != 1:                               # the program number, if the name finds no one horse
+            hit = race[race["cloth_k"] == cloth_key(p.program)]
+            if len(hit) != 1:
+                why["program not found"] += 1
+                continue
+            b = name_key(hit.iloc[0]["horse"])
+            if not (a and b and (b.startswith(a[:8]) or a.startswith(b[:8]))):
+                why["name disagrees"] += 1
+                continue
         h = hit.iloc[0]
-        a, b = name_key(p.horse), name_key(h["horse"])
-        if not (a and b and (b.startswith(a[:8]) or a.startswith(b[:8]))):
-            why["name disagrees"] += 1
-            continue
         out.append({**p._asdict(), "bf_horse": h["horse"], "bf_track": h["track"], "market_id": h["market_id"],
                     "off_uk": h["off_uk"], "horse_norm": h["horse_norm"], "bsp": h["bsp"], "won": h["won"],
                     "ipmin": h["ipmin"], "pp_vol": h["pp_vol"]})
     j = pd.DataFrame(out)
     rep["unmatched"] = why
+    seen = win[win["meeting_date"].isin(set(picks["date"]))]
+    rep["betfair_tracks_by_date"] = {d: sorted(g["track"].unique().tolist()) for d, g in seen.groupby("meeting_date")}
+    rep["betfair_name_examples"] = seen["horse"].head(8).tolist()
     rep["matched"] = int(len(j))
     if j.empty:
         return j, rep
@@ -186,11 +192,17 @@ def main(argv=None) -> int:
         for d in days:
             key = f"{bp.S3_PREFIX}/dwbfprices{m}{d:%d%m%Y}.csv"
             df = read_file(s3, store.bucket, key)
-            (files["read"] if df is not None else files["missing"]).append(key.rsplit("/", 1)[-1])
+            name = key.rsplit("/", 1)[-1]
+            if df is None:
+                files["missing"].append(name)
+            else:
+                files["read"].append(f"{name} {len(df)} rows")
             if df is not None:
                 frames[m].append(df)
     win = prices(pd.concat(frames["usawin"], ignore_index=True))
     raw_pl = pd.concat(frames["usaplace"], ignore_index=True) if frames["usaplace"] else None
+    if raw_pl is not None and raw_pl.empty:
+        raw_pl = None
     try:
         place = prices(raw_pl) if raw_pl is not None else win.iloc[:0]
         place_error = None
@@ -200,8 +212,7 @@ def main(argv=None) -> int:
     report = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "commission": COMMISSION,
               "files": files, "join": rep}
     if place_error:
-        report["place_error"] = {"error": place_error[:300], "columns": list(raw_pl.columns),
-                                 "sample": raw_pl.head(3).to_dict("records")}
+        report["place_error"] = {"error": place_error[:300], "sample": raw_pl.head(3).to_dict("records")}
     if not j.empty:
         r = returns(j)
         w = r[r["won"] == 1]
