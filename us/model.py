@@ -1,0 +1,168 @@
+"""The US BSP model, walk-forward (us/README.md stage 3; the owner, 2 Dec 2026: "build an ashcroft model that predicts
+US BFSP so that we can trade it from early - BFSP. In the same way as our UK model").
+
+The UK model's way: forecast each runner's BSP before the market forms, then back early where the early price is
+longer than the forecast (the CLV edge). Here, from Betfair's own US history (us/data.py, 2012-2026):
+
+  M0  market-blind: au/features.py's Betfair-only horse history (the horse's earlier BSP chances, ranks, wins, A-E,
+      days, distance and track records, within-race ranks and centres), unchanged
+  M1  M0 plus the early market: the runner's MORNINGWAP chance (normalised over the runners with one, ranked and
+      centred in the race), the money matched in the morning, and the share of the field with a morning price
+
+For each test year Y: LightGBM fitted on every runner before 1 Jan Y (target the logit of the normalised BSP
+chance, au/model.py's), never refitted inside Y. Scored out of sample:
+
+  - error against the BSP: mean |log p_model - log p_bsp|, with the uniform, last-run and morning-price baselines;
+    race log-loss of the winners; the blend p ~ p_bsp^a p_model^b fitted on earlier years only (au/model.score);
+  - the early trade: back GBP1 at the MORNINGWAP wherever p_model > (1 + t) / MORNINGWAP, lay where
+    p_model < (1 - t) / MORNINGWAP, with t in 0, 5, 10, 20%; the CLV (MORNINGWAP / BSP - 1) and the profit after 2%
+    commission, settled on the result, with 90% race-bootstrap intervals; every year and the last two pooled.
+
+MORNINGWAP is the average price matched in Betfair's "morning" period of the day file (assumed to end before a US
+card starts; not verified). Taking that average assumes the money was there: the morning money matched is reported
+beside every trade line. Nothing is traded; the out-of-sample prices are stored for the paper stage.
+
+    python -m us.model --out-key us/model_report.json
+    python -m us.model --targets local.parquet --years 2024-2026 --rounds 200      # a quick local run
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+
+from au.features import build_features, leak_check
+from au.model import _race_boot, score, walk_forward
+from us import config
+
+log = logging.getLogger(__name__)
+COMMISSION = 0.02
+THRESHOLDS = (0.0, 0.05, 0.10, 0.20)
+EARLY_FORBIDDEN = {"ppwap", "ppmax", "ppmin", "ipmax", "ipmin", "pp_vol", "ip_vol"}   # after the morning
+
+
+def early_features(d: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """The morning market, known before the off: the runner's MORNINGWAP chance normalised over the runners priced
+    in the morning, its rank and centre in the race, the morning money and how much of the field had a price."""
+    d = d.copy()
+    w = pd.to_numeric(d.get("morningwap"), errors="coerce")
+    ok = w > 1
+    inv = pd.Series(np.where(ok, 1.0 / w.where(ok), np.nan), index=d.index)
+    m = d["market_id"]
+    d["e_book"] = inv.groupby(m).transform("sum")
+    d["e_p"] = inv / d["e_book"].replace(0, np.nan)
+    d["e_lp"] = np.log(d["e_p"])
+    d["e_raw_lp"] = np.log(inv)
+    d["e_vol"] = np.log1p(pd.to_numeric(d.get("morningtradedvol"), errors="coerce").fillna(0))
+    d["e_share"] = ok.groupby(m).transform("mean")
+    d["e_rank"] = d.groupby("market_id")["e_lp"].rank(ascending=False, pct=True)
+    d["e_c_lp"] = d["e_lp"] - d.groupby("market_id")["e_lp"].transform("mean")
+    d["e_vs_hist"] = d["e_lp"] - d["h_mean3_lp"]
+    feats = ["e_lp", "e_raw_lp", "e_vol", "e_share", "e_rank", "e_c_lp", "e_vs_hist", "e_book"]
+    assert not EARLY_FORBIDDEN & set(feats)
+    return d, feats
+
+
+def early_trade(res: pd.DataFrame) -> dict:
+    """Back and lay at the MORNINGWAP on the model's view, by threshold: CLV and profit, by year and pooled."""
+    r = res[(res["morningwap"] > 1) & (res["bsp"] > 1)].copy()
+    q = 1.0 / r["morningwap"]
+    out = {"runners_with_morning_price": int(len(r)),
+           "share_of_runners": round(float(len(r) / max(len(res), 1)), 4),
+           "morning_vol_median": round(float(r["morningtradedvol"].median()), 2)}
+    won = r["won"] == 1
+    r["back_ret"] = np.where(won, (r["morningwap"] - 1) * (1 - COMMISSION), -1.0)
+    r["lay_ret"] = np.where(won, -(r["morningwap"] - 1), 1 - COMMISSION)
+    r["back_clv"] = r["morningwap"] / r["bsp"] - 1
+    r["lay_clv"] = r["bsp"] / r["morningwap"] - 1
+    last2 = sorted(r["year"].unique())[-2:]
+
+    def line(s: pd.DataFrame, side: str) -> dict:
+        if len(s) < 50:
+            return {"bets": int(len(s))}
+        lo, hi = _race_boot(s, f"{side}_ret")
+        clo, chi = _race_boot(s, f"{side}_clv")
+        return {"bets": int(len(s)), "races": int(s["market_id"].nunique()),
+                "roi_pct": round(100 * float(s[f"{side}_ret"].mean()), 2), "ci90_pct": [round(100 * lo, 2), round(100 * hi, 2)],
+                "clv_pct": round(100 * float(s[f"{side}_clv"].mean()), 2), "clv_ci90_pct": [round(100 * clo, 2), round(100 * chi, 2)],
+                "median_morningwap": round(float(s["morningwap"].median()), 2),
+                "median_morning_vol": round(float(s["morningtradedvol"].median()), 2)}
+
+    out["every_runner_backed"] = line(r, "back")
+    for model in ("m0", "m1"):
+        p = r[f"p_{model}"]
+        for t in THRESHOLDS:
+            b, l = r[p > q * (1 + t)], r[p < q * (1 - t)]
+            key = f"{model}_t{int(t * 100):02d}"
+            out[key] = {"back": line(b, "back"), "lay": line(l, "lay"),
+                        "back_last2": line(b[b["year"].isin(last2)], "back"),
+                        "lay_last2": line(l[l["year"].isin(last2)], "lay"),
+                        "back_by_year": {int(y): round(100 * float(g["back_ret"].mean()), 2)
+                                         for y, g in b.groupby("year") if len(g) >= 50}}
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--targets", default="s3", help="'s3' (sources/us/bsp_targets.parquet) or a local parquet")
+    ap.add_argument("--years", default="2018-2026", help="test years")
+    ap.add_argument("--rounds", type=int, default=400)
+    ap.add_argument("--leak-days", default="2019-06-15,2023-03-04,2026-09-12")
+    ap.add_argument("--out-key", help="store the report and the out-of-sample prices under sources/")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    from sources.common import Store
+    store = Store()
+    t = store.get_parquet(config.TARGETS_KEY) if args.targets == "s3" else pd.read_parquet(args.targets)
+    t = t[t["bsp"] > 1].copy()                      # a runner with no BSP (a non-runner) is no target
+    rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "targets_rows": int(len(t)),
+           "targets_dates": [str(t["meeting_date"].min()), str(t["meeting_date"].max())],
+           "morningwap_by_year": {str(y): round(float((g["morningwap"] > 1).mean()), 4) if "morningwap" in g else None
+                                  for y, g in t.groupby(t["meeting_date"].str[:4])}}
+    held = set(t["meeting_date"].astype(str))
+    days = [x for x in args.leak_days.split(",") if x in held]
+    rep["leak_check"] = leak_check(t, days) if days else "no leak days in the data"
+    if days and not all(v.get("ok") for v in rep["leak_check"].values()):
+        print(json.dumps(rep, indent=1, default=str))
+        raise SystemExit("leak check failed: a feature read the future")
+    d, f0 = build_features(t)
+    d, fe = early_features(d)
+    rep["features_m0"], rep["features_m1_extra"] = f0, fe
+    lo, hi = (int(x) for x in args.years.split("-"))
+    years = list(range(lo, hi + 1))
+    r0 = walk_forward(d, f0, years, args.rounds)
+    r1 = walk_forward(d, f0 + fe, years, args.rounds)
+    rep["params_rounds"] = args.rounds
+    rep["score_m0"] = score(r0)
+    rep["score_m1"] = score(r1)
+    key = ["market_id", "selection_id"]
+    res = r1.merge(r0[key + ["p_model"]].rename(columns={"p_model": "p_m0"}), on=key, how="left")
+    res = res.rename(columns={"p_model": "p_m1"})
+    m = res[res["morningwap"] > 1].copy()
+    m["p_morning"] = m["e_p"]
+    m["err_morning"] = np.abs(np.log(m["p_morning"]) - np.log(m["p_norm"]))
+    m["err_m1"] = np.abs(np.log(m["p_m1"]) - np.log(m["p_norm"]))
+    m["err_m0"] = np.abs(np.log(m["p_m0"]) - np.log(m["p_norm"]))
+    rep["vs_morning_price"] = {int(y): {"runners": int(len(g)), "mae_log_morning": round(float(g["err_morning"].mean()), 4),
+                                        "mae_log_m0": round(float(g["err_m0"].mean()), 4),
+                                        "mae_log_m1": round(float(g["err_m1"].mean()), 4)}
+                               for y, g in m.groupby("year")}
+    rep["early_trade"] = early_trade(res)
+    if args.out_key:
+        store.put(args.out_key, json.dumps(rep, indent=1, default=str).encode())
+        keep = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
+                "p_m0", "p_m1", "morningwap", "morningtradedvol"]
+        store.put_parquet(args.out_key.replace(".json", "_oos.parquet"), res[[c for c in keep if c in res]])
+        rep["written"] = [store.where(args.out_key), store.where(args.out_key.replace(".json", "_oos.parquet"))]
+    print(json.dumps(rep, indent=1, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
