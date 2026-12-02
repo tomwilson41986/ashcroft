@@ -1,0 +1,58 @@
+name: US model data
+
+# The US thoroughbred model's data (us/README.md, stage 1; the owner, 2 Dec 2026: "build a US Betting Model using all
+# of our data and existing infrastructure"). Lists the archived price-file markets that look American, then builds
+# the BSP targets (every US runner's Betfair SP, result and matched money) and the liquidity report from our price-file
+# archive in S3; writes s3://$CAPTURE_BUCKET/sources/us/. Read-only on Betfair (no key, no login), nothing in
+# horse_racing.db or the live UK/IE jobs; GitHub's own runner (S3 only).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/data.py'
+      - 'us/config.py'
+      - '.github/workflows/us-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_data.py
+      - name: List the American markets, build the BSP targets and the liquidity report
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          python -m us.data --markets --build | tee us_targets_report.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f us_targets_report.json ] && { echo '## us_targets_report.json'; echo '```'; cat us_targets_report.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-targets-report
+          path: us_targets_report.json
+          if-no-files-found: ignore
