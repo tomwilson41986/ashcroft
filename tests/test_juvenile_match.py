@@ -257,3 +257,8 @@ def test_a13_is_a5_with_the_breeze_block():
 def test_a14_is_a5_with_the_sale_rating_only():
     from juvenile import evaluate as ev
     assert ev.ARM_BLOCKS["A14"] == ev.TRAINER_BLOCKS + ("juv_sale_rating",) and "A14" in ev.POOLED
+
+
+def test_a15_is_a5_with_the_breeze_rating_only():
+    from juvenile import evaluate as ev
+    assert ev.ARM_BLOCKS["A15"] == ev.TRAINER_BLOCKS + ("juv_breeze_rating",) and "A15" in ev.POOLED

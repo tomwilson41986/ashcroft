@@ -74,3 +74,19 @@ def test_the_block_reads_the_latest_breeze_public_before_the_race(monkeypatch, t
     assert out.iloc[2]["bz_time_vs_price"] == pytest.approx(0.2 - 0.6)
     assert out.iloc[3]["bz_known"] == 0                                             # another sire: not this horse
     juv_breeze._breezes.cache_clear()
+
+
+def test_breeze_rating_is_a_fixed_blend_of_percentiles_within_the_sale():
+    from model.blocks import juv_breeze_rating as bzr
+    assert sum(w for _, w, _ in bzr.WEIGHTS) == pytest.approx(1.0)
+    base = {"dam_key": "D", "sire_key": "S", "foaled": 2022, "year": 2024, "code": "CRA", "consignor": "c",
+            "public_from": pd.Timestamp("2024-05-01"), "f2_d": np.nan, "slgo": np.nan}
+    t = pd.DataFrame([{**base, "dam_key": "A", "overall_d": -0.5, "f1_d": -0.3, "sl1f": 7.4, "go_d": -0.2},
+                      {**base, "dam_key": "B", "overall_d": 0.5, "f1_d": 0.3, "sl1f": 6.6, "go_d": 0.2},
+                      {**base, "dam_key": "C", "code": "GNS", "overall_d": 0.0, "f1_d": 0.0, "sl1f": 7.0,
+                       "go_d": np.nan}])
+    r = bzr.rate_table(t).set_index("dam_key")
+    assert r.loc["A", "bzr"] == pytest.approx(100.0)                 # best on every reading at its sale
+    assert r.loc["B", "bzr"] == pytest.approx(50.0)                  # rank 2 of 2 is the 50th percentile
+    assert r.loc["A", "bzr_cover"] == pytest.approx(0.90)            # no gallop-out stride held: 0.10 left out
+    assert np.isnan(r.loc["C", "bzr"])                               # alone at its sale: nothing to rank against
