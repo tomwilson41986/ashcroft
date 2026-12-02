@@ -1,0 +1,54 @@
+name: US picks backtest
+
+# Our US contest picks (us/picks/contest_picks.csv) at Betfair's BSP: win, place, back-to-lay and lay (the owner,
+# 2 Dec 2026: "run a backtest, how would our picks have done so far"). Reads the US win and place price files from
+# the S3 archive; read-only on Betfair (no key, no login), writes nothing to S3; GitHub's own runner.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/backtest_picks.py'
+      - 'us/picks/**'
+      - '.github/workflows/us-picks-backtest.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_backtest_picks.py tests/test_us_data.py
+      - name: Backtest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          python -m us.backtest_picks --out us_picks_bets.csv | tee us_picks_backtest.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f us_picks_backtest.json ] && { echo '## us_picks_backtest.json'; echo '```'; cat us_picks_backtest.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-picks-backtest
+          path: |
+            us_picks_backtest.json
+            us_picks_bets.csv
+          if-no-files-found: ignore
