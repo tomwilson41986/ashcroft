@@ -82,6 +82,6 @@ def test_the_us_recorder_runs_only_on_its_own_runner():
     from pathlib import Path
     wf = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/us-stream.yml").read_text())
     job = wf["jobs"]["record"]
-    assert job["runs-on"] == "${{ vars.US_RUNNER }}" and job["if"] == "vars.US_RUNNER != ''"
+    assert job["runs-on"] == "${{ vars.US_RUNNER || 'us' }}" and "if" not in job
     assert job["steps"][0]["name"] == "Not on another job's runner"
     assert "vars.BETFAIR_RUNNER" in job["steps"][0]["env"]["OTHERS"]

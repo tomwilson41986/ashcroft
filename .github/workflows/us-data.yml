@@ -7,6 +7,8 @@ name: US model data
 # horse_racing.db or the live UK/IE jobs; GitHub's own runner (S3 only).
 
 on:
+  schedule:
+    - cron: '37 7 * * *'      # UTC: after the night's price-file archive (betfair-prices.yml, to 06:15 UTC)
   workflow_dispatch:
   push:
     branches: ['claude/us-betfair-model-*']
