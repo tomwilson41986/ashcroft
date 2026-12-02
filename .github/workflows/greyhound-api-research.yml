@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, cut-check, twin-check, handicap-marks or sp-lay-impact'
+        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, cut-check, twin-check, handicap-marks, sp-lay-impact or fav-back-gate'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, cut-check, twin-check, handicap-marks, sp-lay-impact]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate]
         default: sectional-check
 
 permissions:
@@ -74,6 +74,9 @@ jobs:
             # our own price impact on the SP (research/greyhound/sp_lay_impact.py; descriptive, 0 trials): the SP lay's
             # runners from 21 Nov 2026 against those not laid, the recorder's and the live-key books, the stream's SP pool
             sp-lay-impact) python -m research.greyhound.sp_lay_impact --from 2026-11-21 --books recorder,live --out out/study ;;
+            # the favourite back's registered gate (reports/preregistration_greyhound_fav_back.md), read once on its
+            # first 20 test days from 11 Nov 2026 (research/greyhound/fav_back_gate.py)
+            fav-back-gate) python -m research.greyhound.fav_back_gate --out out/study ;;
             *) echo "unknown task"; exit 1 ;;
           esac
       - name: Summary
