@@ -11,10 +11,14 @@ on:
       years:
         description: 'test years'
         default: '2018-2026'
+      task:
+        description: 'model or morning_check'
+        default: 'model'
   push:
     branches: ['claude/us-betfair-model-*']
     paths:
       - 'us/model.py'
+      - 'us/morning_check.py'
       - '.github/workflows/us-model.yml'
 
 permissions:
@@ -52,12 +56,16 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           YEARS: ${{ inputs.years || '2018-2026' }}
+          TASK: ${{ inputs.task || 'morning_check' }}
         run: |
           set -o pipefail
           if ! [[ "$YEARS" =~ ^[0-9]{4}-[0-9]{4}$ ]]; then echo "years must be YYYY-YYYY"; exit 1; fi
           mkdir -p out
-          python -m us.data --build > out/us_targets_report.json
-          python -m us.model --years "$YEARS" --out-key us/model_report.json | tee out/us_model_report.json
+          if [ "$TASK" = model ]; then
+            python -m us.data --build > out/us_targets_report.json
+            python -m us.model --years "$YEARS" --out-key us/model_report.json | tee out/us_model_report.json
+          fi
+          python -m us.morning_check | tee out/us_morning_check.json
       - name: Summary
         if: always()
         run: |
