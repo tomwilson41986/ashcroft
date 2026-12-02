@@ -235,3 +235,10 @@ def test_a7_is_a6_with_the_pedigree_rating():
 def test_a9_is_a5_with_the_fee_and_value_blocks():
     from juvenile import evaluate as ev
     assert ev.ARM_BLOCKS["A9"] == ev.TRAINER_BLOCKS + ev.NEW_BLOCKS and "A9" in ev.POOLED
+
+
+def test_a10_a11_are_a5_with_the_sale_and_vendor_blocks():
+    from juvenile import evaluate as ev
+    assert ev.ARM_BLOCKS["A10"] == ev.TRAINER_BLOCKS + ("juv_sale",)
+    assert ev.ARM_BLOCKS["A11"] == ev.TRAINER_BLOCKS + ("juv_vendor",)
+    assert {"A10", "A11"} <= set(ev.POOLED)

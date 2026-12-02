@@ -176,7 +176,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [A5, A9]   # run 8: A9 (A5 + stud fee and homebred value) against A5; earlier arms read on earlier runs
+        arm: [A5, A9, A10, A11]   # run 9: A9 (A5 + fee and value), A10 (+ sale), A11 (+ vendor), each against A5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -250,15 +250,15 @@ jobs:
           path: .feature_cache
           key: features-${{ needs.features.outputs.key }}
           fail-on-cache-miss: true
-      - name: Screen the stud fee and homebred value blocks
+      - name: Screen the stud fee, homebred value, sale and vendor blocks
         run: |
           set -o pipefail
           python -m juvenile.screen --feature-cache .feature_cache --start-date "$START_DATE" \
-            --blocks juv_studfee,juv_value --out reports/juvenile/screen_fee_value 2>&1 | grep -v PerformanceWarning | tail -120
+            --blocks juv_studfee,juv_value,juv_sale,juv_vendor --out reports/juvenile/screen_sale_vendor 2>&1 | grep -v PerformanceWarning | tail -120
       - uses: actions/upload-artifact@v4
         with:
           name: juvenile-screen
-          path: reports/juvenile/screen_fee_value.*
+          path: reports/juvenile/screen_sale_vendor.*
 
   compare:
     needs: arm
@@ -279,7 +279,7 @@ jobs:
       - name: Paired comparisons on the same 2yo rows
         run: |
           mkdir -p reports/juvenile
-          for pair in "A5 A9"; do
+          for pair in "A5 A9" "A5 A10" "A5 A11"; do
             set -- $pair
             python scripts/compare_oos_runs.py --base out/juv_$1.csv --variant out/juv_$2.csv \
               --note "2yo races, $2 vs $1" --json-out reports/juvenile/compare_$2_vs_$1.json | tail -40
