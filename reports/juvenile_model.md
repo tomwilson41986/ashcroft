@@ -308,6 +308,41 @@ Source: research run 46673958664 on commit 6506e7ce.
   - debut rating 0.150.
 - **The rating ranks horses better than any single pedigree record**, apart from the nick. It is still well below the trainer juvenile rating against the field (0.267), and it makes the model's win probabilities worse against the market.
 
+## Stacking, sale block and vendor block (A9, A10, A11): no gain
+
+Source: research run 46891540462 on commit 13b56b31.
+- Jobs: A5 143501040625, A9 143501040443, A10 143501040464, A11 143501040497, compare 143556677848, screen 143501040344.
+- Ledger: `juvenile-a9-stack-1202`, `juvenile-a10-a11-salevendor-1202`.
+- A5 reads 0.4928 here against 0.4926 on runs 5 and 6: the database is two days newer, same 49,307 runners.
+
+| | Error | Change in error (90%) | Brier skill change | Concordance change | Verdict |
+|---|---|---|---|---|---|
+| A9 = A5 + stud fee and homebred value | 0.4928 → 0.4936 | +0.0008 (-0.0013 to +0.0027) | +0.0029 (+0.0007 to +0.0052) | +0.0001 | Fail |
+| A10 = A5 + sale block | 0.4928 → 0.4944 | +0.0016 (-0.0003 to +0.0036) | +0.0017 | -0.0014 | Fail |
+| A11 = A5 + vendor block | 0.4928 → 0.4928 | +0.0001 (-0.0020 to +0.0020) | +0.0021 (+0.0001 to +0.0041) | -0.0003 | Fail |
+
+- **A4's gain does not stack on A5.** Stud fee and homebred value helped A3 on the served recipe (-0.0025) but add nothing once the trainer blocks are in. Its Brier skill improves, which the pass rule does not reward on its own.
+- **The sale block leans worse** (interval reaches only -0.0003).
+- **The vendor block changes nothing.**
+
+**Screen** (62,263 2yo runners; Spearman correlation, lbsc first, nfp beside):
+
+| Feature | rho lbsc (90%) | rho nfp |
+|---|---|---|
+| Vendor with this sire | 0.194 (0.187 to 0.202) | 0.197 |
+| Homebred trainer record | 0.193 | 0.197 |
+| Sale price (raw and log) | 0.180 | 0.190 |
+| Vendor with this price bracket | 0.165 | 0.169 |
+| Price vs sale's 3-year median | 0.159 | 0.166 |
+| Price vs sale median | 0.151 | 0.157 |
+| Vendor's own 2yo record | 0.109 | 0.114 |
+| Vendor's debutants | 0.099 | 0.103 |
+| Sale's 2yo record | 0.087 | 0.096 |
+| Any A/E reading | 0.005 | |
+
+- **The strongest readings are the price, and cells that carry the price or the sire again.** The price is already in A3 (`js_ln_price`).
+- **The vendor's and the sale's own records are weak** beside the trainer records in A5 (0.279).
+
 ## Not yet in
 
 - **Breeze-up times** (the yearlingsales benchmark sheet): this needs a read token for that repository.
