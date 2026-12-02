@@ -180,7 +180,8 @@ def test_only_the_trader_runs_on_the_live_key():
                "greyhound.take_close --trade", "morning.live",
                "greyhound.sp_lay --trade",                    # the owner, 21 Nov 2026: the residual's lay at the SP
                "allsports.stream",                            # the owner, 26 Nov 2026: read-only, no order route
-               "us.stream_record")                            # the owner, 2 Dec 2026: read-only, no order route
+               "us.stream_record",                            # the owner, 2 Dec 2026: read-only, no order route
+               "us.bettor --trade", "us.bettor --settle")    # the owner, 2 Dec 2026: GBP2 a bet, live only with US_LIVE=yes
     for name in named:
         text = (WORKFLOWS / name).read_text()
         for ln in text.splitlines():

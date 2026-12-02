@@ -1,10 +1,14 @@
-name: US markets on the Exchange Stream (read-only)
+name: US night (markets on the Exchange Stream; the US picks bettor)
 
 # The owner, 2 Dec 2026: "track markets in detail so we can evaluate trading strategies including back to lay".
 # Every US thoroughbred WIN and PLACE market, every change (ladder, traded money at each price, in play, the BSP and
 # the result), 14:00 UK to 04:45 UK the next morning, raw to s3://$CAPTURE_BUCKET/betfair_stream/us/<day>/
 # (us/stream_record.py). Read-only: no order subscription, no order call. It runs only on a runner of its own
 # (label 'us', or the repository variable US_RUNNER; scripts/setup_runner.sh us), never the live trader's or another job's.
+# Beside it, the US picks bettor (us/bettor.py; the owner, 2 Dec 2026: "place betfair bets, small stakes £2 at early
+# price and BFSP"; "automated today"): GBP2 at the early price and GBP2 at the BSP on each pick in
+# us/picks/live/<day>.csv, real orders only with the repository variable US_LIVE=yes, else on paper; it first settles
+# the day before. Registered as desk/strategies/horse_racing/horse-us-picks.json.
 
 on:
   schedule:
@@ -62,7 +66,22 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           UNTIL: ${{ inputs.until || '04:45' }}
+          US_LIVE: ${{ vars.US_LIVE }}
         run: |
           if [ -z "$BETFAIR_LIVE_APP_KEY" ]; then echo "no live key: the stream needs it"; exit 1; fi
           if ! [[ "$UNTIL" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then echo "until must be HH:MM"; exit 1; fi
-          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.stream_record --until "$UNTIL"
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.stream_record --until "$UNTIL" > "$RUNNER_TEMP/stream.log" 2>&1 &
+          STREAM=$!
+          YDAY=$(date -u -d yesterday +%F); TODAY=$(date -u +%F)
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$YDAY" || echo "::warning::yesterday's US bets not settled"
+          if [ -f "us/picks/live/$TODAY.csv" ]; then
+            if [ "$US_LIVE" = yes ]; then
+              BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --live --until "$UNTIL" || echo "::warning::the US bettor stopped"
+            else
+              BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"
+            fi
+          else
+            echo "no picks for $TODAY (us/picks/live/$TODAY.csv): no bets"
+          fi
+          wait "$STREAM" || true
+          tail -20 "$RUNNER_TEMP/stream.log"
