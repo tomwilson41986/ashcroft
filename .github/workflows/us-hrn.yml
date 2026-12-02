@@ -1,0 +1,89 @@
+name: US HRN feed
+
+# The HRN US entries and results feed for the US BSP model (us/hrn_feed.py; the owner, 2 Dec 2026: "it's the HRN feed,
+# build the BFSP model"; "Set everything up. We need to get this live"). Today's cards with the morning line twice in
+# the US morning, the day before's results overnight, and past cards back to 2015 a slice at a time (the backfill,
+# 300 minutes a run, skipping what is held). The database lives in S3 (sources/us/hrn/morning_lines.sqlite), never in
+# this public repository. GitHub's own runner; nothing reaches Betfair.
+
+on:
+  schedule:
+    - cron: '47 12 * * *'     # 07:47 ET: today's cards and morning lines
+    - cron: '11 16 * * *'     # 11:11 ET: again, with the morning's scratches
+    - cron: '19 6 * * *'      # 01:19 ET: yesterday's results
+    - cron: '23 8 * * *'      # the backfill, a slice a night until done
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'morning, evening or backfill'
+        default: 'backfill'
+      start:
+        description: 'backfill from (YYYY-MM-DD)'
+        default: '2015-01-01'
+      end:
+        description: 'backfill to (YYYY-MM-DD; blank = yesterday ET)'
+        default: ''
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/hrn_feed.py'
+      - 'us/hrn_parse.py'
+      - '.github/workflows/us-hrn.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-hrn
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_hrn.py
+      - name: Feed
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          TASK_IN: ${{ inputs.task }}
+          START: ${{ inputs.start || '2015-01-01' }}
+          END: ${{ inputs.end }}
+        run: |
+          set -o pipefail
+          case "$EVENT:$SCHEDULE" in
+            "schedule:47 12 * * *"|"schedule:11 16 * * *") TASK=morning ;;
+            "schedule:19 6 * * *") TASK=evening ;;
+            schedule:*|push:*) TASK=backfill ;;
+            *) TASK="${TASK_IN:-backfill}" ;;
+          esac
+          for d in "$START" "$END"; do
+            if [ -n "$d" ] && ! [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "dates must be YYYY-MM-DD"; exit 1; fi
+          done
+          TODAY=$(TZ=America/New_York date +%F); YDAY=$(TZ=America/New_York date -d yesterday +%F)
+          mkdir -p out
+          case "$TASK" in
+            morning)  python -m us.hrn_feed --s3 run --kind morning --date "$TODAY" | tee out/hrn.txt ;;
+            evening)  python -m us.hrn_feed --s3 run --kind evening --date "$YDAY" | tee out/hrn.txt ;;
+            backfill) python -m us.hrn_feed --s3 backfill --start "$START" --end "${END:-$YDAY}" --max-minutes 290 | tee out/hrn.txt ;;
+            *) echo "unknown task $TASK"; exit 1 ;;
+          esac
+          python -m us.hrn_feed status | tail -40 | tee -a out/hrn.txt
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/hrn.txt ] && { echo '```'; tail -80 out/hrn.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true

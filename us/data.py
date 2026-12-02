@@ -31,7 +31,10 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from au.data import KEEP, cloth_and_name, event_time, meeting_date, parse_hint, read_csv_bytes
+from au.data import KEEP, cloth_and_name, event_time, meeting_date, parse_hint
+
+#: the early and in-running columns, kept where a file has them (the BSP model's early price: MORNINGWAP)
+EXTRA = ["MORNINGWAP", "MORNINGTRADEDVOL", "PPWAP", "PPMAX", "PPMIN", "IPMAX", "IPMIN"]
 from us import config
 
 log = logging.getLogger(__name__)
@@ -103,6 +106,8 @@ def build_targets(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     d["won"] = pd.to_numeric(d["WIN_LOSE"], errors="coerce")
     d["pp_vol"] = pd.to_numeric(d["PPTRADEDVOL"], errors="coerce")
     d["ip_vol"] = pd.to_numeric(d["IPTRADEDVOL"], errors="coerce")
+    for c in EXTRA:
+        d[c.lower()] = pd.to_numeric(d[c], errors="coerce") if c in d else np.nan
     d["source_file"] = d["FILE"]
 
     dropped = {}
@@ -119,7 +124,7 @@ def build_targets(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     d = drop(d.duplicated(["market_id", "selection_id"], keep="first"), "duplicate (market, selection): first kept")
     rep["dropped"] = dropped
     cols = ["market_id", "selection_id", "horse", "horse_norm", "cloth", "track", "track_abbrev", "meeting_date",
-            "race_no", "distance_m", "race_type", "off_uk", "bsp", "won", "pp_vol", "ip_vol", "source_file"]
+            "race_no", "distance_m", "race_type", "off_uk", "bsp", "won", "pp_vol", "ip_vol", "source_file"] + [c.lower() for c in EXTRA]
     t = d[cols].copy()
     t["race_family"] = t["race_type"].map(config.race_family)
     t["meeting_date"] = pd.to_datetime(t["meeting_date"]).dt.date.astype(str)
@@ -194,6 +199,22 @@ def s3_client(workers: int = 24):
     from botocore.config import Config
     return boto3.client("s3", region_name=os.getenv("CAPTURE_REGION") or "eu-west-2",
                         config=Config(max_pool_connections=workers + 4, retries={"max_attempts": 5}))
+
+
+def read_csv_bytes(raw: bytes) -> pd.DataFrame | None:
+    """au.data's reader, keeping the EXTRA columns a file has (au.data is not changed)."""
+    import io
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    if not text.strip():
+        return pd.DataFrame(columns=KEEP)
+    df = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+    df.columns = [c.strip().upper() for c in df.columns]
+    if not all(c in df.columns for c in KEEP):
+        return None
+    return df[KEEP + [c for c in EXTRA if c in df.columns]]
 
 
 def read_archive(s3, bucket: str, market: str = config.PRICE_FILE_MARKET, limit: int | None = None,

@@ -4,7 +4,7 @@ name: US markets on the Exchange Stream (read-only)
 # Every US thoroughbred WIN and PLACE market, every change (ladder, traded money at each price, in play, the BSP and
 # the result), 14:00 UK to 04:45 UK the next morning, raw to s3://$CAPTURE_BUCKET/betfair_stream/us/<day>/
 # (us/stream_record.py). Read-only: no order subscription, no order call. It runs only on a runner of its own
-# (the repository variable US_RUNNER), never the live trader's or another job's; with US_RUNNER unset nothing runs.
+# (label 'us', or the repository variable US_RUNNER; scripts/setup_runner.sh us), never the live trader's or another job's.
 
 on:
   schedule:
@@ -25,13 +25,12 @@ concurrency:
 
 jobs:
   record:
-    if: vars.US_RUNNER != ''
-    runs-on: ${{ vars.US_RUNNER }}
+    runs-on: ${{ vars.US_RUNNER || 'us' }}
     timeout-minutes: 960
     steps:
       - name: Not on another job's runner
         env:
-          RUNNER_LABEL: ${{ vars.US_RUNNER }}
+          RUNNER_LABEL: ${{ vars.US_RUNNER || 'us' }}
           OTHERS: "${{ vars.BETFAIR_RUNNER }} ${{ vars.FOOTBALL_RUNNER || 'football' }} ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }} ${{ vars.DATA_RUNNER || 'data' }} ${{ vars.MORNING_RUNNER || 'morning' }} ${{ vars.STREAM_RUNNER || 'streams' }}"
         run: |
           for other in $OTHERS; do

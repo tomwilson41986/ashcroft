@@ -2,6 +2,7 @@
 # Register one more self-hosted GitHub Actions runner on the UK server, beside the live horse trader's runner.
 #
 #   bash scripts/setup_runner.sh football        # football-trade.yml  (runs-on: vars.FOOTBALL_RUNNER || 'football')
+#   bash scripts/setup_runner.sh us              # us-stream.yml (vars.US_RUNNER || 'us'): the US markets, read-only
 #   bash scripts/setup_runner.sh paper-models    # paper-models.yml, greyhound-prices.yml (vars.PAPER_MODELS_RUNNER || 'paper-models')
 #   bash scripts/setup_runner.sh data            # other-data.yml      (runs-on: vars.DATA_RUNNER || 'data')
 #   bash scripts/setup_runner.sh morning         # morning-models.yml  (runs-on: vars.MORNING_RUNNER || 'morning')
@@ -22,8 +23,8 @@ set -euo pipefail
 
 LABEL="${1:-}"
 case "$LABEL" in
-  football|paper-models|data|morning|streams) ;;
-  *) echo "usage: bash scripts/setup_runner.sh football|paper-models|data|morning|streams" >&2; exit 2 ;;
+  football|paper-models|data|morning|streams|us) ;;
+  *) echo "usage: bash scripts/setup_runner.sh football|paper-models|data|morning|streams|us" >&2; exit 2 ;;
 esac
 
 REPO_URL="https://github.com/tomwilson41986/ashcroft"

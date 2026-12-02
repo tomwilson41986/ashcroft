@@ -365,11 +365,11 @@ def test_the_runner_setup_registers_only_its_own_label():
     live horse trader's runner label may be), for the two jobs that need one, from a checked download."""
     text = (Path(__file__).resolve().parents[1] / "scripts" / "setup_runner.sh").read_text()
     assert "--no-default-labels" in text and '--labels "$LABEL"' in text
-    assert "football|paper-models|data|morning|streams) ;;" in text
+    assert "football|paper-models|data|morning|streams|us) ;;" in text
     assert "sha256sum -c -" in text and 'read -r -s -p "Registration token' in text
     for name, label in (("football-trade.yml", "'football'"), ("paper-models.yml", "'paper-models'"),
                         ("other-data.yml", "'data'"), ("morning-models.yml", "'morning'"),
-                        ("sports-stream.yml", "'streams'")):
+                        ("sports-stream.yml", "'streams'"), ("us-stream.yml", "'us'")):
         assert label in (WORKFLOWS / name).read_text()
 
 

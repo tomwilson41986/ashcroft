@@ -1,0 +1,87 @@
+name: US BSP model
+
+# The US BSP model, walk-forward (us/model.py; the owner, 2 Dec 2026: "build an ashcroft model that predicts US BFSP
+# so that we can trade it from early"). Rebuilds the BSP targets with the early-price columns (us/data.py), then fits
+# M0 (Betfair-only history) and M1 (plus the morning market) year by year and scores the early trade. S3 only; nothing
+# reaches Betfair; GitHub's own runner.
+
+on:
+  schedule:
+    - cron: '41 9 * * 1'      # Mondays: refit and rescore M0 and M2 as the HRN backfill and the price files grow
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'test years'
+        default: '2018-2026'
+      task:
+        description: 'model or morning_check'
+        default: 'model'
+      hrn_years:
+        description: 'M2 test years (HRN morning line), blank for none'
+        default: '2025-2026'
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/model.py'
+      - 'us/morning_check.py'
+      - 'us/hrn_join.py'
+      - '.github/workflows/us-model.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-model
+  cancel-in-progress: false
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          free -g | sed -n 2,3p
+      - name: Tests
+        run: python -m pytest -q tests/test_us_data.py tests/test_us_model.py tests/test_us_hrn.py
+      - name: Targets (with the early-price columns), then the model
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          YEARS: ${{ inputs.years || '2018-2026' }}
+          TASK: ${{ inputs.task || (github.event_name == 'schedule' && 'model') || 'morning_check' }}
+          HRN_YEARS: ${{ inputs.hrn_years || '2025-2026' }}
+        run: |
+          set -o pipefail
+          if ! [[ "$YEARS" =~ ^[0-9]{4}-[0-9]{4}$ ]]; then echo "years must be YYYY-YYYY"; exit 1; fi
+          mkdir -p out
+          if [ "$TASK" = model ]; then
+            python -m us.data --build > out/us_targets_report.json
+            if [ -n "$HRN_YEARS" ] && ! [[ "$HRN_YEARS" =~ ^[0-9]{4}-[0-9]{4}$ ]]; then echo "hrn_years must be YYYY-YYYY"; exit 1; fi
+            python -m us.model --years "$YEARS" ${HRN_YEARS:+--hrn-years "$HRN_YEARS"} --out-key us/model_report.json | tee out/us_model_report.json
+          fi
+          python -m us.morning_check | tee out/us_morning_check.json
+      - name: Summary
+        if: always()
+        run: |
+          for f in out/*.json; do [ -f "$f" ] && { echo "## $(basename "$f")"; echo '```'; head -c 60000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-model-report
+          path: out/
+          if-no-files-found: ignore
