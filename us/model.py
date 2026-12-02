@@ -115,6 +115,10 @@ def main(argv=None) -> int:
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--leak-days", default="2019-06-15,2023-03-04,2026-09-12")
     ap.add_argument("--out-key", help="store the report and the out-of-sample prices under sources/")
+    ap.add_argument("--morning", action="store_true",
+                    help="also fit M1 on MORNINGWAP (void for the US: ledger us-morningwap-check-1202)")
+    ap.add_argument("--hrn-years", default="",
+                    help="fit M2 (M0 plus HRN's morning line, us/hrn_join.py) and test it on these years, e.g. 2025-2026")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     from sources.common import Store
@@ -132,32 +136,50 @@ def main(argv=None) -> int:
         print(json.dumps(rep, indent=1, default=str))
         raise SystemExit("leak check failed: a feature read the future")
     d, f0 = build_features(t)
-    d, fe = early_features(d)
-    rep["features_m0"], rep["features_m1_extra"] = f0, fe
     lo, hi = (int(x) for x in args.years.split("-"))
     years = list(range(lo, hi + 1))
-    r0 = walk_forward(d, f0, years, args.rounds)
-    r1 = walk_forward(d, f0 + fe, years, args.rounds)
+    rep["features_m0"] = f0
     rep["params_rounds"] = args.rounds
+    r0 = walk_forward(d, f0, years, args.rounds)
     rep["score_m0"] = score(r0)
-    rep["score_m1"] = score(r1)
-    key = ["market_id", "selection_id"]
-    res = r1.merge(r0[key + ["p_model"]].rename(columns={"p_model": "p_m0"}), on=key, how="left")
-    res = res.rename(columns={"p_model": "p_m1"})
-    m = res[res["morningwap"] > 1].copy()
-    m["p_morning"] = m["e_p"]
-    m["err_morning"] = np.abs(np.log(m["p_morning"]) - np.log(m["p_norm"]))
-    m["err_m1"] = np.abs(np.log(m["p_m1"]) - np.log(m["p_norm"]))
-    m["err_m0"] = np.abs(np.log(m["p_m0"]) - np.log(m["p_norm"]))
-    rep["vs_morning_price"] = {int(y): {"runners": int(len(g)), "mae_log_morning": round(float(g["err_morning"].mean()), 4),
-                                        "mae_log_m0": round(float(g["err_m0"].mean()), 4),
-                                        "mae_log_m1": round(float(g["err_m1"].mean()), 4)}
-                               for y, g in m.groupby("year")}
-    rep["early_trade"] = early_trade(res)
+    res = r0.rename(columns={"p_model": "p_m0"})
+    if args.morning:
+        d, fe = early_features(d)
+        r1 = walk_forward(d, f0 + fe, years, args.rounds)
+        rep["features_m1_extra"], rep["score_m1"] = fe, score(r1)
+        res = res.merge(r1[["market_id", "selection_id", "p_model"]].rename(columns={"p_model": "p_m1"}),
+                        on=["market_id", "selection_id"], how="left")
+        rep["early_trade_void"] = early_trade(res.assign(morningwap=d.set_index(["market_id", "selection_id"])
+                                                         .reindex(res.set_index(["market_id", "selection_id"]).index)
+                                                         ["morningwap"].to_numpy()))
+    if args.hrn_years:
+        import tempfile
+
+        from us.hrn_join import HRN_FEATURES, fetch_db, join, load_entries
+        path = tempfile.mkstemp(suffix=".sqlite")[1]
+        if not fetch_db(path):
+            rep["m2"] = "no HRN data found in S3"
+        else:
+            d, rep["hrn_join"] = join(d, load_entries(path))
+            fh = [c for c in HRN_FEATURES if c in d]
+            a, b = (int(x) for x in args.hrn_years.split("-"))
+            r2 = walk_forward(d, f0 + fh, list(range(a, b + 1)), args.rounds)
+            rep["features_m2_extra"], rep["score_m2"] = fh, score(r2)
+            k = ["market_id", "selection_id"]
+            both = r2[k + ["p_model", "p_norm", "ml_lp", "year"]].merge(res[k + ["p_m0"]], on=k, how="inner")
+            m = both[both["ml_lp"].notna()].copy()
+            m["p_ml"] = np.exp(m["ml_lp"])
+            for c in ("p_model", "p_m0", "p_ml"):
+                m[f"err_{c}"] = np.abs(np.log(m[c]) - np.log(m["p_norm"]))
+            rep["m2_on_hrn_rows"] = {int(y): {"runners": int(len(g)), "mae_log_morning_line": round(float(g["err_p_ml"].mean()), 4),
+                                              "mae_log_m0": round(float(g["err_p_m0"].mean()), 4),
+                                              "mae_log_m2": round(float(g["err_p_model"].mean()), 4)}
+                                     for y, g in m.groupby("year")}
+            res = res.merge(r2[k + ["p_model"]].rename(columns={"p_model": "p_m2"}), on=k, how="left")
     if args.out_key:
         store.put(args.out_key, json.dumps(rep, indent=1, default=str).encode())
         keep = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
-                "p_m0", "p_m1", "morningwap", "morningtradedvol"]
+                "p_m0", "p_m1", "p_m2"]
         store.put_parquet(args.out_key.replace(".json", "_oos.parquet"), res[[c for c in keep if c in res]])
         rep["written"] = [store.where(args.out_key), store.where(args.out_key.replace(".json", "_oos.parquet"))]
     print(json.dumps(rep, indent=1, default=str))

@@ -68,6 +68,7 @@ def prices(raw: pd.DataFrame) -> pd.DataFrame:
     """Raw rows -> one row a runner: us.data.build_targets plus IPMIN, joined back on (market, selection)."""
     from us.data import build_targets
     t, _ = build_targets(raw)
+    t = t.drop(columns=[c for c in ("ipmin",) if c in t])      # us.data keeps it now; taken once, below
     ip = raw.assign(market_id=pd.to_numeric(raw["EVENT_ID"], errors="coerce").astype("Int64"),
                     selection_id=pd.to_numeric(raw["SELECTION_ID"], errors="coerce").astype("Int64"),
                     ipmin=pd.to_numeric(raw.get("IPMIN"), errors="coerce"))
