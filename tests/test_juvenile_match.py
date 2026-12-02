@@ -230,3 +230,8 @@ def test_a6_is_a5_with_the_pedigree_block(monkeypatch):
 def test_a7_is_a6_with_the_pedigree_rating():
     from juvenile import evaluate as ev
     assert ev.ARM_BLOCKS["A7"] == ev.ARM_BLOCKS["A6"] + ("juv_pedigree_rating",) and "A7" in ev.POOLED
+
+
+def test_a9_is_a5_with_the_fee_and_value_blocks():
+    from juvenile import evaluate as ev
+    assert ev.ARM_BLOCKS["A9"] == ev.TRAINER_BLOCKS + ev.NEW_BLOCKS and "A9" in ev.POOLED
