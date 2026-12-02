@@ -132,3 +132,29 @@ def test_vendor_rating_weights_sum_to_one_and_the_better_draft_rates_higher(exac
     assert g["vjr_vs_field"] == pytest.approx(g["vjr_rating"] - p["vjr_rating"])
     assert g["vjr_lbs"] == pytest.approx(6.0) and g["vjr_n"] == pytest.approx(1.0)
     assert g["vjr_pct"] == 1.0
+
+
+def test_sale_rating_ranks_the_better_sale_higher_and_shares_the_vendor_weights(exact):
+    from model.blocks import juv_sale_rating as sjr
+    from model.blocks import juv_vendor_rating as vjr
+    assert sjr.WEIGHTS is vjr.WEIGHTS and sjr.FTO_WEIGHTS is vjr.FTO_WEIGHTS   # one blend, two keys
+    exact([_lot("D1", 2023, 20_000, sale="Goffs Orby"), _lot("D2", 2023, 20_000, sale="Tattersalls Somerville"),
+           _lot("D3", 2023, 20_000, sale="Goffs Orby"), _lot("D4", 2023, 20_000, sale="Tattersalls Somerville")])
+    df = _runs([("2024-05-01", "g1", "D1", 0, 6.0, 1), ("2024-05-02", "p1", "D2", 0, -6.0, 0),
+                ("2024-06-01", "g2", "D3", 0, 0.0, 0), ("2024-06-01", "p2", "D4", 0, 0.0, 0)])
+    df.loc[2:, "race_time"] = "9.00"
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(sjr, "outcomes", juv_vendor.outcomes)
+        mp.setattr(sjr, "LOTS_PATH", juv_vendor.LOTS_PATH)
+        mp.setattr(sjr, "K", 0.0)
+        for name in ("HALFLIFE", "RECENT_HALFLIFE"):
+            mp.setattr(sjr, name, 1e9)
+        out = sjr.build(df).set_index("horse_name")
+    finally:
+        mp.undo()
+    g, p = out.loc["g2"], out.loc["p2"]
+    assert g["sjr_rating"] > 0 > p["sjr_rating"]
+    assert g["sjr_lbs"] == pytest.approx(6.0) and g["sjr_n"] == pytest.approx(1.0)
+    assert g["sjr_cohort"] > 0 > p["sjr_cohort"]                     # the same sale and year: one earlier graduate each
+    assert vjr.K == 20.0                                             # the borrowed components left the vendor's K alone
