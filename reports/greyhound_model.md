@@ -3023,3 +3023,37 @@ Nothing is paid or owed and no money is missing; they read as unsettled only bec
 SETTLED bets alone.
 
 **A future win stake step (registered, not started)** (the owner, 1 Dec 2026: "keep GBP50", "register anything needed if we wanted to increase in future"; ledger greyhound-sp-lay-size-step-1201). The win lay stays at GBP50. A step would be GBP50 to GBP100 on the win lay only, on the owner's word, with the daily limit set by the owner. Before it: a read-only check of the spare SP back money per pick (a GBP100 lay must fit on at least 90% of picks). After 20 racing days: the SP's move against the last pre-off mid on our lays, against the GBP50 reading (+0.0058, -0.0169 to +0.0265); keep GBP100 if the rise is under +0.005 and its 90% upper bound under +0.012, else back to GBP50. GBP200 only after a pass, the same way. The place lay stays at GBP50.
+
+## 68. The favourite back's registered gate read (2 Dec 2026)
+
+The forward test registered on 10 Nov 2026 (`reports/preregistration_greyhound_fav_back.md`; section 39) read once,
+exactly as registered (`research/greyhound/fav_back_gate.py`, greyhound-api-research.yml task fav-back-gate, run
+46855214861; ledger greyhound-fav-back-gate-1202, written before the run). The live model's prices
+(`greyhound/live/predictions/<day>.csv`, the winner from the recorder's final book), the limit study's walk-forward
+forecast at the first traded book (panel 7 Oct to 1 Dec, 55 days; forecast on 48), the recorder's books re-timed.
+Test days: the first 20 from 11 Nov (11 to 30 Nov; every day had live prices).
+
+| Rule | Matched backs | Return on the money at risk | 90% (by day) | Mean CLV vs the SP | Verdict |
+|---|---|---|---|---|---|
+| Market favourite, back at the forecast SP x 1.20, strict, closed at the SP (gated) | 777 (2,474 orders) | +2.89% | +0.79 to +4.90 | -0.085% (stake-weighted +2.70%) | **FAIL** |
+
+**FAIL, as registered.** The return leg passes (above zero, interval above zero, 777 backs against the 300 needed),
+but the registered CLV leg, the matched backs' mean CLV against the SP, is -0.085%, below zero. Stake-weighted
+(stakes to win GBP100, larger on the shorter prices) the CLV is +2.70%: the short-priced favourites beat the SP and
+the longer ones did not. The registered test reads the plain mean, so it fails. The deflated Sharpe (the ledger rule,
+reported beside the verdict) cannot be computed on 20 daily periods (fewer than 30). 16 of the 20 days were positive
+(the worst -GBP117.81 on 12 Nov, the best +GBP219.02 on 13 Nov).
+
+Beside it, not gated (read as registered, decided nothing):
+
+| Variant | Trades | Return | 90% |
+|---|---|---|---|
+| The model's favourite (forecast x 1.20, strict, closed at the SP) | 622 | +8.79% | +5.94 to +11.50 |
+| The 10% margin | 1,368 | -0.91% | -2.23 to +0.36 |
+| Greened in the last book | 777 | +0.28% | -0.94 to +1.42 |
+| Held to win | 777 | -12.09% | -21.24 to -1.63 |
+
+The model's favourite is the strongest line, as it was in the study (section 39: +9.20% on the holdout), but it was
+not the gated rule; reading it now as a pass would be choosing after the fact. It can only be used through a new
+pre-registration with its own forward days. Holding to win loses; greening in the last book makes nothing. Nothing
+bets: any live back trader is the owner's decision.
