@@ -106,3 +106,29 @@ def test_vendor_by_run_number_and_the_dam_s_other_foals(exact):
     a2 = out.iloc[2]
     assert a2["vd_dam_lbsc"] == pytest.approx(6.0)                    # its own debut (-2) left out
     assert a2["vd_dam_n"] == pytest.approx(1.0)
+
+
+def test_vendor_rating_weights_sum_to_one_and_the_better_draft_rates_higher(exact):
+    from model.blocks import juv_vendor_rating as vjr
+    assert sum(vjr.WEIGHTS.values()) == pytest.approx(1.0) and sum(vjr.FTO_WEIGHTS.values()) == pytest.approx(1.0)
+    exact([_lot("D1", 2023, 20_000, vendor="Good"), _lot("D2", 2023, 20_000, vendor="Poor"),
+           _lot("D3", 2023, 20_000, vendor="Good"), _lot("D4", 2023, 20_000, vendor="Poor")])
+    df = _runs([("2024-05-01", "g1", "D1", 0, 6.0, 1), ("2024-05-02", "p1", "D2", 0, -6.0, 0),
+                ("2024-06-01", "g2", "D3", 0, 0.0, 0), ("2024-06-01", "p2", "D4", 0, 0.0, 0)])
+    df.loc[2:, "race_time"] = "9.00"                                    # g2 and p2 in one race
+    mp = pytest.MonkeyPatch()                                          # the fixture patched juv_vendor's names
+    try:
+        mp.setattr(vjr, "outcomes", juv_vendor.outcomes)
+        mp.setattr(vjr, "LOTS_PATH", juv_vendor.LOTS_PATH)
+        for name in ("K", "K_WTR"):
+            mp.setattr(vjr, name, 0.0)
+        for name in ("HALFLIFE", "RECENT_HALFLIFE"):
+            mp.setattr(vjr, name, 1e9)
+        out = vjr.build(df).set_index("horse_name")
+    finally:
+        mp.undo()
+    g, p = out.loc["g2"], out.loc["p2"]
+    assert g["vjr_rating"] > 0 > p["vjr_rating"]
+    assert g["vjr_vs_field"] == pytest.approx(g["vjr_rating"] - p["vjr_rating"])
+    assert g["vjr_lbs"] == pytest.approx(6.0) and g["vjr_n"] == pytest.approx(1.0)
+    assert g["vjr_pct"] == 1.0

@@ -98,7 +98,8 @@ def _blend(c: dict, weights: dict, juv: np.ndarray, day: np.ndarray, horse: np.n
         mu = key["day"].map(stats["mean"]).to_numpy(float)
         sd = key["day"].map(stats["std"]).to_numpy(float)
         with np.errstate(invalid="ignore", divide="ignore"):
-            z = np.where(sd > 0, (v.to_numpy(float) - mu) / sd, 0.0)
+            # a spread under 1e-9 is no spread: identical values give 0 or 1e-16 by summation order
+            z = np.where(sd > 1e-9, (v.to_numpy(float) - mu) / sd, 0.0)
         out = out + w * np.nan_to_num(z)
     # rounded: the day's mean and spread are sums whose last bit follows the row order, which would flip the
     # ranks of tied ratings (tests/test_feature_blocks.py row-order test); any real difference is far larger

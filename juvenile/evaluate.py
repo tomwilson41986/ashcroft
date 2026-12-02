@@ -13,6 +13,7 @@
     A9  A5 with A4's blocks (stud fee, homebred value): do the two served passes stack (the owner, 2 Dec 2026)
     A10 A5 with the sale block (juv_sale: the sale's strength with 2yos, price against its markets): 2 Dec 2026
     A11 A5 with the vendor block (juv_vendor: the consignor's graduates by sale, sire, dam, price, run): 2 Dec 2026
+    A12 A5 with the vendor juvenile rating (juv_vendor_rating, without the vd_ block): 2 Dec 2026
 
 A 2yo race is one whose every runner is two (horse_age_num). The feature matrix is built on the whole
 history as always (every as-of feature reads all earlier races); the arm only chooses which rows a fold is
@@ -45,8 +46,9 @@ ARM_BLOCKS = {"A4": NEW_BLOCKS, "A5": TRAINER_BLOCKS, "A6": TRAINER_BLOCKS + PED
               "A7": TRAINER_BLOCKS + PEDIGREE_BLOCKS + ("juv_pedigree_rating",),
               "A9": TRAINER_BLOCKS + NEW_BLOCKS,
               "A10": TRAINER_BLOCKS + ("juv_sale",),
-              "A11": TRAINER_BLOCKS + ("juv_vendor",)}
-POOLED = ("A0", "A3", "A4", "A5", "A6", "A7", "A9", "A10", "A11")
+              "A11": TRAINER_BLOCKS + ("juv_vendor",),
+              "A12": TRAINER_BLOCKS + ("juv_vendor_rating",)}
+POOLED = ("A0", "A3", "A4", "A5", "A6", "A7", "A9", "A10", "A11", "A12")
 FOLD_ANCHOR = "2016-01-01"
 JUV_AGE = 2
 
@@ -83,7 +85,7 @@ def main(argv=None) -> int:
     rest = argv[argv.index("--") + 1:] if "--" in argv else []
     own = argv[:argv.index("--")] if "--" in argv else argv
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A9", "A10", "A11"])
+    ap.add_argument("--arm", required=True, choices=["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A9", "A10", "A11", "A12"])
     a = ap.parse_args(own)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if "--fold-anchor" not in rest:

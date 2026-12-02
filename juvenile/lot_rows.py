@@ -96,7 +96,10 @@ def row_lots(df: pd.DataFrame, juv: np.ndarray, lots: pd.DataFrame | None) -> pd
     if m.empty:
         return out
     m["stage"] = m["type"].map(STAGE).astype(float)
-    m = m.sort_values(["row", "available_from", "stage"])
+    m["lot_sort"] = pd.to_numeric(m["lot"], errors="coerce")
+    # a stable order with every tie broken, so the first and last lot never depend on the rows' order
+    m = m.sort_values(["row", "available_from", "stage", "year", "sale", "lot_sort", "vendor"], kind="mergesort",
+                      na_position="first")
     m["sale_id"] = m["sale"].map(sale_id)
     m["ln"] = _ln_sold(m)
     first = m.groupby("row", sort=False).head(1).set_index("row")
