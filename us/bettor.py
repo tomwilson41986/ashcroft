@@ -38,7 +38,7 @@ import pandas as pd
 log = logging.getLogger(__name__)
 
 STAKE = 2.0                       # GBP a bet (the owner, 2 Dec 2026)
-MAX_DAY_STAKE = 250.0             # GBP of stakes a day, all bets: a ceiling over the day's picks (45 x 2 x 2 = 180)
+MAX_DAY_STAKE = 500.0             # GBP of stakes a day, all bets (the owner, 3 Dec 2026: "£500"; 250 until then)
 MAX_EARLY_PRICE = 31.0            # no early back over 30-1
 REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
