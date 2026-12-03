@@ -72,16 +72,13 @@ jobs:
           if ! [[ "$UNTIL" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then echo "until must be HH:MM"; exit 1; fi
           BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.stream_record --until "$UNTIL" > "$RUNNER_TEMP/stream.log" 2>&1 &
           STREAM=$!
-          YDAY=$(date -u -d yesterday +%F); TODAY=$(date -u +%F)
+          YDAY=$(date -u -d yesterday +%F)
           BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$YDAY" || echo "::warning::yesterday's US bets not settled"
-          if [ -f "us/picks/live/$TODAY.csv" ]; then
-            if [ "$US_LIVE" = yes ]; then
-              BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --live --until "$UNTIL" || echo "::warning::the US bettor stopped"
-            else
-              BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"
-            fi
+          # the picks: us/picks/live/<day>.csv if made by hand, else the Power Picks download in S3 (us-power-picks.yml)
+          if [ "$US_LIVE" = yes ]; then
+            BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --live --until "$UNTIL" || echo "::warning::the US bettor stopped"
           else
-            echo "no picks for $TODAY (us/picks/live/$TODAY.csv): no bets"
+            BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"
           fi
           wait "$STREAM" || true
           tail -20 "$RUNNER_TEMP/stream.log"
