@@ -1,4 +1,4 @@
-"""us/bettor.py: the US picks bettor. GBP2 a bet, two bets a pick, never twice, stops when it cannot tell.
+"""us/bettor.py: the US picks bettor. GBP5 a bet, two bets a pick, never twice, stops when it cannot tell.
 
 Format fixtures only (markets, runners and prices written for the code); no figure here is data."""
 from datetime import date, datetime, timezone
@@ -9,10 +9,13 @@ from trading.exchange import Book, Quote
 from us import bettor as b
 
 DAY = date(2026, 12, 2)
-CAT = [{"marketId": "1.10", "marketName": "R3 1m Clm", "marketStartTime": "2026-12-02T18:00:00.000Z",
-        "event": {"venue": "Philadelphia", "name": "Philadelphia (US) 2nd Dec"},
-        "runners": [{"selectionId": 7, "runnerName": "Fixture Horse", "metadata": {"CLOTH_NUMBER": "5"}},
-                    {"selectionId": 8, "runnerName": "Other Horse", "metadata": {"CLOTH_NUMBER": "6"}}]}]
+RUNNERS = [{"selectionId": 7, "runnerName": "Fixture Horse", "metadata": {"CLOTH_NUMBER": "5"}},
+           {"selectionId": 8, "runnerName": "Other Horse", "metadata": {"CLOTH_NUMBER": "6"}}]
+EV = {"id": "e1", "venue": "Philadelphia", "name": "Philadelphia (US) 2nd Dec"}
+CAT = [{"marketId": "1.10", "marketName": "R3 1m Clm", "marketStartTime": "2026-12-02T18:00:00.000Z", "event": EV,
+        "description": {"marketType": "WIN"}, "runners": RUNNERS},
+       {"marketId": "1.11", "marketName": "To Be Placed", "marketStartTime": "2026-12-02T18:00:00.000Z", "event": EV,
+        "description": {"marketType": "PLACE"}, "runners": RUNNERS}]
 
 
 def picks():
@@ -26,7 +29,7 @@ class FakeEx:
 
     def books(self, mids):
         q = Quote(selection_id=7, back=[self.back] if self.back else [])
-        return {"1.10": Book("1.10", "OPEN", False, 100.0, {7: q})}
+        return {m: Book(m, "OPEN", False, 100.0, {7: q}) for m in ("1.10", "1.11")}
 
     def _place(self, mid, instruction, ref):
         self.sent.append(instruction)
@@ -40,37 +43,33 @@ class FakeEx:
 
 def test_picks_find_their_runner_and_say_why_not():
     found, missed = b.match_picks(picks(), CAT)
-    assert [(f["market_id"], f["selection_id"]) for f in found] == [("1.10", 7)]
+    assert [(f["market_id"], f["place_market_id"], f["selection_id"]) for f in found] == [("1.10", "1.11", 7)]
     assert missed[0]["track"] == "MVR" and missed[0]["why"] == "track not mapped"
 
 
-def test_two_bets_of_two_pounds_a_pick_and_never_twice():
+def test_a_win_and_a_place_bet_at_the_early_price_and_never_twice():
     found, _ = b.match_picks(picks(), CAT)
     ex = FakeEx()
     bt = b.Bettor(ex, DAY, live=True)
     assert bt.step(found, datetime.now(timezone.utc)) == 2
     assert bt.step(found, datetime.now(timezone.utc)) == 0                     # already bet: nothing more
-    kinds = {i["orderType"]: i for i in ex.sent}
-    assert kinds["MARKET_ON_CLOSE"]["marketOnCloseOrder"] == {"liability": 2.0}
-    assert kinds["LIMIT"]["limitOrder"] == {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}
-    assert all(i["customerOrderRef"].startswith("usp-") for i in ex.sent) and bt.staked == 4.0
+    assert [i["orderType"] for i in ex.sent] == ["LIMIT", "LIMIT"]
+    assert all(i["limitOrder"] == {"size": b.STAKE, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"} for i in ex.sent)
+    assert [i["customerOrderRef"][:6] for i in ex.sent] == ["usp-w-", "usp-p-"] and bt.staked == 2 * b.STAKE
+    assert [bt.placed[r]["market_id"] for r in (b.refs(DAY, 7)["win"], b.refs(DAY, 7)["place"])] == ["1.10", "1.11"]
 
 
 def test_a_restart_reads_betfairs_record_first():
     found, _ = b.match_picks(picks(), CAT)
     r = b.refs(DAY, 7)
-    ex = FakeEx(record=[{"customerOrderRef": r["bsp"], "betId": "x"}, {"customerOrderRef": r["early"], "betId": "y"}])
+    ex = FakeEx(record=[{"customerOrderRef": r["win"], "betId": "x"}, {"customerOrderRef": r["place"], "betId": "y"}])
     bt = b.Bettor(ex, DAY, live=True)
     bt.sync(found)
     assert bt.step(found, datetime.now(timezone.utc)) == 0 and ex.sent == []
 
 
-def test_no_early_back_over_30_1_and_paper_sends_nothing():
+def test_paper_sends_nothing():
     found, _ = b.match_picks(picks(), CAT)
-    ex = FakeEx(back=(40.0, 10.0))
-    bt = b.Bettor(ex, DAY, live=True)
-    bt.step(found, datetime.now(timezone.utc))
-    assert [i["orderType"] for i in ex.sent] == ["MARKET_ON_CLOSE"]
     ex2 = FakeEx()
     paper = b.Bettor(ex2, DAY, live=False)
     assert paper.step(found, datetime.now(timezone.utc)) == 2 and ex2.sent == []
@@ -87,7 +86,20 @@ def test_a_lost_reply_with_no_record_stops_the_day():
 def test_the_stop_object_and_the_day_cap_hold():
     found, _ = b.match_picks(picks(), CAT)
     assert b.Bettor(FakeEx(), DAY, live=True, stopped=lambda: True).step(found, datetime.now(timezone.utc)) == 0
-    bt = b.Bettor(FakeEx(), DAY, live=True)
-    bt.staked = b.MAX_DAY_STAKE
+    bt = b.Bettor(FakeEx(), DAY, live=True, max_stake=2 * b.STAKE * len(found))
+    bt.staked = 2 * b.STAKE * len(found)
     bt.step(found, datetime.now(timezone.utc))
-    assert bt.halted == "day stake reached" and b.STAKE == 2.0
+    assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE is None
+
+
+def test_no_early_price_waits_then_takes_the_bsp_near_the_off_and_never_over_30_1():
+    found, _ = b.match_picks(picks(), CAT)
+    far = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)                 # an hour before the off
+    near = datetime(2026, 12, 2, 17, 58, tzinfo=timezone.utc)               # two minutes before
+    ex = FakeEx(back=(4.0, 1.0))                                            # GBP1 on the best back: not enough
+    bt = b.Bettor(ex, DAY, live=True)
+    assert bt.step(found, far) == 0 and ex.sent == []
+    assert bt.step(found, near) == 2 and {i["orderType"] for i in ex.sent} == {"MARKET_ON_CLOSE"}
+    ex2 = FakeEx(back=(40.0, 10.0))
+    bt2 = b.Bettor(ex2, DAY, live=True)
+    assert bt2.step(found, near) == 0 and ex2.sent == [] and bt2.staked == 0

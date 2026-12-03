@@ -1,7 +1,7 @@
 {
   "id": "horse-us-picks",
   "sport": "horse_racing",
-  "name": "US contest picks: GBP2 at the early price and GBP2 at the BSP",
+  "name": "US contest picks: WIN and PLACE at the early price (the BSP for any part unmatched)",
   "stage": "legacy",
   "hypothesis": "No edge is claimed: the owner's small-stakes record of the US contest lines (entry 1, entry 2, the model line) on Betfair, at the early price and at the BSP. The picks backtest at the BSP (ledger us-picks-bsp-1202) covered 5 days for the entries and is descriptive only.",
   "markets": [
@@ -20,7 +20,7 @@
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "GBP 2 a bet, two bets a pick (early price, BSP), at most GBP 250 of stakes a day, no early back over 30-1, real orders only with US_LIVE=yes",
+      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"), a WIN and a PLACE bet a pick at the early price, any part unmatched by the off at the BSP (\"only win bets and place bets please\", \"bet early price\"), no money cap (\"no cap\"), the ceiling one bet a market a pick, no bet over 30-1, real orders only with US_LIVE=yes",
       "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE); tests/test_us_bettor.py"
     }
   ],
