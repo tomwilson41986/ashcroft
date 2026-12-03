@@ -5,7 +5,8 @@ The picks are the day's contest lines (entry 1, entry 2, the model line), one ro
 ``us/picks/live/<YYYY-MM-DD>.csv`` if one was made by hand, else the day's Power Picks download (us/power_picks.py,
 s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track code, race, program, horse, lines). For each pick on a track Betfair lists:
 
-  win     a back of STAKE in the WIN market at the early price: the best back on the book once it holds STAKE there,
+  win     a back of STAKE in the WIN market at the price 30 minutes before the off (TAKE_MINUTES): the best back on
+          the book from then, once it holds STAKE there,
           any part unmatched by the off taken at the BSP (persistence MARKET_ON_CLOSE);
   place   the same in the race's PLACE market, where Betfair has one.
 With no early price holding STAKE by LATE_MINUTES before the off, the bet goes on at the BSP. No bet over 30-1.
@@ -50,6 +51,7 @@ LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a be
 PICKS_DIR = Path(__file__).with_name("picks") / "live"
 POLL_SECONDS = 60
 LATE_MINUTES = 3.0                # with no early price by then, the bet goes on at the BSP
+TAKE_MINUTES = 30.0               # the price is taken 30 minutes before the off (the owner, 3 Dec 2026: "take a price 30 mins out")
 #: our track codes -> a word in Betfair's US venue or meeting name (Parx is 'Philadelphia' there)
 TRACK_WORD = {"BEL": "belmont", "KEE": "keeneland", "SAR": "saratoga", "PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
               "GP": "gulfstream", "AQU": "aqueduct", "TUP": "turf paradise", "DED": "delta", "LRL": "laurel",
@@ -222,6 +224,9 @@ class Bettor:
                 q = b.runners.get(p["selection_id"])
                 if q is None or q.status != "ACTIVE":
                     continue
+                mins = _minutes_to(p.get("off"), now)
+                if mins > TAKE_MINUTES:                         # not yet: the price is taken from 30 minutes out
+                    continue
                 bb = q.best_back
                 if bb and bb[0] > MAX_EARLY_PRICE:              # no 30-1 shots: not bet, and not asked again
                     self.placed[r[kind]] = {"ref": r[kind], "kind": kind, "status": f"SKIPPED: best back {bb[0]} over 30-1"}
@@ -230,7 +235,7 @@ class Bettor:
                 if bb and bb[1] >= STAKE:                       # the early price: the best back now, the rest at the BSP
                     self._send(p, kind, early_instruction(p["selection_id"], bb[0], r[kind]), bb[0], market_id=mid)
                     sent += 1
-                elif _minutes_to(p.get("off"), now) <= LATE_MINUTES:  # no early price with GBP STAKE on it by the off
+                elif mins <= LATE_MINUTES:  # no early price with GBP STAKE on it by the off
                     self._send(p, kind, bsp_instruction(p["selection_id"], r[kind]), None, market_id=mid)
                     sent += 1
                 if self.halted:

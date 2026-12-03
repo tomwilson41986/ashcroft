@@ -51,8 +51,11 @@ def test_a_win_and_a_place_bet_at_the_early_price_and_never_twice():
     found, _ = b.match_picks(picks(), CAT)
     ex = FakeEx()
     bt = b.Bettor(ex, DAY, live=True)
-    assert bt.step(found, datetime.now(timezone.utc)) == 2
-    assert bt.step(found, datetime.now(timezone.utc)) == 0                     # already bet: nothing more
+    early = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)               # an hour out: not yet
+    assert bt.step(found, early) == 0 and ex.sent == []
+    now = datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)               # 29 minutes out
+    assert bt.step(found, now) == 2
+    assert bt.step(found, now) == 0                                         # already bet: nothing more
     assert [i["orderType"] for i in ex.sent] == ["LIMIT", "LIMIT"]
     assert all(i["limitOrder"] == {"size": b.STAKE, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"} for i in ex.sent)
     assert [i["customerOrderRef"][:6] for i in ex.sent] == ["usp-w-", "usp-p-"] and bt.staked == 2 * b.STAKE
@@ -65,22 +68,23 @@ def test_a_restart_reads_betfairs_record_first():
     ex = FakeEx(record=[{"customerOrderRef": r["win"], "betId": "x"}, {"customerOrderRef": r["place"], "betId": "y"}])
     bt = b.Bettor(ex, DAY, live=True)
     bt.sync(found)
-    assert bt.step(found, datetime.now(timezone.utc)) == 0 and ex.sent == []
+    assert bt.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)) == 0 and ex.sent == []
 
 
 def test_paper_sends_nothing():
     found, _ = b.match_picks(picks(), CAT)
     ex2 = FakeEx()
     paper = b.Bettor(ex2, DAY, live=False)
-    assert paper.step(found, datetime.now(timezone.utc)) == 2 and ex2.sent == []
+    assert paper.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)) == 2 and ex2.sent == []
 
 
 def test_a_lost_reply_with_no_record_stops_the_day():
     found, _ = b.match_picks(picks(), CAT)
     bt = b.Bettor(FakeEx(reply=None), DAY, live=True)
-    bt.step(found, datetime.now(timezone.utc))
+    t = datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)
+    bt.step(found, t)
     assert bt.halted.startswith("order state unknown")
-    assert bt.step(found, datetime.now(timezone.utc)) == 0
+    assert bt.step(found, t) == 0
 
 
 def test_the_stop_object_and_the_day_cap_hold():
@@ -88,7 +92,7 @@ def test_the_stop_object_and_the_day_cap_hold():
     assert b.Bettor(FakeEx(), DAY, live=True, stopped=lambda: True).step(found, datetime.now(timezone.utc)) == 0
     bt = b.Bettor(FakeEx(), DAY, live=True, max_stake=2 * b.STAKE * len(found))
     bt.staked = 2 * b.STAKE * len(found)
-    bt.step(found, datetime.now(timezone.utc))
+    bt.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc))
     assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE is None
 
 
