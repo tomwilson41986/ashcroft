@@ -145,7 +145,7 @@ def build_targets(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 def liquidity_report(t: pd.DataFrame) -> dict:
     """How much a US runner trades before the off (pp_vol, GBP): the first gate for any US betting.
 
-    By year, by track (the 25 busiest of the last 365 days) and by BSP band; the share of runners trading at least
+    By year, by track (every track of the last 365 days) and by BSP band; the share of runners trading at least
     GBP100, GBP500 and GBP2,000 before the off, and the BSP book's overround (sum of 1/BSP a market)."""
     if t.empty:
         return {"rows": 0}
@@ -164,7 +164,7 @@ def liquidity_report(t: pd.DataFrame) -> dict:
     t["year"] = t["meeting_date"].str[:4]
     rep = {"all": summary(t), "by_year": {y: summary(g) for y, g in t.groupby("year")}}
     last = t[pd.to_datetime(t["meeting_date"]) >= pd.to_datetime(t["meeting_date"]).max() - pd.Timedelta(days=365)]
-    busiest = last.groupby("track")["market_id"].nunique().sort_values(ascending=False).head(25).index
+    busiest = last.groupby("track")["market_id"].nunique().sort_values(ascending=False).index   # every track (the owner, 3 Dec: "add the others")
     rep["by_track_last_365_days"] = {k: summary(last[last["track"] == k]) for k in busiest}
     bands = pd.cut(t["bsp"], [1, 3, 5, 10, 20, 50, 1001], labels=["<=2/1", "2-4/1", "4-9/1", "9-19/1", "19-49/1", "49/1+"])
     rep["by_bsp_band"] = {str(b): summary(g) for b, g in t.groupby(bands, observed=True)}
