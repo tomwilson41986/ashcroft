@@ -8,6 +8,6 @@ path = os.path.join(os.getcwd(), "research", "queries", "done", "model_quality_d
 src = open(path).read()
 old = "FROM, TO = date(2026, 9, 1), date(2026, 10, 9)"
 assert old in src
-src = src.replace(old, "FROM, TO = date(2026, 9, 1), date(2026, 12, 2)")
+src = src.replace(old, "FROM, TO = date(2026, 9, 1), date(2026, 12, 3)")
 sys.argv = ["model_quality_daily_1009.py"]
 exec(compile(src, path, "exec"), {"__name__": "__main__", "__file__": path})
