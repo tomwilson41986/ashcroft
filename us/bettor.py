@@ -9,8 +9,8 @@ s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track 
           part not matched by the off is taken at the BSP (persistence MARKET_ON_CLOSE);
   bsp     a back of GBP2 at the BSP (MARKET_ON_CLOSE).
 
-Limits (fixed here; the owner's to change): GBP2 a bet (STAKE), at most two bets a pick, at most MAX_DAY_STAKE a
-day; no early back at a price over MAX_EARLY_PRICE (the owner, 25 Nov: "I don't want to bet 30-1 shots at all").
+Limits (fixed here; the owner's to change): STAKE a bet, at most two bets a pick, no money cap (MAX_DAY_STAKE None:
+the day's ceiling is two bets a matched pick); no early back at a price over MAX_EARLY_PRICE (the owner, 25 Nov: "I don't want to bet 30-1 shots at all").
 Every order carries its own reference (``usp-e-``/``usp-s-``, the day, the selection), and Betfair's record of
 orders under that reference is read before placing, so a pick is never bet twice, by a restart or a lost reply.
 An order whose state cannot be learned stops new bets for the day. The S3 objects us/STOP and trading/STOP stop new
@@ -38,7 +38,8 @@ import pandas as pd
 log = logging.getLogger(__name__)
 
 STAKE = 5.0                       # GBP a bet (the owner, 3 Dec 2026: "£5 per bet"; GBP2 from 2 Dec)
-MAX_DAY_STAKE = 500.0             # GBP of stakes a day, all bets (the owner, 3 Dec 2026: "£500"; 250 until then)
+MAX_DAY_STAKE = None              # no money cap (the owner, 3 Dec 2026: "no cap"); the day's ceiling is structural:
+                                  # two bets a matched pick (Bettor.max_stake = 2 x STAKE x picks), so no loop can run on
 MAX_EARLY_PRICE = 31.0            # no early back over 30-1
 REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
@@ -120,8 +121,9 @@ def bsp_instruction(selection_id: int, ref: str) -> dict:
 
 
 class Bettor:
-    def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False):
+    def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False, max_stake: float | None = None):
         self.ex, self.day, self.live, self.put, self.stopped = ex, day, live, put, stopped
+        self.max_stake = max_stake if max_stake is not None else (MAX_DAY_STAKE or float("inf"))
         self.placed: dict[str, dict] = {}            # ref -> the bet's record
         self.staked = 0.0
         self.halted = ""
@@ -153,7 +155,7 @@ class Bettor:
         rec = {"time_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": kind, "ref": ref,
                "live": self.live, "stake": STAKE, "price": price, **{k: pick[k] for k in
                ("track", "race", "program", "horse", "lines", "market_id", "selection_id", "runner", "off")}}
-        if self.staked + STAKE > MAX_DAY_STAKE + 1e-9:
+        if self.staked + STAKE > self.max_stake + 1e-9:
             self.halted = "day stake reached"
             return
         if not self.live:
@@ -267,7 +269,9 @@ def main(argv=None) -> int:
     found, missed = match_picks(picks, cat)
     log.info("picks %d: %d on Betfair, %d not (%s)", len(picks), len(found), len(missed),
              sorted({m["why"] for m in missed}))
-    bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store))
+    ceiling = MAX_DAY_STAKE if MAX_DAY_STAKE is not None else 2 * STAKE * len(found)
+    bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling)
+    log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
     bettor.sync(found)
     until = stop_at(day, a.until)
     while datetime.now(timezone.utc) < until and not bettor.halted:

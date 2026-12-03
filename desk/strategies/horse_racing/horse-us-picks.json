@@ -20,7 +20,7 @@
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"; GBP 2 from 2 Dec), two bets a pick (early price, BSP), at most GBP 500 of stakes a day (the owner, 3 Dec 2026: \"£500\"), no early back over 30-1, real orders only with US_LIVE=yes",
+      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"; GBP 2 from 2 Dec), two bets a pick (early price, BSP), no money cap (the owner, 3 Dec 2026: \"no cap\"), the ceiling two bets a pick, no early back over 30-1, real orders only with US_LIVE=yes",
       "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE); tests/test_us_bettor.py"
     }
   ],

@@ -87,7 +87,7 @@ def test_a_lost_reply_with_no_record_stops_the_day():
 def test_the_stop_object_and_the_day_cap_hold():
     found, _ = b.match_picks(picks(), CAT)
     assert b.Bettor(FakeEx(), DAY, live=True, stopped=lambda: True).step(found, datetime.now(timezone.utc)) == 0
-    bt = b.Bettor(FakeEx(), DAY, live=True)
-    bt.staked = b.MAX_DAY_STAKE
+    bt = b.Bettor(FakeEx(), DAY, live=True, max_stake=2 * b.STAKE * len(found))
+    bt.staked = 2 * b.STAKE * len(found)
     bt.step(found, datetime.now(timezone.utc))
-    assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE == 500.0
+    assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE is None
