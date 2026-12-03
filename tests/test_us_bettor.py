@@ -1,4 +1,4 @@
-"""us/bettor.py: the US picks bettor. GBP2 a bet, two bets a pick, never twice, stops when it cannot tell.
+"""us/bettor.py: the US picks bettor. GBP5 a bet, two bets a pick, never twice, stops when it cannot tell.
 
 Format fixtures only (markets, runners and prices written for the code); no figure here is data."""
 from datetime import date, datetime, timezone
@@ -51,9 +51,9 @@ def test_two_bets_of_two_pounds_a_pick_and_never_twice():
     assert bt.step(found, datetime.now(timezone.utc)) == 2
     assert bt.step(found, datetime.now(timezone.utc)) == 0                     # already bet: nothing more
     kinds = {i["orderType"]: i for i in ex.sent}
-    assert kinds["MARKET_ON_CLOSE"]["marketOnCloseOrder"] == {"liability": 2.0}
-    assert kinds["LIMIT"]["limitOrder"] == {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}
-    assert all(i["customerOrderRef"].startswith("usp-") for i in ex.sent) and bt.staked == 4.0
+    assert kinds["MARKET_ON_CLOSE"]["marketOnCloseOrder"] == {"liability": b.STAKE}
+    assert kinds["LIMIT"]["limitOrder"] == {"size": b.STAKE, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}
+    assert all(i["customerOrderRef"].startswith("usp-") for i in ex.sent) and bt.staked == 2 * b.STAKE
 
 
 def test_a_restart_reads_betfairs_record_first():
@@ -90,4 +90,4 @@ def test_the_stop_object_and_the_day_cap_hold():
     bt = b.Bettor(FakeEx(), DAY, live=True)
     bt.staked = b.MAX_DAY_STAKE
     bt.step(found, datetime.now(timezone.utc))
-    assert bt.halted == "day stake reached" and b.STAKE == 2.0
+    assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE == 500.0

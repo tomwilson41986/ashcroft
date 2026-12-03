@@ -37,7 +37,7 @@ import pandas as pd
 
 log = logging.getLogger(__name__)
 
-STAKE = 2.0                       # GBP a bet (the owner, 2 Dec 2026)
+STAKE = 5.0                       # GBP a bet (the owner, 3 Dec 2026: "£5 per bet"; GBP2 from 2 Dec)
 MAX_DAY_STAKE = 500.0             # GBP of stakes a day, all bets (the owner, 3 Dec 2026: "£500"; 250 until then)
 MAX_EARLY_PRICE = 31.0            # no early back over 30-1
 REF_PREFIX = "usp-"
