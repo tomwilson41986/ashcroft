@@ -1,0 +1,61 @@
+name: US Power Picks download
+
+# HRN Power Picks, downloaded and parsed each day (us/power_picks.py; the owner, 3 Dec 2026: "set up the automatic HRN
+# Power Picks download"). HRN posts each day's PDFs at about 02:00 UTC the day before at public addresses; every track
+# PDF and the four daily reports for today and tomorrow (US Eastern) are kept in S3 (sources/us/power_picks/raw/), the
+# picks parsed, and entries 1 and 2 written as the day's picks for the US bettor (sources/us/picks/<day>.csv), before
+# the US night job starts (us-stream.yml, 13:47 UTC). GitHub's own runner; nothing reaches Betfair.
+
+on:
+  schedule:
+    - cron: '37 2 * * *'      # after HRN posts the next day's PDFs (about 02:00 UTC)
+    - cron: '7 12 * * *'      # again before the US night job, for anything posted late
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'one day, YYYY-MM-DD (blank: today and tomorrow, ET)'
+        default: ''
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/power_picks.py'
+      - 'us/power_picks_parse.py'
+      - '.github/workflows/us-power-picks.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-power-picks
+  cancel-in-progress: false
+
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r us/requirements-picks.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_power_picks.py tests/test_us_bettor.py
+      - name: Download, parse, build the picks
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          DAY: ${{ inputs.date }}
+        run: |
+          set -o pipefail
+          if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
+          python -m us.power_picks ${DAY:+--date "$DAY"} | tee power_picks.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f power_picks.json ] && { echo '```'; cat power_picks.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true

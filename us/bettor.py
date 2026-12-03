@@ -2,7 +2,8 @@
 "place betfair bets, small stakes £2 at early price and BFSP"; "automated today").
 
 The picks are the day's contest lines (entry 1, entry 2, the model line), one row a horse a race, in
-``us/picks/live/<YYYY-MM-DD>.csv`` (track code, race, program, horse, lines). For each pick on a track Betfair lists:
+``us/picks/live/<YYYY-MM-DD>.csv`` if one was made by hand, else the day's Power Picks download (us/power_picks.py,
+s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track code, race, program, horse, lines). For each pick on a track Betfair lists:
 
   early   a back of GBP2 at the best back price on the book, placed once the book offers at least GBP2 there; any
           part not matched by the off is taken at the BSP (persistence MARKET_ON_CLOSE);
@@ -45,7 +46,7 @@ LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a be
 PICKS_DIR = Path(__file__).with_name("picks") / "live"
 POLL_SECONDS = 60
 #: our track codes -> a word in Betfair's US venue or meeting name (Parx is 'Philadelphia' there)
-TRACK_WORD = {"PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
+TRACK_WORD = {"BEL": "belmont", "KEE": "keeneland", "SAR": "saratoga", "PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
               "GP": "gulfstream", "AQU": "aqueduct", "TUP": "turf paradise", "DED": "delta", "LRL": "laurel",
               "CD": "churchill", "FG": "fair grounds", "SA": "santa anita", "DMR": "del mar", "WO": "woodbine",
               "OP": "oaklawn", "TP": "turfway", "EVD": "evangeline", "RP": "remington", "FL": "finger lakes"}
@@ -60,9 +61,17 @@ def refs(day: date, selection_id: int) -> dict:
     return {"early": f"{REF_PREFIX}e-{day:%m%d}-{selection_id}"[:32], "bsp": f"{REF_PREFIX}s-{day:%m%d}-{selection_id}"[:32]}
 
 
-def load_picks(day: date, path: Path | None = None) -> pd.DataFrame:
+def load_picks(day: date, path: Path | None = None, store=None) -> pd.DataFrame | None:
+    """The day's picks: a file given, else us/picks/live/<day>.csv in the repository (a hand-made override), else
+    the Power Picks download's s3://$CAPTURE_BUCKET/sources/us/picks/<day>.csv (us/power_picks.py). None if none."""
     p = path or PICKS_DIR / f"{day:%Y-%m-%d}.csv"
-    d = pd.read_csv(p, dtype={"program": str})
+    if p.exists():
+        d = pd.read_csv(p, dtype={"program": str})
+    elif store is not None and (raw := store.get(f"us/picks/{day:%Y-%m-%d}.csv")):
+        import io
+        d = pd.read_csv(io.BytesIO(raw), dtype={"program": str})
+    else:
+        return None
     need = {"track", "race", "program", "horse"}
     if not need <= set(d.columns):
         raise SystemExit(f"{p}: needs columns {sorted(need)}")
@@ -249,7 +258,10 @@ def main(argv=None) -> int:
         store.put(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_settled.json", json.dumps({**out, "cleared": cleared}, default=str).encode())
         print(json.dumps(out, indent=1))
         return 0
-    picks = load_picks(day, Path(a.picks) if a.picks else None)
+    picks = load_picks(day, Path(a.picks) if a.picks else None, store)
+    if picks is None:
+        print(json.dumps({"day": str(day), "picks": "no data found (no repository file, nothing in S3)"}))
+        return 0
     start, end = window(day)
     cat = read_catalogue(data, start, end, ("WIN",), ("US",), event_type="7")
     found, missed = match_picks(picks, cat)
