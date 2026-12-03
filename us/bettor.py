@@ -28,6 +28,7 @@ bets. Real orders only with ``--live`` and US_LIVE=yes (us-bets.yml); otherwise 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import logging
 import os
@@ -317,6 +318,13 @@ def main(argv=None) -> int:
     start, end = window(day)
     cat = read_catalogue(data, start, end, ("WIN", "PLACE"), ("US",), event_type="7")
     found, missed = match_picks(picks, cat)
+    log.info("catalogue: %s", dict(Counter(mtype(m) for m in cat)))
+    try:                                              # every US market type Betfair lists today (read-only): where
+        from betfair_recorder import census           # the place bets go if there is no PLACE market
+        log.info("US market types today: %s", json.dumps(census(data, day, countries=("US",)), default=str)[:3000])
+    except Exception as exc:
+        log.warning("US census not read (%s)", exc)
+    log.info("picks with a PLACE market: %d of %d", sum(1 for p in found if p.get("place_market_id")), len(found))
     log.info("picks %d: %d on Betfair, %d not (%s)", len(picks), len(found), len(missed),
              sorted({m["why"] for m in missed}))
     ceiling = MAX_DAY_STAKE if MAX_DAY_STAKE is not None else STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
