@@ -15,8 +15,7 @@ on:
   # owner's football runner in its gap between one day's football trader (23.5 hours from 05:40 UTC, so to about
   # 05:10) and the next (05:40 UTC): the owner's choice, 25 Nov 2026 (the paper-models runner, chosen first, was busy
   # with the greyhound archive until 05:35 on 25 Nov)
-  schedule:
-    - cron: '12 5 * * *'      # fetch on the football runner 05:12-05:36 UTC, then build on GitHub's runner
+  # the owner, 4 Dec 2026: "stop our football trading and all associated functionality": no schedule; by hand only
   workflow_dispatch:
     inputs:
       force:

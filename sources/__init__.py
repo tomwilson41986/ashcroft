@@ -29,8 +29,10 @@ live books ``betfair_recorder.py``: both need a Betfair login, so they run on th
 """
 
 #: the quick sources first: a shared --max-minutes then leaves the rest to the greyhound backfill
-SOURCES = ("football", "openfootball", "api_football", "sportmonks", "tennis", "puntingform", "greyhound_prices", "gbgb")
+#: football (football, openfootball, api_football, sportmonks) left "all" on 4 Dec 2026 (the owner: "stop our football trading and
+#: all associated functionality"); each still runs when named
+SOURCES = ("tennis", "puntingform", "greyhound_prices", "gbgb")
 #: named on their own, not in "all": tennis_odds runs from the UK server
 #: api_football_history: the line-up/event/player backfill, run by name with --from (source-data.yml dispatch)
 #: wyscout_public: the CC BY 4.0 Wyscout match events (2017/18, one fixed release), fetched once by name
-OTHER_SOURCES = ("tennis_odds", "api_football_history", "wyscout_public")
+OTHER_SOURCES = ("tennis_odds", "football", "openfootball", "api_football", "sportmonks", "api_football_history", "wyscout_public")

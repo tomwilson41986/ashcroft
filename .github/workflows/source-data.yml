@@ -94,7 +94,8 @@ jobs:
       # the leagues in sources/api_football_leagues.json, every night: this season and last, newest first, within the
       # plan's quota (the fetch stops 1,500 requests short of the day's 7,500 for the line-up collector)
       - name: API-Football history (this season and last, nightly)
-        if: ${{ !inputs.historic_rebuild && (github.event_name == 'schedule' || inputs.source == 'all') }}
+        # not nightly from 4 Dec 2026 (football stopped): only when a dispatch names it
+        if: ${{ !inputs.historic_rebuild && contains(inputs.source, 'api_football_history') }}
         continue-on-error: true
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
