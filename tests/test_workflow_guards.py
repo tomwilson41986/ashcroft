@@ -564,3 +564,10 @@ def test_the_back_to_lay_trader_backs_nothing_over_ten():
     """football-b2l-refine-1130 (30 Nov 2026): the live back is capped at a price of 10."""
     src = (ROOT / "football" / "b2l_trader.py").read_text()
     assert "MAX_BACK_PRICE = 10.0" in src and "if price > MAX_BACK_PRICE:" in src
+
+
+def test_the_back_to_lay_trader_places_no_new_live_back():
+    """The owner, 4 Dec 2026: "stop the trader" (football-b2l-busy-1202). No new live back; open backs are still laid."""
+    src = (ROOT / "football" / "b2l_trader.py").read_text()
+    assert "\nLIVE_NEW_BACKS = False\n" in src
+    assert 'if self.mode == "live" and not LIVE_NEW_BACKS:' in src

@@ -54,6 +54,10 @@ DOWN_UTC_MIN = (4 * 60 + 50, 6 * 60)
 #: artefact, a stale last traded price, and the first live days lost GBP 3.88 on four backs over 20; with backs at 10
 #: or under every 360-minute cell still leads and 15 over 0.08 passes)
 MAX_BACK_PRICE = 10.0                         # the model and memory read again hourly
+#: the owner, 4 Dec 2026 ("stop the trader"; football-b2l-busy-1202: no cell leads on busy markets, live -GBP 6.41 on
+#: 17 trades): no new live back. Paper backs and the forecasts are still logged, and backs already matched are still
+#: laid at the close, so nothing is left to stand to the result
+LIVE_NEW_BACKS = False
 TRADES_PREFIX = "football/b2l/trades"
 
 
@@ -336,6 +340,9 @@ class B2L:
                "cp_min": cp, "cell": cell, "mode": self.mode}
         if self.stop():
             self.log.append({**rec, "outcome": "STOP"})
+            return
+        if self.mode == "live" and not LIVE_NEW_BACKS:
+            self.log.append({**rec, "outcome": "stopped by the owner (4 Dec 2026): no new live backs"})
             return
         off = self.starts.get(mid)
         if off is not None:

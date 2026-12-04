@@ -238,3 +238,16 @@ def test_no_back_over_the_price_cap():
     x.observe([row(t, 1, 9.8, mid="1.5")])
     x.back("1.5", 1, 15, "15 over 0.08", "2026-11-30")
     assert ("1.5", 1) in x.backed
+
+
+def test_no_new_live_back_after_the_owner_stopped_it():
+    """The owner, 4 Dec 2026: "stop the trader". A live back is logged and not placed; paper still backs."""
+    t = KO - timedelta(minutes=15)
+    live = bt.B2L(None, None, "live", lambda: False)
+    live.observe([row(t, 1, 3.0, mid="1.5")])
+    live.back("1.5", 1, 15, "15 over 0.08", "2026-12-04")
+    assert ("1.5", 1) not in live.backed and "stopped by the owner" in live.log[-1]["outcome"]
+    paper = bt.B2L(None, None, "paper", lambda: False)
+    paper.observe([row(t, 1, 3.0, mid="1.5")])
+    paper.back("1.5", 1, 15, "15 over 0.08", "2026-12-04")
+    assert ("1.5", 1) in paper.backed
