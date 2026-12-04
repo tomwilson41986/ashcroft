@@ -66,3 +66,40 @@ def test_the_scorecard_columns_are_never_features_of_the_fit():
     src = open(__import__("us.model").model.__file__).read()
     assert "pp_vol" in FORBIDDEN                               # today's money stays out of every feature list
     assert src.count("OOS_COLUMNS") == 2                       # defined once, read once: where the prices are stored
+
+
+def test_every_run_reports_the_name_clashes_and_the_us_leak_check_and_stores_its_category_lists(tmp_path, monkeypatch, capsys):
+    """us/model.py main on a fixture table with the fit stubbed out (no model is fitted here): the report carries
+    the same-day name clash count over the whole table and the scramble-a-day check, and the run writes the track
+    and family lists behind its codes beside the report (US review items 18 and 21)."""
+    import json
+
+    import sources.common as common
+    from tests.test_us_leakcheck import CLASH_DAY, PLAIN_DAY, targets
+    from us import model
+
+    t = targets()
+    t.loc[t.index[:3], "bsp"] = np.nan                                  # non-runners: in the table, not modelled
+    t.to_parquet(tmp_path / "t.parquet")
+    real = common.Store
+    monkeypatch.setattr(common, "Store", lambda *a, **k: real(root=tmp_path / "store"))
+    monkeypatch.setattr(model, "walk_forward", lambda d, feats, years, rounds: d.assign(p_model=0.2, year=2026))
+    monkeypatch.setattr(model, "score", lambda r: {"stub": True})
+    rc = model.main(["--targets", str(tmp_path / "t.parquet"), "--years", "2026-2026", "--leak-days",
+                     f"{CLASH_DAY},{PLAIN_DAY}", "--out-key", "us/model_report.json"])
+    rep = json.loads(capsys.readouterr().out)
+    assert rc == 0 and rep["same_day_name_clashes"]["targets_table"]["clash_rows"] == 1
+    assert rep["same_day_name_clashes"]["targets_table"]["rows"] == len(t)
+    assert rep["same_day_name_clashes"]["rows_with_a_bsp"]["rows"] == len(t) - 3
+    assert rep["leak_check_us"][PLAIN_DAY]["nothing_moved"] is True
+    assert rep["leak_check_us"][CLASH_DAY]["rows_moved_unexplained"] == 0 and not rep["leak_check_us"][CLASH_DAY]["nothing_moved"]
+    cats = json.loads((tmp_path / "store" / "us" / "model_report_categories.json").read_text())
+    assert cats["categories"]["track_code"] == ["Fixture Downs", "Philadelphia", "Sample Park"]
+    assert cats["code_columns"]["track_code"] == "track"
+    # the same run with the later row given its own history: nothing moves on the clash day
+    rc = model.main(["--targets", str(tmp_path / "t.parquet"), "--years", "2026-2026", "--leak-days", CLASH_DAY,
+                     "--split-name-clashes", "--categories", "us/model_report_categories.json"])
+    rep = json.loads(capsys.readouterr().out)
+    assert rc == 0 and rep["leak_check_us"][CLASH_DAY]["nothing_moved"] is True
+    assert rep["features_built"] == {"split_name_clashes": True, "frozen_categories": True,
+                                     "rows_given_their_own_history": 1, "values_not_in_the_stored_lists": {}}

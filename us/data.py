@@ -75,6 +75,36 @@ def parse_event_name(name) -> dict:
 
 # ------------------------------------------------------------------------------------------------------------ build
 
+DUPLICATE_REASON = "duplicate (market, selection): the row with a BSP and a result kept"
+
+
+def duplicate_rows(d: pd.DataFrame) -> tuple[pd.Series, dict]:
+    """The rows to drop where a (market, selection) is written more than once, and the count of what was found.
+
+    A market can sit in two day files, and one copy can be written before the BSP or the result is in. The row kept
+    is the fullest: one with a BSP and a result, else one with a BSP, else one with a result, else the first; among
+    equals, the first in file order (what the build kept blindly before 4 Dec 2026; US review item 20)."""
+    key = ["market_id", "selection_id"]
+    many = d.duplicated(key, keep=False)
+    if not many.any():
+        return pd.Series(False, index=d.index), {"rows_dropped": 0, "pairs": 0, "kept_is_not_the_first": 0,
+                                                 "pairs_with_two_bsps": 0, "pairs_with_two_results": 0}
+    g = d.loc[many, key + ["bsp", "won"]].copy()
+    g["_bsp"], g["_res"] = g["bsp"] > 1, g["won"].isin([0, 1])
+    g["_q"] = g["_bsp"].astype(int) * 2 + g["_res"].astype(int)
+    g["_i"] = np.arange(len(g))
+    best = g.sort_values(["_q", "_i"], ascending=[False, True], kind="mergesort").drop_duplicates(key, keep="first")
+    first = g.drop_duplicates(key, keep="first")
+    drop_mask = pd.Series(False, index=d.index)
+    drop_mask.loc[g.index.difference(best.index)] = True
+    by = g.groupby(key)
+    rep = {"rows_dropped": int(drop_mask.sum()), "pairs": int(len(best)),
+           "kept_is_not_the_first": int(len(best.index.difference(first.index))),
+           # copies that disagree: more than one BSP, or more than one result, written for the same runner
+           "pairs_with_two_bsps": int((by["bsp"].apply(lambda x: x[x > 1].nunique()) > 1).sum()),
+           "pairs_with_two_results": int((by["won"].apply(lambda x: x[x.isin([0, 1])].nunique()) > 1).sum())}
+    return drop_mask, rep
+
 def build_targets(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """The raw price-file rows (KEEP columns as strings, plus FILE) -> the targets table and its data report."""
     import betfair_prices as bp                              # import only: the UK/IE module is not changed
@@ -121,7 +151,9 @@ def build_targets(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     d = drop(~d["country"].isin(config.COUNTRIES), "not American (country in the meeting name)")
     d = drop(d["harness"], "harness")
     d = drop(d["meeting_date"].isna(), "no meeting date")
-    d = drop(d.duplicated(["market_id", "selection_id"], keep="first"), "duplicate (market, selection): first kept")
+    dup, rep["duplicates"] = duplicate_rows(d)
+    log.info("duplicate (market, selection) rows: %s", rep["duplicates"])
+    d = drop(dup, DUPLICATE_REASON)
     rep["dropped"] = dropped
     cols = ["market_id", "selection_id", "horse", "horse_norm", "cloth", "track", "track_abbrev", "meeting_date",
             "race_no", "distance_m", "race_type", "off_uk", "bsp", "won", "pp_vol", "ip_vol", "source_file"] + [c.lower() for c in EXTRA]

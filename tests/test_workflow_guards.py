@@ -573,6 +573,27 @@ def test_the_back_to_lay_trader_places_no_new_live_back():
     assert 'if self.mode == "live" and not LIVE_NEW_BACKS:' in src
 
 
+def test_the_us_m2_read_never_runs_without_the_name_clash_split(monkeypatch):
+    """Ledger us-bsp-m2-hrn-1202 (amendment, 4 Dec 2026): the one M2 read is run with --split-name-clashes. The
+    workflow has no input for the flag, so it rides with hrn_years in the command; the schedule never scores M2;
+    and us/model.py refuses --hrn-years without it before it reads anything."""
+    import yaml as _yaml
+    text = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "us-model.yml").read_text()
+    wf = _yaml.safe_load(text)
+    step = next(s for s in wf["jobs"]["model"]["steps"] if "us.model" in str(s.get("run", "")))
+    calls = [ln for ln in step["run"].splitlines() if "python -m us.model" in ln]
+    assert len(calls) == 1
+    assert '${HRN_YEARS:+--hrn-years "$HRN_YEARS" --split-name-clashes}' in calls[0]
+    assert calls[0].count("--hrn-years") == 1                     # no second way to pass it without the split
+    assert step["env"]["HRN_YEARS"] == "${{ github.event_name == 'workflow_dispatch' && inputs.hrn_years || '' }}"
+    assert wf[True]["workflow_dispatch"]["inputs"]["hrn_years"]["default"] == ""
+
+    from us import model
+    monkeypatch.setattr("sources.common.Store", lambda *a, **k: pytest.fail("the store was opened"))
+    with pytest.raises(SystemExit, match="split-name-clashes"):
+        model.main(["--targets", "no-such-file.parquet", "--hrn-years", "2025-2026"])
+
+
 def test_no_literal_commission_in_the_us_package():
     """US review, 4 Dec 2026 (section 2 item 7): commission was 2% in some US scripts and 5% in others. The rate is
     us/config.py's alone (COMMISSION_US, with COMMISSION_US_EARLIER shown beside it); every other us/*.py file takes
