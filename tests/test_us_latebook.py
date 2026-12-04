@@ -105,13 +105,27 @@ def built():
 def test_build_accounts_for_every_row_and_sets_markets_aside_by_name():
     rows, rep = built()
     assert rep["rows_in"] == 9 and rep["rows_out"] == 8 and rep["rows_in_minus_out_equals_dropped"]
-    assert rep["rows_dropped"] == {"not a runner (status not WINNER or LOSER)": 1, "ran without a BSP": 0}
+    assert rep["rows_dropped"] == {"not a runner (status not WINNER or LOSER)": 1, "ran without a usable BSP (none, or infinite)": 0}
     kind = rows.groupby("market_id")["kind"].first().to_dict()
     assert kind == {1: latebook.THOROUGHBRED, 2: latebook.THOROUGHBRED, 3: latebook.OTHER_BREED, 4: latebook.NO_MODEL}
     assert rep["m0_join"]["runners_with_m0"] == 6 and rep["m0_join"]["result_agrees_with_m0_file"] == [6, 6]
     assert rep["removed_runners_with_a_price"]["t_1"] == 1
     assert rows.loc[rows["market_id"] == 1, "removed_after_t_1"].all()
     assert not rep["census_check"]["markets"]["agrees"]             # a fixture is not the census
+
+
+def test_an_infinite_bsp_is_no_price_and_its_race_is_not_sampled():
+    """Betfair writes a BSP of Infinity where nothing matched at the SP (FIXTURE: market 1.2's loser)."""
+    h = hist_fixture()
+    h.loc[(h["market_id"] == "1.2") & (h["selection_id"] == 22), ["bsp", "ltp_t_1"]] = [float("inf"), 2.3]
+    rows, rep = latebook.build(latebook.us_rows(h), oos_fixture())
+    assert rep["rows_with_an_infinite_bsp"] == 1 and rep["rows_in_minus_out_equals_dropped"]
+    assert rep["rows_dropped"]["ran without a usable BSP (none, or infinite)"] == 1
+    assert rep["markets_with_a_starter_without_a_usable_bsp"] == 1
+    d, srep = latebook.sample(rows, "t_1")
+    assert set(d["market_id"]) == {1} and srep["dropped_races"]["a starter without a usable BSP"] == 1
+    assert srep["races_in_minus_out_equals_dropped"] and np.isfinite(np.log(d["p_bsp"])).all()
+    assert latebook.fold_counts(rows)["t_1"]["races"] == 1
 
 
 def test_an_age_is_kept_only_for_the_price_the_table_holds():

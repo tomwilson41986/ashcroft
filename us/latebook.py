@@ -206,15 +206,20 @@ def build(hist: pd.DataFrame, oos: pd.DataFrame | None, ages: pd.DataFrame | Non
         ("markets", CENSUS["markets"], "markets_in"), ("runner_rows", CENSUS["runner_rows"], "rows_in"),
         ("runners_with_bsp", CENSUS["runners_with_bsp"], "rows_with_bsp"))}
     ran = h["runner_status"].isin(RAN)
-    priced = h["bsp"] > 1
+    # Betfair writes a BSP of "Infinity" where nothing was matched at the SP: a price above 1 that is no price
+    priced = (h["bsp"] > 1) & np.isfinite(h["bsp"])
+    rep["rows_with_an_infinite_bsp"] = int(np.isinf(h["bsp"]).sum())
     rep["rows_dropped"] = {"not a runner (status not WINNER or LOSER)": int((~ran).sum()),
-                           "ran without a BSP": int((ran & ~priced).sum())}
+                           "ran without a usable BSP (none, or infinite)": int((ran & ~priced).sum())}
+    unpriced = h.loc[ran & ~priced, "market_id"].unique()         # a race with a starter the BSP does not price
     #: a runner taken out after it had traded: its price was in the book the others' prices were struck against
     for k in MARKS:
         rep.setdefault("removed_runners_with_a_price", {})[k] = int((~ran & (h[f"ltp_{k}"] > 1)).sum())
     late = h.loc[~ran & (h["ltp_t_1"] > 1), "market_id"].unique()
     h = h[ran & priced].copy()
     h["removed_after_t_1"] = h["market_id"].isin(late)
+    h["starter_without_bsp"] = h["market_id"].isin(unpriced)
+    rep["markets_with_a_starter_without_a_usable_bsp"] = int(h.loc[h["starter_without_bsp"], "market_id"].nunique())
     rep["rows_out"] = int(len(h))
     rep["markets_out"] = int(h["market_id"].nunique())
     rep["rows_in_minus_out_equals_dropped"] = (rep["rows_in"] - rep["duplicate_market_selection"] - rep["rows_out"]
@@ -331,8 +336,11 @@ def _ratio_by_band(g: pd.DataFrame, fresh: bool = False) -> dict:
         band = pd.cut(x["bsp"], BANDS, right=False).astype(str)
         t = {"all": {"runners": int(len(x)), "median_ltp_over_bsp": _r(ratio.median()),
                      "mean_log_ltp_over_bsp": _r(np.log(ratio).mean()), "share_ltp_under_bsp": _r((ratio < 1).mean())}}
-        for b, idx in ratio.groupby(band).groups.items():
-            r = ratio.loc[idx]
+        groups = ratio.groupby(band).groups
+        for b in [str(i) for i in pd.IntervalIndex.from_breaks(BANDS, closed="left")]:
+            if b not in groups:
+                continue
+            r = ratio.loc[groups[b]]
             t[b] = {"runners": int(len(r)), "median_ltp_over_bsp": _r(r.median()),
                     "mean_log_ltp_over_bsp": _r(np.log(r).mean()), "share_ltp_under_bsp": _r((r < 1).mean())}
         out[k] = t
@@ -342,7 +350,7 @@ def _ratio_by_band(g: pd.DataFrame, fresh: bool = False) -> dict:
 def fold_counts(rows: pd.DataFrame, windows: dict = WINDOWS) -> dict:
     """The races each registered fold would hold at each mark: thoroughbred, every runner with a last traded price
     and an M0 chance. Dates and prices only: no result is read."""
-    t = rows[rows["kind"] == THOROUGHBRED]
+    t = rows[(rows["kind"] == THOROUGHBRED) & ~rows["starter_without_bsp"]]
     every_m0 = t.groupby("market_id")["has_m0"].transform("all")
     out = {}
     for k in READ_MARKS:
@@ -432,6 +440,17 @@ def step1_markdown(rep: dict) -> str:
             c = v.get(band) if isinstance(v, dict) else None
             cells += [f"{c['runners']:,}", f"{c['median_ltp_over_bsp']:.3f}"] if c else ["-", "-"]
         out.append(f"| {band} | " + " | ".join(cells) + " |")
+    lag = s["off_lag_thoroughbred"]
+    if "minutes_after_scheduled_off_quantiles" in lag:
+        q = lag["minutes_after_scheduled_off_quantiles"]
+        out += ["", f"Minutes from the scheduled off to in play, thoroughbred ({lag['markets_with_an_in_play_time']:,} markets): "
+                    f"10% {q['0.1']}, 25% {q['0.25']}, median {q['0.5']}, 75% {q['0.75']}, 90% {q['0.9']}."]
+    fb = s["full_book_proxy"]
+    out += ["", "Markets with a price on every runner, and with every one of those prices changed within 5 minutes:", "",
+            "| mark | thoroughbred markets | every runner priced | share | every price fresh | share |", "|---|---:|---:|---:|---:|---:|"]
+    for k, v in fb.items():
+        out.append(f"| {k} | {v['thoroughbred_markets']:,} | {v['every_runner_has_a_price']:,} | {v['share']:.1%} | "
+                   f"{v[f'and_every_price_changed_within_{int(FRESH_MIN)}_min']:,} | {v['share_fresh']:.1%} |")
     out += ["", "Registered fold sizes (no result read):", "", "```", json.dumps(s["registered_fold_sizes"], indent=1), "```", ""]
     return "\n".join(out)
 
@@ -443,12 +462,15 @@ def sample(rows: pd.DataFrame, mark: str, fresh: bool = False) -> tuple[pd.DataF
     an M0 chance. p_bsp, p_ltp and p_m0 are normalised within the race over those runners."""
     t = rows[rows["kind"] == THOROUGHBRED]
     n = int(t["market_id"].nunique())
+    whole = ~t["starter_without_bsp"]
     full = full_book(t, mark)
     every_m0 = t.groupby("market_id")["has_m0"].transform("all")
-    keep = full & every_m0
+    keep = whole & full & every_m0
     rep = {"thoroughbred_races": n,
-           "dropped_races": {"a runner without a last traded price at the mark": int(t.loc[~full, "market_id"].nunique()),
-                             "a runner without an M0 chance": int(t.loc[full & ~every_m0, "market_id"].nunique())}}
+           "dropped_races": {"a starter without a usable BSP": int(t.loc[~whole, "market_id"].nunique()),
+                             "a runner without a last traded price at the mark":
+                                 int(t.loc[whole & ~full, "market_id"].nunique()),
+                             "a runner without an M0 chance": int(t.loc[whole & full & ~every_m0, "market_id"].nunique())}}
     if fresh:
         fr = fresh_book(t, mark)
         rep["dropped_races"][f"a price older than {int(FRESH_MIN)} minutes, or of unknown age"] = int(
@@ -457,6 +479,8 @@ def sample(rows: pd.DataFrame, mark: str, fresh: bool = False) -> tuple[pd.DataF
     d = t[keep].copy()
     for name, src in (("p_bsp", 1.0 / d["bsp"]), ("p_ltp", 1.0 / d[f"ltp_{mark}"]), ("p_m0", d[MODEL])):
         d[name] = src / src.groupby(d["market_id"]).transform("sum")
+    if len(d) and not np.isfinite(np.log(d[["p_bsp", "p_ltp", "p_m0"]].to_numpy(dtype=float))).all():
+        raise ValueError("a chance in the sample is not a finite number above zero")
     rep["races_out"] = int(d["market_id"].nunique())
     rep["runners_out"] = int(len(d))
     rep["races_in_minus_out_equals_dropped"] = n - rep["races_out"] == sum(rep["dropped_races"].values())
@@ -539,7 +563,7 @@ def forecast_test(d: pd.DataFrame, spec: dict) -> dict:
     return out
 
 
-WHITELIST = ("p_ltp", "p_m0", "p_bsp")
+WHITELIST = ("p_ltp", "p_m0")
 
 
 def winner_test(d: pd.DataFrame, spec: dict) -> dict:
