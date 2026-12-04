@@ -28,7 +28,7 @@ permissions:
 
 env:
   # what a push runs. 'read' is set here only for the one commit that makes the registered read.
-  PUSH_MODE: 'read'
+  PUSH_MODE: 'join-only'
   TAG: 'us-benter-drf-v2'
 
 jobs:

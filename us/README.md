@@ -53,3 +53,8 @@ bootstrap. Only whitelisted columns enter the fit, the join reads no result, and
 in `reports/research_ledger.jsonl` and runs once. Candidates live in `us/benter_inputs/` (README there);
 `us/track_map.csv` maps DRF track codes to Betfair's track names. Workflow `us-benter.yml`: `join-only` on a push,
 `read` for the one registered run.
+
+First read, `us-benter-drf-v2` (4 Dec 2026, run 47319600756): the DRF form model's chance beside the BSP.
+Underpowered as registered (2,117 scored races, minimum 2,500). Beta alone 0.9677, the model's weight -0.1167
+(se 0.076), delta log loss -0.000121 a race (90% -0.001444 to +0.001214). 4,080 of 7,149 races joined whole
+(57.1%): Betfair listed 26 of the 53 DRF tracks in 15 Jul - 14 Sep 2026. Reports in `reports/us_benter/`.
