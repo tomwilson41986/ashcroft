@@ -70,10 +70,16 @@ jobs:
         run: >-
           python -m antepost.tradeout --panel out/antepost_turnup/turnup_panel.parquet
           --books out/antepost_phase0/recorded_books.parquet --out out/antepost_tradeout
+      # How the picks would have done in recent weeks (the owner, 4 Dec 2026): a look back, not a registered test
+      - name: Recent weeks look-back
+        run: >-
+          python -m antepost.recent --panel out/antepost_turnup/turnup_panel.parquet
+          --books out/antepost_phase0/recorded_books.parquet --catalogue out/antepost_phase0/recorded_catalogue.parquet
+          --db horse_racing.db --out out/antepost_recent
       - name: Summary
         if: always()
         run: |
-          for f in out/antepost_phase0/antepost_phase0.json out/antepost_turnup/antepost_turnup.json out/antepost_price/antepost_price.json out/antepost_ev/antepost_ev.json out/antepost_tradeout/antepost_tradeout.json; do
+          for f in out/antepost_phase0/antepost_phase0.json out/antepost_turnup/antepost_turnup.json out/antepost_price/antepost_price.json out/antepost_ev/antepost_ev.json out/antepost_tradeout/antepost_tradeout.json out/antepost_recent/antepost_recent.json; do
             [ -f "$f" ] && { echo "## $f"; echo '```'; head -c 400000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           true
@@ -87,5 +93,6 @@ jobs:
             out/antepost_price/
             out/antepost_ev/
             out/antepost_tradeout/
+            out/antepost_recent/
           if-no-files-found: ignore
           retention-days: 90
