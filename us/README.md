@@ -137,3 +137,33 @@ Cramer PDFs arrive by hand. `python -m us.cramer_parse <folder> --store` parses 
 `sources/us/cramer/parsed/<date>.csv`, each row stamped with the time its file was first stored. No fetcher is
 built. `us/power_picks.py` now writes the same first-stored stamp (`fetched_at_utc`) into its parsed table; the
 picks file the bettor reads is unchanged.
+
+## Thoroughbreds only, one name a track (`us/breed.py`, 4 Dec 2026)
+
+The targets hold harness and quarter-horse racing: `us/data.py` drops harness on the race name, and Betfair writes
+the breed in the track name ("Meadow (Harness)", "Remp (Qh)"). It also writes one track several ways ("Charlt",
+"Charles Town"). `us/breed.py` is a filter a reader applies when asked; the stored targets are not changed.
+
+- `--thoroughbred-only` on `us/model.py` and `us/lay_study.py` (off by default) drops the rows below and renames
+  each merged spelling before anything else reads the table. `us/score.py --compare` sets such a run beside the
+  stored baseline on the rows they share.
+- `us/track_canon.csv` (every spelling, its canonical name, its breed, the evidence) and `us/breed_distance.csv`
+  (the distance bands) are written by `python -m us.breed --evidence` (workflow `us-breed.yml`, read-only) from
+  `us/track_canon_proposed.csv`, the by-eye reading. A merge needs an unambiguous abbreviation or shared runners.
+
+Rows of the targets of 18 Sep 2012 to 2 Dec 2026 (2,378,661; us-breed.yml run 47337862244,
+`reports/us_breed/us_breed_evidence_run47337862244.json`):
+
+| Dropped, by reason | rows |
+|---|---:|
+| harness: the track name carries (Harness) | 121,218 |
+| harness: the word Harness without brackets | 740 |
+| harness: an unmarked spelling proved on shared runners (9 spellings) | 2,514 |
+| quarter horse: the track name carries (Qh) | 26,700 |
+| quarter horse: an unmarked race under 450 m, proved on shared runners | 47,669 |
+| kept | 2,179,820 |
+
+97 spellings are merged into another name (1,170,274 rows renamed); 161 kept spellings become 65 names. Left as
+Betfair wrote them: "Sunp" (fits Sunland Park and Sunray Park), "Sunrp", "Turf", "Indiana". Not removed: the
+unmarked "Meadow" (harness on some days, thoroughbreds at the Meadowlands on others) and 1,942 rows at 450 to 700 m
+(77% of their runners' other runs are short or quarter-horse marked, under the 90% bar).

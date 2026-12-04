@@ -216,3 +216,23 @@ def test_the_proposals_file_names_each_spelling_once_and_only_unmarked_tracks_as
         if r["proposed_canonical"] != r["betfair_track"]:
             assert breed.marker(r["betfair_track"]) is None and breed.marker(r["proposed_canonical"]) is None
             assert r["proposed_canonical"] in names               # a canonical name is one Betfair itself writes
+
+
+def test_the_committed_map_is_the_evidence_runs_and_merges_only_into_unmarked_names():
+    canon = breed.load_canon()
+    assert len(canon) == 208 and "us-breed.yml run 47337862244" in breed.CANON_FILE.read_text().splitlines()[2]
+    merged = {s: r for s, r in canon.items() if r["merged"] == "yes"}
+    assert len(merged) == 97
+    for s, r in merged.items():
+        assert breed.marker(s) is None and breed.marker(r["canonical"]) is None and not r["breed"]
+        assert r["canonical"] in canon and canon[r["canonical"]]["merged"] == "no"      # no chain of merges
+        assert "unambiguous abbreviation" in r["basis"] or "shared runners" in r["basis"]
+    assert merged["Charlt"]["canonical"] == "Charles Town" and merged["Parx"]["canonical"] == "Philadelphia"
+    assert merged["Keenl"]["canonical"] == "Keeneland"
+    for s in ("Sunp", "Sunrp", "Turf", "Indiana"):                    # proposed, not proved: left as Betfair wrote them
+        assert canon[s]["merged"] == "no" and canon[s]["basis"].startswith("UNMERGED")
+    proved = sorted(s for s, r in canon.items() if r["breed"] == "harness" and not r["mark"])
+    assert proved == ["Dover (Us) Downs", "Doverd", "Harrahs", "Harrahs (Us) Philadelphia", "Mohawk", "Plain",
+                      "Plain Park", "Plainridge", "Plainridge (Us) Park"]
+    assert canon["Meadow"]["breed"] == ""                             # a mixed spelling: kept, and said so
+    assert breed.load_distance_bands() == [(0.0, 250.0, "quarter horse"), (250.0, 450.0, "quarter horse")]

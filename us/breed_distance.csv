@@ -1,0 +1,14 @@
+# Distance bands (metres: from, and up to but not including) of the US targets' rows whose track carries no breed
+# mark and no proved breed, with the shared-runner read of each. WRITTEN BY `python -m us.breed --evidence` (us-breed.yml run 47337862244, commit 565cb0f6c1373b3db3e668c7cc54c3bba507aca7);
+# do not edit by hand. rows: the unmarked rows in the band. nearest_other_runs: the same names' nearest runs before
+# and after, within 90 days, at any track. under_800m_or_qh_marked: how many of those are under 800 metres or at a
+# (Qh)-marked spelling. breed 'quarter horse': share 0.9 or more on 500 or more runs, band ending at 850 m or
+# below; us/breed.py drops those rows under --thoroughbred-only. Blank: kept.
+from_m,to_m,rows,nearest_other_runs,under_800m_or_qh_marked,share,breed
+0,250,17126,16475,16260,0.9869,quarter horse
+250,450,30543,31460,30042,0.9549,quarter horse
+450,700,1942,2363,1815,0.7681,
+700,850,14354,19046,1076,0.0565,
+850,950,12,15,0,0.0,
+950,1100,262796,381218,890,0.0023,
+1100,100000,1899296,2977049,1571,0.0005,

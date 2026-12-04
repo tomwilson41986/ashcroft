@@ -7,6 +7,13 @@ name: US scorecard and data census
 
 on:
   workflow_dispatch:
+    inputs:
+      compare_new:
+        description: 'blank = the scorecard and census. A stored prices key (us/model_report<suffix>_oos.parquet) = set that run beside the stored baseline instead (us/score.py --compare)'
+        default: ''
+      compare_control:
+        description: 'with compare_new: a refit with no change, as the noise bar (us/model_report<suffix>_oos.parquet), or blank'
+        default: ''
   push:
     branches: ['claude/us-betfair-model-*']
     paths:
@@ -40,8 +47,24 @@ jobs:
           sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
           free -g | sed -n 2,3p
       - name: Tests
-        run: python -m pytest -q tests/test_us_score.py tests/test_us_hrn_header.py tests/test_us_model.py
+        run: python -m pytest -q tests/test_us_score.py tests/test_us_hrn_header.py tests/test_us_model.py tests/test_us_breed.py
+      - name: Compare a new run with the stored baseline (stops if the baseline does not give the ledger's 0.7235)
+        if: github.event_name == 'workflow_dispatch' && inputs.compare_new != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          COMPARE_NEW: ${{ inputs.compare_new }}
+          COMPARE_CONTROL: ${{ inputs.compare_control }}
+        run: |
+          mkdir -p out
+          for k in "$COMPARE_NEW" $COMPARE_CONTROL; do
+            if ! [[ "$k" =~ ^us/model_report[a-z0-9_]*_oos\.parquet$ ]]; then echo "a compare key must be us/model_report<suffix>_oos.parquet"; exit 1; fi
+          done
+          python -m us.score --compare --new "$COMPARE_NEW" ${COMPARE_CONTROL:+--control "$COMPARE_CONTROL"} --out out/ > out/us_compare_stdout.json
       - name: Scorecard (stops if the stored file does not give the ledger's 0.7235)
+        if: github.event_name != 'workflow_dispatch' || inputs.compare_new == ''
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -51,7 +74,7 @@ jobs:
           mkdir -p out
           python -m us.score --out out/ > out/us_scorecard_stdout.json
       - name: Census (US WIN markets by month in the Betfair Historic BASIC bundle)
-        if: always()
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.compare_new == '')
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -64,8 +87,8 @@ jobs:
         if: always()
         run: |
           echo "run ${{ github.run_id }}, commit ${{ github.sha }}" > out/run.txt
-          for f in out/us_scorecard.md out/us_census.md; do [ -f "$f" ] && { echo "## $(basename "$f")"; cat "$f"; echo; } >> "$GITHUB_STEP_SUMMARY"; done
-          [ -f out/us_scorecard.md ] || { echo '## us_scorecard.json'; echo '```'; head -c 20000 out/us_scorecard.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          for f in out/us_compare.md out/us_scorecard.md out/us_census.md; do [ -f "$f" ] && { echo "## $(basename "$f")"; cat "$f"; echo; } >> "$GITHUB_STEP_SUMMARY"; done
+          [ -f out/us_scorecard.md ] || [ -f out/us_compare.md ] || { echo '## us_scorecard.json'; echo '```'; head -c 20000 out/us_scorecard.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           true
       - uses: actions/upload-artifact@v4
         if: always()

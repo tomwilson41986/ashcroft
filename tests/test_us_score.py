@@ -244,3 +244,115 @@ def test_an_empty_store_is_no_data_found_never_a_guess():
     assert rep["bundle"]["bytes"] == "no data found" and rep["us_win_markets"] == "no data found"
     assert rep["hrn_database"]["bytes"] == "no data found" and "stopped" in rep
     assert "no data found" in census.markdown(rep)
+
+
+# ------------------------------------------------------------------------------ --compare (us-bsp-model-tb-1205)
+
+def _file(p_model: dict, drop=(), track=None):
+    """A stored-prices fixture: three races of three runners with BSP chances 1/2, 1/4, 1/4 (a book of exactly 1);
+    the first runner wins races 1 and 3, the second wins race 2. ``p_model``: race -> the three model chances."""
+    rows = []
+    for mk, year in ((1, 2024), (2, 2025), (3, 2025)):
+        for sel, (pn, bsp) in enumerate(((0.5, 2.0), (0.25, 4.0), (0.25, 4.0)), start=1):
+            if (mk, sel) in drop:
+                continue
+            rows.append({"market_id": mk, "selection_id": sel, "meeting_date": f"{year}-03-01", "off_uk": "20:00",
+                         "track": (track or {}).get(mk, "Fixture Park"), "horse": f"h{sel}", "bsp": bsp,
+                         "won": int(sel == (2 if mk == 2 else 1)), "p_norm": pn, "p_m0": p_model[mk][sel - 1]})
+    return pd.DataFrame(rows)
+
+
+FLAT = {m: (1 / 3, 1 / 3, 1 / 3) for m in (1, 2, 3)}
+RIGHT = {m: (0.5, 0.25, 0.25) for m in (1, 2, 3)}
+
+
+def test_compare_keeps_only_whole_races_held_the_same_in_every_file():
+    a = _file(FLAT)
+    b = _file(RIGHT, drop={(3, 3)})                 # race 3 is short of a runner in the new file
+    d, rep = score.common_rows({"stored": a, "new": b})
+    assert rep["rows_in_every_file"] == 8 and set(d["market_id"]) == {1, 2} and rep["rows_compared"] == 6
+    assert rep["dropped"]["rows in races not held with the same runners in every file"] == 2
+    c = _file(RIGHT)
+    c.loc[c["market_id"] == 2, "p_norm"] = [0.4, 0.3, 0.3]            # another BSP chance for the same race
+    d, rep = score.common_rows({"stored": a, "new": c})
+    assert set(d["market_id"]) == {1, 3} and rep["dropped"]["rows in races whose BSP chances differ between files"] == 3
+
+
+def test_compare_gives_the_paired_figures_and_an_interval_on_the_difference():
+    a, b = _file(FLAT), _file(RIGHT)
+    rep = score.compare({"stored": a, "new": b})
+    p = rep["paired"]["new_minus_stored"]
+    e_fav, e_out = np.log(0.5) - np.log(1 / 3), np.log(1 / 3) - np.log(0.25)
+    mae_w = 0.5 * e_fav + 2 * 0.25 * e_out
+    assert p["mae_w"]["stored"] == pytest.approx(mae_w, abs=1e-6) and p["mae_w"]["new"] == 0.0
+    assert p["mae_w"]["difference"] == pytest.approx(-mae_w, abs=1e-6)
+    assert p["mae"]["stored"] == pytest.approx((e_fav + 2 * e_out) / 3, abs=1e-6)
+    # every race has the same errors, so every bootstrap draw gives the same difference: the interval is the point
+    assert p["mae_w"]["ci90"] == [pytest.approx(-mae_w, abs=1e-6)] * 2
+    assert p["mae_w"]["interval_excludes_zero"] and p["mae_w"]["in_favour_of"] == "new"
+    # winners: races 1 and 3 the favourite (1/2), race 2 the second runner (1/4)
+    ll_new = -(2 * np.log(0.5) + np.log(0.25)) / 3
+    assert p["winners_logloss"]["new"] == pytest.approx(ll_new, abs=1e-6)
+    assert p["winners_logloss"]["stored"] == pytest.approx(np.log(3), abs=1e-6)
+    assert p["races"] == 3 and p["runners"] == 9 and p["races_one_winner"] == 3
+    assert p["races_in_the_blend"] == 2                               # 2025's two races; 2024 is the first year
+    assert rep["by_band"]["[2.0, 3.0)"]["mae_w_new"] == 0.0 and rep["by_band"]["[2.0, 3.0)"]["runners"] == 3
+    assert rep["by_year"][2025]["races"] == 2
+    assert "new against stored" in score.compare_markdown(rep, ["stored", "new"])
+
+
+def test_compare_with_a_control_reports_three_pairs_and_names_what_the_baseline_loses():
+    a = _file(FLAT, track={1: "Fixture Park", 2: "Meadow (Harness)", 3: "Fixp"})
+    ctl = _file(FLAT, track={1: "Fixture Park", 2: "Meadow (Harness)", 3: "Fixp"})
+    b = _file(RIGHT, track={1: "Fixture Park", 3: "Fixture Park"})
+    b = b[b["market_id"] != 2]                                        # the new run dropped the harness race
+    rep = score.compare({"stored": a, "control": ctl, "new": b})
+    assert set(rep["paired"]) == {"control_minus_stored", "new_minus_stored", "new_minus_control"}
+    assert rep["paired"]["control_minus_stored"]["mae_w"]["difference"] == 0.0
+    assert not rep["paired"]["control_minus_stored"]["mae_w"]["interval_excludes_zero"]
+    left = rep["baseline_rows_left_out"]
+    assert left["rows"] == 3 and list(left["by_reason"]) == ["harness: the track name carries (Harness)"]
+    assert rep["rows_compared"] == 6 and rep["tracks_compared"] == {"names": 1, "baseline_spellings": 2}
+
+
+def test_the_blend_fit_is_au_models_own():
+    """us.score._fit_blend_fast against au.model._fit_blend on the same made-up races: the same weights."""
+    import au.model as aum
+    rng = np.random.default_rng(3)
+    rows = []
+    for mk in range(400):
+        p = rng.dirichlet(np.ones(6) * 2)
+        q = np.clip(p * np.exp(rng.normal(0, 0.4, 6)), 1e-4, None)
+        w = rng.choice(6, p=p)
+        rows += [(mk, i, p[i], q[i] / q.sum(), int(i == w)) for i in range(6)]
+    df = pd.DataFrame(rows, columns=["market_id", "selection_id", "p_norm", "p_model", "won"])
+    a0, b0 = aum._fit_blend(df)
+    a1, b1 = score._fit_blend_fast(np.log(df["p_norm"].to_numpy()), np.log(df["p_model"].to_numpy()),
+                                   df["market_id"].to_numpy(), (df["won"] == 1).to_numpy())
+    assert a1 == pytest.approx(a0, abs=1e-3) and b1 == pytest.approx(b0, abs=1e-3)
+
+
+def test_compare_stops_when_the_baseline_is_not_the_ledgers_file(tmp_path):
+    a, b = tmp_path / "a.parquet", tmp_path / "b.parquet"
+    _file(FLAT).to_parquet(a)
+    _file(RIGHT).to_parquet(b)
+    assert score.main(["--compare", "--oos", str(a), "--new", str(b), "--out", str(tmp_path / "o")]) == 1
+    rep = json.loads((tmp_path / "o" / "us_compare.json").read_text())
+    assert "stopped" in rep and "compare" not in rep
+    assert score.main(["--compare", "--oos", str(a), "--new", str(b), "--expect", "0", "--out", str(tmp_path / "o")]) == 0
+    rep = json.loads((tmp_path / "o" / "us_compare.json").read_text())
+    assert rep["compare"]["paired"]["new_minus_stored"]["mae_w"]["in_favour_of"] == "new"
+    assert (tmp_path / "o" / "us_compare.md").exists()
+
+
+def test_the_score_workflow_compares_only_when_a_dispatch_asks():
+    import yaml
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "us-score.yml").read_text())
+    steps = {s.get("name", ""): s for s in wf["jobs"]["score"]["steps"]}
+    ins = wf[True]["workflow_dispatch"]["inputs"]
+    assert ins["compare_new"]["default"] == "" and ins["compare_control"]["default"] == ""
+    cmp_step = next(s for n, s in steps.items() if n.startswith("Compare"))
+    assert cmp_step["if"] == "github.event_name == 'workflow_dispatch' && inputs.compare_new != ''"
+    card = next(s for n, s in steps.items() if n.startswith("Scorecard"))
+    assert card["if"] == "github.event_name != 'workflow_dispatch' || inputs.compare_new == ''"
+    assert "python -m us.score --out out/" in card["run"]             # a push still runs the scorecard as it did

@@ -28,6 +28,15 @@ hold-out not yet seen.
 
     python -m us.score --out out/                       # S3 in, out/us_scorecard.json and .md
     python -m us.score --oos a.parquet --targets t.parquet --expect 0 --out out/     # local files, no gate
+
+--compare (4 Dec 2026; ledger us-bsp-model-tb-1205) reads two or three stored price files instead and sets a new run
+beside the stored baseline on the rows they share: whole races held with the same runners and the same BSP chances
+in every file. Paired, with a whole-race bootstrap 90% interval on each difference: the MAE of log chance weighted
+by the BSP chance (the primary), the same unweighted, the winners' log loss, KL a race, and the gain of the blend
+with the BSP (fitted on the earlier years' prices, au/model.py's way). Nothing is fitted but that blend; nothing is
+written to S3.
+
+    python -m us.score --compare --new us/model_report_tb_oos.parquet --control us/model_report_tbctl_oos.parquet --out out/
 """
 
 from __future__ import annotations
@@ -276,16 +285,314 @@ def markdown(rep: dict) -> str:
     return "\n".join(out)
 
 
+# ------------------------------------------------------------------------------------- two stored files, paired
+
+BOOT_N, BOOT_SEED = 1000, 7                         # au.model._race_boot's count and seed
+
+
+def _load_scored(oos: pd.DataFrame) -> pd.DataFrame:
+    r = oos[(oos[MODEL] > 0) & (oos["p_norm"] > 0)].copy()
+    for k in KEYS:
+        r[k] = r[k].astype("int64")
+    return r
+
+
+def common_rows(files: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict]:
+    """The rows every file prices, kept only where the race is whole: the same runners and the same BSP chances in
+    every file. The first file is the baseline: its BSP, result and date are the ones kept. One column of prices a
+    file, 'p_<name>'; the track is the last file's (canonical where that run renamed it), with each file's own
+    spelling beside it."""
+    names = list(files)
+    scored = {n: _load_scored(f) for n, f in files.items()}
+    rep: dict = {"files": {n: {"rows": int(len(files[n])), "rows_scored": int(len(scored[n])),
+                               "races_scored": int(scored[n]["market_id"].nunique()),
+                               "duplicate_market_selection": int(scored[n].duplicated(KEYS).sum()),
+                               "dates": [str(files[n]["meeting_date"].min()), str(files[n]["meeting_date"].max())]}
+                           for n in names}}
+    base = scored[names[0]]
+    d = base[KEYS + ["meeting_date", "bsp", "won", "p_norm", "track"]].rename(columns={"track": f"track_{names[0]}"})
+    d[f"p_{names[0]}"] = base[MODEL].to_numpy()
+    for n in names[1:]:
+        o = scored[n][KEYS + ["p_norm", MODEL, "track"]].rename(columns={"p_norm": f"p_norm_{n}", MODEL: f"p_{n}",
+                                                                         "track": f"track_{n}"})
+        d = d.merge(o, on=KEYS, how="inner", validate="one_to_one")
+    rep["rows_in_every_file"] = int(len(d))
+    rep["races_in_every_file"] = int(d["market_id"].nunique())
+    here = d.groupby("market_id")["selection_id"].transform("size")
+    whole = pd.Series(True, index=d.index)
+    for n in names:
+        size = scored[n].groupby("market_id").size()
+        whole &= here == d["market_id"].map(size)
+    same = pd.Series(True, index=d.index)
+    for n in names[1:]:
+        same &= (d[f"p_norm_{n}"] - d["p_norm"]).abs() <= 1e-9
+    same_race = same.groupby(d["market_id"]).transform("all")
+    rep["dropped"] = {"rows in races not held with the same runners in every file": int((~whole).sum()),
+                      "rows in races whose BSP chances differ between files": int((whole & ~same_race).sum())}
+    d = d[whole & same_race].copy()
+    rep["rows_compared"], rep["races_compared"] = int(len(d)), int(d["market_id"].nunique())
+    rep["dates_compared"] = [str(d["meeting_date"].min()), str(d["meeting_date"].max())] if len(d) else None
+    d["track"] = d[f"track_{names[-1]}"]
+    d["year"] = d["meeting_date"].astype(str).str[:4].astype(int)
+    d["field"] = d.groupby("market_id")["selection_id"].transform("size")
+    d["band"] = pd.cut(d["bsp"], BANDS, right=False).astype(str)
+    d["field_cell"] = pd.cut(d["field"], FIELD_EDGES, labels=FIELD_LABELS).astype(str)
+    lb = np.log(d["p_norm"])
+    for n in names:
+        lm = np.log(d[f"p_{n}"])
+        d[f"err_{n}"] = np.abs(lm - lb)
+        d[f"bias_{n}"] = lm - lb
+        d[f"klc_{n}"] = d["p_norm"] * (lb - lm)
+    return d, rep
+
+
+def baseline_rows_left_out(base: pd.DataFrame, d: pd.DataFrame) -> dict:
+    """The baseline's scored rows that are not compared, by the reason us/breed.py gives their track."""
+    from us import breed
+    b = _load_scored(base)
+    key = lambda x: pd.MultiIndex.from_frame(x[KEYS])
+    out = b[~key(b).isin(key(d))]
+    canon = breed.load_canon()
+
+    def why(s):
+        m = breed.marker(s)
+        if m:
+            return m
+        br = (canon.get(s) or {}).get("breed", "")
+        return (breed.R_HARNESS_FILE if br == "harness" else breed.R_QH_FILE if br == "quarter horse"
+                else "thoroughbred by the filter: the race is not whole or not the same in every file")
+    reason = out["track"].map(why)
+    return {"rows": int(len(out)), "races": int(out["market_id"].nunique()),
+            "by_reason": {str(k): int(v) for k, v in reason.value_counts().items()},
+            "by_track": {str(k): int(v) for k, v in out.groupby("track").size().sort_values(ascending=False).head(40).items()}}
+
+
+def _fit_blend_fast(lb: np.ndarray, lm: np.ndarray, mk: np.ndarray, won: np.ndarray) -> tuple[float, float]:
+    """au.model._fit_blend's fit (p ~ p_bsp^a p_model^b within the race, maximum likelihood on the winners, the
+    same start and optimiser settings), with the race sums done in numpy. mk: race index from 0, sorted or not."""
+    from scipy.optimize import minimize
+    n_races = int(mk.max()) + 1 if len(mk) else 0
+    n_won = max(int(won.sum()), 1)
+
+    def nll(th):
+        z = th[0] * lb + th[1] * lm
+        zmax = np.full(n_races, -np.inf)
+        np.maximum.at(zmax, mk, z)
+        lse = np.log(np.bincount(mk, weights=np.exp(z - zmax[mk]), minlength=n_races)) + zmax
+        return -(z - lse[mk])[won].sum() / n_won
+    r = minimize(nll, x0=[1.0, 0.0], method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-7})
+    return float(r.x[0]), float(r.x[1])
+
+
+def blend_gain(d: pd.DataFrame, name: str) -> tuple[pd.Series, dict]:
+    """For each year after the first: the blend fitted on the earlier years' races with one winner, applied to the
+    year. Returns the winners' log loss of the blend minus the BSP's, one value a race (index market_id), and the
+    weights by year. Below zero: the model holds something the BSP does not."""
+    one = d.groupby("market_id")["won"].transform("sum") == 1
+    r = d[one].copy()
+    r["_lb"], r["_lm"] = np.log(r["p_norm"]), np.log(r[f"p_{name}"])
+    years = sorted(r["year"].unique())
+    out, by_year = [], {}
+    for y in years[1:]:
+        fit = r[r["year"] < y]
+        mk = pd.factorize(fit["market_id"])[0]
+        a, b = _fit_blend_fast(fit["_lb"].to_numpy(), fit["_lm"].to_numpy(), mk, (fit["won"] == 1).to_numpy())
+        g = r[r["year"] == y]
+        z = a * g["_lb"] + b * g["_lm"]
+        z = z - z.groupby(g["market_id"]).transform("max")
+        lp = z - np.log(np.exp(z).groupby(g["market_id"]).transform("sum"))
+        w = g["won"] == 1
+        dll = pd.Series((-lp[w] + g.loc[w, "_lb"]).to_numpy(), index=g.loc[w, "market_id"].to_numpy())
+        by_year[int(y)] = {"a_bsp": round(a, 4), "b_model": round(b, 4), "races": int(len(dll)),
+                           "d_logloss_x1000": round(1000 * float(dll.mean()), 3)}
+        out.append(dll)
+    return (pd.concat(out) if out else pd.Series(dtype=float)), by_year
+
+
+def _race_table(d: pd.DataFrame, names: list[str], blends: dict[str, pd.Series]) -> pd.DataFrame:
+    """One row a race: the sums the paired figures are ratios of."""
+    g = d.groupby("market_id", sort=True)
+    t = pd.DataFrame({"n": g.size(), "w": g["p_norm"].sum()})
+    won = d["won"] == 1
+    one = (g["won"].sum() == 1)
+    for n in names:
+        t[f"we_{n}"] = (d["p_norm"] * d[f"err_{n}"]).groupby(d["market_id"]).sum()
+        t[f"e_{n}"] = g[f"err_{n}"].sum()
+        t[f"kl_{n}"] = g[f"klc_{n}"].sum()
+        ll = (-np.log(d.loc[won, f"p_{n}"])).groupby(d.loc[won, "market_id"]).sum()
+        t[f"ll_{n}"] = ll.reindex(t.index).where(one, 0.0).fillna(0.0)
+        b = blends.get(n)
+        t[f"bl_{n}"] = (b.reindex(t.index) if b is not None and len(b) else np.nan)
+    t["one"] = one.astype(float)
+    t["bl_has"] = t[[f"bl_{n}" for n in names]].notna().all(axis=1).astype(float)
+    for n in names:
+        t[f"bl_{n}"] = t[f"bl_{n}"].fillna(0.0).where(t["bl_has"] == 1, 0.0)
+    return t
+
+
+#: figure -> (numerator column stem, denominator column)
+PAIRED = {"mae_w": ("we", "w"), "mae": ("e", "n"), "kl_a_race": ("kl", None), "winners_logloss": ("ll", "one"),
+          "blend_minus_bsp_logloss": ("bl", "bl_has")}
+
+
+def paired(t: pd.DataFrame, a: str, b: str, n_boot: int = BOOT_N, seed: int = BOOT_SEED) -> dict:
+    """b against a on the race table: each figure for both, b minus a, and the 90% interval of the difference with
+    races resampled whole (the same races drawn for both). Below zero: b is closer to the BSP (or to the winner)."""
+    cols = ["n", "w", "one", "bl_has"] + [f"{s}_{x}" for s, _ in PAIRED.values() for x in (a, b)]
+    m = t[cols].to_numpy(float)
+    ix = {c: i for i, c in enumerate(cols)}
+    R = len(t)
+
+    def figures(tot: np.ndarray, races: float) -> dict:
+        out = {}
+        for name, (stem, den) in PAIRED.items():
+            dn = races if den is None else tot[ix[den]]
+            va, vb = tot[ix[f"{stem}_{a}"]] / dn, tot[ix[f"{stem}_{b}"]] / dn
+            out[name] = (va, vb, vb - va)
+        return out
+    point = figures(m.sum(0), float(R))
+    rng = np.random.default_rng(seed)
+    draws = {k: np.empty(n_boot) for k in PAIRED}
+    for i in range(n_boot):
+        c = np.bincount(rng.integers(0, R, R), minlength=R).astype(float)
+        f = figures(c @ m, float(R))
+        for k in PAIRED:
+            draws[k][i] = f[k][2]
+    out = {"races": int(R), "runners": int(t["n"].sum()), "races_one_winner": int(t["one"].sum()),
+           "races_in_the_blend": int(t["bl_has"].sum()), "bootstrap": {"draws": n_boot, "seed": seed, "unit": "race"}}
+    for k in PAIRED:
+        lo, hi = np.nanpercentile(draws[k], [5, 95])
+        va, vb, df = point[k]
+        out[k] = {a: round(float(va), 6), b: round(float(vb), 6), "difference": round(float(df), 6),
+                  "ci90": [round(float(lo), 6), round(float(hi), 6)],
+                  "interval_excludes_zero": bool(lo > 0 or hi < 0), "in_favour_of": (b if hi < 0 else a if lo > 0 else None)}
+    return out
+
+
+def _compare_cell(g: pd.DataFrame, names: list[str]) -> dict:
+    w = g["p_norm"].to_numpy()
+    out = {"runners": int(len(g)), "races": int(g["market_id"].nunique())}
+    for n in names:
+        e = g[f"err_{n}"].to_numpy()
+        out[f"mae_w_{n}"] = round(float((w * e).sum() / w.sum()), 4)
+        out[f"mae_{n}"] = round(float(e.mean()), 4)
+        out[f"bias_{n}"] = round(float(g[f"bias_{n}"].mean()), 4)
+    return out
+
+
+def compare(files: dict[str, pd.DataFrame]) -> dict:
+    """Two or three stored price files on the rows they share. The first is the baseline; the pairs reported are
+    every later file against it, and the last against the one before it when there are three."""
+    names = list(files)
+    d, rep = common_rows(files)
+    rep["baseline_rows_left_out"] = baseline_rows_left_out(files[names[0]], d)
+    if not len(d):
+        rep["error"] = "no data found: the files share no whole race"
+        return rep
+    blends, rep["blend_by_year"] = {}, {}
+    for n in names:
+        blends[n], rep["blend_by_year"][n] = blend_gain(d, n)
+    t = _race_table(d, names, blends)
+    pairs = [(names[0], n) for n in names[1:]] + ([(names[1], names[2])] if len(names) == 3 else [])
+    rep["paired"] = {f"{b}_minus_{a}": paired(t, a, b) for a, b in pairs}
+    order = [str(x) for x in pd.cut(pd.Series(BANDS[:-1]), BANDS, right=False)]
+    by_band = {b: _compare_cell(g, names) for b, g in d.groupby("band", sort=False)}
+    rep["by_band"] = {b: by_band[b] for b in order if b in by_band}
+    rep["outside_bands"] = int((~d["band"].isin(order)).sum())
+    rep["by_field"] = {c: _compare_cell(d[d["field_cell"] == c], names) for c in FIELD_LABELS if (d["field_cell"] == c).any()}
+    rep["by_year"] = {int(y): _compare_cell(g, names) for y, g in d.groupby("year")}
+    spellings = d.groupby("track")[f"track_{names[0]}"].nunique()
+    rep["by_track"] = {str(k): {**_compare_cell(g, names), "baseline_spellings": int(spellings[k])}
+                       for k, g in d.groupby("track") if len(g) >= TRACK_MIN}
+    rep["tracks_compared"] = {"names": int(d["track"].nunique()), "baseline_spellings": int(d[f"track_{names[0]}"].nunique())}
+    return rep
+
+
+def compare_markdown(rep: dict, names: list[str]) -> str:
+    label = {"mae_w": "MAE of log chance weighted by BSP chance (primary)", "mae": "MAE of log chance, unweighted",
+             "kl_a_race": "KL a race", "winners_logloss": "winners' log loss",
+             "blend_minus_bsp_logloss": "blend with the BSP minus the BSP, winners' log loss"}
+    out = [f"Rows compared: {rep['rows_compared']:,} runners in {rep['races_compared']:,} races, "
+           f"{rep['dates_compared'][0]} to {rep['dates_compared'][1]}; whole races held the same in every file.", ""]
+    for key, p in rep["paired"].items():
+        b, a = key.split("_minus_")
+        out += [f"### {b} against {a} (paired, 90% interval by whole-race bootstrap)", "",
+                _table(["figure", a, b, f"{b} minus {a}", "90% low", "90% high"],
+                       [[label[k], p[k][a], p[k][b], p[k]["difference"], p[k]["ci90"][0], p[k]["ci90"][1]] for k in PAIRED]),
+                "", f"{p['runners']:,} runners, {p['races']:,} races; {p['races_one_winner']:,} with one winner; "
+                f"{p['races_in_the_blend']:,} in the blend (every year after the first).", ""]
+
+    def rows(cells):
+        head = ["", "runners", "races"] + [f"{n} weighted" for n in names] + [f"{n} unweighted" for n in names] + [f"{names[-1]} bias"]
+        return head, [[str(k), c["runners"], c["races"]] + [c[f"mae_w_{n}"] for n in names] + [c[f"mae_{n}"] for n in names]
+                      + [c[f"bias_{names[-1]}"]] for k, c in cells.items()]
+    for title, key in (("By BSP band", "by_band"), ("By field size", "by_field"), ("By year", "by_year")):
+        out += [f"### {title}", "", _table(*rows(rep[key])), ""]
+    tracks = dict(sorted(rep["by_track"].items(), key=lambda kv: -kv[1]["runners"]))
+    out += [f"### By track ({TRACK_MIN:,}+ compared runners, largest first; the name is the last file's)", "",
+            _table(*rows(tracks)), ""]
+    left = rep["baseline_rows_left_out"]
+    out += ["### Baseline rows not compared, by reason", "",
+            _table(["reason", "rows"], [[k, v] for k, v in left["by_reason"].items()]), ""]
+    return "\n".join(out)
+
+
+def _get_oos(store, where: str) -> pd.DataFrame | None:
+    return pd.read_parquet(where) if Path(where).exists() else (store.get_parquet(where) if store is not None else None)
+
+
+def main_compare(a, out: Path) -> int:
+    rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "ledger_tag": a.tag,
+           "seen_before": "test years 2018-2026 were read by us-bsp-model-1202, us-lay-bsp-1204 and us-scorecard-1204"}
+    from sources.common import Store
+    store = Store()
+    wanted = {"stored": OOS_KEY if a.oos == "s3" else a.oos, "new": a.new}
+    if a.control:
+        wanted = {"stored": wanted["stored"], "control": a.control, "new": a.new}
+    files = {}
+    for n, where in wanted.items():
+        f = _get_oos(store, where)
+        if f is None or MODEL not in f:
+            rep["error"] = f"no data found: {where} is missing or holds no {MODEL} column"
+            (out / "us_compare.json").write_text(json.dumps(rep, indent=1, default=str))
+            print(json.dumps(rep, indent=1, default=str))
+            return 1
+        files[n] = f
+    rep["sources"] = wanted
+    rep["gate"] = gate(files["stored"], a.expect or None)
+    if not rep["gate"]["ok"]:
+        rep["stopped"] = (f"the stored baseline gives a pooled MAE of {rep['gate']['mae_log_pooled']:.4f}, not "
+                          f"{a.expect:.4f}: it is not the file the ledger read, nothing is compared")
+        (out / "us_compare.json").write_text(json.dumps(rep, indent=1, default=str))
+        print(json.dumps(rep, indent=1, default=str))
+        return 1
+    rep["compare"] = compare(files)
+    (out / "us_compare.json").write_text(json.dumps(rep, indent=1, default=str))
+    if "paired" in rep["compare"]:
+        (out / "us_compare.md").write_text(compare_markdown(rep["compare"], list(files)))
+    print(json.dumps(rep, indent=1, default=str))
+    return 0 if "paired" in rep["compare"] else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--oos", default="s3", help=f"'s3' (sources/{OOS_KEY}) or a local parquet")
     ap.add_argument("--targets", default="s3", help=f"'s3' (sources/{config.TARGETS_KEY}) or a local parquet")
     ap.add_argument("--expect", type=float, default=EXPECTED_MAE, help="the pooled MAE the file must give (0: no gate)")
     ap.add_argument("--out", default="out", help="a local folder for us_scorecard.json and us_scorecard.md")
+    ap.add_argument("--compare", action="store_true",
+                    help="set --new (and --control) beside the stored baseline (--oos) on the rows they share")
+    ap.add_argument("--new", help="--compare: the new run's stored prices (a key under sources/, or a local parquet)")
+    ap.add_argument("--control", help="--compare: a refit with no change, as the noise bar (a key or a local parquet)")
+    ap.add_argument("--tag", default="us-bsp-model-tb-1205", help="--compare: the ledger tag written into the report")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if a.compare:
+        if not a.new:
+            ap.error("--compare needs --new")
+        return main_compare(a, out)
     rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "ledger_tag": "us-scorecard-1204",
            "seen_before": "test years 2018-2026 were read by us-bsp-model-1202 and us-lay-bsp-1204: descriptive only"}
     store = None
