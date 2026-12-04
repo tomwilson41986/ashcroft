@@ -146,9 +146,11 @@ class Bettor:
         self.staked = 0.0
         self.halted = ""
         self.lines: list[str] = []
+        self.logged: set = set()                      # refs already in the ledger
 
     def _record(self, rec: dict) -> None:
         self.lines.append(json.dumps(rec, default=str))
+        self.logged.add(rec.get("ref"))
         if self.put is not None:
             try:
                 self.put(f"{LEDGER_PREFIX}/{self.day:%Y-%m-%d}{'' if self.live else '_paper'}.jsonl",
@@ -167,6 +169,21 @@ class Bettor:
             if ref and ref not in self.placed:
                 self.placed[ref] = {"ref": ref, "from": "betfair record", "bet_id": o.get("betId")}
                 self.staked += STAKE
+                if ref not in self.logged:                  # a bet of an earlier run the ledger lacks: kept in it
+                    self._record({"time_utc": o.get("placedDate"), "kind": "win" if ref.startswith(f"{REF_PREFIX}w-") else "place",
+                                  "ref": ref, "live": True, "stake": STAKE, "price": (o.get("priceSize") or {}).get("price"),
+                                  "market_id": o.get("marketId"), "selection_id": o.get("selectionId"),
+                                  "status": "SUCCESS (from Betfair's record)", "bet_id": o.get("betId")})
+
+    def load(self, raw: bytes | None) -> None:
+        """The day's ledger so far (an earlier run's): kept, never overwritten."""
+        for x in (raw or b"").decode().splitlines():
+            if x.strip():
+                self.lines.append(x)
+                try:
+                    self.logged.add(json.loads(x).get("ref"))
+                except ValueError:
+                    pass
 
     def _send(self, pick: dict, kind: str, instruction: dict, price: float | None, market_id: str | None = None) -> None:
         ref = instruction["customerOrderRef"]
@@ -252,6 +269,18 @@ def _minutes_to(off, now: datetime) -> float:
         return float("inf")
 
 
+def stream_markets(day: date) -> set:
+    """Every US WIN market of the day in the stream recorder's catalogue (s3 betfair_stream/us/<day>/catalogue.json):
+    the settle reads our cleared bets on all of them, so a bet the ledger lacks is still settled."""
+    try:
+        from betfair_recorder import bucket, s3_client
+        raw = s3_client().get_object(Bucket=bucket(), Key=f"betfair_stream/us/{day:%Y-%m-%d}/catalogue.json")["Body"].read()
+        return {m["market_id"] for m in json.loads(raw) if m.get("market_id") and m.get("type") in (None, "WIN", "PLACE")}
+    except Exception as exc:
+        log.warning("stream catalogue not read (%s): settling the ledger's markets only", exc)
+        return set()
+
+
 def stop_check(store) -> bool:
     for k in STOP_KEYS:
         try:
@@ -287,7 +316,7 @@ def main(argv=None) -> int:
     if a.settle:
         raw = store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}.jsonl") or b""
         bets = [json.loads(x) for x in raw.decode().splitlines() if x.strip()]
-        mids = sorted({b["market_id"] for b in bets if b.get("market_id")})
+        mids = sorted({b["market_id"] for b in bets if b.get("market_id")} | stream_markets(day))
         cleared = [c for c in (data.cleared(mids) if mids else [])
                    if str(c.get("customerOrderRef", "")).startswith(REF_PREFIX)]
         # the BSP of every horse bet (the owner, 3 Dec 2026: "record BFSP"), beside the price each bet took
@@ -302,6 +331,13 @@ def main(argv=None) -> int:
                  "bsp": bsp.get((x.get("market_id"), int(x.get("selection_id") or 0))),
                  "price_matched": (prof.get(x.get("ref")) or {}).get("priceMatched"),
                  "profit": (prof.get(x.get("ref")) or {}).get("profit")} for x in bets if x.get("market_id")]
+        have = {x.get("ref") for x in bets}
+        rows += [{"kind": "win" if str(c.get("customerOrderRef", "")).startswith(f"{REF_PREFIX}w-") else "place",
+                  "ref": c.get("customerOrderRef"), "market_id": c.get("marketId"), "selection_id": c.get("selectionId"),
+                  "price": c.get("priceRequested"), "status": "settled (not in the ledger)",
+                  "bsp": bsp.get((c.get("marketId"), int(c.get("selectionId") or 0))),
+                  "price_matched": c.get("priceMatched"), "profit": c.get("profit")}
+                 for c in cleared if c.get("customerOrderRef") not in have]
         store.put(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_bets_bsp.csv", pd.DataFrame(rows).to_csv(index=False).encode())
         out = {"day": str(day), "bets_logged": len(bets), "settled": len(cleared),
                "profit_gbp": round(sum(float(c.get("profit") or 0) for c in cleared), 2),
@@ -330,6 +366,7 @@ def main(argv=None) -> int:
     ceiling = MAX_DAY_STAKE if MAX_DAY_STAKE is not None else STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
     bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling)
     log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
+    bettor.load(store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}.jsonl"))
     bettor.sync(found)
     until = stop_at(day, a.until)
     while datetime.now(timezone.utc) < until and not bettor.halted:
