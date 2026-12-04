@@ -149,9 +149,9 @@ def test_a_spelling_next_to_a_proved_harness_spelling_is_found_on_the_second_pas
     assert by["Pacer Us)"]["breed"] == "harness" and "first pass" in by["Pacer Us)"]["basis"]
 
 
-def test_a_distance_band_is_quarter_horse_only_on_its_runners_other_runs(monkeypatch):
-    """Fixture: q1-q3 race only at 300 m, one of their meetings under a (Qh) mark; t1-t3 race at 1200 m and once at
-    400 m (a two-year-old dash). The 250-450 band holds both."""
+def test_a_short_band_is_quarter_horse_only_at_a_spelling_whose_runners_race_nowhere_longer(monkeypatch):
+    """Fixture: at 'Mixed Park' q1-q3 race only at 300 m, one of their meetings under a (Qh) mark; at 'Dash Park'
+    t1-t3 race once at 400 m (a two-year-old dash) and then at 1200 m. Both sit in the 250-450 band."""
     rows, mk = [], [0]
 
     def add(day, track, horses, dist):
@@ -160,25 +160,27 @@ def test_a_distance_band_is_quarter_horse_only_on_its_runners_other_runs(monkeyp
     for day in ("2020-01-01", "2020-01-20", "2020-02-10"):
         add(day, "Mixed Park", ["q1", "q2", "q3"], 300.0)
     add("2020-03-01", "Mixed Park (Qh)", ["q1", "q2", "q3"], 300.0)
-    add("2020-01-05", "Mixed Park", ["t1", "t2", "t3"], 400.0)
+    add("2020-01-05", "Dash Park", ["t1", "t2", "t3"], 400.0)
     for day in ("2020-01-25", "2020-02-15"):
-        add(day, "Mixed Park", ["t1", "t2", "t3"], 1200.0)
+        add(day, "Dash Park", ["t1", "t2", "t3"], 1200.0)
     t = pd.DataFrame(rows, columns=["market_id", "selection_id", "meeting_date", "track", "horse_norm", "bsp", "won",
                                     "distance_m", "race_type"])
-    monkeypatch.setattr(breed, "BAND_MIN_NEIGHBOURS", 5)
-    band = {r["from_m"]: r for r in breed.distance_evidence(t, {})}[250]
+    monkeypatch.setattr(breed, "MIN_NEIGHBOURS", 3)
+    ev = breed.distance_evidence(t, {})
+    cell = {(r["betfair_track"], r["from_m"]): r for r in ev}
     # the q rows: 3 + 6 + 6 nearest runs, all short or marked; the t dash: 3 nearest runs, none short
-    assert band["rows"] == 12 and band["nearest_other_runs"] == 18 and band["under_800m_or_qh_marked"] == 15
-    assert band["breed"] == ""                                       # 83%: below the 90% bar, the band is kept
-    monkeypatch.setattr(breed, "BAND_MIN_SHARE", 0.8)
-    assert {r["from_m"]: r for r in breed.distance_evidence(t, {})}[250]["breed"] == "quarter horse"
-    long = {r["from_m"]: r for r in breed.distance_evidence(t, {})}[1100]
-    assert long["breed"] == "" and long["under_800m_or_qh_marked"] == 3          # the dash before the first 1200 m run
+    assert cell[("Mixed Park", 250)]["nearest_other_runs"] == 15 and cell[("Mixed Park", 250)]["breed"] == "quarter horse"
+    assert cell[("Dash Park", 250)]["nearest_other_runs"] == 3 and cell[("Dash Park", 250)]["breed"] == ""
+    total = cell[(breed.ALL_TRACKS, 250)]
+    assert total["rows"] == 12 and total["nearest_other_runs"] == 18 and total["breed"] == ""    # a total drops nothing
+    assert ("Dash Park", 1100) not in cell and cell[(breed.ALL_TRACKS, 1100)]["rows"] == 6        # long bands: totals only
 
-    d, rep = breed.apply(t, {}, [(250.0, 450.0, "quarter horse")])
-    assert rep["dropped"][breed.R_QH] == 3 and rep["dropped"][breed.R_QH_DISTANCE] == 12
-    assert set(d["distance_m"]) == {1200.0} and rep["rows_in_minus_out_equals_dropped"]
-    assert rep["tracks"]["spellings_dropped"] == 1                   # 'Mixed Park' still has rows; its (Qh) twin has none
+    bands = [(r["betfair_track"], float(r["from_m"]), float(r["to_m"]), r["breed"]) for r in ev if r["breed"]]
+    assert bands == [("Mixed Park", 250.0, 450.0, "quarter horse")]
+    d, rep = breed.apply(t, {}, bands)
+    assert rep["dropped"][breed.R_QH] == 3 and rep["dropped"][breed.R_QH_DISTANCE] == 9
+    assert set(d["track"]) == {"Dash Park"} and len(d) == 9 and rep["rows_in_minus_out_equals_dropped"]
+    assert sorted(d["distance_m"].unique()) == [400.0, 1200.0]       # the dash is kept: its runners race on
 
 
 def test_apply_drops_by_reason_renames_and_accounts_for_every_row():
@@ -188,7 +190,7 @@ def test_apply_drops_by_reason_renames_and_accounts_for_every_row():
              "Elsewhere": {"canonical": "Elsewhere", "merged": "no", "breed": "", "proposed_canonical": "Old Park",
                            "basis": "UNMERGED: not an abbreviation"}}
     t = _targets()
-    d, rep = breed.apply(t, canon)
+    d, rep = breed.apply(t, canon, [])
     assert rep["rows_in"] == len(t) == 27 and rep["rows_out"] == len(d) == 20 and rep["rows_in_minus_out_equals_dropped"]
     assert rep["dropped"][breed.R_HARNESS] == 4 and rep["dropped"][breed.R_HARNESS_FILE] == 2
     assert rep["dropped"][breed.R_QH] == 1 and rep["dropped_with_a_bsp"][breed.R_QH] == 0
@@ -203,7 +205,7 @@ def test_apply_drops_by_reason_renames_and_accounts_for_every_row():
 
 
 def test_apply_with_no_map_uses_the_marks_alone():
-    d, rep = breed.apply(_targets(), {})
+    d, rep = breed.apply(_targets(), {}, [])
     assert rep["dropped"][breed.R_HARNESS] == 4 and rep["dropped"][breed.R_HARNESS_FILE] == 0
     assert "Trotter" in set(d["track"]) and rep["spellings_not_in_the_map"] == "no map file"
 
@@ -216,6 +218,9 @@ def test_the_proposals_file_names_each_spelling_once_and_only_unmarked_tracks_as
         if r["proposed_canonical"] != r["betfair_track"]:
             assert breed.marker(r["betfair_track"]) is None and breed.marker(r["proposed_canonical"]) is None
             assert r["proposed_canonical"] in names               # a canonical name is one Betfair itself writes
+
+
+DISTANCE_FILE_HELD = False       # the per-spelling file is written by the next evidence run
 
 
 def test_the_committed_map_is_the_evidence_runs_and_merges_only_into_unmarked_names():
@@ -235,4 +240,7 @@ def test_the_committed_map_is_the_evidence_runs_and_merges_only_into_unmarked_na
     assert proved == ["Dover (Us) Downs", "Doverd", "Harrahs", "Harrahs (Us) Philadelphia", "Mohawk", "Plain",
                       "Plain Park", "Plainridge", "Plainridge (Us) Park"]
     assert canon["Meadow"]["breed"] == ""                             # a mixed spelling: kept, and said so
-    assert breed.load_distance_bands() == [(0.0, 250.0, "quarter horse"), (250.0, 450.0, "quarter horse")]
+    cells = breed.load_distance_bands()
+    assert DISTANCE_FILE_HELD == breed.DISTANCE_FILE.exists()
+    assert (cells or not DISTANCE_FILE_HELD) and all(c[3] == "quarter horse" and c[2] <= breed.BAND_TOP_M and c[0] in canon for c in cells)
+    assert not [c for c in cells if c[0].startswith("Mountaineer") or c[0] == "Mountp"]      # no quarter horses there
