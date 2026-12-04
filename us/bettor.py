@@ -5,7 +5,7 @@ The picks are the day's contest lines (entry 1, entry 2, the model line), one ro
 ``us/picks/live/<YYYY-MM-DD>.csv`` if one was made by hand, else the day's Power Picks download (us/power_picks.py,
 s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track code, race, program, horse, lines). For each pick on a track Betfair lists:
 
-  win     a back of STAKE in the WIN market at the price 30 minutes before the off (TAKE_MINUTES): the best back on
+  win     a back of STAKE in the WIN market at the price 2 minutes before the off (TAKE_MINUTES): the best back on
           the book from then, once it holds STAKE there,
           any part unmatched by the off taken at the BSP (persistence MARKET_ON_CLOSE);
   place   the same in the race's PLACE market, where Betfair has one.
@@ -50,9 +50,10 @@ REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
 LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a bet a day
 PICKS_DIR = Path(__file__).with_name("picks") / "live"
-POLL_SECONDS = 60
-LATE_MINUTES = 3.0                # with no early price by then, the bet goes on at the BSP
-TAKE_MINUTES = 30.0               # the price is taken 30 minutes before the off (the owner, 3 Dec 2026: "take a price 30 mins out")
+POLL_SECONDS = 15                 # often enough to bet inside the last two minutes
+LATE_MINUTES = 1.0                # with no price holding STAKE by then, the bet goes on at the BSP
+TAKE_MINUTES = 2.0                # the price is taken 2 minutes before the scheduled off (the owner, 4 Dec 2026: "Bet 2 mins
+                                  # before the off"; 30 minutes from 3 Dec: us/review_day.py on 3 Dec's stream)
 #: our track codes -> a word in Betfair's US venue or meeting name (Parx is 'Philadelphia' there)
 TRACK_WORD = {"BEL": "belmont", "KEE": "keeneland", "SAR": "saratoga", "PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
               "GP": "gulfstream", "AQU": "aqueduct", "TUP": "turf paradise", "DED": "delta", "LRL": "laurel",
@@ -127,6 +128,18 @@ def match_picks(picks: pd.DataFrame, catalogue: list[dict]) -> tuple[list[dict],
     return found, missed
 
 
+def depth(q, book) -> dict:
+    """Liquidity at the moment of a bet (the owner, 4 Dec 2026: "track liquidity and depth so we can make decisions
+    on stake size later"): the money on the best back and lay, the back and lay money on the top three levels, the
+    horse's and the market's money matched so far, and the time to the off."""
+    bk, ly = list(q.back or [])[:3], list(q.lay or [])[:3]
+    return {"bb_price": bk[0][0] if bk else None, "bb_size": round(bk[0][1], 2) if bk else None,
+            "bl_price": ly[0][0] if ly else None, "bl_size": round(ly[0][1], 2) if ly else None,
+            "back_depth3": round(sum(x[1] for x in bk), 2), "lay_depth3": round(sum(x[1] for x in ly), 2),
+            "runner_matched": round(float(q.traded or 0), 2),
+            "market_matched": getattr(book, "total_matched", None)}
+
+
 def early_instruction(selection_id: int, price: float, ref: str) -> dict:
     return {"selectionId": int(selection_id), "handicap": 0, "side": "BACK", "orderType": "LIMIT",
             "customerOrderRef": ref, "limitOrder": {"size": STAKE, "price": float(price),
@@ -190,7 +203,8 @@ class Bettor:
         mid = market_id or pick["market_id"]
         rec = {"time_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": kind, "ref": ref,
                "live": self.live, "stake": STAKE, "price": price, **{k: pick[k] for k in
-               ("track", "race", "program", "horse", "lines", "selection_id", "runner", "off")}, "market_id": mid}
+               ("track", "race", "program", "horse", "lines", "selection_id", "runner", "off")}, "market_id": mid,
+               **(pick.get("_depth") or {})}
         if self.staked + STAKE > self.max_stake + 1e-9:
             self.halted = "day stake reached"
             return
@@ -243,9 +257,10 @@ class Bettor:
                 if q is None or q.status != "ACTIVE":
                     continue
                 mins = _minutes_to(p.get("off"), now)
-                if mins > TAKE_MINUTES:                         # not yet: the price is taken from 30 minutes out
+                if mins > TAKE_MINUTES:                         # not yet: the price is taken from 2 minutes out
                     continue
                 bb = q.best_back
+                p["_depth"] = depth(q, b)                     # the book as the bet goes on (stake sizing later)
                 if bb and bb[0] > MAX_EARLY_PRICE:              # no 30-1 shots: not bet, and not asked again
                     self.placed[r[kind]] = {"ref": r[kind], "kind": kind, "status": f"SKIPPED: best back {bb[0]} over 30-1"}
                     self._record(self.placed[r[kind]])

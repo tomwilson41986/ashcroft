@@ -67,9 +67,12 @@ def scan(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
 
     def snap(m, label):
         s = st[m.id]["snaps"].setdefault(label, {})
+        mkt = round(sum(sum(r.trd.values()) for r in m.runners.values()), 2)
         for sid, r in m.runners.items():
-            bb, bl = r.best_back()[0], r.best_lay()[0]
-            s[sid] = (bb, bl, r.ltp)
+            (bb, bbs), (bl, bls) = r.best_back(), r.best_lay()
+            b3 = round(sum(v for _, v in sorted(r.atb.items(), reverse=True)[:3]), 2)
+            l3 = round(sum(v for _, v in sorted(r.atl.items())[:3]), 2)
+            s[sid] = (bb, bl, r.ltp, bbs, b3, l3, round(sum(r.trd.values()), 2), mkt)
 
     for lines in lines_by_part:
         for t, mc in events(lines):
@@ -114,8 +117,9 @@ def scan(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
                    "pre_vol": round(sum((s["pre_trd"].get(sid) or {}).values()), 2),
                    "ip_min": (s["ip"].get(sid) or (None, None))[0], "ip_max": (s["ip"].get(sid) or (None, None))[1]}
             for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
-                bb, bl, ltp = (s["snaps"].get(lab) or {}).get(sid, (None, None, None))
-                row[f"bb_{lab}"], row[f"bl_{lab}"], row[f"ltp_{lab}"] = bb, bl, ltp
+                v = (s["snaps"].get(lab) or {}).get(sid, (None,) * 8)
+                for i, name in enumerate(("bb", "bl", "ltp", "bbsize", "backd3", "layd3", "rmatched", "mmatched")):
+                    row[f"{name}_{lab}"] = v[i]
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -154,6 +158,27 @@ def b2l(df: pd.DataFrame, price_col: str, c: float) -> dict:
         out[f"b2l_{f}"] = {"matched": int(hit.sum()), "matched_share": round(float(hit.mean()), 4),
                            "pl": round(float(v.sum()), 2), "roi": round(float(v.mean()), 4),
                            "losers_saved": int((hit & ~w).sum()), "winners_capped": int((hit & w).sum())}
+    return out
+
+
+STAKES = (5, 20, 50, 100, 250)
+
+
+def liquidity(df: pd.DataFrame) -> dict:
+    """The money on the book at each checkpoint (the owner, 4 Dec 2026: "track liquidity and depth so we can make
+    decisions on stake size later"): the median and quartiles of the money on the best back, on the top three back
+    and lay levels and matched on the market so far, and the share of runners whose best back (or top three levels)
+    would take each stake whole."""
+    out = {}
+    for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+        x = df[df.get(f"bb_{lab}", pd.Series(dtype=float)) > 1] if f"bb_{lab}" in df else df.iloc[:0]
+        if x.empty:
+            continue
+        q = lambda c: {k: round(float(v), 2) for k, v in x[c].quantile([.25, .5, .75]).rename({.25: "p25", .5: "median", .75: "p75"}).items()}
+        out[lab] = {"n": int(len(x)), "best_back_size": q(f"bbsize_{lab}"), "back_depth3": q(f"backd3_{lab}"),
+                    "lay_depth3": q(f"layd3_{lab}"), "market_matched": q(f"mmatched_{lab}"),
+                    "takes_whole_at_best_back": {str(k): round(float((x[f"bbsize_{lab}"] >= k).mean()), 3) for k in STAKES},
+                    "takes_whole_in_top3": {str(k): round(float((x[f"backd3_{lab}"] >= k).mean()), 3) for k in STAKES}}
     return out
 
 
@@ -229,7 +254,7 @@ def main(argv=None) -> int:
         rep["turn_minus_scheduled_off_min"] = {"median": round(float(late.median()), 1), "p10": round(float(late.quantile(.1)), 1),
                                                "p90": round(float(late.quantile(.9)), 1)}
     act = run[run["status"].isin(["WINNER", "LOSER"])].copy()
-    rep["all_runners"] = {"drift": drift(act)}
+    rep["all_runners"] = {"drift": drift(act), "liquidity": liquidity(act)}
     for c in COMMISSIONS:
         rep["all_runners"][f"b2l_t30_c{int(c * 100)}"] = b2l(act[act["bb_t30"] <= MAX_PRICE], "bb_t30", c)
         rep["all_runners"][f"b2l_bsp_c{int(c * 100)}"] = b2l(act[act["bsp"] <= MAX_PRICE], "bsp", c)
@@ -253,6 +278,7 @@ def main(argv=None) -> int:
                                            "median_price_over_bsp": round(float((k["price_num"] / k["bsp"]).median()), 4),
                                            "share_beat_bsp": round(float((k["clv_taken"] > 0).mean()), 4)}
         rep["our_bets"]["drift"] = drift(j)
+        rep["our_bets"]["liquidity"] = liquidity(j)
         j["taken"] = j["price_num"].where(j["price_num"] > 1, j["bsp"])
         for c in COMMISSIONS:
             rep["our_bets"][f"b2l_taken_c{int(c * 100)}"] = b2l(j, "taken", c)

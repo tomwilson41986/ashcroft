@@ -28,6 +28,10 @@ def test_scan_checkpoints_turn_and_inplay_low():
     df = scan([ls]).set_index("selection_id")
     assert df.loc[1, "bb_t30"] == 4.0 and df.loc[1, "bb_t15"] == 3.5 and df.loc[1, "bb_turn"] == 3.5
     assert df.loc[1, "ip_min"] == 1.8 and pd.isna(df.loc[2, "ip_min"])
+    assert df.loc[1, "bbsize_t15"] == 60 and df.loc[1, "backd3_t30"] == 50 and df.loc[1, "mmatched_t30"] == 10
+    from us.review_day import liquidity
+    lq = liquidity(df.reset_index())
+    assert lq["t30"]["takes_whole_at_best_back"]["50"] == 1.0 and lq["t30"]["takes_whole_at_best_back"]["100"] == 0.0
     assert df.loc[1, "bsp"] == 3.6 and df.loc[1, "won"] == 0 and df.loc[2, "won"] == 1
 
 
