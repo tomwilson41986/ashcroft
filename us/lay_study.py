@@ -8,8 +8,9 @@ order at SP with a liability limit), so the only price is the BSP itself. Per ru
     backer's stake GBP1   +1 x (1 - c) when it loses, -(BSP - 1) when it wins
     liability GBP1        +1 / (BSP - 1) x (1 - c) when it loses, -1 when it wins
 
-with commission c on the winnings of each bet (2% and 5%; Betfair charges on a market's net, so this is a slight
-overstatement where bets net off). Cut by BSP band, by the runner's rank on the BSP within its race, by field size and
+with commission c on the winnings of each bet (us.config.COMMISSIONS_SHOWN: the earlier 2% and the working 5%, which
+is the rate a cell is judged at; Betfair charges on a market's net, us/settle.py, so this is a slight overstatement
+where bets net off). Cut by BSP band, by the runner's rank on the BSP within its race, by field size and
 by track. The cells are chosen on 2018-2024 (the design years) and read once on 2025-2026 (the hold-out): a cell is a
 candidate only if its liability ROI at 5% is above zero in the design years with the 90% race-bootstrap interval
 above zero, and it is reported on the hold-out beside the same interval. Nothing is traded.
@@ -28,12 +29,15 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from us import config
+
 log = logging.getLogger(__name__)
 
 BANDS = [1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 21.0, 34.0, 55.0, 1001.0]
 DESIGN = (2018, 2024)
 HOLDOUT = (2025, 2026)
-COMMISSIONS = (0.02, 0.05)
+COMMISSIONS = config.COMMISSIONS_SHOWN
+JUDGED_AT = config.COMMISSION_US                # the rate a candidate cell is chosen and read at
 
 
 def prepare(t: pd.DataFrame) -> pd.DataFrame:
@@ -78,7 +82,7 @@ def study(d: pd.DataFrame) -> dict:
     out["rows"] = {"all": int(len(d)), "design": int(len(des)), "holdout": int(len(hol)),
                    "dates": [str(d["meeting_date"].min()), str(d["meeting_date"].max())]}
     for c in COMMISSIONS:
-        k = f"c{int(c * 100)}"
+        k = f"c{int(round(c * 100))}"
         rd, rh, ra = returns(des, c), returns(hol, c), returns(d, c)
         out[k] = {"every_runner": {"design": cell(rd), "holdout": cell(rh)},
                   "by_year_roi_liability": {int(y): round(float(g["liab"].mean()), 4) for y, g in ra.groupby("year")}}
@@ -88,7 +92,7 @@ def study(d: pd.DataFrame) -> dict:
         tr = {str(v): {"design": cell(g), "holdout": cell(rh[rh["track"] == v])}
               for v, g in rd.groupby("track") if len(g) >= 2000}
         out[k]["track_with_2000_design_runners"] = tr
-        if c == 0.05:
+        if c == JUDGED_AT:
             cand = []
             for dim in ("band", "rank_cell", "field_cell"):
                 for v, r in out[k][dim].items():
@@ -99,14 +103,13 @@ def study(d: pd.DataFrame) -> dict:
                 dd = r["design"]
                 if dd.get("roi_liability", -1) > 0 and dd.get("ci90_liability", [-1])[0] > 0:
                     cand.append({"cut": "track", "cell": v, "design": dd, "holdout": r["holdout"]})
-            out["candidates_c5"] = cand
+            out[f"candidates_{k}"] = cand
             out["cells_tried"] = sum(len(out[k][x]) for x in ("band", "rank_cell", "field_cell")) + len(tr)
     return out
 
 
 def main(argv=None) -> int:
     from sources.common import Store
-    from us import config
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--targets", default="s3")

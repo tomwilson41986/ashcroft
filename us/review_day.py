@@ -34,7 +34,9 @@ Our bets (a CSV: time_utc, track, race, program, horse, price) are joined to the
 and cloth number. Back-to-lay, per GBP1 backed: back at P (the best back 30 minutes out, or the BSP), a lay resting in
 running at L = 1 + (P - 1) f for f in 0.3, 0.5, 0.7, matched if the runner traded at L or lower in running; matched, the
 lay is sized to green up (P / L - 1 either way); unmatched, the back runs to the result. "Matched" assumes our lay
-was first in the queue at L: an upper bound. Commission on net winnings, 2% (as us/backtest_picks.py) and 5%.
+was first in the queue at L: an upper bound. Commission on each bet's winnings at us.config.COMMISSIONS_SHOWN (the
+earlier 2% and the working 5%). Our own bets' P&L (``gbp5_back_at``) is settled as Betfair settles it: commission
+at us.config.COMMISSION_US on each market's net winnings (us/settle.py), since two of our picks often share a race.
 
     python -m us.review_day --date 2026-12-03 --bets us/review/bets_2026-12-03.csv
 """
@@ -55,13 +57,17 @@ from datetime import date, datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
+from us import config, settle
+
 log = logging.getLogger(__name__)
 
 PREFIX = "betfair_stream/us"
 OUT_PREFIX = "us/review"
 CHECKPOINTS = (60, 30, 15, 10, 5, 2)          # minutes before the scheduled off
 FRACTIONS = (0.3, 0.5, 0.7)
-COMMISSIONS = (0.02, 0.05)
+COMMISSIONS = config.COMMISSIONS_SHOWN
+BAND_COMMISSION = config.COMMISSION_US_EARLIER  # the by-band back-to-lay table's rate (its key says c2)
+OUR_STAKE = 5.0                               # GBP a bet (us/bettor.py STAKE)
 MAX_PRICE = 31.0                              # the bettor's ceiling (us/bettor.py MAX_EARLY_PRICE)
 SEEN_LATE_SECONDS = 60.0                      # a checkpoint first seen later than this after its time is left empty
 GAP_SECONDS = 20.0                            # the recorder remakes a connection silent this long (READ_TIMEOUT)
@@ -289,6 +295,18 @@ def join_bets(bets: pd.DataFrame, cat: list[dict], runners: pd.DataFrame) -> pd.
     return j.merge(runners, on=["market_id", "selection_id"], how="left")
 
 
+def our_pl(res: pd.DataFrame, price_col: str, stake: float = OUR_STAKE, rate: float | None = None) -> dict:
+    """Our settled bets backed for ``stake`` each at ``price_col``: ``pl`` is net of commission on each MARKET's net
+    winnings (us/settle.py; the rate is us.config.COMMISSION_US unless given). Until 4 Dec 2026 ``pl`` was 2% taken
+    off every winning bet; ``net_if_charged_per_bet`` is that way of charging at the rate used here."""
+    x = res[(res[price_col] > 1) & res["won"].isin([0, 1])]
+    s = settle.summary(settle.backs(x, price_col, stake), rate)
+    return {"n": s["bets"], "pl": s["net"], "markets": s["markets"],
+            "markets_with_two_or_more_bets": s["markets_with_two_or_more_bets"], "gross": s["gross"],
+            "commission": s["commission"], "commission_rate": s["commission_rate"], "charged_on": s["charged_on"],
+            "net_if_charged_per_bet": s["net_if_charged_per_bet"]}
+
+
 def b2l(df: pd.DataFrame, price_col: str, c: float) -> dict:
     """Back GBP1 at ``price_col``, lay in running at L = 1 + (P - 1) f: per-f bets, matched share, P&L and ROI,
     beside the back alone."""
@@ -417,10 +435,11 @@ def main(argv=None) -> int:
     act = run[run["status"].isin(["WINNER", "LOSER"])].copy()
     rep["all_runners"] = {"drift": drift(act), "liquidity": liquidity(act)}
     for c in COMMISSIONS:
-        rep["all_runners"][f"b2l_t30_c{int(c * 100)}"] = b2l(act[act["bb_t30"] <= MAX_PRICE], "bb_t30", c)
-        rep["all_runners"][f"b2l_bsp_c{int(c * 100)}"] = b2l(act[act["bsp"] <= MAX_PRICE], "bsp", c)
+        rep["all_runners"][f"b2l_t30_c{int(round(c * 100))}"] = b2l(act[act["bb_t30"] <= MAX_PRICE], "bb_t30", c)
+        rep["all_runners"][f"b2l_bsp_c{int(round(c * 100))}"] = b2l(act[act["bsp"] <= MAX_PRICE], "bsp", c)
     act["band"] = pd.cut(act["bsp"], [1, 3, 6, 11, 21, 1001], labels=["<3", "3-6", "6-11", "11-21", "21+"])
-    rep["all_runners"]["b2l_bsp_c2_by_band"] = {str(k): b2l(g, "bsp", 0.02) for k, g in act.groupby("band", observed=True)}
+    rep["all_runners"][f"b2l_bsp_c{int(round(BAND_COMMISSION * 100))}_by_band"] = {
+        str(k): b2l(g, "bsp", BAND_COMMISSION) for k, g in act.groupby("band", observed=True)}
     if a.bets:
         bets = pd.read_csv(a.bets, dtype={"program": str})
         j = join_bets(bets, cat, run)
@@ -442,13 +461,11 @@ def main(argv=None) -> int:
         rep["our_bets"]["liquidity"] = liquidity(j)
         j["taken"] = j["price_num"].where(j["price_num"] > 1, j["bsp"])
         for c in COMMISSIONS:
-            rep["our_bets"][f"b2l_taken_c{int(c * 100)}"] = b2l(j, "taken", c)
-            rep["our_bets"][f"b2l_bsp_c{int(c * 100)}"] = b2l(j, "bsp", c)
+            rep["our_bets"][f"b2l_taken_c{int(round(c * 100))}"] = b2l(j, "taken", c)
+            rep["our_bets"][f"b2l_bsp_c{int(round(c * 100))}"] = b2l(j, "bsp", c)
         res = j[(j["taken"] > 1) & j["won"].notna()]
         for lab in ["taken", "bsp"] + [f"bb_t{k}" for k in CHECKPOINTS] + ["bb_turn"]:
-            x = res[res[lab] > 1]
-            v = np.where(x["won"] == 1, 5 * (x[lab] - 1) * 0.98, -5.0)
-            rep["our_bets"].setdefault("gbp5_back_at", {})[lab] = {"n": int(len(x)), "pl": round(float(v.sum()), 2)}
+            rep["our_bets"].setdefault("gbp5_back_at", {})[lab] = our_pl(res, lab)
         if a.out:
             j.to_csv(a.out, index=False)
     if not a.no_store:
