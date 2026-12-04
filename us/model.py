@@ -30,6 +30,17 @@ beside every trade line. Nothing is traded; the out-of-sample prices are stored 
 --thoroughbred-only (off by default) passes the targets through us/breed.py before anything else reads them: the
 harness and quarter-horse rows Betfair marks in the track name are dropped, and each track takes one name. The
 stored targets are not changed, and the stored baseline (us/model_report.json) is never written with the flag on.
+
+The date-split read (ledger us-m2-2026-1205; the HRN archive holds 2026-02-06 onward only, so a year-by-year walk
+gives M2 no fitted row with a morning line): M0 and M2 = M0 plus the morning-line features are each fitted once on
+every runner before --fit-until and price the markets from that day to --score-until. They are scored on the
+HRN-covered runners (--hrn-rows-only: the markets in which every runner with a BSP has a line) against each other
+and against the morning line alone, on the p_norm-weighted error of log chance with paired whole-race bootstraps
+(``split_scores``). Rows after --score-until are dropped before any feature is built. On the S3 targets the mode
+runs only as a registered read (--read-tag: us/benter.py's read_guard and read-once check, the dates and rounds
+taken from the registration's spec), and writes nothing to S3.
+
+    python -m us.model --read-tag us-m2-2026-1205 --split-name-clashes --hrn-rows-only     # the registered read, once
 """
 
 from __future__ import annotations
@@ -61,6 +72,11 @@ OOS_COLUMNS = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "
                "p_m0", "p_m1", "p_m2", "race_family", "field", "h_n", "h_days", "pp_vol", "track_betfair"]
 #: the report and prices the ledger's us-bsp-model-1202 read, rewritten by the Monday run: the stored baseline
 BASELINE_OUT_KEY = "us/model_report.json"
+
+
+#: the priced rows a date-split read writes to its run's artifact (--oos-out; never to S3)
+SPLIT_COLUMNS = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "race_no", "horse", "bsp", "won",
+                 "p_norm", "p_m0", "p_m2", "ml_lp", "hrn_slug", "field"]
 
 
 def score(res: pd.DataFrame) -> dict:
@@ -139,6 +155,110 @@ def early_trade(res: pd.DataFrame) -> dict:
     return out
 
 
+def fit_split(d: pd.DataFrame, feats: list[str], fit_until: str, lo: str, hi: str, rounds: int) -> tuple[pd.DataFrame, dict]:
+    """One fit on every runner with a meeting date before ``fit_until``; every runner of the markets dated lo..hi
+    priced, each chance normalised within its market (au.model.walk_forward's fit and pricing, with a date in
+    place of a year). Returns the priced rows (p_model) and the fit's counts and gain shares."""
+    import lightgbm as lgb
+
+    from au.model import PARAMS, _logit, _norm_within
+    if lo < fit_until:
+        raise ValueError(f"the scored dates start {lo}, before the fit ends {fit_until}")
+    d = d[d["p_norm"].notna()]
+    day = d["meeting_date"].astype(str)
+    tr, te = d[day < fit_until], d[(day >= lo) & (day <= hi)].copy()
+    if tr.empty or te.empty:
+        raise ValueError(f"no rows to fit ({len(tr)}) or to price ({len(te)})")
+    booster = lgb.train(PARAMS, lgb.Dataset(tr[feats].astype("float32"), _logit(tr["p_norm"].to_numpy())),
+                        num_boost_round=rounds)
+    raw = 1.0 / (1.0 + np.exp(-booster.predict(te[feats].astype("float32"))))
+    te["p_model"] = _norm_within(te["market_id"], raw)
+    gain = pd.Series(booster.feature_importance("gain"), index=feats, dtype=float)
+    share = gain / gain.sum() if gain.sum() > 0 else gain
+    tday = tr["meeting_date"].astype(str)
+    info = {"fit_rows": int(len(tr)), "fit_dates": [tday.min(), tday.max()], "priced_rows": int(len(te)),
+            "priced_races": int(te["market_id"].nunique()), "features": len(feats), "rounds": int(rounds),
+            "gain_share_top15": share.sort_values(ascending=False).head(15).round(4).to_dict(),
+            "gain_share": share.round(6).to_dict()}
+    return te, info
+
+
+def split_scores(res: pd.DataFrame, min_races: int = 0) -> dict:
+    """M2 against M0 and the morning line alone on the HRN-covered runners of ``res`` (one row a priced runner:
+    market_id, bsp, won, p_norm, p_m0, p_m2, ml_lp). A market is covered when every one of its runners has an ml_lp;
+    the line alone is exp(ml_lp) renormalised over those runners. The primary measure is the p_norm-weighted mean
+    of |log p - log p_norm|: in whole races the weights sum to one a race, so it is the mean over races of
+    sum p_norm x |error|, and the paired difference is resampled by whole races (au.model._race_boot)."""
+    from us.lay_study import BANDS
+    r = res.copy()
+    n_all = int(r["market_id"].nunique())
+    whole = r["ml_lp"].notna().groupby(r["market_id"]).transform("all")
+    r = r[whole].copy()
+    out = {"priced_races": n_all, "priced_runners": int(len(res)), "races": int(r["market_id"].nunique()),
+           "runners": int(len(r)), "races_left_out_a_runner_without_a_line": n_all - int(r["market_id"].nunique()),
+           "min_score_races": int(min_races), "bootstrap": {"n": 1000, "seed": 7, "unit": "whole races"}}
+    if r.empty:
+        out["verdict"] = "no data found: no covered race in the scored dates"
+        return out
+    r["p_ml"] = np.exp(r["ml_lp"])
+    r["p_ml"] = r["p_ml"] / r.groupby("market_id")["p_ml"].transform("sum")
+    names = {"m2": "p_m2", "m0": "p_m0", "ml": "p_ml"}
+    lb = np.log(r["p_norm"])
+    for k, c in names.items():
+        r[f"err_{k}"] = np.abs(np.log(r[c]) - lb)
+        r[f"werr_{k}"] = r["p_norm"] * r[f"err_{k}"]
+    race = r.groupby("market_id")[[f"werr_{k}" for k in names]].sum().reset_index()
+    out["weights_sum_to_one_a_race"] = bool(np.allclose(r.groupby("market_id")["p_norm"].sum(), 1.0, atol=1e-9))
+
+    def pair(frame: pd.DataFrame, a: str, b: str, pre: str) -> dict:
+        v = frame.assign(_d=frame[f"{pre}_{a}"] - frame[f"{pre}_{b}"])
+        lo, hi = _race_boot(v, "_d")
+        return {"diff": round(float(v["_d"].mean()), 5), "ci90": [round(lo, 5), round(hi, 5)]}
+
+    out["primary_weighted_mae_log"] = {k: round(float(race[f"werr_{k}"].mean()), 5) for k in names}
+    out["primary_paired"] = {"m2_minus_m0": pair(race, "m2", "m0", "werr"), "m2_minus_ml": pair(race, "m2", "ml", "werr"),
+                             "ml_minus_m0": pair(race, "ml", "m0", "werr")}
+    out["unweighted_mae_log"] = {k: round(float(r[f"err_{k}"].mean()), 5) for k in names}
+    out["unweighted_paired"] = {"m2_minus_m0": pair(r, "m2", "m0", "err"), "m2_minus_ml": pair(r, "m2", "ml", "err"),
+                                "ml_minus_m0": pair(r, "ml", "m0", "err")}
+    r["band"] = pd.cut(r["bsp"], BANDS, right=False).astype(str)
+    order = [str(x) for x in pd.cut(pd.Series(BANDS[:-1]), BANDS, right=False)]
+    w = r["p_norm"]
+    out["by_bsp_band"] = {b: {"runners": int((r["band"] == b).sum()),
+                              **{f"mae_w_{k}": round(float((w * r[f"err_{k}"])[r["band"] == b].sum() / w[r["band"] == b].sum()), 4)
+                                 for k in names},
+                              **{f"mae_{k}": round(float(r.loc[r["band"] == b, f"err_{k}"].mean()), 4) for k in names}}
+                          for b in order if (r["band"] == b).any()}
+    one = (r["won"] == 1).astype(int).groupby(r["market_id"]).transform("sum") == 1
+    win = r[one & (r["won"] == 1)]
+    out["winners_logloss"] = {"races": int(len(win)), "bsp": round(float(-np.log(win["p_norm"]).mean()), 5),
+                              **{k: round(float(-np.log(win[c]).mean()), 5) for k, c in names.items()}} if len(win) else None
+    a, b = out["primary_paired"]["m2_minus_m0"], out["primary_paired"]["m2_minus_ml"]
+    if out["races"] < min_races:
+        out["verdict"] = "underpowered"
+    elif a["ci90"][1] < 0 and b["ci90"][1] < 0:
+        out["verdict"] = "pass"
+    else:
+        out["verdict"] = "fail"
+    return out
+
+
+def split_spec(tag: str, ledger: str) -> dict:
+    """The registered spec of a date-split read, or SystemExit: off a manual first-attempt dispatch on Actions
+    (us.benter.read_guard), not registered, already read, or a registration without the spec."""
+    from us import benter
+    benter.read_guard()
+    reg, results = benter.registration(tag, ledger)
+    if reg is None:
+        raise SystemExit(f"{tag}: not registered in the ledger: no read before the registration")
+    if results:
+        raise SystemExit(f"{tag}: the ledger already holds its result: a registered read is read once")
+    spec = reg.get("spec")
+    if not isinstance(spec, dict) or not {"fit_until", "score", "rounds", "leak_days", "min_score_races"} <= set(spec):
+        raise SystemExit(f"{tag}: the registration carries no spec (fit_until, score, rounds, leak_days, min_score_races)")
+    return spec
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--targets", default="s3", help="'s3' (sources/us/bsp_targets.parquet) or a local parquet")
@@ -156,6 +276,16 @@ def main(argv=None) -> int:
     ap.add_argument("--categories", default="",
                     help="a stored category file (a key under sources/, or a local path) to take the track and "
                          "family codes from, in place of codes re-made on this table")
+    ap.add_argument("--fit-until", default="", help="the date-split read: fit M0 and M2 once on every runner before "
+                                                    "this date (YYYY-MM-DD) and price from it to --score-until")
+    ap.add_argument("--score-until", default="", help="the last scored date; later rows are dropped before any feature")
+    ap.add_argument("--hrn-rows-only", action="store_true",
+                    help="score the HRN-covered runners only (the date-split read needs it)")
+    ap.add_argument("--read-tag", default="", help="the ledger tag of a registered date-split read: its dates, rounds "
+                                                   "and leak days are taken from the registration")
+    ap.add_argument("--ledger", default="", help="the ledger file --read-tag is looked up in")
+    ap.add_argument("--hrn-db", default="", help="a local HRN database in place of the S3 copy")
+    ap.add_argument("--oos-out", default="", help="write the date-split read's priced rows to this local parquet")
     ap.add_argument("--thoroughbred-only", action="store_true",
                     help="drop the harness and quarter-horse rows and give each track one name (us/breed.py) before "
                          "the features are built; off by default, so the stored baseline run is as it was")
@@ -166,6 +296,31 @@ def main(argv=None) -> int:
     if args.thoroughbred_only and args.out_key == BASELINE_OUT_KEY:
         raise SystemExit(f"--thoroughbred-only does not write {BASELINE_OUT_KEY}: that is the stored baseline; "
                          "give another --out-key")
+    if args.thoroughbred_only and (args.fit_until or args.score_until or args.read_tag):
+        raise SystemExit("--thoroughbred-only is not run with the date-split read: it is registered without the filter")
+    split = bool(args.fit_until or args.score_until or args.read_tag)
+    spec = None
+    if split:
+        if args.hrn_years or args.morning or args.out_key:
+            raise SystemExit("the date-split read runs alone: no --hrn-years, --morning or --out-key with it")
+        if not args.split_name_clashes:
+            raise SystemExit("the date-split read needs --split-name-clashes: M2 is not fitted or scored without it")
+        if not args.hrn_rows_only:
+            raise SystemExit("the date-split read needs --hrn-rows-only: it is scored on the HRN-covered runners")
+        if args.read_tag:                                        # before anything is loaded
+            from us.benter import LEDGER
+            spec = split_spec(args.read_tag, args.ledger or str(LEDGER))
+            for flag, want in (("fit_until", spec["fit_until"]), ("score_until", spec["score"][1])):
+                if getattr(args, flag) and getattr(args, flag) != want:
+                    raise SystemExit(f"--{flag.replace('_', '-')} {getattr(args, flag)} is not the registered {want}")
+            if spec["score"][0] != spec["fit_until"] or not spec.get("hrn_rows_only") or not spec.get("split_name_clashes"):
+                raise SystemExit(f"{args.read_tag}: the spec is not one this mode runs")
+            args.fit_until, args.score_until = spec["fit_until"], spec["score"][1]
+            args.rounds, args.leak_days = int(spec["rounds"]), ",".join(spec["leak_days"])
+        elif args.targets == "s3":
+            raise SystemExit("on the S3 targets the date-split read runs only with --read-tag (a registered read)")
+        if not (args.fit_until and args.score_until and args.fit_until <= args.score_until):
+            raise SystemExit("the date-split read needs --fit-until and --score-until, in that order")
     if args.hrn_years and not args.split_name_clashes:
         # ledger us-bsp-m2-hrn-1202 (amendment of 4 Dec 2026): M2 is read with no row reading a same-day row
         raise SystemExit("--hrn-years needs --split-name-clashes: M2 is not fitted or scored without it")
@@ -173,6 +328,8 @@ def main(argv=None) -> int:
     from sources.common import Store
     store = Store()
     t_all = store.get_parquet(config.TARGETS_KEY) if args.targets == "s3" else pd.read_parquet(args.targets)
+    if split:                                       # nothing after the last scored date is read: the next hold-out
+        t_all = t_all[t_all["meeting_date"].astype(str) <= args.score_until]
     filtered = None
     if args.thoroughbred_only:
         from us import breed
@@ -196,13 +353,22 @@ def main(argv=None) -> int:
             raise SystemExit(f"no category file at {args.categories}")
         cats = json.loads(raw_cats)["categories"]
     hrn_raw = None
-    if args.hrn_years:
+    if args.hrn_years or split:
         import tempfile
+        from pathlib import Path
 
         from us.hrn_join import HRN_FEATURES, declared, fetch_db, join, read_entries
-        path = tempfile.mkstemp(suffix=".sqlite")[1]
-        if fetch_db(path):
-            hrn_raw = read_entries(path)
+        if args.hrn_db:
+            hrn_raw = read_entries(args.hrn_db)
+        else:
+            path = tempfile.mkstemp(suffix=".sqlite")[1]
+            if fetch_db(path):
+                hrn_raw = read_entries(path)
+            Path(path).unlink(missing_ok=True)
+        if split and hrn_raw is None:
+            raise SystemExit("no HRN data found in S3: the date-split read cannot run")
+        if split:
+            hrn_raw = hrn_raw[hrn_raw["race_date"].astype(str) <= args.score_until]
     held = set(t["meeting_date"].astype(str))
     days = [x for x in args.leak_days.split(",") if x in held]
     rep["leak_check"] = leak_check(t, days) if days else "no leak days in the data"
@@ -218,10 +384,36 @@ def main(argv=None) -> int:
     d, f0, built = leakcheck.build(t, split_clashes=args.split_name_clashes, categories=cats)
     rep["features_built"] = {k: v for k, v in built.items() if k != "categories"}
     rep["categories_counts"] = {k: len(v) for k, v in built["categories"].items()}
-    lo, hi = (int(x) for x in args.years.split("-"))
-    years = list(range(lo, hi + 1))
     rep["features_m0"] = f0
     rep["params_rounds"] = args.rounds
+    if split:
+        d, rep["hrn_join"] = join(d, declared(hrn_raw))
+        fh = [c for c in HRN_FEATURES if c in d]
+        lo_d, hi_d = args.fit_until, args.score_until
+        rep["read"] = {"tag": args.read_tag or None, "spec": spec, "fit_until": lo_d, "scored_dates": [lo_d, hi_d],
+                       "features_m2_extra": fh,
+                       "fit_rows_with_a_line": int(d.loc[d["meeting_date"].astype(str) < lo_d, "ml_lp"].notna().sum())}
+        r0, rep["read"]["m0_fit"] = fit_split(d, f0, lo_d, lo_d, hi_d, args.rounds)
+        r2, rep["read"]["m2_fit"] = fit_split(d, f0 + fh, lo_d, lo_d, hi_d, args.rounds)
+        k = ["market_id", "selection_id"]
+        res = r0.rename(columns={"p_model": "p_m0"}).merge(r2[k + ["p_model"]].rename(columns={"p_model": "p_m2"}),
+                                                           on=k, how="inner")
+        gain = rep["read"]["m2_fit"].pop("gain_share")
+        rep["read"]["m0_fit"].pop("gain_share")
+        rep["read"]["m2_gain_share_on_the_line_features"] = round(float(sum(gain.get(c, 0.0) for c in fh)), 4)
+        rep["read"]["m0_on_every_priced_runner"] = {
+            "runners": int(len(res)), "races": int(res["market_id"].nunique()),
+            "mae_log": round(float(np.abs(np.log(res["p_m0"]) - np.log(res["p_norm"])).mean()), 4),
+            "mae_log_m2": round(float(np.abs(np.log(res["p_m2"]) - np.log(res["p_norm"])).mean()), 4)}
+        rep["read"]["scores"] = split_scores(res, int(spec["min_score_races"]) if spec else 0)
+        if args.oos_out:
+            keep = [c for c in SPLIT_COLUMNS if c in res]
+            res[keep].to_parquet(args.oos_out, index=False)
+            rep["read"]["oos_rows_written"] = int(len(res))
+        print(json.dumps(rep, indent=1, default=str))
+        return 0
+    lo, hi = (int(x) for x in args.years.split("-"))
+    years = list(range(lo, hi + 1))
     r0 = walk_forward(d, f0, years, args.rounds)
     rep["score_m0"] = score(r0)
     res = r0.rename(columns={"p_model": "p_m0"})

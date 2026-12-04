@@ -41,6 +41,8 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
   liquidity report to `s3://$CAPTURE_BUCKET/sources/us/` (workflow `us-data.yml`, daily).
 - `model.py`, `morning_check.py`, `hrn_feed.py`, `hrn_parse.py`, `hrn_join.py`: the walk-forward BSP forecast (M0
   from Betfair's own history, M2 with HRN's morning line) and the HRN entries feed (`us-model.yml`, `us-hrn.yml`).
+- `ml2026.py`: the morning line beside the BSP on the HRN months held, through `benter.py`; with `model.py`'s
+  date-split read of M2 it runs once each from a manual dispatch of `us-ml2026.yml` (a push is a join count only).
 - `power_picks.py`, `power_picks_parse.py`: the nightly HRN Power Picks download and the day's picks file for the
   bettor: entry 1 (line B) and entry 2 (line D), one row a horse a race (`us-power-picks.yml`).
 - `stream_record.py`: the US Exchange Stream recorder (`us-stream.yml`, read-only), from 3 Dec 2026.
@@ -103,7 +105,7 @@ Every figure is from `reports/research_ledger.jsonl`, under the tag given.
 |---|---|---|
 | 1. Data | Run daily. 2,328,320 runners with a BSP and a result, 18 Sep 2012 to 2 Dec 2026. Gate A (liquidity at a stake the owner names) has not been read | `us-lay-bsp-1204`, run 47308970259 |
 | 2. Picks at the BSP | Descriptive only: 617 of 1,240 picks matched (15-30 Nov 2026), 524 at meetings Betfair did not list. No line passes anything | `us-picks-bsp-1202`, run 46844319864 |
-| 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). M2 is registered and not yet read | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202` |
+| 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). The year-split M2 read was closed unread (the HRN archive starts 6 Feb 2026). On the months held: M2's p_norm-weighted error on 7,767 HRN-covered races of Aug-Nov 2026 is 0.3966 against 0.5600 for M0 and 0.4148 for the morning line alone (pass); beside the BSP the line's coefficient is -0.10 (fail: no second opinion at the BSP) | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202`, `us-m2-2026-1205`, `us-ml-benter-1205` |
 | 4. Books | The stream is recorded from 3 Dec 2026. That night 61 of 74 markets ended CLOSED with a BSP and a winner | `us-b2l-stream-1203` diagnostic, run 47317662083 |
 | 5. Trading | The picks are bet at GBP5 as above. On 3 Dec the 91 settled bets were about level at the BSP and lost 16% at the prices taken (per GBP1, 5% charged bet by bet). One day | `us-b2l-stream-1203` result, run 47306310871 |
 | Lay at the BSP | Fail: no cell of 103 is a candidate at 5% | `us-lay-bsp-1204` result, run 47308970259 |
