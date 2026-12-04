@@ -44,3 +44,12 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 
 Stage 1 written, not yet run: the first `us-data.yml` run reads the archive and reports the market name, rows in and
 out, drops and the liquidity by year, track and price band. No figure is claimed here until it has run.
+
+## The Benter test (us/benter.py)
+
+The one gate that defines an edge: a conditional logit of the winner on log BSP chance plus one candidate block,
+fitted on one fold and scored on the next, read as the change in the winners' log loss per race with a 90% race
+bootstrap. Only whitelisted columns enter the fit, the join reads no result, and a read needs its registration
+in `reports/research_ledger.jsonl` and runs once. Candidates live in `us/benter_inputs/` (README there);
+`us/track_map.csv` maps DRF track codes to Betfair's track names. Workflow `us-benter.yml`: `join-only` on a push,
+`read` for the one registered run.
