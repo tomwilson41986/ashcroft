@@ -107,3 +107,26 @@ def test_no_early_price_waits_then_takes_the_bsp_near_the_off_and_never_over_30_
     ex2 = FakeEx(back=(40.0, 10.0))
     bt2 = b.Bettor(ex2, DAY, live=True)
     assert bt2.step(found, near) == 0 and ex2.sent == [] and bt2.staked == 0
+
+
+def test_ledger_kept_across_runs_and_synced_bets_recorded():
+    import json as _j
+    from datetime import date as _d
+    from us.bettor import Bettor, refs
+    day = _d(2026, 12, 3)
+    r1, r2 = refs(day, 11)["win"], refs(day, 22)["win"]
+
+    class Ex:
+        def orders(self, mids, want):
+            return [{"customerOrderRef": r1, "betId": "1", "marketId": "1.5", "selectionId": 11,
+                     "priceSize": {"price": 3.0}, "placedDate": "2026-12-03T14:47:00Z"},
+                    {"customerOrderRef": r2, "betId": "2", "marketId": "1.6", "selectionId": 22,
+                     "priceSize": {"price": 4.0}, "placedDate": "2026-12-03T14:47:01Z"}]
+
+    put = {}
+    b = Bettor(Ex(), day, live=True, put=lambda k, v: put.__setitem__(k, v))
+    b.load((_j.dumps({"ref": r1, "market_id": "1.5"}) + "\n").encode())
+    b.sync([{"market_id": "1.5", "selection_id": 11}, {"market_id": "1.6", "selection_id": 22}])
+    rows = [_j.loads(x) for x in list(put.values())[0].decode().splitlines()]
+    assert [x["ref"] for x in rows] == [r1, r2]          # the earlier line kept, the missing bet added once
+    assert rows[1]["market_id"] == "1.6" and b.staked == 10.0
