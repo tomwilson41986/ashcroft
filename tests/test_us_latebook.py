@@ -266,24 +266,43 @@ def test_a_read_needs_its_registration_and_is_read_once(tmp_path, monkeypatch):
                        "--out", str(tmp_path / "o")])
 
 
-@pytest.mark.parametrize("event,attempt", [("push", "1"), ("workflow_dispatch", "2")])
-def test_on_actions_a_read_runs_only_from_a_first_dispatch(tmp_path, monkeypatch, event, attempt):
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
-    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
-    with pytest.raises(SystemExit):
-        latebook.main(["--read", "--tag", "us-latebook-FIXTURE", "--ledger", _ledger(tmp_path, REG),
-                       "--store-root", str(tmp_path), "--out", str(tmp_path / "o")])
-
-
-def test_the_cli_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch):
-    """FIXTURE store: the hand-built table and M0 file under a folder; step 1, then the read against a registration."""
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+def _store(tmp_path) -> Path:
+    """FIXTURE store: the hand-built table and M0 file under a folder, enough for a read to finish."""
     store = tmp_path / "store"
     (store / "betfair_historic").mkdir(parents=True)
     (store / "us").mkdir()
     hist_fixture().to_parquet(store / "betfair_historic" / "horse_racing_win_2025.parquet", index=False)
     oos_fixture().to_parquet(store / "us" / "model_report_oos.parquet", index=False)
+    return store
+
+
+def _read_on_actions(tmp_path, monkeypatch, event, attempt) -> int:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
+    return latebook.main(["--read", "--tag", "us-latebook-FIXTURE", "--ledger", _ledger(tmp_path, REG),
+                          "--store-root", str(_store(tmp_path)), "--out", str(tmp_path / "o")])
+
+
+@pytest.mark.parametrize("event,attempt,why", [("push", "1", "only from workflow_dispatch"),
+                                               ("workflow_dispatch", "2", "not re-run")])
+def test_on_actions_a_read_runs_only_from_a_first_dispatch(tmp_path, monkeypatch, event, attempt, why):
+    """The store is populated and the tag registered, so the guard is the only thing that can stop the read: with
+    the guard taken out of main() the read would finish and this would fail."""
+    with pytest.raises(SystemExit, match=why):
+        _read_on_actions(tmp_path, monkeypatch, event, attempt)
+    assert not (tmp_path / "o" / "us_latebook_read.json").exists()         # stopped before anything was read
+
+
+def test_on_actions_a_first_dispatch_reads(tmp_path, monkeypatch):
+    assert _read_on_actions(tmp_path, monkeypatch, "workflow_dispatch", "1") == 0
+    assert (tmp_path / "o" / "us_latebook_read.json").exists()
+
+
+def test_the_cli_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch):
+    """FIXTURE store: the hand-built table and M0 file under a folder; step 1, then the read against a registration."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    store = _store(tmp_path)
     out = tmp_path / "out"
     assert latebook.main(["--step1", "--store-root", str(store), "--out", str(out)]) == 0
     s = json.loads((out / "us_latebook_step1.json").read_text())
