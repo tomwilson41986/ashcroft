@@ -1,6 +1,6 @@
 # racing² - US scorecard and data census, 4 Dec 2026
 
-Ledger: us-scorecard-1204, registered at 11:35 UTC before the run. Descriptive only, zero trials.
+Ledger: us-scorecard-1204. Descriptive only, zero trials. The registration is commit 860d114 (11:33:06 UTC). It reached GitHub at 11:38:40 UTC in the same push as the code (065c23d), and that push started run 47327060550 at 11:38:43 UTC. The ledger lines are stamped 11:35 and 11:55, which match neither the commits nor the push: the amendment line of 4 Dec gives the true times.
 Source of every figure below: workflow us-score.yml run 47327060550 (commit 065c23d, artifact us-score 15836574229), stored as reports/us_scorecard/us_scorecard_run47327060550.json and us_census_run47327060550.json. The HRN header figures are from a local run of us/hrn_header.py on winchell_ea_ratings contests/data/morning_lines.sqlite.
 
 **The test years 2018-2026 have been read before (us-bsp-model-1202, us-lay-bsp-1204). No table here generates a hypothesis without a new hold-out.**
@@ -46,6 +46,8 @@ M0 weighted by money matched before the off: 0.6030. M0 bias (mean log p_m0 - lo
 | [21.0, 34.0) | 156,960 | 109,575 | 0.8131 | 0.8232 | 0.9169 | 0.8776 | 1.1735 | 0.7422 |
 | [34.0, 55.0) | 115,436 | 87,080 | 1.0523 | 1.0631 | 1.0691 | 1.0956 | 1.6311 | 1.0221 |
 | [55.0, 1001.0) | 187,538 | 109,961 | 1.4432 | 1.5808 | 1.3976 | 1.5582 | 2.5439 | 1.5728 |
+
+The nine rows hold 1,467,536 runners. Runners in no band row: 76 of 1,467,612 scored (their BSP is not held in this run's file). Found by summing the stored JSON after the run; us/score.py now counts them and gives their BSP range on its next registered run.
 
 ### By field size (runners with a BSP)
 
