@@ -50,3 +50,19 @@ def test_the_score_charges_the_us_rate_and_leaves_au_as_it_was(monkeypatch):
     with pytest.raises(RuntimeError):
         usm.score(pd.DataFrame())
     assert aum.COMMISSION == before                                 # put back when the score fails too
+
+
+def test_the_stored_prices_keep_their_columns_and_gain_the_scorecards():
+    from us.model import OOS_COLUMNS
+    was = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
+           "p_m0", "p_m1", "p_m2"]
+    assert OOS_COLUMNS[:len(was)] == was                       # additive: what was stored before is stored as before
+    assert OOS_COLUMNS[len(was):] == ["race_family", "field", "h_n", "h_days", "pp_vol"]
+    assert len(set(OOS_COLUMNS)) == len(OOS_COLUMNS)
+
+
+def test_the_scorecard_columns_are_never_features_of_the_fit():
+    from au.features import FORBIDDEN
+    src = open(__import__("us.model").model.__file__).read()
+    assert "pp_vol" in FORBIDDEN                               # today's money stays out of every feature list
+    assert src.count("OOS_COLUMNS") == 2                       # defined once, read once: where the prices are stored

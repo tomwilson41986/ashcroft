@@ -47,6 +47,12 @@ log = logging.getLogger(__name__)
 COMMISSION = config.COMMISSION_US
 THRESHOLDS = (0.0, 0.05, 0.10, 0.20)
 EARLY_FORBIDDEN = {"ppwap", "ppmax", "ppmin", "ipmax", "ipmin", "pp_vol", "ip_vol"}   # after the morning
+#: the columns of the stored out-of-sample prices (<out-key>_oos.parquet), those a run holds. The last five were
+#: added on 4 Dec 2026 for the scorecard (us/score.py), so it need not rebuild them: the race's family, the field
+#: (runners with a BSP), the horse's earlier runs and days since the last, and the money matched before the off.
+#: pp_vol is today's market: stored beside the price as a weight for scoring, never a feature (au.features.FORBIDDEN).
+OOS_COLUMNS = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
+               "p_m0", "p_m1", "p_m2", "race_family", "field", "h_n", "h_days", "pp_vol"]
 
 
 def score(res: pd.DataFrame) -> dict:
@@ -195,9 +201,7 @@ def main(argv=None) -> int:
             res = res.merge(r2[k + ["p_model"]].rename(columns={"p_model": "p_m2"}), on=k, how="left")
     if args.out_key:
         store.put(args.out_key, json.dumps(rep, indent=1, default=str).encode())
-        keep = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
-                "p_m0", "p_m1", "p_m2"]
-        store.put_parquet(args.out_key.replace(".json", "_oos.parquet"), res[[c for c in keep if c in res]])
+        store.put_parquet(args.out_key.replace(".json", "_oos.parquet"), res[[c for c in OOS_COLUMNS if c in res]])
         rep["written"] = [store.where(args.out_key), store.where(args.out_key.replace(".json", "_oos.parquet"))]
     print(json.dumps(rep, indent=1, default=str))
     return 0
