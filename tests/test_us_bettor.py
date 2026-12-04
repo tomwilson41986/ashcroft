@@ -384,6 +384,73 @@ def test_the_loop_ends_only_when_every_market_is_off_or_decided_when_hardened():
     assert not b.loop_done(b3, found, [{"why": "0 WIN markets for the race"}], T2)
 
 
+def test_a_place_market_listed_after_the_win_bet_is_still_bet_and_the_ceiling_follows_it():
+    # main()'s hardened loop, by its parts: the ceiling is set from the matches after every catalogue read
+    win_only = [m for m in CAT if m["description"]["marketType"] == "WIN"]
+    found, _ = b.match_picks(picks(), win_only)
+    assert found[0]["place_market_id"] is None and b.day_ceiling(found) == b.STAKE
+    ex = Book2()
+    bt = b.Bettor(ex, DAY, live=True, harden=True, max_stake=b.day_ceiling(found))
+    assert bt.step(found, T2) == 1 and bt.staked == b.STAKE      # the WIN bet is on, the ceiling is used up
+    found, _, added = b.refresh(found, picks(), CAT)             # the PLACE market is listed now: a bet, not a pick
+    assert added == [] and found[0]["place_market_id"] == "1.11"
+    bt.max_stake = b.day_ceiling(found, bt)
+    assert bt.max_stake == 2 * b.STAKE
+    assert bt.step(found, T1) == 1 and not bt.halted and len(ex.sent) == 2
+    assert [i["customerOrderRef"][:5] for i in ex.sent] == ["usp-w", "usp-p"]
+    # left at the old ceiling (what the loop did when no pick was added), the day halted one bet short
+    f0, _ = b.match_picks(picks(), win_only)
+    ex0 = Book2()
+    b0 = b.Bettor(ex0, DAY, live=True, harden=True, max_stake=b.day_ceiling(f0))
+    b0.step(f0, T2)
+    b.refresh(f0, picks(), CAT)
+    assert b0.step(f0, T1) == 1 and b0.halted == "day stake reached" and len(ex0.sent) == 1
+
+
+def test_stake_restored_for_a_pick_no_longer_in_the_picks_file_does_not_use_up_the_ceiling():
+    found, _ = b.match_picks(picks(), CAT)
+    gone = {"ref": b.refs(DAY, 99)["win"], "kind": "win", "status": "PAPER", "stake": b.STAKE, "market_id": "1.99",
+            "selection_id": 99}                                  # an earlier run's bet on a pick since dropped
+    kept = {"ref": b.refs(DAY, 7)["win"], "kind": "win", "status": "PAPER", "stake": b.STAKE, "market_id": "1.10",
+            "selection_id": 7}
+    raw = "\n".join(json.dumps(x) for x in (gone, kept)).encode()
+    ex = Book2()
+    bt = b.Bettor(ex, DAY, live=False, harden=True, max_stake=b.day_ceiling(found))
+    bt.load(raw)
+    assert bt.staked == 2 * b.STAKE and b.day_ceiling(found) == 2 * b.STAKE
+    bt.max_stake = b.day_ceiling(found, bt)                      # today's two bets plus the dropped pick's stake
+    assert bt.max_stake == 3 * b.STAKE
+    assert bt.step(found, T2) == 1 and not bt.halted and bt.staked == 3 * b.STAKE     # the PLACE bet it lacked
+    # counted against the matches alone, the day would have halted with the PLACE bet not made
+    b0 = b.Bettor(Book2(), DAY, live=False, harden=True, max_stake=b.day_ceiling(found))
+    b0.load(raw)
+    assert b0.step(found, T2) == 1 and b0.halted == "day stake reached" and b0.staked == 2 * b.STAKE
+    # not hardened: nothing is restored, the ceiling is the matches' as it always was
+    old = b.Bettor(Book2(), DAY, live=False, harden=False)
+    old.load(raw)
+    assert old.restored == {} and b.day_ceiling(found, old) == b.day_ceiling(found) == 2 * b.STAKE
+
+
+def test_the_paired_read_takes_only_rows_where_the_take_price_was_seen():
+    ok = {"status": "PAPER", "decision_bb_price": 4.0}
+    assert b.take_observed({**ok, "order_mode": "take", "price": 4.0})                       # a LIMIT at the best back
+    assert not b.take_observed({**ok, "order_mode": "take", "price": None})                  # went to the BSP
+    assert b.take_observed({**ok, "order_mode": "sp", "take_would": "limit at the best back"})
+    assert not b.take_observed({**ok, "order_mode": "sp", "take_would": "wait, then the BSP"})
+    assert not b.take_observed({"status": "SKIPPED: best back 40.0 over 30-1", "order_mode": "take", "decision_bb_price": 40.0})
+    assert not b.take_observed({"status": "SUCCESS", "price": 4.0})                           # a line from before this change
+    # the reviewer's book: thin at 2 minutes, GBP12 at 4.4 a minute later. Take bets 4.4; sp never saw that price
+    found, _ = b.match_picks(picks(), CAT)
+    for mode, want in (("take", True), ("sp", False)):
+        put = {}
+        ex = Book2(back=(4.0, 3.0))
+        bt = b.Bettor(ex, DAY, live=False, mode=mode, put=lambda k, v: put.__setitem__(k, v))
+        bt.step(found, T2)
+        ex.back = (4.4, 12.0)
+        bt.step(found, T1)
+        assert [r["take_observed"] for r in b.decision_rows([], _ledger(put), {}, {})] == [want, want]
+
+
 def test_the_decisions_file_holds_both_prices_for_a_pick():
     live = [{"kind": "win", "ref": "usp-w-1202-7", "market_id": "1.10", "selection_id": 7, "status": "SUCCESS", "stake": 5.0,
              "price": 4.0, "order_mode": "take", "decision_bb_price": 4.0, "decision_bb_size": 10.0, "t2_bb_price": 4.0},
@@ -394,3 +461,4 @@ def test_the_decisions_file_holds_both_prices_for_a_pick():
     assert [(r["ledger"], r["ref"], r["decision_bb_price"], r["bsp"], r["price_matched"], r["profit"]) for r in rows] == \
         [("live", "usp-w-1202-7", 4.0, 4.4, 4.0, -5.0), ("paper", "usp-w-1202-8", 6.0, None, None, None)]
     assert rows[1]["take_would"] == "wait, then the BSP" and rows[1]["order_mode"] == "sp"
+    assert [r["take_observed"] for r in rows] == [True, False]

@@ -196,6 +196,21 @@ def refresh(found: list[dict], picks: pd.DataFrame, catalogue: list[dict]) -> tu
     return found, missed, added
 
 
+def day_ceiling(found: list[dict], bettor: "Bettor | None" = None, day: date | None = None) -> float:
+    """The day's stake ceiling: MAX_DAY_STAKE if one is set, else two bets a matched pick (one where Betfair has no
+    PLACE market for it). Given the bettor, the stake restored from the ledger for a reference that is not a bet of
+    these picks (a pick since dropped from the picks file) is added: that money is in bettor.staked, and without it
+    the ceiling would halt the day that many bets early."""
+    if MAX_DAY_STAKE is not None:
+        return MAX_DAY_STAKE
+    base = STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
+    if bettor is None:
+        return base
+    ours = {r[kind] for p in found for r in [refs(bettor.day, p["selection_id"])]
+            for kind, mid in (("win", p["market_id"]), ("place", p.get("place_market_id"))) if mid}
+    return base + sum(v for ref, v in bettor.restored.items() if ref not in ours)
+
+
 def decided_status(status) -> str:
     """What a ledger line's status means for a restart: 'placed' (money on, or logged on paper), 'closed' (skipped or
     refused: not asked again), or '' (not a decision)."""
@@ -221,6 +236,7 @@ class Bettor:
         self.halted = ""
         self.lines: list[str] = []
         self.logged: set = set()                      # refs already in the ledger
+        self.restored: dict[str, float] = {}         # ref -> the stake of a bet restored from the ledger (hardened)
 
     def _record(self, rec: dict) -> None:
         self.lines.append(json.dumps(rec, default=str))
@@ -266,7 +282,8 @@ class Bettor:
                 if what and ref not in self.placed:
                     self.placed[ref] = rec
                     if what == "placed":
-                        self.staked += float(rec.get("stake") or STAKE)
+                        self.restored[ref] = float(rec.get("stake") or STAKE)
+                        self.staked += self.restored[ref]
 
     def _send(self, pick: dict, kind: str, instruction: dict, price: float | None, market_id: str | None = None) -> None:
         ref = instruction["customerOrderRef"]
@@ -428,6 +445,20 @@ DECISION_COLUMNS = ("order_mode", "decision_time_utc", "decision_mins_to_off", "
                     "t2_time_utc", "t2_mins_to_off", "t2_bb_price", "t2_bb_size", "take_would")
 
 
+def take_observed(line: dict) -> bool:
+    """Whether a ledger line holds the price the take mode bets at, seen on the book (the paired read
+    us-sp-vs-take-1205 as amended 4 Dec 2026 uses these rows only): a take-mode bet sent as a LIMIT (its price), or
+    an sp-mode bet whose first book inside TAKE_MINUTES held STAKE on the best back (the take mode would have bet
+    there, at decision_bb_price). Not observed: an sp-mode line marked 'wait, then the BSP' - the take mode would
+    have kept polling and usually taken a later best back that this ledger never saw - a take-mode bet that went to
+    the BSP, a skipped or refused line."""
+    if decided_status(line.get("status")) != "placed" or line.get("decision_bb_price") is None:
+        return False
+    if line.get("order_mode") == "take":
+        return line.get("price") is not None
+    return line.get("order_mode") == "sp" and line.get("take_would") == "limit at the best back"
+
+
 def decision_rows(bets: list[dict], paper: list[dict], bsp: dict, cleared_by_ref: dict) -> list[dict]:
     """One row a ledger line (live, then paper): the bet, the book it was decided on, the horse's BSP, and for a live
     bet what Betfair matched and paid. The BSP is None where Betfair gave none (never filled in)."""
@@ -439,7 +470,7 @@ def decision_rows(bets: list[dict], paper: list[dict], bsp: dict, cleared_by_ref
             c = (cleared_by_ref.get(x.get("ref")) or {}) if ledger == "live" else {}
             out.append({"ledger": ledger, **{k: x.get(k) for k in ("kind", "ref", "track", "race", "program", "horse",
                                                                     "market_id", "selection_id", "status", "stake", "price")},
-                        **{k: x.get(k) for k in DECISION_COLUMNS},
+                        **{k: x.get(k) for k in DECISION_COLUMNS}, "take_observed": take_observed(x),
                         "bsp": bsp.get((x.get("market_id"), int(x.get("selection_id") or 0))),
                         "price_matched": c.get("priceMatched"), "profit": c.get("profit")})
     return out
@@ -543,13 +574,15 @@ def main(argv=None) -> int:
     log.info("picks with a PLACE market: %d of %d", sum(1 for p in found if p.get("place_market_id")), len(found))
     log.info("picks %d: %d on Betfair, %d not (%s)", len(picks), len(found), len(missed),
              sorted({m["why"] for m in missed}))
-    ceiling = MAX_DAY_STAKE if MAX_DAY_STAKE is not None else STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
+    ceiling = day_ceiling(found)
     bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling,
                     mode=mode, harden=harden)
     log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
     log.info("order mode %s; hardening %s", mode, "on" if harden else "off")
     bettor.load(store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}.jsonl"))
     bettor.sync(found)
+    if harden:                                        # with the ledger read: stake restored for a pick no longer in the
+        bettor.max_stake = day_ceiling(found, bettor)  # picks file does not use up the ceiling of today's matches
     until = stop_at(day, a.until)
     read_at = time.monotonic()
     while datetime.now(timezone.utc) < until and not bettor.halted:
@@ -561,8 +594,9 @@ def main(argv=None) -> int:
                 if added:
                     log.info("catalogue read again: %d more picks on Betfair (%d not)", len(added), len(missed))
                     bettor.sync(added)
-                    if MAX_DAY_STAKE is None:         # the ceiling is two bets a matched pick: it follows the matches
-                        bettor.max_stake = STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
+                # the ceiling follows the matches after every read, not only when a pick is added: a PLACE market
+                # listed since for a pick already matched is one more bet with no pick added
+                bettor.max_stake = day_ceiling(found, bettor)
             except Exception as exc:
                 log.warning("catalogue not read again (%s): the picks matched so far stand", exc)
         try:
