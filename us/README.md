@@ -122,3 +122,18 @@ First read, `us-benter-drf-v2` (4 Dec 2026, run 47319600756): the DRF form model
 Underpowered as registered (2,117 scored races, minimum 2,500). Beta alone 0.9677, the model's weight -0.1167
 (se 0.076), delta log loss -0.000121 a race (90% -0.001444 to +0.001214). 4,080 of 7,149 races joined whole
 (57.1%): Betfair listed 26 of the 53 DRF tracks in 15 Jul - 14 Sep 2026. Reports in `reports/us_benter/`.
+
+## The forward panel (us/panel.py)
+
+One row a Betfair runner for every US race where we hold HRN Power Picks: rank dummies, the score's z within the
+four, the lead, and Cramer's Projected Speed Rating over the whole field where a Cramer file is held. A card is used
+only when its file was held before first post, and the builder reads no price and no result. Workflow
+`us-panel.yml` builds it daily to `sources/us/panel/<date>.parquet` and prints counts only. The two blocks are
+registered as `us-benter-hrn-psr-1205`: block `hrn` is read once at 2,000 joined forward races (cards from 5 Dec
+2026), block `psr` once at 3,000; nothing is read before. History for the join-rate check: `us/panel_inputs/`.
+
+Cramer PDFs arrive by hand. `python -m us.cramer_parse <folder> --store` parses a folder of
+`<TRACK>_<YYYY-MM-DD>_full_pp.pdf` files and archives them to `sources/us/cramer/raw/<date>/` and
+`sources/us/cramer/parsed/<date>.csv`, each row stamped with the time its file was first stored. No fetcher is
+built. `us/power_picks.py` now writes the same first-stored stamp (`fetched_at_utc`) into its parsed table; the
+picks file the bettor reads is unchanged.

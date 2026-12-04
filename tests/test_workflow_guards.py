@@ -604,6 +604,7 @@ def test_no_literal_commission_in_the_us_package():
     import ast
     banned = {0.02, 0.05, 0.95, 0.98}
     named = {("model.py", "THRESHOLDS")}          # the early trade's edge thresholds: 0, 5, 10 and 20%
+    named |= {("benter.py", "HOLM_SECOND")}        # the Holm level of the two-block read (us-benter-hrn-psr-1205): a p-value
     hits = []
     for path in sorted((ROOT / "us").glob("*.py")):
         if path.name == "config.py":

@@ -1,0 +1,90 @@
+name: US panel
+
+# The US forward panel (us/panel.py): HRN Power Picks and Cramer's Projected Speed Rating beside the Betfair field,
+# one row a runner, for every card whose file we held before first post. MODE counts builds the panel for the dates
+# held, writes it by date to sources/us/panel/<date>.parquet and prints COUNTS ONLY: races and runners by date and
+# track, the join rate, rows dropped by reason, the stamps. It reads no price and no result (the builder loads only
+# the runner columns of the Betfair targets). MODE read runs one block of the read registered in
+# reports/research_ledger.jsonl under TAG, once: the module stops if the block is not due (2,000 joined forward races
+# for hrn, 3,000 for psr), if the registration is missing or if the block's result is already in the ledger. A read
+# runs only from a manual dispatch, first attempt, against the ledger at the branch tip: a push and the schedule
+# always count. S3: read, and the one write above; no Betfair login; GitHub's own runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'counts (no result read) or read (one registered block, once, when due)'
+        required: true
+        default: 'counts'
+        type: choice
+        options: ['counts', 'read']
+      block:
+        description: 'the block to read (mode read only)'
+        required: false
+        default: 'hrn'
+        type: choice
+        options: ['hrn', 'psr']
+  schedule:
+    - cron: '43 10 * * *'     # daily, counts only
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/panel.py'
+      - 'us/panel_inputs/**'
+      - 'us/track_map.csv'
+      - '.github/workflows/us-panel.yml'
+
+permissions:
+  contents: read
+
+env:
+  TAG: 'us-benter-hrn-psr-1205'
+
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_panel.py tests/test_us_benter.py
+      - name: Panel
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          # a push and the schedule always count: no committed value can ask for a read
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'counts' }}
+          BLOCK: ${{ github.event_name == 'workflow_dispatch' && inputs.block || 'hrn' }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -eo pipefail
+          if [ "$MODE" = "read" ]; then
+            if [ "$EVENT" != "workflow_dispatch" ]; then
+              echo "a registered read runs only from workflow_dispatch, not from $EVENT"; exit 1
+            fi
+            if [ "$ATTEMPT" != "1" ]; then
+              echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1
+            fi
+            # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+            git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+            git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+            python -m us.panel --read --tag "$TAG" --block "$BLOCK" --ledger "$RUNNER_TEMP/ledger_tip.jsonl" | tee "us_panel_read_$BLOCK.json"
+          else
+            python -m us.panel --counts | tee us_panel_counts.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-panel
+          path: us_panel_*.json
+          if-no-files-found: ignore
