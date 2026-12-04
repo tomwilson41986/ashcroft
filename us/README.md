@@ -169,3 +169,9 @@ unmarked "Meadow" (803 of its runners' 3,217 nearest other runs are at harness-m
 days, thoroughbreds on others) and 17,580 rows under 850 m whose spelling and band do not reach the 90% bar (most
 are 4-furlong thoroughbred races: "Charlt" 5,700; the nearest to the bar are "Deltad" 287 rows at 90% and "Turf
 Paradise" 299 at 88%, both 250 to 450 m).
+
+The registered read (ledger `us-bsp-model-tb-1205`; runs 47339125191, 47339431038 and 47344474535;
+`reports/us_breed/us_compare_run47344474535.md`): on 1,393,572 thoroughbred runners in 184,777 races, 2018 to
+30 Nov 2026, M0 refitted with the filter scores 0.5597 against the stored M0's 0.5615 on the MAE of log chance
+weighted by the BSP chance, a difference of -0.0018 (90% -0.0019 to -0.0017). It passes, and it is small. The
+flag stays off until the targets are rebuilt with the filter in a later change.
