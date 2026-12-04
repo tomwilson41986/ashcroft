@@ -360,6 +360,9 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
   model reuses their features and setup from its own modules and jobs (`paper-models.yml`, `sources/`, `research/`) and runs on
   paper until it passes a pre-registered gate; `tests/test_workflow_guards.py` holds the line.
 
+- **Football is stopped** (the owner, 4 Dec 2026: "stop our football trading and all associated functionality";
+  `reports/football_final_review_1204.md`, ledger `football-stop-1204`): no football order (`football/live.py FOOTBALL_STOPPED`),
+  the football workflows disabled with no schedule, no football source in the nightly data run. Reopening it is the owner's call.
 - **No new greyhound or football variant search until a registered trial passes its gate** (the owner, 9 Nov 2026, on
   the consultant review's list: "Work on these"). The trials already registered run to their end and are read once, at
   their registered reading (the greyhound stream lab and the early lay's forward test; the football EV, stack and paper

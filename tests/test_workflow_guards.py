@@ -551,7 +551,9 @@ def test_the_football_trader_ends_at_a_fixed_time_before_the_warehouse_fetch():
     assert "--hours 23.5" not in wf
     assert '04:50" +%s)' in wf and '--hours "$HRS"' in wf
     fetch = (ROOT / ".github" / "workflows" / "football-warehouse.yml").read_text()
-    assert "cron: '12 5 * * *'" in fetch
+    # the owner, 4 Dec 2026, football stopped: the warehouse fetch has no schedule left to collide with
+    # (test_football_is_stopped_no_schedule_and_no_real_order)
+    assert "cron:" not in fetch
 
 
 def test_the_back_to_lay_trader_skips_thin_books():
@@ -571,3 +573,16 @@ def test_the_back_to_lay_trader_places_no_new_live_back():
     src = (ROOT / "football" / "b2l_trader.py").read_text()
     assert "\nLIVE_NEW_BACKS = False\n" in src
     assert 'if self.mode == "live" and not LIVE_NEW_BACKS:' in src
+
+
+def test_football_is_stopped_no_schedule_and_no_real_order():
+    """The owner, 4 Dec 2026: "stop our football trading and all associated functionality"."""
+    import football.live as fl
+    for w in ("football-trade", "football-model", "football-trials", "football-warehouse"):
+        text = (ROOT / ".github" / "workflows" / f"{w}.yml").read_text()
+        on = text.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+        assert "schedule:" not in on and "push:" not in on, w
+    assert fl.FOOTBALL_STOPPED and not fl.live_switch_on({"FOOTBALL_LIVE": "yes"})
+    from sources import SOURCES
+    assert not {"football", "openfootball", "api_football", "sportmonks"} & set(SOURCES)
+    assert "33,29,8" not in (ROOT / ".github" / "workflows" / "parse-odds.yml").read_text()

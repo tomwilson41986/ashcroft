@@ -1,44 +1,48 @@
 {
-  "id": "football-b2l",
-  "sport": "football",
-  "name": "Back-to-lay on the move model's forecast",
-  "stage": "legacy",
-  "hypothesis": "Where the Betfair-native move model forecasts a match-odds runner's chance rising (360 minutes before the off, over 0.05 or 0.03; 15 minutes, over 0.08; 15 minutes over 0.05 dropped 2 Dec 2026), backing at the checkpoint and laying in the last two minutes before the off makes money after commission.",
-  "markets": [
-    "MATCH_ODDS"
-  ],
-  "entry_point": "python -m football.live --trade --all-games",
-  "workflow": "football-trade.yml",
-  "live_switch": "FOOTBALL_LIVE",
-  "order_ref_prefix": "b2l-",
-  "bucket": "capture",
-  "stop_keys": [
-    "football/STOP",
-    "trading/STOP"
-  ],
-  "kill_switch_fails": "safe",
-  "dashboard_ids": [],
-  "evidence": [
-    {
-      "claim": "four cells pass at last traded prices with the full model; all four are leads and none passes with the live-feed model (deflated Sharpe 0.32, 0.41, 0.85, 0.94)",
-      "source": "reports/football_model_rethink.md (Back-to-lay with a model that reads only what the live feed sees, 25 Nov 2026); reports/football_runs/b2l_live_model_1125.json"
-    },
-    {
-      "claim": "GBP 2 a bet, GBP 50 of backs a day, fill-or-kill backs and lays, real orders only when the trader runs live",
-      "source": "football/b2l_trader.py; tests/test_workflow_guards.py (test_the_back_to_lay_strategy_bets_what_the_owner_set)"
-    },
-    {
-      "claim": "15 minutes over 0.05 dropped: it did not hold with the back capped at 10, and locked -GBP 4.43 on 4 live trades (26 Nov to 2 Dec)",
-      "source": "reports/football_runs/b2l_refine_1130.json; football.today --days 7 (football-research.yml run 46924703830); football/b2l.py CELLS"
-    },
-    {
-      "claim": "stopped by the owner, 4 Dec 2026 (\"stop the trader\"): no new live backs; backs already matched are still laid at the close; paper backs and forecasts still logged",
-      "source": "football/b2l_trader.py LIVE_NEW_BACKS; reports/research_ledger.jsonl football-b2l-busy-1202"
-    }
-  ],
-  "approved": {
-    "by": "owner",
-    "on": "2026-11-25",
-    "source": "reports/research_ledger.jsonl football-b2l-live-1125 (the owner: \"live, £2 a bet, £50 a day\"; \"Live on all four\")"
+ "id": "football-b2l",
+ "sport": "football",
+ "name": "Back-to-lay on the move model's forecast",
+ "stage": "legacy",
+ "hypothesis": "Where the Betfair-native move model forecasts a match-odds runner's chance rising (360 minutes before the off, over 0.05 or 0.03; 15 minutes, over 0.08; 15 minutes over 0.05 dropped 2 Dec 2026), backing at the checkpoint and laying in the last two minutes before the off makes money after commission.",
+ "markets": [
+  "MATCH_ODDS"
+ ],
+ "entry_point": "python -m football.live --trade --all-games",
+ "workflow": "football-trade.yml",
+ "live_switch": "FOOTBALL_LIVE",
+ "order_ref_prefix": "b2l-",
+ "bucket": "capture",
+ "stop_keys": [
+  "football/STOP",
+  "trading/STOP"
+ ],
+ "kill_switch_fails": "safe",
+ "dashboard_ids": [],
+ "evidence": [
+  {
+   "claim": "four cells pass at last traded prices with the full model; all four are leads and none passes with the live-feed model (deflated Sharpe 0.32, 0.41, 0.85, 0.94)",
+   "source": "reports/football_model_rethink.md (Back-to-lay with a model that reads only what the live feed sees, 25 Nov 2026); reports/football_runs/b2l_live_model_1125.json"
+  },
+  {
+   "claim": "GBP 2 a bet, GBP 50 of backs a day, fill-or-kill backs and lays, real orders only when the trader runs live",
+   "source": "football/b2l_trader.py; tests/test_workflow_guards.py (test_the_back_to_lay_strategy_bets_what_the_owner_set)"
+  },
+  {
+   "claim": "15 minutes over 0.05 dropped: it did not hold with the back capped at 10, and locked -GBP 4.43 on 4 live trades (26 Nov to 2 Dec)",
+   "source": "reports/football_runs/b2l_refine_1130.json; football.today --days 7 (football-research.yml run 46924703830); football/b2l.py CELLS"
+  },
+  {
+   "claim": "stopped by the owner, 4 Dec 2026 (\"stop the trader\"): no new live backs; backs already matched are still laid at the close; paper backs and forecasts still logged",
+   "source": "football/b2l_trader.py LIVE_NEW_BACKS; reports/research_ledger.jsonl football-b2l-busy-1202"
+  },
+  {
+   "claim": "Stopped by the owner, 4 Dec 2026 (\"stop our football trading and all associated functionality\"): the day's football-trade.yml run cancelled, the football workflows disabled and unscheduled, football/live.py FOOTBALL_STOPPED (no real football order whatever FOOTBALL_LIVE says)",
+   "source": "reports/football_final_review_1204.md; reports/research_ledger.jsonl football-stop-1204"
   }
+ ],
+ "approved": {
+  "by": "owner",
+  "on": "2026-11-25",
+  "source": "reports/research_ledger.jsonl football-b2l-live-1125 (the owner: \"live, £2 a bet, £50 a day\"; \"Live on all four\")"
+ }
 }

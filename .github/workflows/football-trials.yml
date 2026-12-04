@@ -8,9 +8,7 @@ name: Football paper trials (scored at the recorded Betfair books)
 # On GitHub's runners (the horse runner holds horse racing alone).
 
 on:
-  schedule:
-    - cron: '20 6 * * 2'     # Tuesday, after the weekend's matches
-    - cron: '20 6 * * 5'     # Friday, after the midweek matches
+  # the owner, 4 Dec 2026: "stop our football trading and all associated functionality": no schedule; by hand only
   workflow_dispatch:
 
 permissions:

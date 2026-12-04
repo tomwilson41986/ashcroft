@@ -28,8 +28,7 @@ name: Football (the trader, every match on Betfair, the book records, the line-u
 # s3://$CAPTURE_BUCKET/sources/football/exchange/<match day>/. Settled by football-model.yml.
 
 on:
-  schedule:
-    - cron: '40 5 * * *'      # from 05:40 UTC to 04:50 UTC the next day: every kick-off of the day, worldwide
+  # the owner, 4 Dec 2026: "stop our football trading and all associated functionality": no schedule; by hand only
   workflow_dispatch:
 
 permissions:

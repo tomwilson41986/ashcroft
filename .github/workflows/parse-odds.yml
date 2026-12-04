@@ -3,7 +3,7 @@ name: Parse odds
 # Odds from the owner's Parse (parse.bot) APIs, 1 Nov 2026 (sources/parse_odds.py; reports/open_close/parse_odds.md):
 #   - nightly: Flashscore's daily feed for yesterday, every sport (opening and final match-winner odds, the score), and
 #     each bookmaker's opening and final prices for yesterday's tour-level tennis singles; then the tables;
-#   - every two hours: a Pinnacle snapshot (tennis, soccer, cricket): polling is what makes Pinnacle's open and close;
+#   - every two hours: a Pinnacle snapshot (tennis, cricket; soccer dropped 4 Dec 2026, football stopped): polling is what makes Pinnacle's open and close;
 #   - on the day: Oddschecker's bookmaker prices for every GB/IE race, the morning book and T-15.
 # Raw responses and tables to s3://$CAPTURE_BUCKET/sources/parse/. Read-only on every site; places nothing anywhere.
 # Needs the secret PARSE_API_KEY. The month's credits: about 14,000 of the plan's 20,000 at these settings; the
@@ -63,7 +63,7 @@ jobs:
           case "${{ steps.job.outputs.job }}" in
             flashscore)     python -m sources.parse_odds --flashscore-days 2 --sports all \
                               --match-odds-from-feed ${{ vars.PARSE_TENNIS_MATCHES || '80' }} --match-sports tennis --build ;;
-            pinnacle)       python -m sources.parse_odds --pinnacle --pin-sports ${{ vars.PARSE_PIN_SPORTS || '33,29,8' }} ;;
+            pinnacle)       python -m sources.parse_odds --pinnacle --pin-sports ${{ vars.PARSE_PIN_SPORTS || '33,8' }} ;;
             oddschecker_am) python -m sources.parse_odds --oddschecker --marks ${{ vars.PARSE_OC_MARKS || '15' }} --until 13:30 ;;
             oddschecker_pm) python -m sources.parse_odds --oddschecker --marks ${{ vars.PARSE_OC_MARKS || '15' }} --until 21:30 --no-first ;;
             build)          python -m sources.parse_odds --build ;;

@@ -20,7 +20,7 @@ The key is read from ``PARSE_API_KEY`` and never written anywhere. A floor on th
 (``PARSE_CREDIT_FLOOR``, default 2,000) stops every collector before it spends the last of the month's quota.
 
     python -m sources.parse_odds --flashscore-days 7 --sports all --root /tmp/parse      # the last 7 finished days
-    python -m sources.parse_odds --pinnacle --pin-sports 33,29,8                          # one snapshot: tennis, soccer, cricket
+    python -m sources.parse_odds --pinnacle --pin-sports 33,8                             # one snapshot: tennis, cricket
     python -m sources.parse_odds --oddschecker                                            # one snapshot of the UK/IE races to come
     python -m sources.parse_odds --oddschecker --marks 120,60,15 --until 21:30            # each race at T-120/60/15 (a loop)
     python -m sources.parse_odds --build
@@ -626,7 +626,7 @@ def main(argv=None) -> int:
                     help="tour-level tennis history: per-match odds for up to N matches (players from the held feed)")
     ap.add_argument("--pages", type=int, default=2, help="pages of results a player (about 40 a page)")
     ap.add_argument("--pinnacle", action="store_true")
-    ap.add_argument("--pin-sports", default="33,29,8")
+    ap.add_argument("--pin-sports", default="33,8")  # soccer (29) dropped 4 Dec 2026: football stopped
     ap.add_argument("--oddschecker", action="store_true")
     ap.add_argument("--marks", default="", help="minutes before the off, e.g. 120,60,15 (a loop until --until)")
     ap.add_argument("--until", default="21:30")

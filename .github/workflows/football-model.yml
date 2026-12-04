@@ -9,8 +9,7 @@ name: Football model (gold tables, walk-forward report, live fit, paper settle)
 #     close since 2012/13), shown as the run's summary and kept as its artifact.
 
 on:
-  schedule:
-    - cron: '35 5 * * *'     # after source-data.yml's 03:20 UTC run
+  # the owner, 4 Dec 2026: "stop our football trading and all associated functionality": no schedule; by hand only
   workflow_dispatch:
     inputs:
       report:
@@ -23,14 +22,6 @@ on:
         required: false
         type: string
         default: '2012-07-01'
-  push:
-    branches: ['claude/youthful-cray-*']
-    paths:
-      - 'football/**'
-      - 'sources/football.py'
-      - 'sources/openfootball.py'
-      - 'sources/api_football.py'
-      - '.github/workflows/football-model.yml'
 
 permissions:
   contents: read

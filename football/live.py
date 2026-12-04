@@ -65,7 +65,14 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
     return json.loads(Path(path).read_text())
 
 
+#: the owner, 4 Dec 2026: "stop our football trading and all associated functionality"
+#: (reports/football_final_review_1204.md). No real football order whatever FOOTBALL_LIVE says; a code change reopens it
+FOOTBALL_STOPPED = True
+
+
 def live_switch_on(env=None) -> bool:
+    if FOOTBALL_STOPPED:
+        return False
     env = os.environ if env is None else env
     return str(env.get("FOOTBALL_LIVE", "")).strip().lower() == "yes"
 
