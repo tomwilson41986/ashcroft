@@ -1,6 +1,6 @@
 # Betfair's US track name, exactly as written in sources/us/bsp_targets.parquet 'track' -> the canonical name
 # us/breed.py gives it, and its breed where it is not thoroughbred racing. WRITTEN BY `python -m us.breed --evidence`
-# (us-breed.yml run 47337862244, commit 565cb0f6c1373b3db3e668c7cc54c3bba507aca7); do not edit by hand: change us/track_canon_proposed.csv or the rule in us/breed.py and run it again.
+# (us-breed.yml run 47338651399, commit 758957246bb76f3527bba9665290f29bc49d45a7); do not edit by hand: change us/track_canon_proposed.csv or the rule in us/breed.py and run it again.
 # merged: 'yes' = 'track' becomes 'canonical' under --thoroughbred-only. breed: 'harness' or 'quarter horse' = the
 # rows are dropped; blank = kept. basis: the ground (us/breed.py's docstring). n_/own_/harness_/qh_/top_ columns:
 # the shared-runner reads (all = every run; head = the spelling's first 60 days against the run before; tail = its

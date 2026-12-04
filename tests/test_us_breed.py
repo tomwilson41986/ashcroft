@@ -220,12 +220,9 @@ def test_the_proposals_file_names_each_spelling_once_and_only_unmarked_tracks_as
             assert r["proposed_canonical"] in names               # a canonical name is one Betfair itself writes
 
 
-DISTANCE_FILE_HELD = False       # the per-spelling file is written by the next evidence run
-
-
 def test_the_committed_map_is_the_evidence_runs_and_merges_only_into_unmarked_names():
     canon = breed.load_canon()
-    assert len(canon) == 208 and "us-breed.yml run 47337862244" in breed.CANON_FILE.read_text().splitlines()[2]
+    assert len(canon) == 208 and "us-breed.yml run 47338651399" in breed.CANON_FILE.read_text().splitlines()[2]
     merged = {s: r for s, r in canon.items() if r["merged"] == "yes"}
     assert len(merged) == 97
     for s, r in merged.items():
@@ -241,6 +238,6 @@ def test_the_committed_map_is_the_evidence_runs_and_merges_only_into_unmarked_na
                       "Plain Park", "Plainridge", "Plainridge (Us) Park"]
     assert canon["Meadow"]["breed"] == ""                             # a mixed spelling: kept, and said so
     cells = breed.load_distance_bands()
-    assert DISTANCE_FILE_HELD == breed.DISTANCE_FILE.exists()
-    assert (cells or not DISTANCE_FILE_HELD) and all(c[3] == "quarter horse" and c[2] <= breed.BAND_TOP_M and c[0] in canon for c in cells)
+    assert len(cells) == 29 and "us-breed.yml run 47338651399" in breed.DISTANCE_FILE.read_text().splitlines()[2]
+    assert all(c[3] == "quarter horse" and c[2] <= breed.BAND_TOP_M and c[0] in canon for c in cells)
     assert not [c for c in cells if c[0].startswith("Mountaineer") or c[0] == "Mountp"]      # no quarter horses there

@@ -1,6 +1,6 @@
 {
- "built_at": "2026-12-04T12:50:37Z",
- "run": "us-breed.yml run 47337862244, commit 565cb0f6c1373b3db3e668c7cc54c3bba507aca7",
+ "built_at": "2026-12-04T12:55:40Z",
+ "run": "us-breed.yml run 47338651399, commit 758957246bb76f3527bba9665290f29bc49d45a7",
  "reads": "horse name, track, day, race name and distance only: no price and no result",
  "targets": {
   "rows": 2378661,
@@ -23,24 +23,27 @@
  },
  "distance_bands": [
   {
+   "betfair_track": "*",
    "from_m": 0,
    "to_m": 250,
    "rows": 17126,
    "nearest_other_runs": 16475,
    "under_800m_or_qh_marked": 16260,
    "share": 0.9869,
-   "breed": "quarter horse"
+   "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 250,
    "to_m": 450,
    "rows": 30543,
    "nearest_other_runs": 31460,
    "under_800m_or_qh_marked": 30042,
    "share": 0.9549,
-   "breed": "quarter horse"
+   "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 450,
    "to_m": 700,
    "rows": 1942,
@@ -50,6 +53,7 @@
    "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 700,
    "to_m": 850,
    "rows": 14354,
@@ -59,6 +63,7 @@
    "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 850,
    "to_m": 950,
    "rows": 12,
@@ -68,6 +73,7 @@
    "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 950,
    "to_m": 1100,
    "rows": 262796,
@@ -77,6 +83,7 @@
    "breed": ""
   },
   {
+   "betfair_track": "*",
    "from_m": 1100,
    "to_m": 100000,
    "rows": 1899296,
@@ -86,6 +93,212 @@
    "breed": ""
   }
  ],
+ "distance_cells_given_a_breed": 29,
+ "short_rows_kept": {
+  "rows": 17580,
+  "largest": [
+   [
+    "Charlt",
+    700,
+    850,
+    5700,
+    8074,
+    0.0007
+   ],
+   [
+    "Charles Town",
+    700,
+    850,
+    1309,
+    2247,
+    0.0009
+   ],
+   [
+    "Tpara",
+    700,
+    850,
+    1286,
+    1826,
+    0.1002
+   ],
+   [
+    "Sunp",
+    700,
+    850,
+    1248,
+    1601,
+    0.1505
+   ],
+   [
+    "Ziap",
+    700,
+    850,
+    1139,
+    1399,
+    0.1737
+   ],
+   [
+    "Ziap",
+    450,
+    700,
+    879,
+    1055,
+    0.7896
+   ],
+   [
+    "Louis",
+    700,
+    850,
+    422,
+    507,
+    0.2604
+   ],
+   [
+    "Fingl",
+    700,
+    850,
+    384,
+    488,
+    0.0
+   ],
+   [
+    "Remp",
+    700,
+    850,
+    334,
+    356,
+    0.3258
+   ],
+   [
+    "Mountp",
+    700,
+    850,
+    308,
+    423,
+    0.0118
+   ],
+   [
+    "Turf Paradise",
+    250,
+    450,
+    299,
+    193,
+    0.8808
+   ],
+   [
+    "Deltad",
+    250,
+    450,
+    287,
+    287,
+    0.8955
+   ],
+   [
+    "Mountp",
+    250,
+    450,
+    250,
+    381,
+    0.378
+   ],
+   [
+    "Sunr",
+    700,
+    850,
+    244,
+    203,
+    0.1724
+   ],
+   [
+    "Tpara",
+    450,
+    700,
+    231,
+    304,
+    0.5658
+   ],
+   [
+    "Mountaineer Park",
+    250,
+    450,
+    217,
+    356,
+    0.5478
+   ],
+   [
+    "Ruidd",
+    700,
+    850,
+    178,
+    175,
+    0.1543
+   ],
+   [
+    "Mountaineer",
+    250,
+    450,
+    152,
+    238,
+    0.6681
+   ],
+   [
+    "Fonnp",
+    700,
+    850,
+    146,
+    104,
+    0.0
+   ],
+   [
+    "Remp",
+    450,
+    700,
+    123,
+    158,
+    0.7215
+   ],
+   [
+    "Forte",
+    250,
+    450,
+    115,
+    186,
+    0.2903
+   ],
+   [
+    "Evangd",
+    700,
+    850,
+    101,
+    74,
+    0.0405
+   ],
+   [
+    "Hastings",
+    700,
+    850,
+    101,
+    90,
+    0.0889
+   ],
+   [
+    "Delta Downs",
+    700,
+    850,
+    94,
+    141,
+    0.0
+   ],
+   [
+    "Woodb",
+    700,
+    850,
+    91,
+    88,
+    0.0
+   ]
+  ]
+ },
  "applied": {
   "rows_in": 2378661,
   "rows_in_with_a_bsp": 2329241,
@@ -95,7 +308,7 @@
    "quarter horse: the track name carries (Qh)": 26700,
    "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)": 2514,
    "quarter horse: an unmarked spelling of a quarter-horse meeting (shared runners, us/track_canon.csv)": 0,
-   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 47669
+   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 46385
   },
   "dropped_with_a_bsp": {
    "harness: the track name carries (Harness)": 121003,
@@ -103,7 +316,7 @@
    "quarter horse: the track name carries (Qh)": 26700,
    "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)": 2514,
    "quarter horse: an unmarked spelling of a quarter-horse meeting (shared runners, us/track_canon.csv)": 0,
-   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 47619
+   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 46335
   },
   "dropped_by_track": [
    {
@@ -129,7 +342,7 @@
    {
     "track": "Sunp",
     "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 12457
+    "rows": 12917
    },
    {
     "track": "Woodb (Harness)",
@@ -234,7 +447,7 @@
    {
     "track": "Samh",
     "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 1374
+    "rows": 1401
    },
    {
     "track": "Emerald",
@@ -277,16 +490,6 @@
     "rows": 364
    },
    {
-    "track": "Deltad",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 350
-   },
-   {
-    "track": "Turf Paradise",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 322
-   },
-   {
     "track": "Dover (Harness)",
     "reason": "harness: the track name carries (Harness)",
     "rows": 314
@@ -307,24 +510,9 @@
     "rows": 273
    },
    {
-    "track": "Mountp",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 258
-   },
-   {
     "track": "Sam (Qh)",
     "reason": "quarter horse: the track name carries (Qh)",
     "rows": 250
-   },
-   {
-    "track": "Mountaineer Park",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 217
-   },
-   {
-    "track": "Mountaineer",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 152
    },
    {
     "track": "Sunr (Qh)",
@@ -347,11 +535,6 @@
     "rows": 137
    },
    {
-    "track": "Forte",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 115
-   },
-   {
     "track": "Harrahs (Us) Philadelphia",
     "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
     "rows": 109
@@ -367,24 +550,14 @@
     "rows": 108
    },
    {
-    "track": "Willrd",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 107
-   },
-   {
-    "track": "Harrahs (Us) (Harness)",
-    "reason": "harness: the track name carries (Harness)",
-    "rows": 105
-   },
-   {
     "track": "Dover (Us) Downs",
     "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
     "rows": 105
    },
    {
-    "track": "Prairie Meadows",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 102
+    "track": "Harrahs (Us) (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 105
    },
    {
     "track": "Harrahs Harness",
@@ -397,13 +570,18 @@
     "rows": 93
    },
    {
-    "track": "Fraserd (Harness) (Us) Downs",
-    "reason": "harness: the track name carries (Harness)",
-    "rows": 82
+    "track": "Willrd",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 89
    },
    {
     "track": "Plain Park",
     "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 82
+   },
+   {
+    "track": "Fraserd (Harness) (Us) Downs",
+    "reason": "harness: the track name carries (Harness)",
     "rows": 82
    },
    {
@@ -432,29 +610,9 @@
     "rows": 65
    },
    {
-    "track": "Sunland Park",
+    "track": "Deltad",
     "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 49
-   },
-   {
-    "track": "Sunr (Us) Park",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 49
-   },
-   {
-    "track": "Sunray (Us) Park",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 48
-   },
-   {
-    "track": "Zia Park",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 47
-   },
-   {
-    "track": "Fort Erie",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 45
+    "rows": 63
    },
    {
     "track": "T Para",
@@ -467,43 +625,18 @@
     "rows": 42
    },
    {
+    "track": "Sunr (Us) Park",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 39
+   },
+   {
     "track": "Sunp (",
     "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 28
-   },
-   {
-    "track": "Prairm",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 27
-   },
-   {
-    "track": "Horseshoe Indianapolis",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 18
-   },
-   {
-    "track": "Emerald Downs",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 17
-   },
-   {
-    "track": "Philadelphia",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 17
-   },
-   {
-    "track": "Parx",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 7
-   },
-   {
-    "track": "Indiana",
-    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
-    "rows": 6
+    "rows": 19
    }
   ],
-  "rows_out": 2179820,
-  "rows_out_with_a_bsp": 2130665,
+  "rows_out": 2181104,
+  "rows_out_with_a_bsp": 2131949,
   "rows_in_minus_out_equals_dropped": true,
   "tracks": {
    "spellings_in": 208,
@@ -511,7 +644,7 @@
    "spellings_kept": 161,
    "names_out": 65,
    "spellings_merged_into_another_name": 96,
-   "rows_renamed": 1170274
+   "rows_renamed": 1171178
   },
   "merged": {
    "Aqueduct": {
@@ -547,7 +680,7 @@
     "Delaware": 51
    },
    "Delta Downs": {
-    "Deltad": 39000,
+    "Deltad": 39287,
     "Deltd": 103,
     "Delta Donws": 78
    },
@@ -568,7 +701,7 @@
     "Fonnp": 1301
    },
    "Fort Erie": {
-    "Forte": 17891
+    "Forte": 18006
    },
    "Golden Gate Fields": {
     "Golden Gate": 127
@@ -612,8 +745,8 @@
     "Monmmouth Park": 104
    },
    "Mountaineer Park": {
-    "Mountp": 59973,
-    "Mountaineer": 13169,
+    "Mountp": 60231,
+    "Mountaineer": 13321,
     "Mountp (Us": 28,
     "Mount P": 19
    },
@@ -622,14 +755,14 @@
     "Penn National Us)": 44
    },
    "Philadelphia": {
-    "Parx": 93160,
+    "Parx": 93167,
     "Parx Racing": 156,
     "Philadelphia Park": 81,
     "Philadephia": 76,
     "Parx (Us) R": 69
    },
    "Prairie Meadows": {
-    "Prairm": 9060,
+    "Prairm": 9087,
     "Prairie Medows": 85,
     "Praire Meadows": 46
    },
@@ -644,7 +777,7 @@
     "Remington  Park": 58
    },
    "Sam Houston": {
-    "Samh": 16999,
+    "Samh": 16972,
     "Sam H": 88,
     "Sam Houston Race Park": 51,
     "Sam": 6,
@@ -659,13 +792,13 @@
     "Sara": 25936
    },
    "Sunland Park": {
-    "Sunp (": 71,
+    "Sunp (": 80,
     "Sunland (Us) Park": 65
    },
    "Sunray Park": {
     "Sunr": 1441,
-    "Sunr (Us) Park": 130,
-    "Sunray (Us) Park": 98
+    "Sunray (Us) Park": 146,
+    "Sunr (Us) Park": 140
    },
    "Tampa Bay Downs": {
     "Tampa": 64623,
@@ -683,7 +816,7 @@
     "Turfway": 23095
    },
    "Will Rogers Downs": {
-    "Willrd": 16354,
+    "Willrd": 16372,
     "Will Rorgers Downs": 78
    },
    "Woodbine": {
@@ -699,12 +832,12 @@
    "Indiana": {
     "proposed": "Horseshoe Indianapolis",
     "why": "UNMERGED: not an abbreviation; fewer than 20 nearest other runs, or none at the proposed track",
-    "rows": 52
+    "rows": 58
    },
    "Sunp": {
     "proposed": "Sunland Park",
     "why": "UNMERGED: the abbreviation fits more than one track; shared runners 1%, below the bar",
-    "rows": 29479
+    "rows": 29019
    },
    "Sunrp": {
     "proposed": "Sunray Park",
@@ -721,18 +854,7 @@
   "map_file": {
    "spellings": 208,
    "merges": 97,
-   "distance_bands": [
-    [
-     0.0,
-     250.0,
-     "quarter horse"
-    ],
-    [
-     250.0,
-     450.0,
-     "quarter horse"
-    ]
-   ]
+   "distance_cells": 29
   }
  },
  "kept_spellings_residual": {
