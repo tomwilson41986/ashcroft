@@ -5,6 +5,7 @@ Only what the data in hand shows is filled in; each later stage adds its part.
 
 from __future__ import annotations
 
+import os
 import re
 
 #: the Betfair price-file market (reports/all_markets_priorities.md: USA win files archived from 2018 by
@@ -28,6 +29,52 @@ HARNESS_RE = re.compile(r"\b(?:Pace|Trot|Harness)\b", re.I)
 FURLONG_M = 201.168
 YARD_M = 0.9144
 MILE_M = 1609.344
+
+#: Betfair commission on US markets, on a market's net winnings. NOT CONFIRMED: the account's rate is the owner's to
+#: read from the statement (US review, 4 Dec 2026, decision 1); 5% is the working figure until then, and every US
+#: result is re-signed when it is confirmed.
+COMMISSION_US = 0.05
+
+#: how the picks bettor (us/bettor.py) sends a bet, from the environment variable US_ORDER_MODE:
+#:   take  (the default: the behaviour of 4 Dec 2026) a LIMIT back at the best back 2 minutes before the scheduled
+#:         off, unmatched part at the BSP; with no price holding the stake by 1 minute out, a MARKET_ON_CLOSE back;
+#:   sp    one MARKET_ON_CLOSE back 2 minutes out: the stake at the BSP. NOT a LIMIT_ON_CLOSE at 31.0: a back's
+#:         limit on close is its MINIMUM price (us/bettor.py sp_instruction gives the sources), so that order would
+#:         bet only the horses whose BSP is 31.0 or longer. No Betfair order caps a back's BSP from above: in this
+#:         mode the 30-1 cap is held against the best back when the bet is decided, and a horse with no back price
+#:         to hold it against is not bet. UNVERIFIED LIVE (see sp_instruction).
+ORDER_MODES = ("take", "sp")
+ORDER_MODE_ENV = "US_ORDER_MODE"
+#: the 30-1 cap as decimal odds (the owner, 25 Nov 2026: "I don't want to bet 30-1 shots at all")
+SP_LIMIT_PRICE = 31.0
+
+#: the bettor's hardening (us/bettor.py: the decided set restored from the ledger, the catalogue re-read, the loop
+#: kept until every market is off), from US_BETTOR_HARDEN: 'yes' or 'no'; unset, it is on for paper and OFF for live
+#: orders, so the live bettor is as it was until the owner turns it on.
+HARDEN_ENV = "US_BETTOR_HARDEN"
+#: seconds between catalogue reads when the hardening is on
+CATALOGUE_REFRESH_SECONDS = 300
+
+
+def harden(live: bool, env=None) -> bool:
+    v = str((os.environ if env is None else env).get(HARDEN_ENV) or "").strip().lower()
+    if v not in ("", "yes", "no"):
+        raise ValueError(f"{HARDEN_ENV}={v!r}: must be yes, no or unset")
+    return v == "yes" or (v == "" and not live)
+
+
+def order_mode(env=None) -> str:
+    """The order mode in force: US_ORDER_MODE, 'take' when unset or blank. Any other word is an error, never a guess:
+    a mistyped mode must not place money in a mode nobody chose."""
+    v = str((os.environ if env is None else env).get(ORDER_MODE_ENV) or "").strip().lower() or "take"
+    if v not in ORDER_MODES:
+        raise ValueError(f"{ORDER_MODE_ENV}={v!r}: must be one of {ORDER_MODES}")
+    return v
+
+
+#: the mode when the variable is unset. The variable is read when the bettor starts (order_mode()), not on import, so
+#: a mistyped value stops the bettor and nothing else that imports this module
+ORDER_MODE = "take"
 
 
 def race_family(race_type) -> str:

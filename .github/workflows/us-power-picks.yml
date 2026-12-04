@@ -5,6 +5,9 @@ name: US Power Picks download
 # PDF and the four daily reports for today and tomorrow (US Eastern) are kept in S3 (sources/us/power_picks/raw/), the
 # picks parsed, and entries 1 and 2 written as the day's picks for the US bettor (sources/us/picks/<day>.csv), before
 # the US night job starts (us-stream.yml, 13:47 UTC). GitHub's own runner; nothing reaches Betfair.
+# A push to a claude/us-betfair-model-* branch is a DRY RUN (--dry-run): the PDFs are fetched and parsed with the
+# branch's code and the report says what would change in the stored picks, but nothing is written to S3 - an unmerged
+# branch never rewrites the picks the US bettor reads. The schedule and a manual run write as before.
 
 on:
   schedule:
@@ -20,6 +23,7 @@ on:
     paths:
       - 'us/power_picks.py'
       - 'us/power_picks_parse.py'
+      - 'tests/test_us_power_picks.py'
       - '.github/workflows/us-power-picks.yml'
 
 permissions:
@@ -50,12 +54,19 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           DAY: ${{ inputs.date }}
+          DRY: ${{ github.event_name == 'push' && '--dry-run' || '' }}
         run: |
           set -o pipefail
           if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
-          python -m us.power_picks ${DAY:+--date "$DAY"} | tee power_picks.json
+          python -m us.power_picks ${DAY:+--date "$DAY"} $DRY | tee power_picks.json
       - name: Summary
         if: always()
         run: |
           [ -f power_picks.json ] && { echo '```'; cat power_picks.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-power-picks
+          path: power_picks.json
+          if-no-files-found: warn
