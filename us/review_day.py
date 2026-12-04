@@ -13,6 +13,23 @@ runner:
   - the BSP and the result from the settled market definition;
   - in running: the lowest and highest price traded (a price whose traded volume rose after the turn).
 
+The review of 4 Dec 2026, items 11 and 12:
+  - a checkpoint is read at the first line of any kind at or after its time (the stream sends a heartbeat every 5
+    seconds), and the time of that line is kept (``seen_t30`` and so on). A checkpoint first seen more than 60 seconds
+    late, or after a silence that long, is left empty and marked ``late_t30``: before, a market that reached the tape
+    12 minutes out had its 60, 30 and 15 minute prices all filled from that one late book;
+  - the in-running window starts one message after the turn, so whatever traded volume the turn message itself
+    carries (matched before the off, or at the BSP reconciliation) is not read as in-running. ``ip_min_incl_turn``
+    and ``ip_max_incl_turn`` keep the old window beside it, and ``turn_msg_vol`` is the volume that message added.
+A turn is clean only when the book held just before it is whole: not on an image, not after a silence of 60 seconds,
+and not in the first market message after a new connection or a quiet of more than 20 seconds (the recorder remakes
+a connection after 20 seconds, and a resumed connection answers with a delta, not an image, so the image test alone
+misses it). A turn that is not clean has no turn book and no ``ip_min`` or ``ip_max``: what traded in running during
+the gap cannot be told from what traded before the off. ``ip_min_incl_turn`` is kept as it was, and the back-to-lay
+leaves those runners out and counts them (``turn_not_clean_left_out``).
+The report gains ``completeness`` (the share of the day's markets, WIN and PLACE, whose last definition is CLOSED with
+a BSP and a winner, and the gaps in the tape) and ``tape_quality``; every older key is as it was.
+
 Our bets (a CSV: time_utc, track, race, program, horse, price) are joined to their runner on the venue, race number
 and cloth number. Back-to-lay, per GBP1 backed: back at P (the best back 30 minutes out, or the BSP), a lay resting in
 running at L = 1 + (P - 1) f for f in 0.3, 0.5, 0.7, matched if the runner traded at L or lower in running; matched, the
@@ -26,13 +43,14 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import heapq
 import io
 import json
 import logging
 import re
 import sys
 import zlib
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -45,6 +63,11 @@ CHECKPOINTS = (60, 30, 15, 10, 5, 2)          # minutes before the scheduled off
 FRACTIONS = (0.3, 0.5, 0.7)
 COMMISSIONS = (0.02, 0.05)
 MAX_PRICE = 31.0                              # the bettor's ceiling (us/bettor.py MAX_EARLY_PRICE)
+SEEN_LATE_SECONDS = 60.0                      # a checkpoint first seen later than this after its time is left empty
+GAP_SECONDS = 20.0                            # the recorder remakes a connection silent this long (READ_TIMEOUT)
+CATCH_UP = ("SUB_IMAGE", "RESUB_DELTA")       # what the stream answers a subscription with: the book after a gap
+SNAP_FIELDS = ("bb", "bl", "ltp", "bbsize", "backd3", "layd3", "rmatched", "mmatched")
+NUMERIC = ["bsp", "won", "pre_vol", "ip_min", "ip_max", "ip_min_incl_turn", "ip_max_incl_turn", "turn_msg_vol"]
 
 
 def salvage(raw: bytes) -> list[str]:
@@ -59,11 +82,52 @@ def salvage(raw: bytes) -> list[str]:
     return out.decode("utf-8", "replace").splitlines()[:-1]
 
 
-def scan(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
-    """Every WIN market's runners: prices at the checkpoints and the turn, BSP, result, in-running low and high."""
-    from research.greyhound.stream_replay import apply, events
+def _lines(lines):
+    """(time, message) for every recorded line, heartbeats and connection messages included: the stream's publish
+    time (``pt``) where the message carries one, else the recorder's receive time."""
+    for ln in lines:
+        try:
+            row = json.loads(ln) if isinstance(ln, str) else ln
+            msg = json.loads(row["m"])
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("pt"):
+                t = datetime.fromtimestamp(msg["pt"] / 1000.0, tz=timezone.utc)
+            else:
+                t = datetime.fromisoformat(row["rt"].replace("Z", "+00:00"))
+                t = t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        yield t, msg
+
+
+def _off(m) -> datetime | None:
+    off = m.off
+    return off if off is None or off.tzinfo else off.replace(tzinfo=timezone.utc)
+
+
+def _iso(t) -> str | None:
+    return t.strftime("%Y-%m-%dT%H:%M:%S.%fZ") if t is not None else None
+
+
+def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) -> pd.DataFrame:
+    """Every WIN market's runners: prices at the checkpoints and the turn, BSP, result, in-running low and high.
+
+    A checkpoint is read at the first line of any kind (a heartbeat counts) at or after its time, and that line's
+    time is kept (``seen_<label>``). It is left empty when that line came more than ``SEEN_LATE_SECONDS`` after the
+    checkpoint (the market reached the tape late) or after a silence that long (the book held is from before a gap).
+    The in-running window starts one message after the turn; ``ip_min_incl_turn`` keeps the window that started with
+    the turn message itself. A turn carried by an image, or by the first market message after a new connection or a
+    quiet of more than ``GAP_SECONDS``, is not clean: no turn book, no ``ip_min`` or ``ip_max``. ``tape``, if given, is filled with every market's last definition and the gaps."""
+    from research.greyhound.stream_replay import apply
+    from us.stream_record import HOLD_MINUTES, market_state
     markets: dict = {}
     st: dict = {}                                     # market id -> state
+    due: list = []                                    # heap of (checkpoint time, market id, minutes before the off)
+    gaps: list = []
+    prev = first = None
+    n_lines = connections = 0
+    catch_up = False                                  # a break in the tape whose first market message is still to come
 
     def snap(m, label):
         s = st[m.id]["snaps"].setdefault(label, {})
@@ -74,54 +138,139 @@ def scan(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
             l3 = round(sum(v for _, v in sorted(r.atl.items())[:3]), 2)
             s[sid] = (bb, bl, r.ltp, bbs, b3, l3, round(sum(r.trd.values()), 2), mkt)
 
+    def widen(span: dict, sid, p):
+        lo, hi = span.get(sid, (None, None))
+        span[sid] = (p if lo is None else min(lo, p), p if hi is None else max(hi, p))
+
     for lines in lines_by_part:
-        for t, mc in events(lines):
-            mid = str(mc["id"])
-            m = markets.get(mid)
-            d = mc.get("marketDefinition") or {}
-            if m is not None and mid in st:
-                s = st[mid]
-                off = m.off
-                if off is not None and s["turn"] is None:
-                    for k in CHECKPOINTS:
-                        if f"t{k}" not in s["snaps"] and t >= off - timedelta(minutes=k):
-                            snap(m, f"t{k}")
-                    if d.get("inPlay") and not m.inplay:          # this change turns the market in play
-                        snap(m, "turn")
-                        s["turn"] = t
-                        s["pre_trd"] = {sid: dict(r.trd) for sid, r in m.runners.items()}
-            mid, changed = apply(markets, mc)
-            m = markets[mid]
-            if mid not in st:
-                mt = m.defn.get("marketType")
-                if (win_ids is not None and mid not in win_ids) or (win_ids is None and mt not in (None, "WIN")):
+        for t, msg in _lines(lines):
+            n_lines += 1
+            first = first or t
+            quiet = (t - prev).total_seconds() if prev is not None else 0.0
+            silent = quiet > SEEN_LATE_SECONDS
+            new_conn = msg.get("op") == "connection"
+            connections += int(new_conn)
+            if new_conn or quiet > GAP_SECONDS:
+                catch_up = True
+            if prev is not None and (new_conn or quiet > GAP_SECONDS):
+                lo = prev - timedelta(minutes=HOLD_MINUTES)
+                gaps.append({"from_utc": prev.strftime("%Y-%m-%dT%H:%M:%SZ"), "to_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                             "seconds": round(quiet, 1), "reconnect": new_conn,
+                             "markets_open": sum(1 for x in markets.values() if x.defn.get("status") != "CLOSED"
+                                                 and (_off(x) or prev) >= lo)})
+            while due and due[0][0] <= t:             # the checkpoints this line is the first to reach
+                c, mid, k = heapq.heappop(due)
+                m, s, lab = markets[mid], st[mid], f"t{k}"
+                if s["turn"] is not None or lab in s["seen"]:
                     continue
-                st[mid] = {"snaps": {}, "turn": None, "pre_trd": {}, "ip": {}}
-            s = st[mid]
-            if s["turn"] is not None and m.inplay:
-                for sid in changed:
-                    r = m.runners[sid]
-                    pre = s["pre_trd"].get(sid, {})
-                    for p, v in r.trd.items():
-                        if v > pre.get(p, 0.0) + 1e-9:
-                            lo, hi = s["ip"].get(sid, (None, None))
-                            s["ip"][sid] = (p if lo is None else min(lo, p), p if hi is None else max(hi, p))
+                off = _off(m)
+                if off is not None and off - timedelta(minutes=k) != c:      # the scheduled off was moved
+                    c = off - timedelta(minutes=k)
+                    if c > t:
+                        heapq.heappush(due, (c, mid, k))
+                        continue
+                s["seen"][lab] = t
+                if silent or (t - c).total_seconds() > SEEN_LATE_SECONDS:
+                    s["late"].add(lab)
+                else:
+                    snap(m, lab)
+            prev = t
+            if msg.get("op") != "mcm":
+                continue
+            # the first market message after a break brings the book up to date: what it carries happened in the gap
+            caught = catch_up or msg.get("ct") in CATCH_UP
+            if (msg.get("mc") or msg.get("ct") in CATCH_UP) and msg.get("segmentType") in (None, "SEG_END"):
+                catch_up = False
+            for mc in msg.get("mc") or []:
+                mid = str(mc["id"])
+                m = markets.get(mid)
+                d = mc.get("marketDefinition") or {}
+                turning = bool(m is not None and mid in st and st[mid]["turn"] is None and m.off is not None
+                               and d.get("inPlay") and not m.inplay)      # this change turns the market in play
+                if turning:
+                    s = st[mid]
+                    s["turn"] = t
+                    s["pre_trd"] = {sid: dict(r.trd) for sid, r in m.runners.items()}
+                    s["turn_clean"] = not (silent or caught or mc.get("img"))    # else the book held is from before a gap
+                    if s["turn_clean"]:
+                        snap(m, "turn")
+                mid, changed = apply(markets, mc)
+                m = markets[mid]
+                if mid not in st:
+                    mt = m.defn.get("marketType")
+                    if (win_ids is not None and mid not in win_ids) or (win_ids is None and mt not in (None, "WIN")):
+                        continue
+                    st[mid] = {"snaps": {}, "turn": None, "pre_trd": {}, "ip": {}, "ip_incl": {}, "seen": {},
+                               "late": set(), "first": t, "turn_clean": None, "base_trd": {}}
+                    off = _off(m)
+                    for k in CHECKPOINTS if off is not None else ():
+                        heapq.heappush(due, (off - timedelta(minutes=k), mid, k))
+                s = st[mid]
+                if turning:                           # the window opens after this message: what it carries is not in
+                    s["base_trd"] = {sid: dict(r.trd) for sid, r in m.runners.items()}
+                if s["turn"] is not None and m.inplay:
+                    for sid in changed:
+                        r = m.runners[sid]
+                        pre, base = s["pre_trd"].get(sid, {}), s["base_trd"].get(sid, {})
+                        for p, v in r.trd.items():
+                            if v > pre.get(p, 0.0) + 1e-9:
+                                widen(s["ip_incl"], sid, p)
+                            if not turning and s["turn_clean"] and v > base.get(p, 0.0) + 1e-9:
+                                widen(s["ip"], sid, p)
+    if tape is not None:
+        tape.update({"lines": n_lines, "connections": connections, "first_line_utc": _iso(first),
+                     "last_line_utc": _iso(prev), "gaps": gaps,
+                     "states": {mid: market_state(m.defn) for mid, m in markets.items()}})
+    labels = [f"t{k}" for k in CHECKPOINTS] + ["turn"]
     rows = []
     for mid, s in st.items():
         m = markets[mid]
         for rd in m.defn.get("runners", []) or []:
             sid = int(rd.get("id"))
-            r = m.runners.get(sid)
+            pre_vol = round(sum((s["pre_trd"].get(sid) or {}).values()), 2)
             row = {"market_id": mid, "selection_id": sid, "off": m.off, "turn": s["turn"],
-                   "status": rd.get("status"), "bsp": m.bsp(sid), "won": m.won(sid),
-                   "pre_vol": round(sum((s["pre_trd"].get(sid) or {}).values()), 2),
-                   "ip_min": (s["ip"].get(sid) or (None, None))[0], "ip_max": (s["ip"].get(sid) or (None, None))[1]}
-            for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+                   "status": rd.get("status"), "bsp": m.bsp(sid), "won": m.won(sid), "pre_vol": pre_vol,
+                   "ip_min": (s["ip"].get(sid) or (None, None))[0], "ip_max": (s["ip"].get(sid) or (None, None))[1],
+                   "ip_min_incl_turn": (s["ip_incl"].get(sid) or (None, None))[0],
+                   "ip_max_incl_turn": (s["ip_incl"].get(sid) or (None, None))[1],
+                   "turn_msg_vol": (round(sum((s["base_trd"].get(sid) or {}).values()) - pre_vol, 2)
+                                    if s["turn"] is not None else None),
+                   "turn_clean": s["turn_clean"], "first_seen": _iso(s["first"])}
+            for lab in labels:
                 v = (s["snaps"].get(lab) or {}).get(sid, (None,) * 8)
-                for i, name in enumerate(("bb", "bl", "ltp", "bbsize", "backd3", "layd3", "rmatched", "mmatched")):
+                for i, name in enumerate(SNAP_FIELDS):
                     row[f"{name}_{lab}"] = v[i]
+                row[f"seen_{lab}"] = _iso(s["turn"] if lab == "turn" else s["seen"].get(lab))
+                row[f"late_{lab}"] = (s["turn_clean"] is False) if lab == "turn" else (lab in s["late"])
             rows.append(row)
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    for c in NUMERIC + [f"{name}_{lab}" for lab in labels for name in SNAP_FIELDS]:
+        if c in df:                                   # a column with no figure at all stays numeric
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+    return df
+
+
+def tape_quality(run: pd.DataFrame) -> dict:
+    """How much of the runner table the tape supports: per checkpoint, the runners with a snapshot, those left
+    empty because it was first seen late, and those the tape never reached; and what the turn message carried."""
+    if not len(run):
+        return {}
+    out = {"checkpoints": {}}
+    for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+        late, seen = run[f"late_{lab}"].fillna(False).astype(bool), run[f"seen_{lab}"].notna()
+        out["checkpoints"][lab] = {"runners": int(len(run)), "with_snapshot": int((seen & ~late).sum()),
+                                   "seen_late": int((seen & late).sum()), "not_reached": int((~seen).sum())}
+    t = run[run["turn"].notna()]
+    a, b = t["ip_min"], t["ip_min_incl_turn"]
+    out["in_running_window"] = {
+        "runners_turned": int(len(t)),
+        "markets_turn_not_clean": int(t.loc[t["turn_clean"] == False, "market_id"].nunique()),   # noqa: E712
+        "runners_with_volume_in_turn_message": int((t["turn_msg_vol"] > 0).sum()),
+        "volume_in_turn_message": round(float(t["turn_msg_vol"].clip(lower=0).sum()), 2),
+        "volume_before_turn": round(float(t["pre_vol"].sum()), 2),
+        "runners_with_ip_min": int(a.notna().sum()), "runners_with_ip_min_incl_turn": int(b.notna().sum()),
+        "ip_min_differs": int(((a != b) & ~(a.isna() & b.isna())).sum())}
+    return out
 
 
 def join_bets(bets: pd.DataFrame, cat: list[dict], runners: pd.DataFrame) -> pd.DataFrame:
@@ -144,11 +293,15 @@ def b2l(df: pd.DataFrame, price_col: str, c: float) -> dict:
     """Back GBP1 at ``price_col``, lay in running at L = 1 + (P - 1) f: per-f bets, matched share, P&L and ROI,
     beside the back alone."""
     d = df[(df[price_col] > 1) & df["won"].notna()].copy()
+    dirty = int((d["turn_clean"] == False).sum()) if "turn_clean" in d else 0      # noqa: E712
+    if dirty:                                         # no in-running low to score a lay against: left out, counted
+        d = d[d["turn_clean"] != False]               # noqa: E712
     if d.empty:
-        return {"bets": 0}
+        return {"bets": 0, "turn_not_clean_left_out": dirty}
     P, w = d[price_col], d["won"] == 1
     back = np.where(w, (P - 1) * (1 - c), -1.0)
-    out = {"bets": int(len(d)), "winners": int(w.sum()), "with_inplay_trades": int(d["ip_min"].notna().sum()),
+    out = {"bets": int(len(d)), "turn_not_clean_left_out": dirty, "winners": int(w.sum()),
+           "with_inplay_trades": int(d["ip_min"].notna().sum()),
            "back_only": {"pl": round(float(back.sum()), 2), "roi": round(float(back.mean()), 4)}}
     for f in FRACTIONS:
         L = 1 + (P - 1) * f
@@ -208,6 +361,8 @@ def main(argv=None) -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--bets", help="our bets: time_utc, track, race, program, horse, price (BSP or a price)")
     ap.add_argument("--out", help="also write the joined bets here (CSV)")
+    ap.add_argument("--no-store", action="store_true",
+                    help="print the report only: leave the stored report and runner table as they are")
     a = ap.parse_args(argv)
     day = date.fromisoformat(a.date)
     s3, b = s3_client(), bucket()
@@ -242,8 +397,14 @@ def main(argv=None) -> int:
                 bad.append(f"{k.rsplit('/', 1)[-1]}: {exc}")
                 yield salvage(raw)
 
-    run = scan(lines(), win_ids)
+    from us.stream_record import completeness
+    tape: dict = {}
+    run = scan(lines(), win_ids, tape)
     rep["parts_damaged"] = bad
+    rep["tape"] = {k: tape.get(k) for k in ("lines", "connections", "first_line_utc", "last_line_utc")}
+    rep["completeness"] = completeness(tape.get("states") or {}, tape.get("gaps") or [],
+                                       catalogue_ids=[m["market_id"] for m in cat] if cat else None)
+    rep["tape_quality"] = tape_quality(run)
     rep["runners"] = int(len(run))
     rep["markets"] = int(run["market_id"].nunique()) if len(run) else 0
     rep["markets_turned_in_play"] = int(run.drop_duplicates("market_id")["turn"].notna().sum()) if len(run) else 0
@@ -290,9 +451,10 @@ def main(argv=None) -> int:
             rep["our_bets"].setdefault("gbp5_back_at", {})[lab] = {"n": int(len(x)), "pl": round(float(v.sum()), 2)}
         if a.out:
             j.to_csv(a.out, index=False)
-    store = Store()
-    store.put_parquet(f"{OUT_PREFIX}/{day:%Y-%m-%d}_runners.parquet", run.astype({"off": str, "turn": str}))
-    store.put(f"{OUT_PREFIX}/{day:%Y-%m-%d}.json", json.dumps(rep, indent=1, default=str).encode())
+    if not a.no_store:
+        store = Store()
+        store.put_parquet(f"{OUT_PREFIX}/{day:%Y-%m-%d}_runners.parquet", run.astype({"off": str, "turn": str}))
+        store.put(f"{OUT_PREFIX}/{day:%Y-%m-%d}.json", json.dumps(rep, indent=1, default=str).encode())
     print(json.dumps(rep, indent=1, default=str))
     return 0
 
