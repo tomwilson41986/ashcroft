@@ -21,6 +21,13 @@ SPEC = {"fit": ["2026-02-20", "2026-03-15"], "score": ["2026-03-16", "2026-03-27
         "min_score_races": 5}
 
 
+@pytest.fixture(autouse=True)
+def off_actions(monkeypatch):
+    """The fixture reads below run as if off GitHub Actions (us.benter.read_guard stops a read on a push there);
+    the tests of the guard set the variables themselves."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+
 def cards(t: pd.DataFrame, skip_day: str = "2026-03-01", blank=("2026-03-02", "parx-racing")) -> pd.DataFrame:
     """FIXTURE. An evening HRN card for Philadelphia and Sample Park on every day of ``t`` but ``skip_day``, naming
     the race's five Betfair runners with the lines of LINES in name order. On ``blank`` one runner's line is empty
