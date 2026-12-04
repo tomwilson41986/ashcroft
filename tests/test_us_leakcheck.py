@@ -109,27 +109,63 @@ def test_an_earlier_dated_row_off_after_the_days_first_off_is_scrambled_too():
 
 # ------------------------------------------------------------------------------------------ M2: the HRN morning line
 
+HRN_TRACKS = {"philadelphia": "parx-racing", "sample park": "fixture-park"}
+
+
 def _hrn_raw(tmp_path, t):
-    """An HRN card for Philadelphia on PLAIN_DAY naming that race's five Betfair runners (a fixture page)."""
-    names = list(t[(t["meeting_date"] == PLAIN_DAY) & (t["track"] == "Philadelphia")]["horse_norm"])
+    """HRN cards for Philadelphia and Sample Park on PLAIN_DAY naming those races' five Betfair runners each (fixture
+    pages)."""
     lines = ["Even", "3/1", "4/1", "9/1", "19/1"]
-    rows = "".join(
-        f'<tr><td><img alt="{i + 1}" /></td><td>{i + 1}</td><td><h4><a class="horse-link" href="#">{n}</a></h4><p>Sire</p></td>'
-        f'<td><p>Trainer</p><p>Jockey</p></td><td class="table-entries-scratch-col"></td><td><p>{ml}</p></td></tr>'
-        for i, (n, ml) in enumerate(zip(names, lines)))
-    html = (f'<h2><a class="race-header" id="race-1">Fixture Race # 1,</a></h2>'
-            f'<table class="table table-sm table-hrn table-entries"><tbody>{rows}</tbody></table>')
     con = hrn_feed.connect(tmp_path / "hrn.sqlite")
-    hrn_feed.store(con, "parx-racing", PLAIN_DAY, "evening", html, "fixture", 200, "2026-03-28T06:00:00Z")
+    for track, slug in (("Philadelphia", "parx-racing"), ("Sample Park", "fixture-park")):
+        names = list(t[(t["meeting_date"] == PLAIN_DAY) & (t["track"] == track)]["horse_norm"])
+        rows = "".join(
+            f'<tr><td><img alt="{i + 1}" /></td><td>{i + 1}</td><td><h4><a class="horse-link" href="#">{n}</a></h4><p>Sire</p></td>'
+            f'<td><p>Trainer</p><p>Jockey</p></td><td class="table-entries-scratch-col"></td><td><p>{ml}</p></td></tr>'
+            for i, (n, ml) in enumerate(zip(names, lines)))
+        html = (f'<h2><a class="race-header" id="race-1">Fixture Race # 1,</a></h2>'
+                f'<table class="table table-sm table-hrn table-entries"><tbody>{rows}</tbody></table>')
+        hrn_feed.store(con, slug, PLAIN_DAY, "evening", html, "fixture", 200, "2026-03-28T06:00:00Z")
     con.close()
     return hrn_join.read_entries(str(tmp_path / "hrn.sqlite"))
 
 
-def test_the_m2_features_do_not_move_when_the_day_and_its_scratch_marks_are_scrambled(tmp_path):
+def test_the_hrn_scramble_blanks_printed_lines_on_every_page_of_some_races_and_leaves_one_alone(tmp_path):
+    """The channel a scratch after the morning reaches the features by is the page blanking the line (US review,
+    4 Dec 2026): the scramble blanks ml_text, on every page kind, in one of the day's two races."""
+    raw = _hrn_raw(tmp_path, targets(clash=False))
+    raw = pd.concat([raw, raw.assign(kind="morning")], ignore_index=True)          # the day held on both page kinds
+    got, blanked = lc.scramble_hrn(raw, PLAIN_DAY, 5)
+    assert len(got) == len(raw) and len(blanked) == 1
+    slug, race = next(iter(blanked))
+    hit = (got["slug"] == slug) & (got["race"] == race)
+    gone = got[hit & (got["ml_text"] == "")]
+    assert len(gone) >= 2 and set(gone.groupby("horse")["kind"].nunique()) == {2} and (gone["scratched"] == 1).all()
+    assert (got.loc[~hit, "ml_text"] == raw.loc[~hit, "ml_text"]).all() and (got.loc[~hit, "ml_text"] != "").all()
+
+
+def test_the_m2_features_do_not_move_when_the_day_and_its_hrn_pages_are_scrambled(tmp_path):
+    """One of the day's two HRN races has a line blanked: its line features go empty and nothing takes another
+    value; the race left alone does not move at all."""
     t = targets(clash=False)
-    got = lc.leak_check(t, [PLAIN_DAY], _hrn_raw(tmp_path, t), track_map={"philadelphia": "parx-racing"})[PLAIN_DAY]
-    assert got["nothing_moved"] is True and got["hrn_rows_on_the_day"] == 5
+    got = lc.leak_check(t, [PLAIN_DAY], _hrn_raw(tmp_path, t), track_map=HRN_TRACKS)[PLAIN_DAY]
+    assert got["nothing_moved"] is True and got["hrn_rows_on_the_day"] == 10
+    assert got["hrn_races_with_a_line_blanked"] == 1 and got["hrn_rows_in_those_races"] == 5
+    assert got["hrn_cells_gone_empty"] == 5 * (len(hrn_join.HRN_FEATURES) - 1)      # every line feature; not ml_listed
     assert got["features_checked"] == 55 + len(hrn_join.HRN_FEATURES)   # M0 without its three codes, plus M2's
+
+
+def test_a_book_over_the_lines_left_after_a_blank_fails_the_m2_check(tmp_path, monkeypatch):
+    """The join as it was on 4 Dec 2026 before this fix: a race with a blanked line still normalised over the lines
+    left, with the share of lines as a feature. A scratch that blanks a line then moves every runner's features, and
+    a check that only redraws the scratch column cannot see it; this one does."""
+    whole = hrn_join.ml_features
+    monkeypatch.setattr(hrn_join, "ml_features", lambda e: whole(e, complete_only=False))
+    monkeypatch.setattr(hrn_join, "HRN_FEATURES", hrn_join.HRN_FEATURES + ["ml_line_share", "ml_missing"])
+    t = targets(clash=False)
+    got = lc.leak_check(t, [PLAIN_DAY], _hrn_raw(tmp_path, t), track_map=HRN_TRACKS)[PLAIN_DAY]
+    assert got["ok"] is False and {"ml_lp", "ml_book", "ml_rank", "ml_line_share"} <= set(got["features_that_moved"])
+    assert got["rows_moved"] == 5                                # the blanked race only
 
 
 def test_the_old_join_on_the_final_field_fails_the_m2_check(tmp_path, monkeypatch):
@@ -153,7 +189,7 @@ def test_the_old_join_on_the_final_field_fails_the_m2_check(tmp_path, monkeypatc
     monkeypatch.setattr(hrn_join, "ml_features", old_features)
     monkeypatch.setattr(hrn_join, "HRN_FEATURES", ["ml_lp", "ml_book", "race_scratched"])
     t = targets(clash=False)
-    got = lc.leak_check(t, [PLAIN_DAY], _hrn_raw(tmp_path, t), track_map={"philadelphia": "parx-racing"})[PLAIN_DAY]
+    got = lc.leak_check(t, [PLAIN_DAY], _hrn_raw(tmp_path, t), track_map=HRN_TRACKS)[PLAIN_DAY]
     assert got["ok"] is False and {"ml_lp", "ml_book"} & set(got["features_that_moved"])
 
 
@@ -200,6 +236,6 @@ def test_a_day_before_the_hrn_archive_begins_is_checked_on_m0_alone(tmp_path):
     t = targets(clash=False)
     raw = _hrn_raw(tmp_path, t)
     early = "2026-03-01"
-    got = lc.leak_check(t, [early], raw, track_map={"philadelphia": "parx-racing"})[early]
+    got = lc.leak_check(t, [early], raw, track_map=HRN_TRACKS)[early]
     assert got["nothing_moved"] is True and got["hrn_rows_on_the_day"] == 0
     assert hrn_join.ml_features(hrn_join.declared(raw.iloc[0:0]))["ml_lp"].dtype == float

@@ -12,7 +12,11 @@ US review, 4 Dec 2026, items 18 and 21:
   leak_check           scramble-a-day: everything after the chosen day is cut, and every BSP, result and matched
                        volume not known before that day's first off is replaced with noise. Every M0 feature, and
                        every M2 (HRN morning line) feature when the HRN entries are given, must be unchanged for that
-                       day's runners. For M2 the day's scratch marks on the HRN pages are scrambled too.
+                       day's runners. For M2 the day's HRN pages are scrambled as a late scratch changes them:
+                       the scratch marks are redrawn and, in about half of the day's races, the printed line of one
+                       or more runners is blanked on every page (a page that marks a scratch blanks the line). In
+                       those races the morning-line features must go empty (NaN), never take another value; in the
+                       races left alone they must not move.
   category_lists       the track and race-family lists behind au/features.py's integer codes (alphabetical over the
   apply_categories     whole table, so a code depends on which tracks the table holds), written out so a live scorer
                        encodes a new day with the codes the model was fitted on.
@@ -146,24 +150,57 @@ def scramble(t: pd.DataFrame, unknown: pd.Series, seed: int) -> pd.DataFrame:
     return out
 
 
-def scramble_hrn(raw: pd.DataFrame, day: str, seed: int) -> pd.DataFrame:
-    """The HRN entries with everything after ``day`` cut and the day's after-the-morning marks scrambled: each row's
-    scratch mark is redrawn at random and its note blanked (what a page fetched after the race may hold)."""
+def scramble_hrn(raw: pd.DataFrame, day: str, seed: int, share: float = 0.3) -> tuple[pd.DataFrame, set]:
+    """The HRN entries with everything after ``day`` cut and the day's pages changed as a scratch after the morning
+    changes them. Every row's scratch mark is redrawn at random and its note blanked; and in about half of the day's
+    races (at least one, and at least one left alone when the day has two) one or more runners with a printed line
+    have it blanked on EVERY page kind of the day and are marked scratched: the real channel (HRN census, 4 Dec 2026:
+    none of the 28 scratch-marked rows held carries ml_text). Returns the table and the (slug, race) pairs blanked."""
+    from us import hrn_join
     out = raw[raw["race_date"] <= day].copy()
     m = (out["race_date"] == day).to_numpy()
     rng = np.random.default_rng(seed)
     out.loc[m, "scratched"] = rng.integers(0, 2, int(m.sum()))
     if "status_note" in out:
         out.loc[m, "status_note"] = ""
-    return out
+    blanked: set = set()
+    if not m.any():
+        return out, blanked
+    d = out.loc[m, ["slug", "race", "horse", "ml_text"]].copy()
+    d["name"] = d["horse"].map(hrn_join.norm)
+    d["has"] = d["ml_text"].map(hrn_join.line_decimal).notna()
+    races = sorted({(str(a), float(b)) for a, b in zip(d["slug"], d["race"])})
+    pick = rng.random(len(races)) < 0.5
+    if not pick.any():
+        pick[int(rng.integers(len(races)))] = True
+    if pick.all() and len(races) > 1:
+        pick[int(rng.integers(len(races)))] = False
+    for (slug, race), hit in zip(races, pick):
+        if not hit:
+            continue
+        rr = d[(d["slug"].astype(str) == slug) & (d["race"].astype(float) == race)]
+        lined = sorted(set(rr.loc[rr["has"] & (rr["name"] != ""), "name"]))
+        if not lined:
+            continue
+        gone = [n for n in lined if rng.random() < share] or [lined[int(rng.integers(len(lined)))]]
+        idx = rr.index[rr["name"].isin(gone)]
+        out.loc[idx, "ml_text"] = ""
+        out.loc[idx, "scratched"] = 1
+        blanked.add((slug, race))
+    return out, blanked
 
 
 def leak_check(t: pd.DataFrame, days: list[str], hrn_raw: pd.DataFrame | None = None, track_map=None,
                split_clashes: bool = False, categories: dict[str, list[str]] | None = None, seed: int = 11) -> dict:
     """Scramble-a-day on the US model's features. For each day: rows after it are cut; every row of that day, and any
     earlier-dated row not off before the day's first off, has its BSP, result and volumes replaced with noise; with
-    ``hrn_raw`` (us.hrn_join.read_entries) the HRN pages after the day are cut and the day's scratch marks redrawn.
-    The features of that day's runners are rebuilt and set against the unscrambled ones.
+    ``hrn_raw`` (us.hrn_join.read_entries) the HRN pages after the day are cut, the day's scratch marks redrawn and
+    printed lines blanked in some of its races (``scramble_hrn``). The features of that day's runners are rebuilt and
+    set against the unscrambled ones.
+
+    A morning-line feature in a race the scramble blanked a line in may go empty (NaN): the join leaves such a race
+    out because it cannot tell the blank from a line never printed (counted in ``hrn_cells_gone_empty``). It may not
+    take another value, and in every other race it may not move at all.
 
     A feature that moves read something not known before the day's first off. Rows moved by a same-day name clash
     (``clash_count``) are named apart: they are a leak, explained, and gone with ``split_clashes``. ``ok`` is False
@@ -195,7 +232,8 @@ def leak_check(t: pd.DataFrame, days: list[str], hrn_raw: pd.DataFrame | None = 
         kept = t[t["meeting_date"] <= day]
         unknown = (kept["meeting_date"] == day) | (kept["off_uk"] >= first_off)
         s = seed + zlib.crc32(day.encode()) % 100_000
-        var, _ = features(scramble(kept, unknown, s), None if hrn_raw is None else scramble_hrn(hrn_raw, day, s))
+        raw_s, blanked = (None, set()) if hrn_raw is None else scramble_hrn(hrn_raw, day, s)
+        var, _ = features(scramble(kept, unknown, s), raw_s)
         a = full[full["meeting_date"] == day].set_index(key)[names].sort_index()
         b = var[var["meeting_date"] == day].set_index(key)[names].sort_index()
         if len(a) != len(b) or not a.index.equals(b.index):
@@ -203,6 +241,15 @@ def leak_check(t: pd.DataFrame, days: list[str], hrn_raw: pd.DataFrame | None = 
             continue
         x, y = a.to_numpy(float), b.to_numpy(float)
         same = np.isclose(x, y, rtol=0, atol=1e-9) | (np.isnan(x) & np.isnan(y))
+        gone, rows_blanked = np.zeros_like(same), 0
+        if blanked and "hrn_slug" in var:
+            vb = var[var["meeting_date"] == day].set_index(key).sort_index()
+            in_blank = np.array([(str(sl), float(rn)) in blanked if pd.notna(sl) and pd.notna(rn) else False
+                                 for sl, rn in zip(vb["hrn_slug"], vb["race_no"])], dtype=bool)
+            line_col = np.array([f in hrn_join.HRN_FEATURES for f in names], dtype=bool)
+            gone = np.isnan(y) & ~np.isnan(x) & in_blank[:, None] & line_col[None, :]
+            rows_blanked = int((in_blank & vb["hrn_row"].notna().to_numpy()).sum())
+            same = same | gone
         moved_rows = ~same.all(axis=1)
         clash_markets = set(t.loc[today & later, "market_id"])
         in_clash = np.array([m in clash_markets for m in a.index.get_level_values("market_id")], dtype=bool)
@@ -213,6 +260,9 @@ def leak_check(t: pd.DataFrame, days: list[str], hrn_raw: pd.DataFrame | None = 
                     "earlier_dated_rows_off_after_the_first_off": int((unknown & (kept["meeting_date"] < day)).sum()),
                     "features_checked": len(names), "hrn_rows_on_the_day": int(full.loc[full["meeting_date"] == day, "hrn_row"].notna().sum())
                     if "hrn_row" in full else None,
+                    "hrn_races_with_a_line_blanked": len(blanked) if hrn_raw is not None else None,
+                    "hrn_rows_in_those_races": rows_blanked if hrn_raw is not None else None,
+                    "hrn_cells_gone_empty": int(gone.sum()) if hrn_raw is not None else None,
                     "name_clash_rows_on_the_day": int((today & later).sum()),
                     "rows_moved": int(moved_rows.sum()), "rows_moved_in_a_market_with_a_name_clash": int((moved_rows & in_clash).sum()),
                     "rows_moved_unexplained": unexplained, "features_that_moved": moved,
@@ -246,6 +296,7 @@ def main(argv=None) -> int:
         if args.hrn_db or hrn_join.fetch_db(path):
             raw = hrn_join.read_entries(path)
             rep["hrn_entries_rows"] = int(len(raw))
+            rep["hrn_card"] = hrn_join.incomplete_races(hrn_join.ml_features(hrn_join.declared(raw)))
         else:
             rep["hrn"] = "no HRN data found in S3"
     held = set(t["meeting_date"].astype(str))

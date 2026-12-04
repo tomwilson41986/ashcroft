@@ -121,6 +121,27 @@ def test_a_card_whose_only_page_blanks_a_scratched_line_says_so(tmp_path):
     e = ml_features(load_entries(_db(tmp_path, morning=page(scratched=("Fixture Four",)))))
     assert len(e) == 5 and e["ml_listed"].iloc[0] == 5 and e["ml_line_share"].iloc[0] == 0.8
     assert e.loc[e["horse_norm"] == "fixturefour", "ml_missing"].iloc[0] == 1.0
+    assert not e["ml_complete"].any()
+
+
+def test_a_race_with_a_blanked_line_gives_no_morning_line_feature(tmp_path):
+    """A blank may be a line the page took away with a scratch mark, so the book over the lines left is not a
+    morning figure: 1/2 + 1/4 + 1/5 + 1/20 here against 1/2 + 1/4 + 1/5 + 1/10 + 1/20 on the full card. The model's
+    features are empty for the whole race, and the join report counts it."""
+    import numpy as np
+
+    from us.hrn_join import HRN_FEATURES, LINE_COLUMNS, join, load_entries, ml_features
+    card = load_entries(_db(tmp_path, morning=page(scratched=("Fixture Four",))))
+    raw_book = ml_features(card, complete_only=False)
+    assert raw_book["ml_book"].iloc[0] == pytest.approx(1 / 2 + 1 / 4 + 1 / 5 + 1 / 20)     # what a blank does
+    e = ml_features(card)
+    assert e[list(LINE_COLUMNS)].isna().all().all()
+    assert not {"ml_line_share", "ml_missing"} & set(HRN_FEATURES)
+    out, rep = join(_targets(), card, PARX)
+    assert out[[c for c in HRN_FEATURES if c in out and c != "ml_listed"]].isna().all().all()
+    assert rep["matched"] == 0 and rep["on_card"] == 4 and rep["on_card_in_a_race_with_a_missing_line"] == 4
+    assert rep["hrn_races"] == 1 and rep["hrn_races_with_a_missing_line"] == 1 and rep["hrn_runners_in_those_races"] == 5
+    assert np.isnan(out["ml_lp"]).all() and (out["hrn_ml_line_share"] == 0.8).all()
 
 
 def test_an_also_eligible_with_a_bsp_keeps_its_line(tmp_path):

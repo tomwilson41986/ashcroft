@@ -10,8 +10,12 @@ review, 4 Dec 2026, items 13, 14, 16):
     page of the day prints it (the morning page first, else the evening page): a page that marks a runner scratched
     blanks its line, so the union of the day's pages is the fullest list of what was printed;
   - its chance normalised over EVERY runner the card lists with a line: later scratches and also-eligibles included;
-  - its rank and centre in that declared field, the declared field's size, the share of it with a printed line, and
-    whether this runner had a line;
+  - its rank and centre in that declared field, and the declared field's size;
+  - only in a race where EVERY listed runner has a printed line on some page of the day. A page that marks a runner
+    scratched blanks its line, and a blank cannot be told from a line never printed, so in a race with a blank the
+    book would depend on who was scratched after the morning: there every morning-line feature is left empty (NaN)
+    and the race is counted in the join report. ``ml_line_share`` and ``ml_missing`` are kept as report columns and
+    are no longer features (with those races out they are constants);
   - also-eligibles are kept: one that drew in has a BSP and joins like any other runner.
 
 ``race_scratched`` (the count of the page's scratch marks, known only after the morning) is no longer a feature.
@@ -37,7 +41,9 @@ import pandas as pd
 #: before the registered M2 read (ledger us-bsp-m2-hrn-1202). A blank slug is a Betfair track the HRN feed does not
 #: fetch; a track not in the file at all is new and is listed in the join report.
 TRACK_MAP = Path(__file__).resolve().parent / "hrn_track_map.csv"
-HRN_FEATURES = ["ml_lp", "ml_rank", "ml_c_lp", "ml_book", "ml_missing", "ml_listed", "ml_line_share", "ml_vs_hist"]
+HRN_FEATURES = ["ml_lp", "ml_rank", "ml_c_lp", "ml_book", "ml_listed", "ml_vs_hist"]
+#: the line features emptied in a race where a listed runner has no printed line on any page
+LINE_COLUMNS = ("ml_book", "ml_p", "ml_lp", "ml_rank", "ml_c_lp")
 #: the page's own after-the-morning marks: never features (the check is in ml_features)
 HRN_FORBIDDEN = {"scratched", "race_scratched", "status_note", "last_speed"}
 KEY = ["slug", "race_date", "race"]
@@ -111,8 +117,12 @@ def load_entries(db_path: str) -> pd.DataFrame:
     return declared(read_entries(db_path))
 
 
-def ml_features(e: pd.DataFrame) -> pd.DataFrame:
-    """The morning line as the model reads it, within each race of the HRN card: every listed runner in the book."""
+def ml_features(e: pd.DataFrame, complete_only: bool = True) -> pd.DataFrame:
+    """The morning line as the model reads it, within each race of the HRN card: every listed runner in the book.
+
+    ``ml_complete`` says every listed runner of the race has a printed line. With ``complete_only`` (the model's
+    reading) the line features of the other races are NaN: a blank there may be a line the page took away with a
+    scratch mark, so the book over the lines left is not a morning figure."""
     e = e.copy()
     if "ml_text" not in e and "ml_decimal" in e:               # a table built without the printed text
         dec = pd.to_numeric(e["ml_decimal"], errors="coerce")
@@ -128,10 +138,26 @@ def ml_features(e: pd.DataFrame) -> pd.DataFrame:
     e["ml_rank"] = e.groupby(KEY)["ml_lp"].rank(ascending=False, pct=True)
     e["ml_c_lp"] = e["ml_lp"] - e.groupby(KEY)["ml_lp"].transform("mean")
     e["ml_missing"] = e["ml_p"].isna().astype(float)
+    e["ml_complete"] = e["ml_line_share"] == 1.0
+    if complete_only:
+        e.loc[~e["ml_complete"], list(LINE_COLUMNS)] = np.nan
     bad = HRN_FORBIDDEN & set(HRN_FEATURES)
     if bad:
         raise AssertionError(f"an after-the-morning mark in the HRN features: {bad}")
     return e
+
+
+def incomplete_races(run: pd.DataFrame) -> dict:
+    """Counts of the card's races holding a listed runner with no printed line (``run`` from ml_features): the races
+    whose line features are left empty. HRN's side only: no price or result is read."""
+    if "ml_complete" not in run or not len(run):
+        return {"hrn_races": 0, "hrn_races_with_a_missing_line": 0, "hrn_runners_in_those_races": 0}
+    g = run.groupby(KEY)["ml_complete"].first()
+    year = g.index.get_level_values("race_date").astype(str).str[:4]
+    return {"hrn_races": int(len(g)), "hrn_races_with_a_missing_line": int((~g).sum()),
+            "hrn_runners_in_those_races": int((~run["ml_complete"]).sum()),
+            "hrn_races_by_year": {str(k): {"races": int(len(v)), "with_a_missing_line": int((~v).sum())}
+                                  for k, v in g.groupby(year)}}
 
 
 def join(t: pd.DataFrame, e: pd.DataFrame, track_map: dict[str, str] | None = None) -> tuple[pd.DataFrame, dict]:
@@ -148,7 +174,8 @@ def join(t: pd.DataFrame, e: pd.DataFrame, track_map: dict[str, str] | None = No
     r = r.drop_duplicates(["hrn_slug", "meeting_date", "race_no", "horse_norm"])
     t["race_no"] = pd.to_numeric(t["race_no"], errors="coerce")
     r["race_no"] = pd.to_numeric(r["race_no"], errors="coerce")
-    extra = [c for c in ("also_eligible", "ml_from", "ml_pages_disagree") if c in r]
+    extra = [c for c in ("also_eligible", "ml_from", "ml_pages_disagree", "ml_complete", "ml_line_share", "ml_missing")
+             if c in r and c not in HRN_FEATURES]
     feats = [c for c in HRN_FEATURES if c in r]
     cols = ["hrn_slug", "meeting_date", "race_no", "horse_norm"] + feats
     hrn = r[cols + extra].rename(columns={c: f"hrn_{c}" for c in extra}).assign(hrn_row=1.0)
@@ -161,7 +188,7 @@ def join(t: pd.DataFrame, e: pd.DataFrame, track_map: dict[str, str] | None = No
     days = set(r["hrn_slug"].astype(str) + "|" + r["meeting_date"].astype(str))
     covered = (out["hrn_slug"].fillna("?").astype(str) + "|" + out["meeting_date"].astype(str)).isin(days)
     found = out["hrn_row"].notna()                               # the runner is on the HRN card
-    m = out["ml_lp"].notna()                                     # ... and has a line
+    m = out["ml_lp"].notna()                                     # ... and has a line, in a race with every line
     year = out["meeting_date"].astype(str).str[:4]
     known = out["track"].astype(str).str.strip().str.lower().isin(set(tmap))
     w = pd.DataFrame({"track": out["track"].astype(str), "year": year, "mapped": out["hrn_slug"].notna(),
@@ -182,6 +209,9 @@ def join(t: pd.DataFrame, e: pd.DataFrame, track_map: dict[str, str] | None = No
     rep = {"hrn_runners": int(len(run)), "hrn_track_days": int(len(days)),
            "hrn_days": int(run["race_date"].nunique()) if len(run) else 0,
            "hrn_runners_no_line": int(run["ml_missing"].sum()),
+           **incomplete_races(run),
+           "on_card_in_a_race_with_a_missing_line": (int((out["hrn_ml_complete"] == False).sum())  # noqa: E712
+                                                     if "hrn_ml_complete" in out else None),
            "hrn_runners_pages_disagree": int(run["ml_pages_disagree"].sum()) if "ml_pages_disagree" in run else None,
            "hrn_line_from": run["ml_from"].value_counts().to_dict() if "ml_from" in run else None,
            "targets_rows": int(len(t)), "matched": int(m.sum()), "on_card": int(found.sum()),

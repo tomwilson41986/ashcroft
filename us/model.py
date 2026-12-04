@@ -126,6 +126,9 @@ def main(argv=None) -> int:
                     help="a stored category file (a key under sources/, or a local path) to take the track and "
                          "family codes from, in place of codes re-made on this table")
     args = ap.parse_args(argv)
+    if args.hrn_years and not args.split_name_clashes:
+        # ledger us-bsp-m2-hrn-1202 (amendment of 4 Dec 2026): M2 is read with no row reading a same-day row
+        raise SystemExit("--hrn-years needs --split-name-clashes: M2 is not fitted or scored without it")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     from sources.common import Store
     store = Store()
@@ -159,7 +162,7 @@ def main(argv=None) -> int:
     if days and not all(v.get("ok") for v in rep["leak_check"].values()):
         print(json.dumps(rep, indent=1, default=str))
         raise SystemExit("leak check failed: a feature read the future")
-    # the US check: the day's BSPs, results and (for M2) scratch marks scrambled; the features must not move
+    # the US check: the day's BSPs, results and (for M2) HRN scratch marks and printed lines scrambled; the features must not move
     rep["leak_check_us"] = (leakcheck.leak_check(t, days, hrn_raw, split_clashes=args.split_name_clashes, categories=cats)
                             if days else "no leak days in the data")
     if days and not all(v.get("ok") for v in rep["leak_check_us"].values()):

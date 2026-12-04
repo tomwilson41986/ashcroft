@@ -8,7 +8,8 @@ name: US BSP model
 on:
   schedule:
     - cron: '41 9 * * 1'      # Mondays: refit and rescore M0 as the price files grow. M2 is NOT scored on a schedule:
-                              # its one read (ledger us-bsp-m2-hrn-1202) is a dispatch with hrn_years typed in
+                              # its one read (ledger us-bsp-m2-hrn-1202) is a dispatch with hrn_years typed in,
+                              # and that run always carries --split-name-clashes (us/model.py refuses M2 without it)
   workflow_dispatch:
     inputs:
       years:
@@ -79,7 +80,8 @@ jobs:
           if [ "$TASK" = model ]; then
             python -m us.data --build > out/us_targets_report.json
             if [ -n "$HRN_YEARS" ] && ! [[ "$HRN_YEARS" =~ ^[0-9]{4}-[0-9]{4}$ ]]; then echo "hrn_years must be YYYY-YYYY"; exit 1; fi
-            python -m us.model --years "$YEARS" ${HRN_YEARS:+--hrn-years "$HRN_YEARS"} --out-key us/model_report.json | tee out/us_model_report.json
+            # M2 is read with no row reading a same-day row (the amendment to us-bsp-m2-hrn-1202): the flag rides with hrn_years
+            python -m us.model --years "$YEARS" ${HRN_YEARS:+--hrn-years "$HRN_YEARS" --split-name-clashes} --out-key us/model_report.json | tee out/us_model_report.json
           fi
           python -m us.morning_check | tee out/us_morning_check.json
       - name: Summary
