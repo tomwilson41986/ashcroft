@@ -37,12 +37,17 @@ from antepost import turnup as tu
 log = logging.getLogger(__name__)
 RACES_FROM = "2026-10-25"
 P_MIN = pp.P_MIN
+MAX_SPREAD = 0.20     # the owner, 4 Dec 2026: skip books wider than this (best lay / best back - 1). 20% is about the
+                      # median spread at 3-10 in the recorded books (reports/antepost_data.md s.5: 14% at 3-5, 21% at
+                      # 5-10); set after the first look-back had been seen (Grey Dawning: back 1.03, lay 1.97)
 
 
-def first_days(snap: pd.DataFrame, p_min: float | None) -> pd.DataFrame:
+def first_days(snap: pd.DataFrame, p_min: float | None, max_spread: float | None = MAX_SPREAD) -> pd.DataFrame:
     ok = snap[snap["active"] & (snap["has_price"] == 1) & (snap["marked_out"] == 0) & snap["back1"].notna()
               & snap["lay1"].notna() & (snap["lay1"] < 1000) & (snap["days_out"] <= pp.ENTRY_MAX)
               & (snap["days_out"] > pp.ENTRY_MIN)]
+    if max_spread is not None:
+        ok = ok[ok["lay1"] / ok["back1"] - 1 <= max_spread + 1e-9]
     if p_min is not None:
         ok = ok[ok["p_ran"] >= p_min]
     return ok.sort_values("day").drop_duplicates(["market_id", "selection_id"])
@@ -106,14 +111,14 @@ def run(panel, books, catalogue, db, today: str | None = None) -> dict:
     outcome = pp.outcomes(books, catalogue, db)
     picks = score(first_days(window, P_MIN), snap, outcome)
     field = score(first_days(window, None), snap, outcome)
-    trades = pp.replay(snap)
+    trades = pp.replay(snap, max_spread=MAX_SPREAD)
     trades = pp.settle(trades, outcome) if len(trades) else trades.assign(ret=np.nan)
     trades = trades.merge(snap[["market_id", "race_day"]].drop_duplicates("market_id"), on="market_id", how="left")
     rest = trades[(trades["race_day"] >= RACES_FROM) & (trades["race_day"] < today)]
     keep = ["race_day", "event_name", "market_name", "runner_name", "day", "days_out", "p_ran", "back1", "lay1",
             "exit_day", "exit_lay", "exit", "outcome", "bsp", "ret_hold", "ret_cross"]
     picks_out = picks
-    return {"model": meta, "window": [RACES_FROM, today], "p_min": P_MIN,
+    return {"model": meta, "window": [RACES_FROM, today], "p_min": P_MIN, "max_spread": MAX_SPREAD,
             "races_in_window": sorted(window.drop_duplicates("market_id").apply(
                 lambda r: f"{r['race_day']} {r['event_name']} | {r['market_name']}", axis=1).tolist()),
             "picks": {"hold": table(picks, "ret_hold"), "cross": table(picks, "ret_cross"),

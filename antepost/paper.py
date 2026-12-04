@@ -162,7 +162,7 @@ def traded_since(r, o) -> bool:
     return bool(changed and rose)
 
 
-def replay(snap: pd.DataFrame) -> pd.DataFrame:
+def replay(snap: pd.DataFrame, max_spread: float | None = None) -> pd.DataFrame:
     """Every order the rules would have placed, day by day, and what became of it."""
     days = sorted(snap["day"].unique())
     by_day = {dy: g.set_index(["market_id", "selection_id"]) for dy, g in snap.groupby("day")}
@@ -210,6 +210,8 @@ def replay(snap: pd.DataFrame) -> pd.DataFrame:
         cand = s[s["active"] & (s["has_price"] == 1) & (s["marked_out"] == 0) & s["back1"].notna() & s["lay1"].notna()
                  & (s["lay1"] < 1000) & (s["days_out"] <= ENTRY_MAX) & (s["days_out"] > ENTRY_MIN)
                  & (s["p_ran"] >= P_MIN)]
+        if max_spread is not None:                      # the look-back's book filter (antepost/recent.py)
+            cand = cand[cand["lay1"] / cand["back1"] - 1 <= max_spread + 1e-9]
         for key, r in cand.iterrows():
             if key in busy:
                 continue
