@@ -3,59 +3,82 @@
 # us-benter.yml join-only report of run 47319087343 (every Betfair track sharing 50 or more runner names with the
 # code on the same date; the stray single shared names are not mapped); blank = not found on Betfair in the window.
 # One row a pair: a code Betfair writes two ways takes two rows.
-drf_code,drf_name,betfair_track
-ALB,Albuquerque,
-ARP,Arapahoe Park,
-ATO,Atokad Downs,
-BKF,Black Foot,
-BTP,Belterra Park,Belterra Park
-CAS,Cassia County,
-CBY,Canterbury Park,Canterbury Park
-CD,Churchill Downs,Churchill Downs
-CNL,Colonial Downs,Colonial Downs
-CT,Charles Town,Charles Town
-DED,Delta Downs,
-DEL,Delaware Park,Delaware Park
-DMR,Del Mar,Del Mar
-ELK,Elko County Fair,
-ELP,Ellis Park,Ellis Park
-ELY,White Pine Racing,
-EMD,Emerald Downs,Emerald Downs
-EVD,Evangeline Downs,Evangeline Downs
-FAR,North Dakota Horse Park,
-FL,Finger Lakes,Finger Lakes
-FMT,Fair Meadows Tulsa,
-FP,Fairmount Park,
-GIL,Gillespie County,
-GP,Gulfstream Park,Gulfstream Park
-GRP,Grants Pass,
-HAW,Hawthorne,Hawthorne
-HCN,Harrahs Columbus,
-IND,Horseshoe Indianapolis,Horseshoe Indianapolis
-KD,Kentucky Downs,Kentucky Downs
-LA,Los Alamitos,
-LAD,Louisiana Downs,Louisiana Downs
-LRC,Los Alamitos Race Course,Los Alamitos
-LRL,Laurel Park,Laurel Park
-LS,Lone Star Park,
-MNR,Mountaineer Park,Mountaineer Park
-MNR,Mountaineer Park,Mountaineer
-MTH,Monmouth Park,Monmouth Park
-ONE,Oneida County,
-PEN,Penn National,Penn National
-PID,Presque Isle Downs,Presque Isle Downs
-POD,Pocatello Downs,
-PRM,Prairie Meadows,Prairie Meadows
-PRM,Prairie Meadows,Prairie Medows
-PRV,Prineville Turf Club,
-PRX,Parx Racing,Philadelphia
-RET,Retama Park,
-RP,Remington Park,Remington Park
-SAR,Saratoga,Saratoga
-SRR,Sandy Ridge Racing,
-SWF,Sweetwater County Fair,
-TDN,Thistledown,
-TIL,Tillamook County,
-TIM,Timonium,
-WRD,Will Rogers Downs,
-WYO,Wyoming Downs,
+# hrn_code: HRN's Power Picks track code (us/power_picks.py TRACKS) for us/panel.py; hrn_name: the track name HRN
+# prints on the Power Picks we hold (winchell_ea_ratings contests/data/parsed/power_picks.csv), blank where we hold none.
+# A row with no drf_code is a Power Picks track outside the DRF tracks table. On the rows that have one, hrn_code is
+# the same code (HRN uses the same letters); TO BE FILLED from the us-panel.yml counts run.
+drf_code,drf_name,betfair_track,hrn_code,hrn_name
+ALB,Albuquerque,,ALB,
+ARP,Arapahoe Park,,,
+ATO,Atokad Downs,,,
+BKF,Black Foot,,,
+BTP,Belterra Park,Belterra Park,BTP,
+CAS,Cassia County,,,
+CBY,Canterbury Park,Canterbury Park,CBY,
+CD,Churchill Downs,Churchill Downs,CD,
+CNL,Colonial Downs,Colonial Downs,CNL,
+CT,Charles Town,Charles Town,CT,Charles Town
+DED,Delta Downs,,DED,Delta Downs
+DEL,Delaware Park,Delaware Park,DEL,
+DMR,Del Mar,Del Mar,DMR,
+ELK,Elko County Fair,,,
+ELP,Ellis Park,Ellis Park,ELP,
+ELY,White Pine Racing,,,
+EMD,Emerald Downs,Emerald Downs,EMD,
+EVD,Evangeline Downs,Evangeline Downs,EVD,
+FAR,North Dakota Horse Park,,,
+FL,Finger Lakes,Finger Lakes,FL,
+FMT,Fair Meadows Tulsa,,,
+FP,Fairmount Park,,,
+GIL,Gillespie County,,,
+GP,Gulfstream Park,Gulfstream Park,GP,Gulfstream Park
+GRP,Grants Pass,,,
+HAW,Hawthorne,Hawthorne,HAW,
+HCN,Harrahs Columbus,,,
+IND,Horseshoe Indianapolis,Horseshoe Indianapolis,IND,
+KD,Kentucky Downs,Kentucky Downs,KD,
+LA,Los Alamitos,,LA,
+LAD,Louisiana Downs,Louisiana Downs,LAD,
+LRC,Los Alamitos Race Course,Los Alamitos,,
+LRL,Laurel Park,Laurel Park,LRL,
+LS,Lone Star Park,,LS,
+MNR,Mountaineer Park,Mountaineer Park,MNR,Mountaineer
+MNR,Mountaineer Park,Mountaineer,MNR,Mountaineer
+MTH,Monmouth Park,Monmouth Park,MTH,
+ONE,Oneida County,,,
+PEN,Penn National,Penn National,PEN,Penn National
+PID,Presque Isle Downs,Presque Isle Downs,PID,
+POD,Pocatello Downs,,,
+PRM,Prairie Meadows,Prairie Meadows,,
+PRM,Prairie Meadows,Prairie Medows,,
+PRV,Prineville Turf Club,,,
+PRX,Parx Racing,Philadelphia,PRX,Parx Racing
+RET,Retama Park,,,
+RP,Remington Park,Remington Park,RP,Remington Park
+SAR,Saratoga,Saratoga,SAR,
+SRR,Sandy Ridge Racing,,,
+SWF,Sweetwater County Fair,,,
+TDN,Thistledown,,TDN,
+TIL,Tillamook County,,,
+TIM,Timonium,,,
+WRD,Will Rogers Downs,,,
+WYO,Wyoming Downs,,,
+,,,AP,
+,,,AQU,
+,,,BEL,Belmont Park
+,,,EVA,
+,,,FG,Fair Grounds
+,,,FON,
+,,,GG,
+,,,HOU,
+,,,KEE,
+,,,MVR,Mahoning Valley
+,,,OP,
+,,,RUI,
+,,,SA,
+,,,SUN,
+,,,TAM,Tampa Bay Downs
+,,,TP,Turfway Park
+,,,TUP,
+,,Woodbine,WO,Woodbine
+,,,ZIA,

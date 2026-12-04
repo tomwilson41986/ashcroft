@@ -28,6 +28,13 @@ on the meeting date, the track (us/track_map.csv), the race number and the horse
     python -m us.benter --read --tag us-benter-drf-v2     # the registered read, once
     python -m us.benter --export-inputs runner_preds_v2.csv   # rebuild us/benter_inputs/drf_form_preds_v2.csv.gz
 
+A block (US review item 9, us/panel.py): several columns read as one candidate. BLOCKS names them; they enter the
+logit as they are (dummies and within-race z scores), not as logs, and the block is judged whole: the likelihood
+ratio of stage B over stage A on the fit fold and out of sample, and the delta log loss with its whole-race
+bootstrap (evaluate_block). A block's registration carries a race-count trigger instead of dates: block_sample()
+fixes the sample and the two halves from the joined races' dates alone, before any result is loaded, and stops a
+read that is not yet due. Two blocks under one tag are each read once (spec_for_block_read).
+
 Read-only on Betfair (no key, no login) and on S3 (nothing is written there).
 """
 
@@ -69,6 +76,12 @@ REASONS = ("track not mapped", "meeting not on Betfair that day", "race not foun
            "more than one Betfair market for the race", "runner not found", "name disagrees", "no BSP",
            "race incomplete (another runner unmatched)")
 BOOT_N, BOOT_SEED = 1000, 7                        # au.model._race_boot's own defaults, stated
+#: the candidate blocks of us/panel.py: columns that enter a fit as they are (linear), beside log p_bsp
+BLOCKS = {"hrn": ("hrn_r1", "hrn_r2", "hrn_r3", "hrn_r4", "hrn_score_z", "hrn_r1_lead"),
+          "psr": ("psr_z", "psr_fts")}
+#: Holm over the two blocks at a family level of 0.05 one-sided (a 90% interval clear of zero is 0.05 one-sided):
+#: the smaller p must be at or under 0.025, the other at or under 0.05
+HOLM_FIRST, HOLM_SECOND = 0.025, 0.05
 
 
 # -------------------------------------------------------------------------------------------------------- the model
@@ -85,14 +98,19 @@ def check_columns(columns, whitelist=WHITELIST) -> list[str]:
     return columns
 
 
-def design(df: pd.DataFrame, columns, whitelist=WHITELIST) -> np.ndarray:
-    """The fit's matrix: the log of each named column. A column off the whitelist, or named like an outcome, is
-    refused (ValueError) before any number is read."""
+def design(df: pd.DataFrame, columns, whitelist=WHITELIST, linear=()) -> np.ndarray:
+    """The fit's matrix: the log of each named column, or the column as it is when it is named in ``linear`` (a
+    block's dummies and z scores). A column off the whitelist, or named like an outcome, is refused (ValueError)
+    before any number is read."""
     columns = check_columns(columns, whitelist)
-    X = df[columns].to_numpy(dtype=float)
-    if not np.isfinite(X).all() or (X <= 0).any():
+    X = np.array(df[columns], dtype=float)                   # a copy: the logged columns are written in place
+    if not np.isfinite(X).all():
+        raise ValueError("every fitted column must be a number on every runner")
+    logged = np.array([c not in linear for c in columns])
+    if (X[:, logged] <= 0).any():
         raise ValueError("every fitted column must be a chance above zero on every runner")
-    return np.log(X)
+    X[:, logged] = np.log(X[:, logged])
+    return X
 
 
 def _groups(df: pd.DataFrame) -> tuple[np.ndarray, int]:
@@ -108,12 +126,12 @@ def _log_p(z: np.ndarray, g: np.ndarray, G: int) -> np.ndarray:
     return z - zmax[g] - np.log(np.bincount(g, e, G))[g]
 
 
-def fit(df: pd.DataFrame, columns, whitelist=WHITELIST) -> dict:
+def fit(df: pd.DataFrame, columns, whitelist=WHITELIST, linear=()) -> dict:
     """Maximum likelihood of the winner within each race on the logs of ``columns``. ``df`` holds one row a runner:
     market_id, won (the label: 1 for the one winner of each race) and the columns. Returns the coefficients, their
     standard errors from the information matrix, and the fit's own log loss per race."""
     from scipy.optimize import minimize
-    X = design(df, columns, whitelist)
+    X = design(df, columns, whitelist, linear)
     g, G = _groups(df)
     won = df["won"].to_numpy() == 1
     if G == 0 or int(won.sum()) != G or (np.bincount(g[won], minlength=G) != 1).any():
@@ -140,9 +158,9 @@ def fit(df: pd.DataFrame, columns, whitelist=WHITELIST) -> dict:
             "races": G, "runners": int(len(df)), "logloss": float(r.fun)}
 
 
-def winner_logloss(df: pd.DataFrame, columns, coef, whitelist=WHITELIST) -> pd.DataFrame:
+def winner_logloss(df: pd.DataFrame, columns, coef, whitelist=WHITELIST, linear=()) -> pd.DataFrame:
     """One row a race: the winner's -log p under the fitted coefficients."""
-    X = design(df, columns, whitelist)
+    X = design(df, columns, whitelist, linear)
     g, G = _groups(df)
     lp = _log_p(X @ np.asarray(coef, float), g, G)
     won = df["won"].to_numpy() == 1
@@ -220,6 +238,128 @@ def evaluate(d: pd.DataFrame, spec: dict) -> dict:
     return out
 
 
+# -------------------------------------------------------------------------------------------------------- the blocks
+
+def block_columns(block: str) -> list[str]:
+    if block not in BLOCKS:
+        raise ValueError(f"block {block!r} is not one of {sorted(BLOCKS)}")
+    return ["p_bsp", *BLOCKS[block]]
+
+
+def block_sample(races: pd.DataFrame, spec: dict) -> dict:
+    """The registered sample of a block read, from the joined races' dates alone (``races``: one row a race, with
+    market_id and date; no result is needed or read). The sample is every joined race from spec['from'] up to and
+    including the first date on which their running count reaches spec['trigger_races']; later dates are not used.
+    The fit fold is the earliest dates holding at least half of those races, the score fold the rest. 'due' is False
+    until the count is reached, or when a fold would be empty."""
+    r = races.drop_duplicates("market_id")
+    r = r[r["date"].astype(str) >= str(spec["from"])]
+    per = r.groupby(r["date"].astype(str)).size().sort_index()
+    cum = per.cumsum()
+    need = int(spec["trigger_races"])
+    out = {"from": str(spec["from"]), "trigger_races": need, "joined_races": int(per.sum()),
+           "dates_held": [per.index.min(), per.index.max()] if len(per) else None, "due": False}
+    if not len(per) or int(cum.iloc[-1]) < need:
+        return out
+    last = cum.index[int(np.argmax(cum.to_numpy() >= need))]
+    per, cum = per[:last], cum[:last]
+    split = cum.index[int(np.argmax(cum.to_numpy() * 2 >= int(cum.iloc[-1])))]
+    out.update(sample_races=int(cum.iloc[-1]), fit=[per.index[0], split],
+               score=[per.index[per.index > split].min() if (per.index > split).any() else None, last],
+               fit_races=int(cum[split]), score_races=int(cum.iloc[-1] - cum[split]))
+    out["due"] = out["score"][0] is not None
+    return out
+
+
+def prepare_block(rows: pd.DataFrame, columns) -> tuple[pd.DataFrame, dict]:
+    """Panel rows with the Betfair result joined -> the races a block's logit can use. A runner without a BSP is a
+    non-runner and is dropped (counted); a race is kept when every runner left has every block column, the result
+    is settled and there is exactly one winner. p_bsp is normalised within the race over the runners left."""
+    cols = [c for c in columns if c != "p_bsp"]
+    d = rows.copy()
+    n_races = int(d["market_id"].nunique())
+    priced = d["bsp"] > 1
+    rep = {"races_in": n_races, "runners_in": int(len(d)), "runners_without_a_bsp_dropped": int((~priced).sum())}
+    gone = n_races - int(d.loc[priced, "market_id"].nunique())
+    d = d[priced].copy()
+    held = d[cols].notna().all(axis=1).groupby(d["market_id"]).transform("all")
+    settled = d["won"].isin([0, 1]).groupby(d["market_id"]).transform("all")
+    winners = (d["won"] == 1).astype(int).groupby(d["market_id"]).transform("sum")
+    rep["dropped_races"] = {"no runner with a BSP": gone,
+                            "a runner without the block's columns": int(d.loc[~held, "market_id"].nunique()),
+                            "no winner in the Betfair result":
+                                int(d.loc[held & ((winners == 0) | ~settled), "market_id"].nunique()),
+                            "dead heat (more than one winner)":
+                                int(d.loc[held & settled & (winners > 1), "market_id"].nunique())}
+    d = d[held & settled & (winners == 1)].copy()
+    inv = 1.0 / d["bsp"]
+    d["p_bsp"] = inv / inv.groupby(d["market_id"]).transform("sum")
+    rep["races_out"] = int(d["market_id"].nunique())
+    rep["runners_out"] = int(len(d))
+    rep["races_in_minus_out_equals_dropped"] = n_races - rep["races_out"] == sum(rep["dropped_races"].values())
+    return d, rep
+
+
+def boot_p(s: pd.DataFrame, col: str = "d_ll", n: int = BOOT_N, seed: int = BOOT_SEED) -> float:
+    """The share of whole-race resample means at or above zero: the one-sided p that the block does not help. The
+    draws are au.model._race_boot's (the same generator, seed and order), so p under 0.05 is its 90% interval
+    lying below zero."""
+    v = s.groupby("market_id")[col].sum().to_numpy()
+    idx = np.random.default_rng(seed).integers(0, len(v), size=(n, len(v)))
+    return float((v[idx].mean(1) >= 0).mean())
+
+
+def evaluate_block(d: pd.DataFrame, block: str, sample: dict) -> dict:
+    """Fit stage A (log p_bsp) and stage B (log p_bsp + the block) on the fit fold, score both on the score fold.
+    ``d`` is prepare_block()'s table with ``date``; ``sample`` is block_sample()'s. Pass needs both: the 90%
+    whole-race bootstrap interval of the delta log loss below zero, and the out-of-sample likelihood ratio above
+    zero. Holm over the two blocks is applied to the bootstrap p."""
+    from scipy.stats import chi2
+
+    from au.model import _race_boot                          # import only: the 90% whole-race bootstrap
+    cols = block_columns(block)
+    lin = BLOCKS[block]
+    wl = tuple(cols)
+    date = d["date"].astype(str)
+    f1 = d[(date >= sample["fit"][0]) & (date <= sample["fit"][1])]
+    f2 = d[(date >= sample["score"][0]) & (date <= sample["score"][1])]
+    out = {"block": block, "columns": cols,
+           "fit_fold": {"dates": sample["fit"], "races": int(f1["market_id"].nunique()), "runners": int(len(f1))},
+           "score_fold": {"dates": sample["score"], "races": int(f2["market_id"].nunique()), "runners": int(len(f2))}}
+    if f1.empty or f2.empty:
+        out["verdict"] = "no data found: a fold is empty"
+        return out
+    a = fit(f1, cols[:1], wl)
+    b = fit(f1, cols, wl, lin)
+    la = winner_logloss(f2, cols[:1], a["coef"], wl)
+    lb = winner_logloss(f2, cols, b["coef"], wl, lin)
+    s = la.merge(lb, on="market_id", suffixes=("_a", "_b"))
+    s["d_ll"] = s["ll_b"] - s["ll_a"]
+    lo, hi = _race_boot(s, "d_ll", n=BOOT_N, seed=BOOT_SEED)
+    p = boot_p(s)
+    k = len(lin)
+    lr_fit = 2.0 * a["races"] * (a["logloss"] - b["logloss"])
+    lr_oos = -2.0 * float(s["d_ll"].sum())
+    out["stage_a"] = {"beta": round(a["coef"][0], 4), "se": round(a["se"][0], 4),
+                      "fit_logloss": round(a["logloss"], 5), "score_logloss": round(float(s["ll_a"].mean()), 5)}
+    out["stage_b"] = {"coef": {c: round(v, 4) for c, v in zip(cols, b["coef"])},
+                      "se": {c: round(v, 4) for c, v in zip(cols, b["se"])},
+                      "fit_logloss": round(b["logloss"], 5), "score_logloss": round(float(s["ll_b"].mean()), 5)}
+    out["likelihood_ratio"] = {"fit_fold": round(lr_fit, 3), "df": k,
+                               "fit_fold_chi2_p": round(float(chi2.sf(max(lr_fit, 0.0), k)), 5),
+                               "out_of_sample": round(lr_oos, 3)}
+    out["delta_logloss_per_race"] = round(float(s["d_ll"].mean()), 6)
+    out["ci90"] = [round(lo, 6), round(hi, 6)]
+    out["bootstrap"] = {"n": BOOT_N, "seed": BOOT_SEED, "unit": "whole races", "p_one_sided": round(p, 4)}
+    if hi < 0 and lr_oos > 0 and p <= HOLM_FIRST:
+        out["verdict"] = "pass"
+    elif hi < 0 and lr_oos > 0:
+        out["verdict"] = "pass only if the other block's p is at or under 0.025 (Holm)"
+    else:
+        out["verdict"] = "fail"
+    return out
+
+
 # --------------------------------------------------------------------------------------------------------- the join
 
 def name_key(x) -> str:
@@ -250,7 +390,7 @@ def load_track_map(path=TRACK_MAP) -> dict[str, list[str]]:
     m = pd.read_csv(path, dtype=str, keep_default_na=False, comment="#")
     out: dict[str, list[str]] = {}
     for r in m.itertuples(index=False):
-        if r.betfair_track.strip():
+        if r.betfair_track.strip() and r.drf_code.strip():      # a row without a DRF code is a Power Picks track
             out.setdefault(r.drf_code.strip(), []).append(r.betfair_track.strip())
     return out
 
@@ -433,6 +573,24 @@ def spec_for_read(tag: str, ledger=LEDGER) -> dict:
     spec = reg.get("spec")
     if not isinstance(spec, dict) or not {"fit", "score", "columns", "min_score_races"} <= set(spec):
         raise SystemExit(f"{tag}: the registration carries no spec (fit, score, columns, min_score_races)")
+    return spec
+
+
+def spec_for_block_read(tag: str, block: str, ledger=LEDGER) -> dict:
+    """One block's registered spec, or SystemExit: no registration, no such block in it, or this block already has
+    its result line (a result line of the tag carrying the same "block"). The other block's result does not stop
+    this one: each block is read once."""
+    reg, results = registration(tag, ledger)
+    if reg is None:
+        raise SystemExit(f"{tag}: not registered in the ledger: no read before the registration")
+    if any(r.get("block") == block or not r.get("block") for r in results):
+        raise SystemExit(f"{tag}: the ledger already holds the result of block {block!r}: a registered read is read once")
+    spec = ((reg.get("spec") or {}).get("blocks") or {}).get(block)
+    if not isinstance(spec, dict) or not {"from", "trigger_races", "columns"} <= set(spec):
+        raise SystemExit(f"{tag}: the registration carries no spec for block {block!r} (from, trigger_races, columns)")
+    if list(spec["columns"]) != block_columns(block):
+        raise SystemExit(f"{tag}: block {block!r} is registered with columns {spec['columns']}, the code holds "
+                         f"{block_columns(block)}")
     return spec
 
 
