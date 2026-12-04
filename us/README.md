@@ -137,3 +137,15 @@ Cramer PDFs arrive by hand. `python -m us.cramer_parse <folder> --store` parses 
 `sources/us/cramer/parsed/<date>.csv`, each row stamped with the time its file was first stored. No fetcher is
 built. `us/power_picks.py` now writes the same first-stored stamp (`fetched_at_utc`) into its parsed table; the
 picks file the bettor reads is unchanged.
+
+## The HRN form block (us/form_history.py, us/form_features.py, us/form_read.py)
+
+One row a starter from HRN's results, the card and the page headers; ten columns a runner from results dated
+strictly before its race (last speed figure and best of three as z scores, days since, runs, last finish, surface
+and distance switches, shrunk trainer and jockey win rates). Workflow `us-hrnform.yml`: a push runs the tests and a
+counts-only build report with the scramble-a-day leak check; the read runs once from a dispatch.
+
+Read once, `us-benter-hrnform-1205` (4 Dec 2026, run 47348315647): fail. Fitted on 7,170 races of 1 May - 31 Aug
+2026 and scored on 5,846 of 1 Sep - 30 Nov, the block makes the winners' log loss 0.000447 a race worse beside the
+BSP (90% -0.000441 to +0.001318); beta alone 0.9959. 17,695 of 20,014 Betfair races joined whole (88.4%; 99.9% at
+tracks with an HRN slug). December 2026 onward is unread. Report: `reports/us_hrnform/us-benter-hrnform-1205.md`.
