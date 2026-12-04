@@ -25,6 +25,11 @@ beside every trade line. Nothing is traded; the out-of-sample prices are stored 
 
     python -m us.model --out-key us/model_report.json
     python -m us.model --targets local.parquet --years 2024-2026 --rounds 200      # a quick local run
+    python -m us.model --thoroughbred-only --out-key us/model_report_tb.json       # ledger us-bsp-model-tb-1205
+
+--thoroughbred-only (off by default) passes the targets through us/breed.py before anything else reads them: the
+harness and quarter-horse rows Betfair marks in the track name are dropped, and each track takes one name. The
+stored targets are not changed, and the stored baseline (us/model_report.json) is never written with the flag on.
 
 The date-split read (ledger us-m2-2026-1205; the HRN archive holds 2026-02-06 onward only, so a year-by-year walk
 gives M2 no fitted row with a morning line): M0 and M2 = M0 plus the morning-line features are each fitted once on
@@ -62,8 +67,11 @@ EARLY_FORBIDDEN = {"ppwap", "ppmax", "ppmin", "ipmax", "ipmin", "pp_vol", "ip_vo
 #: added on 4 Dec 2026 for the scorecard (us/score.py), so it need not rebuild them: the race's family, the field
 #: (runners with a BSP), the horse's earlier runs and days since the last, and the money matched before the off.
 #: pp_vol is today's market: stored beside the price as a weight for scoring, never a feature (au.features.FORBIDDEN).
+#: track_betfair is held only by a --thoroughbred-only run: Betfair's own spelling beside the canonical 'track'.
 OOS_COLUMNS = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
-               "p_m0", "p_m1", "p_m2", "race_family", "field", "h_n", "h_days", "pp_vol"]
+               "p_m0", "p_m1", "p_m2", "race_family", "field", "h_n", "h_days", "pp_vol", "track_betfair"]
+#: the report and prices the ledger's us-bsp-model-1202 read, rewritten by the Monday run: the stored baseline
+BASELINE_OUT_KEY = "us/model_report.json"
 
 
 #: the priced rows a date-split read writes to its run's artifact (--oos-out; never to S3)
@@ -278,7 +286,18 @@ def main(argv=None) -> int:
     ap.add_argument("--ledger", default="", help="the ledger file --read-tag is looked up in")
     ap.add_argument("--hrn-db", default="", help="a local HRN database in place of the S3 copy")
     ap.add_argument("--oos-out", default="", help="write the date-split read's priced rows to this local parquet")
+    ap.add_argument("--thoroughbred-only", action="store_true",
+                    help="drop the harness and quarter-horse rows and give each track one name (us/breed.py) before "
+                         "the features are built; off by default, so the stored baseline run is as it was")
     args = ap.parse_args(argv)
+    if args.thoroughbred_only and args.hrn_years:
+        # us/hrn_track_map.csv is keyed on Betfair's own spelling, and M2's one read is registered without the filter
+        raise SystemExit("--thoroughbred-only is not run with --hrn-years: M2 joins on Betfair's own track spelling")
+    if args.thoroughbred_only and args.out_key == BASELINE_OUT_KEY:
+        raise SystemExit(f"--thoroughbred-only does not write {BASELINE_OUT_KEY}: that is the stored baseline; "
+                         "give another --out-key")
+    if args.thoroughbred_only and (args.fit_until or args.score_until or args.read_tag):
+        raise SystemExit("--thoroughbred-only is not run with the date-split read: it is registered without the filter")
     split = bool(args.fit_until or args.score_until or args.read_tag)
     spec = None
     if split:
@@ -311,11 +330,18 @@ def main(argv=None) -> int:
     t_all = store.get_parquet(config.TARGETS_KEY) if args.targets == "s3" else pd.read_parquet(args.targets)
     if split:                                       # nothing after the last scored date is read: the next hold-out
         t_all = t_all[t_all["meeting_date"].astype(str) <= args.score_until]
+    filtered = None
+    if args.thoroughbred_only:
+        from us import breed
+        t_all, filtered = breed.apply(t_all)           # before any feature: the rows dropped, by reason, in the report
+        log.info("thoroughbred only: %d rows in, %d out, dropped %s", filtered["rows_in"], filtered["rows_out"], filtered["dropped"])
     t = t_all[t_all["bsp"] > 1].copy()              # a runner with no BSP (a non-runner) is no target
     rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "targets_rows": int(len(t)),
            "targets_dates": [str(t["meeting_date"].min()), str(t["meeting_date"].max())],
            "morningwap_by_year": {str(y): round(float((g["morningwap"] > 1).mean()), 4) if "morningwap" in g else None
                                   for y, g in t.groupby(t["meeting_date"].str[:4])}}
+    if filtered is not None:
+        rep["thoroughbred_only"] = filtered
     # same-day name clashes (US review item 18): counted over the whole table on every run
     rep["same_day_name_clashes"] = {"targets_table": leakcheck.clash_count(t_all),
                                     "rows_with_a_bsp": leakcheck.clash_count(t)}
