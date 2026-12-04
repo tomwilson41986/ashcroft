@@ -51,9 +51,9 @@ def test_a_win_and_a_place_bet_at_the_early_price_and_never_twice():
     found, _ = b.match_picks(picks(), CAT)
     ex = FakeEx()
     bt = b.Bettor(ex, DAY, live=True)
-    early = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)               # an hour out: not yet
+    early = datetime(2026, 12, 2, 17, 50, tzinfo=timezone.utc)              # 10 minutes out: not yet
     assert bt.step(found, early) == 0 and ex.sent == []
-    now = datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)               # 29 minutes out
+    now = datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)           # 90 seconds out
     assert bt.step(found, now) == 2
     assert bt.step(found, now) == 0                                         # already bet: nothing more
     assert [i["orderType"] for i in ex.sent] == ["LIMIT", "LIMIT"]
@@ -68,20 +68,20 @@ def test_a_restart_reads_betfairs_record_first():
     ex = FakeEx(record=[{"customerOrderRef": r["win"], "betId": "x"}, {"customerOrderRef": r["place"], "betId": "y"}])
     bt = b.Bettor(ex, DAY, live=True)
     bt.sync(found)
-    assert bt.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)) == 0 and ex.sent == []
+    assert bt.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)) == 0 and ex.sent == []
 
 
 def test_paper_sends_nothing():
     found, _ = b.match_picks(picks(), CAT)
     ex2 = FakeEx()
     paper = b.Bettor(ex2, DAY, live=False)
-    assert paper.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)) == 2 and ex2.sent == []
+    assert paper.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)) == 2 and ex2.sent == []
 
 
 def test_a_lost_reply_with_no_record_stops_the_day():
     found, _ = b.match_picks(picks(), CAT)
     bt = b.Bettor(FakeEx(reply=None), DAY, live=True)
-    t = datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc)
+    t = datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)
     bt.step(found, t)
     assert bt.halted.startswith("order state unknown")
     assert bt.step(found, t) == 0
@@ -92,17 +92,18 @@ def test_the_stop_object_and_the_day_cap_hold():
     assert b.Bettor(FakeEx(), DAY, live=True, stopped=lambda: True).step(found, datetime.now(timezone.utc)) == 0
     bt = b.Bettor(FakeEx(), DAY, live=True, max_stake=2 * b.STAKE * len(found))
     bt.staked = 2 * b.STAKE * len(found)
-    bt.step(found, datetime(2026, 12, 2, 17, 31, tzinfo=timezone.utc))
+    bt.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc))
     assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE is None
 
 
 def test_no_early_price_waits_then_takes_the_bsp_near_the_off_and_never_over_30_1():
     found, _ = b.match_picks(picks(), CAT)
     far = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)                 # an hour before the off
-    near = datetime(2026, 12, 2, 17, 58, tzinfo=timezone.utc)               # two minutes before
+    near = datetime(2026, 12, 2, 17, 59, 30, tzinfo=timezone.utc)           # 30 seconds before
     ex = FakeEx(back=(4.0, 1.0))                                            # GBP1 on the best back: not enough
     bt = b.Bettor(ex, DAY, live=True)
     assert bt.step(found, far) == 0 and ex.sent == []
+    assert bt.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)) == 0   # 90 s: wait for money
     assert bt.step(found, near) == 2 and {i["orderType"] for i in ex.sent} == {"MARKET_ON_CLOSE"}
     ex2 = FakeEx(back=(40.0, 10.0))
     bt2 = b.Bettor(ex2, DAY, live=True)
@@ -130,3 +131,11 @@ def test_ledger_kept_across_runs_and_synced_bets_recorded():
     rows = [_j.loads(x) for x in list(put.values())[0].decode().splitlines()]
     assert [x["ref"] for x in rows] == [r1, r2]          # the earlier line kept, the missing bet added once
     assert rows[1]["market_id"] == "1.6" and b.staked == 10.0
+
+
+def test_depth_recorded_with_the_bet():
+    from trading.exchange import Quote
+    q = Quote(7, back=[(4.0, 30.0), (3.9, 20.0), (3.8, 10.0), (3.7, 99.0)], lay=[(4.1, 15.0)], traded=500.0)
+    d = b.depth(q, type("B", (), {"total_matched": 2500.0})())
+    assert d == {"bb_price": 4.0, "bb_size": 30.0, "bl_price": 4.1, "bl_size": 15.0, "back_depth3": 60.0,
+                 "lay_depth3": 15.0, "runner_matched": 500.0, "market_matched": 2500.0}
