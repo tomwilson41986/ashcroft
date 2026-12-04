@@ -38,3 +38,11 @@ def test_b2l_greens_when_matched():
     assert m["matched"] == 1 and m["losers_saved"] == 1
     assert abs(m["pl"] - ((5 / 3 - 1) + 4.0)) < 0.01
     assert r["back_only"]["pl"] == 3.0
+
+
+def test_salvage_keeps_whole_lines_of_a_cut_part():
+    import gzip
+    from us.review_day import salvage
+    raw = gzip.compress(("\n".join(f"line {i}" for i in range(5000)) + "\n").encode())
+    got = salvage(raw[: len(raw) // 2])
+    assert got and got[0] == "line 0" and all(x.startswith("line ") for x in got)

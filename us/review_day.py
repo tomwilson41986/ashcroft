@@ -31,6 +31,7 @@ import json
 import logging
 import re
 import sys
+import zlib
 from datetime import date, datetime, timedelta
 
 import numpy as np
@@ -44,6 +45,18 @@ CHECKPOINTS = (60, 30, 15, 10, 5, 2)          # minutes before the scheduled off
 FRACTIONS = (0.3, 0.5, 0.7)
 COMMISSIONS = (0.02, 0.05)
 MAX_PRICE = 31.0                              # the bettor's ceiling (us/bettor.py MAX_EARLY_PRICE)
+
+
+def salvage(raw: bytes) -> list[str]:
+    """What a damaged gzip part holds up to the damage: its complete lines only."""
+    d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    out = b""
+    for i in range(0, len(raw), 65536):
+        try:
+            out += d.decompress(raw[i:i + 65536])
+        except zlib.error:
+            break
+    return out.decode("utf-8", "replace").splitlines()[:-1]
 
 
 def scan(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
@@ -184,7 +197,7 @@ def main(argv=None) -> int:
         tok = r["NextContinuationToken"]
     parts = sorted(k for k in keys if k.endswith(".jsonl.gz"))
     rep: dict = {"built_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "day": str(day),
-                 "stream_parts": len(parts)}
+                 "stream_parts": len(parts), "part_names": [k.rsplit("/", 1)[-1] for k in parts][:400]}
     if not parts:
         rep["error"] = f"no data found under s3://{b}/{pre}"
         print(json.dumps(rep, indent=1))
@@ -193,11 +206,19 @@ def main(argv=None) -> int:
     win_ids = {m["market_id"] for m in cat if m.get("type") == "WIN"} or None
     rep["catalogue_markets"] = {t: sum(1 for m in cat if m.get("type") == t) for t in {m.get("type") for m in cat}}
 
+    bad: list = []
+
     def lines():
         for k in parts:
-            yield gzip.decompress(s3.get_object(Bucket=b, Key=k)["Body"].read()).decode("utf-8", "replace").splitlines()
+            raw = s3.get_object(Bucket=b, Key=k)["Body"].read()
+            try:
+                yield gzip.decompress(raw).decode("utf-8", "replace").splitlines()
+            except Exception as exc:                  # a part cut short (a run stopped mid-write): its whole lines
+                bad.append(f"{k.rsplit('/', 1)[-1]}: {exc}")
+                yield salvage(raw)
 
     run = scan(lines(), win_ids)
+    rep["parts_damaged"] = bad
     rep["runners"] = int(len(run))
     rep["markets"] = int(run["market_id"].nunique()) if len(run) else 0
     rep["markets_turned_in_play"] = int(run.drop_duplicates("market_id")["turn"].notna().sum()) if len(run) else 0
