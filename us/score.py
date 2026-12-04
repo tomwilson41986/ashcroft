@@ -347,7 +347,9 @@ def common_rows(files: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict]:
 
 
 def baseline_rows_left_out(base: pd.DataFrame, d: pd.DataFrame) -> dict:
-    """The baseline's scored rows that are not compared, by the reason us/breed.py gives their track."""
+    """The baseline's scored rows that are not compared, by the reason us/breed.py gives their track. The stored
+    prices hold no distance, so the short quarter-horse races fall in the last line with the races that are not
+    whole; the new run's own report (thoroughbred_only.dropped) has them apart."""
     from us import breed
     b = _load_scored(base)
     key = lambda x: pd.MultiIndex.from_frame(x[KEYS])
@@ -360,7 +362,8 @@ def baseline_rows_left_out(base: pd.DataFrame, d: pd.DataFrame) -> dict:
             return m
         br = (canon.get(s) or {}).get("breed", "")
         return (breed.R_HARNESS_FILE if br == "harness" else breed.R_QH_FILE if br == "quarter horse"
-                else "thoroughbred by the filter: the race is not whole or not the same in every file")
+                else "no breed by the track name: an unmarked short race the filter drops (us/breed_distance.csv; the "
+                     "stored prices hold no distance), or a race not whole or not the same in every file")
     reason = out["track"].map(why)
     return {"rows": int(len(out)), "races": int(out["market_id"].nunique()),
             "by_reason": {str(k): int(v) for k, v in reason.value_counts().items()},
