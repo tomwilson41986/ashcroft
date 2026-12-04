@@ -6,8 +6,8 @@ the features the live feed can see (``FEATURES``), a ridge and a LightGBM a role
 as ``football_bf_close_model.walk_forward`` fits them, here fitted once on every usable warehouse row and saved as one
 JSON document (``football/b2l/model/latest.json`` in the capture bucket). The trader loads it and only predicts.
 
-The four cells the trader acts on (``CELLS``): at the first book at or after 360 minutes before the off, a forecast
-over 0.05 or over 0.03; at 15 minutes, over 0.05 or over 0.08. A forecast is the expected move of the runner's
+The three cells the trader acts on (``CELLS``): at the first book at or after 360 minutes before the off, a forecast
+over 0.05 or over 0.03; at 15 minutes, over 0.08 (over 0.05 dropped 2 Dec 2026). A forecast is the expected move of the runner's
 normalised chance to the close, in log odds: positive, the chance is expected to rise and the price to shorten, so the
 trade is to back now and lay at the close.
 
@@ -31,8 +31,9 @@ log = logging.getLogger(__name__)
 MODEL_KEY = "football/b2l/model/latest.json"
 ROLES = ("home", "draw", "away")
 #: (checkpoint minutes, forecast threshold) by cell name; a runner trades once a market, at the first cell it clears
-CELLS = {"360 over 0.05": (360, 0.05), "360 over 0.03": (360, 0.03), "15 over 0.05": (15, 0.05),
-         "15 over 0.08": (15, 0.08)}
+#: 15 over 0.05 was dropped on 2 Dec 2026 (the owner: "yes"): it did not hold with the back capped at 10
+#: (football-b2l-refine-1130) and locked -GBP 4.43 on its 4 live trades from 26 Nov to 2 Dec
+CELLS = {"360 over 0.05": (360, 0.05), "360 over 0.03": (360, 0.03), "15 over 0.08": (15, 0.08)}
 CHECKPOINTS = (360, 15)
 
 

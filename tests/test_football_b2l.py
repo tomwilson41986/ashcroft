@@ -47,6 +47,7 @@ def test_a_forecast_takes_the_strictest_cell_it_clears():
     assert b2l.cell_for(360, 0.06) == "360 over 0.05"
     assert b2l.cell_for(360, 0.04) == "360 over 0.03"
     assert b2l.cell_for(15, 0.09) == "15 over 0.08" and b2l.cell_for(15, 0.02) is None
+    assert b2l.cell_for(15, 0.06) is None and "15 over 0.05" not in b2l.CELLS      # dropped 2 Dec 2026
     assert b2l.cell_for(60, 0.5) is None
 
 

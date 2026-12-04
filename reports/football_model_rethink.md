@@ -1597,3 +1597,27 @@ These are three registered studies (`football-b2l-refine-1130`, `football-b2l-ca
 - No back is left unlaid: open backs are carried into the next run, and no back is placed for a kick-off between
   04:50 and 06:00 UTC.
 - Sportmonks' elevens are recorded every minute beside the trader.
+
+## Back-to-lay on busy markets only (2 Dec 2026)
+
+Registered as `football-b2l-busy-1202` before its run (football-research.yml run 46944033651,
+`reports/football_runs/b2l_busy_1202.json`). The question: do the live cells make money on the markets the trader can
+trade? Live, 122 of 147 cleared cells from 26 Nov to 2 Dec were skipped for under GBP 5,000 matched.
+- **Busy:** the top third of markets by price updates on all runners up to the checkpoint, cut on the first three
+  months (never scored). Betfair's BASIC files carry no matched money, so this is a proxy.
+- **Prices:** backs capped at 10, last traded prices a tick worse each side, 2% commission; 558 football rules counted.
+
+| Cell | All rows | Busy, pooled model | Busy, busy-trained model | Busiest fifth |
+|---|---|---|---|---|
+| 360 over 0.05 | +1.7% (1,416), lead | +2.3% (145), 90% -0.2 to +5.1, odd months -0.4% | +1.2% (185) | -1.1% (56) |
+| 360 over 0.03 | +0.5% (4,133), lead | -0.0% (733) | -0.3% (982) | -1.1% (360) |
+| 15 over 0.05 | +1.2% (1,753) | -0.2% (259) | -0.2% (177) | -0.6% (121) |
+| 15 over 0.08 | +6.2% (466), pass | +5.8% (53), too few to split | 10 bets | +3.1% (27) |
+
+- **No cell leads on busy markets.** Training on busy markets alone does not help (move skill -0.13 points, 95%
+  -0.44 to +0.16).
+- **Returns fall as activity rises.** The historic edge sits in quiet markets, where the last traded price is a stale
+  print, not a price anyone could take. This matches the live record (-GBP 6.41 on 17 trades).
+- Only 15 over 0.08 stays positive in every fifth, on too few busy bets to read.
+- **Reading, as registered:** the history gives no edge where the trader can trade. Recommendation: stop live
+  back-to-lay (the owner's decision).
