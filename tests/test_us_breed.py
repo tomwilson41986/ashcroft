@@ -31,9 +31,16 @@ def test_an_abbreviation_is_the_starts_of_the_words_in_order(short, full):
     assert breed.abbreviates(short, full)
 
 
-@pytest.mark.parametrize("short,full", [("Parx", "Philadelphia"), ("Keenl", "Keeneland"), ("Prlsled", "Presque Isle Downs"),
+def test_a_word_gives_its_first_letter_and_then_later_letters_in_order():
+    assert breed.abbreviates("Keenl", "Keeneland")                       # KEEN-e-L-and
+    assert breed.related("Keenland", "Keeneland") and breed.related("Monmmouth Park", "Monmouth Park")
+    assert not breed.abbreviates("Delaw", "Delta Downs")                 # the w is not the start of Downs
+    assert not breed.abbreviates("Enela", "Keeneland")                   # not from the word's first letter
+
+
+@pytest.mark.parametrize("short,full", [("Parx", "Philadelphia"), ("Prlsled", "Presque Isle Downs"),
                                         ("Indiana", "Horseshoe Indianapolis"), ("Ch", "Charles Town"),
-                                        ("Town", "Charles Town")])
+                                        ("Town", "Charles Town"), ("Charit", "Charles Town")])
 def test_what_is_not_an_abbreviation(short, full):
     assert not breed.abbreviates(short, full)
 
@@ -63,6 +70,9 @@ def test_the_rule_merges_on_an_abbreviation_or_on_shared_runners_and_on_nothing_
     assert d["merged"] == "no" and "more than one track" in d["basis"]
     assert breed.decide("Sunp", "Sunland Park", names, _best(own=0.5))["merged"] == "yes"
     assert breed.decide("Keeneland", "Keeneland", names, _best())["basis"] == "its own name"
+    d = breed.decide("Sunrp", "Sunray Park", ["Sunray Park"], _best(), abbreviation=False)      # runners_only
+    assert d["merged"] == "no" and "withdrawn" in d["basis"]
+    assert breed.decide("Sunrp", "Sunray Park", ["Sunray Park"], _best(own=0.6), abbreviation=False)["merged"] == "yes"
 
 
 def test_the_rule_gives_a_breed_on_a_mark_or_on_shared_runners():
@@ -122,6 +132,55 @@ def test_the_evidence_merges_the_renamed_track_and_finds_the_unmarked_harness_sp
     assert "Elsewhere" in info["spellings_not_in_the_proposals"]
 
 
+def test_a_spelling_next_to_a_proved_harness_spelling_is_found_on_the_second_pass(monkeypatch):
+    """Fixture: m-p run at 'Pacer (Harness)', then twice at the unmarked 'Pacer', then once at 'Pacer Us)'. The
+    last spelling's only nearest runs are at 'Pacer', which carries no mark: the first pass proves 'Pacer' (4 of
+    its 8 nearest other runs are at the marked spelling), the second then counts it for 'Pacer Us)'."""
+    monkeypatch.setattr(breed, "MIN_NEIGHBOURS", 4)
+    rows = []
+    for i, (day, track) in enumerate([("2019-05-01", "Pacer (Harness)"), ("2019-05-10", "Pacer"),
+                                      ("2019-05-20", "Pacer"), ("2019-05-30", "Pacer Us)")]):
+        rows += [(i, j, day, track, h, 4.0, 0, 1609.3, "Stks") for j, h in enumerate("mnop")]
+    t = pd.DataFrame(rows, columns=["market_id", "selection_id", "meeting_date", "track", "horse_norm", "bsp", "won",
+                                    "distance_m", "race_type"])
+    by = {r["betfair_track"]: r for r in breed.evidence(t, [])[0]}
+    assert by["Pacer"]["breed"] == "harness" and by["Pacer"]["harness_all"] == 4 and by["Pacer"]["n_all"] == 8
+    assert by["Pacer Us)"]["harness_all"] == 0                        # no marked neighbour at all
+    assert by["Pacer Us)"]["breed"] == "harness" and "first pass" in by["Pacer Us)"]["basis"]
+
+
+def test_a_distance_band_is_quarter_horse_only_on_its_runners_other_runs(monkeypatch):
+    """Fixture: q1-q3 race only at 300 m, one of their meetings under a (Qh) mark; t1-t3 race at 1200 m and once at
+    400 m (a two-year-old dash). The 250-450 band holds both."""
+    rows, mk = [], [0]
+
+    def add(day, track, horses, dist):
+        mk[0] += 1
+        rows.extend((mk[0], i + 1, day, track, h, 4.0, 0, dist, "Clm") for i, h in enumerate(horses))
+    for day in ("2020-01-01", "2020-01-20", "2020-02-10"):
+        add(day, "Mixed Park", ["q1", "q2", "q3"], 300.0)
+    add("2020-03-01", "Mixed Park (Qh)", ["q1", "q2", "q3"], 300.0)
+    add("2020-01-05", "Mixed Park", ["t1", "t2", "t3"], 400.0)
+    for day in ("2020-01-25", "2020-02-15"):
+        add(day, "Mixed Park", ["t1", "t2", "t3"], 1200.0)
+    t = pd.DataFrame(rows, columns=["market_id", "selection_id", "meeting_date", "track", "horse_norm", "bsp", "won",
+                                    "distance_m", "race_type"])
+    monkeypatch.setattr(breed, "BAND_MIN_NEIGHBOURS", 5)
+    band = {r["from_m"]: r for r in breed.distance_evidence(t, {})}[250]
+    # the q rows: 3 + 6 + 6 nearest runs, all short or marked; the t dash: 3 nearest runs, none short
+    assert band["rows"] == 12 and band["nearest_other_runs"] == 18 and band["under_800m_or_qh_marked"] == 15
+    assert band["breed"] == ""                                       # 83%: below the 90% bar, the band is kept
+    monkeypatch.setattr(breed, "BAND_MIN_SHARE", 0.8)
+    assert {r["from_m"]: r for r in breed.distance_evidence(t, {})}[250]["breed"] == "quarter horse"
+    long = {r["from_m"]: r for r in breed.distance_evidence(t, {})}[1100]
+    assert long["breed"] == "" and long["under_800m_or_qh_marked"] == 3          # the dash before the first 1200 m run
+
+    d, rep = breed.apply(t, {}, [(250.0, 450.0, "quarter horse")])
+    assert rep["dropped"][breed.R_QH] == 3 and rep["dropped"][breed.R_QH_DISTANCE] == 12
+    assert set(d["distance_m"]) == {1200.0} and rep["rows_in_minus_out_equals_dropped"]
+    assert rep["tracks"]["spellings_dropped"] == 1                   # 'Mixed Park' still has rows; its (Qh) twin has none
+
+
 def test_apply_drops_by_reason_renames_and_accounts_for_every_row():
     canon = {"Oldp": {"canonical": "Old Park", "merged": "yes", "breed": "", "proposed_canonical": "Old Park", "basis": "x"},
              "Old Park": {"canonical": "Old Park", "merged": "no", "breed": "", "proposed_canonical": "Old Park", "basis": "its own name"},
@@ -133,8 +192,8 @@ def test_apply_drops_by_reason_renames_and_accounts_for_every_row():
     assert rep["rows_in"] == len(t) == 27 and rep["rows_out"] == len(d) == 20 and rep["rows_in_minus_out_equals_dropped"]
     assert rep["dropped"][breed.R_HARNESS] == 4 and rep["dropped"][breed.R_HARNESS_FILE] == 2
     assert rep["dropped"][breed.R_QH] == 1 and rep["dropped_with_a_bsp"][breed.R_QH] == 0
-    assert rep["dropped_by_track"]["Trotter"] == {"rows": 2, "reason": breed.R_HARNESS_FILE}
-    assert set(d["track"]) == {"Old Park", "Elsewhere"}
+    assert {"track": "Trotter", "reason": breed.R_HARNESS_FILE, "rows": 2} in rep["dropped_by_track"]
+    assert set(d["track"]) == {"Old Park", "Elsewhere"} and rep["tracks"]["spellings_dropped"] == 3
     assert set(d.loc[d["track"] == "Old Park", "track_betfair"]) == {"Oldp", "Old Park"}
     assert rep["merged"] == {"Old Park": {"Oldp": 10}} and rep["tracks"]["rows_renamed"] == 10
     assert rep["tracks"]["names_out"] == 2 and rep["tracks"]["spellings_kept"] == 3

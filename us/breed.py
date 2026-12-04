@@ -12,6 +12,7 @@ What is dropped, each with its own reason and count:
     the track name carries '(Harness)', or the word Harness without brackets      harness racing
     the track name carries '(Qh)'                                                 a quarter-horse meeting
     an unmarked spelling that us/track_canon.csv gives a breed                    proved on shared runners only
+    an unmarked race in a distance band us/breed_distance.csv gives a breed       proved on shared runners only
 
 What is renamed: a spelling that us/track_canon.csv merges into a canonical name. The file is written by
 ``python -m us.breed --evidence`` (us-breed.yml) from two things:
@@ -22,8 +23,9 @@ What is renamed: a spelling that us/track_canon.csv merges into a canonical name
 
 and a proposal becomes a merge only on one of two grounds, fixed before the evidence was read:
 
-    abbreviation     the spelling, with Betfair's stray country tag '(Us)' taken off, is made of the starts of the
-                     canonical name's words in order ('Charlt' = CHARLes Town, 'Prisled' = PResque ISLE Downs), or
+    abbreviation     the spelling, with Betfair's stray country tag '(Us)' taken off, is made from the canonical
+                     name's words in order, each word giving its first letter and then any of its later letters
+                     in order ('Charlt' = CHARLes Town, 'Prisled' = PResque ISLE Downs, 'Keenl' = KEENeLand), or
                      the canonical name is made that way from it, AND it is made that way from no other canonical
                      name in the file ('Sunp' fits Sunland Park and Sunray Park: not unambiguous)
     shared runners   of its runners' nearest runs at another spelling, half or more are at spellings of the proposed
@@ -31,7 +33,20 @@ and a proposal becomes a merge only on one of two grounds, fixed before the evid
                      first 60 days against the run before; the runs of its last 60 days against the run after
 
 Everything else stays under Betfair's own spelling and is listed as unmerged. The evidence reads the horse's name,
-the track and the day only: no price and no result.
+the track, the day and the race's distance only: no price and no result.
+
+The rule as first written (commit 18cb04f, us-breed.yml run 47336815973) took an abbreviation as the START of each
+word only. That run left 'Keenl' out of Keeneland (a spring and autumn meeting: its runners' next runs are at other
+tracks, 29% shared). The later-letters clause was added after reading that run, for that case and its misspelling
+'Keenland'; the five other spellings it newly fits were already merged on shared runners. On the same run's
+evidence the abbreviation ground was withdrawn for two spellings (runners_only in the proposals file): 'Sunrp' (its
+runners' other runs are at 'Sunp', not at Sunray Park's spellings) and 'Turf' (Turfway's runners, 18 rows).
+
+A breed is given to an unmarked spelling when half or more of its runners' nearest other runs (20 or more) are at
+spellings Betfair marks with that breed, or at spellings that same rule has already given it (one further pass).
+A breed is given to an unmarked DISTANCE BAND when 90% or more of the nearest other runs of the runners in it (500
+or more) are under 800 metres or at a (Qh)-marked spelling: thoroughbreds have no population that races only under
+half a mile, quarter horses race nowhere else.
 
     python -m us.breed --evidence --out out/          # S3 in (read-only), out/track_canon.csv and the evidence
     python -m us.breed --evidence --targets t.parquet --out out/
@@ -56,6 +71,7 @@ log = logging.getLogger(__name__)
 
 HERE = Path(__file__).resolve().parent
 CANON_FILE = HERE / "track_canon.csv"
+DISTANCE_FILE = HERE / "breed_distance.csv"
 PROPOSED_FILE = HERE / "track_canon_proposed.csv"
 
 #: Betfair's own breed marks in a US track name
@@ -70,7 +86,8 @@ R_HARNESS_WORD = "harness: the track name carries the word Harness without brack
 R_QH = "quarter horse: the track name carries (Qh)"
 R_HARNESS_FILE = "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)"
 R_QH_FILE = "quarter horse: an unmarked spelling of a quarter-horse meeting (shared runners, us/track_canon.csv)"
-REASONS = (R_HARNESS, R_HARNESS_WORD, R_QH, R_HARNESS_FILE, R_QH_FILE)
+R_QH_DISTANCE = "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)"
+REASONS = (R_HARNESS, R_HARNESS_WORD, R_QH, R_HARNESS_FILE, R_QH_FILE, R_QH_DISTANCE)
 
 #: the evidence rule (module docstring), fixed before the evidence run
 NEIGHBOUR_DAYS = 90
@@ -78,6 +95,11 @@ EDGE_DAYS = 60
 MIN_NEIGHBOURS = 20
 MIN_SHARE = 0.5
 TESTS = ("all", "head", "tail")
+#: the distance bands (metres, from and up to) read for a breed, and the bar a band is given one on
+DISTANCE_EDGES = [0, 250, 450, 700, 850, 950, 1100, 100000]
+SHORT_M = 800
+BAND_MIN_NEIGHBOURS = 500
+BAND_MIN_SHARE = 0.9
 
 
 # ------------------------------------------------------------------------------------------------- names and marks
@@ -106,9 +128,11 @@ def _letters(s: str) -> str:
 
 
 def abbreviates(short, full) -> bool:
-    """True when ``short`` (letters only) is the starts of ``full``'s words, in order: each word gives its first
-    k letters, k of 0 or more, and the first word at least one. 'Charlt' abbreviates 'Charles Town'; 'Parx' does
-    not abbreviate 'Philadelphia'. Three letters at least: a shorter text abbreviates too much."""
+    """True when ``short`` (letters only) is made from ``full``'s words in order: each word gives nothing, or its
+    first letter and then any of its later letters in order; the first word must give its first letter.
+    'Charlt' abbreviates 'Charles Town' and 'Keenl' abbreviates 'Keeneland'; 'Parx' does not abbreviate
+    'Philadelphia', and 'Delaw' does not abbreviate 'Delta Downs' (the w is not the start of Downs). Three letters
+    at least: a shorter text abbreviates too much."""
     s = _letters(clean(short))
     words = [w for w in (_letters(x) for x in clean(full).split()) if w]
     if len(s) < 3 or not words:
@@ -117,10 +141,17 @@ def abbreviates(short, full) -> bool:
     for i, w in enumerate(words):
         new = set() if i == 0 else set(reach)      # the first word must give a letter
         for at in reach:
-            k = 0
-            while at + k < len(s) and k < len(w) and s[at + k] == w[k]:
-                k += 1
-                new.add(at + k)
+            if at >= len(s) or s[at] != w[0]:
+                continue
+            todo, seen = [(at + 1, 1)], set()      # (letters of s spelt, letters of w passed)
+            while todo:
+                a, p = todo.pop()
+                if (a, p) in seen:
+                    continue
+                seen.add((a, p))
+                new.add(a)
+                if a < len(s):
+                    todo += [(a + 1, q + 1) for q in range(p, len(w)) if w[q] == s[a]]
         reach = new
     return len(s) in reach
 
@@ -153,7 +184,16 @@ def load_canon(path: Path | None = None) -> dict[str, dict]:
     return {r["betfair_track"]: r for r in read_csv(path)}
 
 
-def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.DataFrame, dict]:
+def load_distance_bands(path: Path | None = None) -> list[tuple[float, float, str]]:
+    """us/breed_distance.csv's bands that carry a breed, as (from, up to, breed). A missing file gives none."""
+    path = Path(path or DISTANCE_FILE)
+    if not path.exists():
+        return []
+    return [(float(r["from_m"]), float(r["to_m"]), r["breed"]) for r in read_csv(path) if r.get("breed")]
+
+
+def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None,
+          bands: list[tuple[float, float, str]] | None = None) -> tuple[pd.DataFrame, dict]:
     """The targets table -> thoroughbred rows under canonical track names, and the report.
 
     Dropped: a track name with Betfair's harness or quarter-horse mark, and a spelling the map gives a breed other
@@ -161,6 +201,7 @@ def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.Dat
     Betfair's own spelling is kept beside it as 'track_betfair'. A spelling the map does not hold is kept as it is
     and counted."""
     canon = load_canon() if canon is None else canon
+    bands = load_distance_bands() if bands is None else bands
     d = t.copy()
     name = d["track"].astype("string")
     uniq = pd.Series(name.dropna().unique(), dtype="object")
@@ -172,6 +213,11 @@ def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.Dat
             m = R_HARNESS_FILE if b == "harness" else R_QH_FILE if b == "quarter horse" else None
         why[s] = m
     reason = name.map(why).astype("object")
+    if bands and "distance_m" in d:
+        dist = pd.to_numeric(d["distance_m"], errors="coerce")
+        for lo, hi, breed_name in bands:
+            if breed_name == "quarter horse":
+                reason = reason.where(~(reason.isna() & name.notna() & (dist >= lo) & (dist < hi)), R_QH_DISTANCE)
     has_bsp = (d["bsp"] > 1) if "bsp" in d else pd.Series(False, index=d.index)
     rep: dict = {"rows_in": int(len(d)), "rows_in_with_a_bsp": int(has_bsp.sum()),
                  "dropped": {}, "dropped_with_a_bsp": {}, "dropped_by_track": {}}
@@ -180,8 +226,9 @@ def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.Dat
         rep["dropped"][r] = int(m.sum())
         rep["dropped_with_a_bsp"][r] = int((m & has_bsp).sum())
     gone = reason.notna()
-    by = d.loc[gone].groupby(name[gone]).size().sort_values(ascending=False)
-    rep["dropped_by_track"] = {str(k): {"rows": int(v), "reason": why[k]} for k, v in by.items()}
+    by = d.loc[gone].groupby([name[gone], reason[gone]]).size().sort_values(ascending=False)
+    rep["dropped_by_track"] = [{"track": str(k), "reason": r, "rows": int(v)} for (k, r), v in by.items()]
+    all_gone = set(name[gone].unique()) - set(name[~gone].dropna().unique())      # spellings with no row left
     d = d.loc[~gone].copy()
     d["track_betfair"] = d["track"]
     to = {s: r["canonical"] for s, r in canon.items() if r.get("merged") == "yes" and r.get("canonical")}
@@ -195,7 +242,7 @@ def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.Dat
     rep["rows_out"] = int(len(d))
     rep["rows_out_with_a_bsp"] = int(((d["bsp"] > 1).sum()) if "bsp" in d else 0)
     rep["rows_in_minus_out_equals_dropped"] = rep["rows_in"] - rep["rows_out"] == sum(rep["dropped"].values())
-    rep["tracks"] = {"spellings_in": int(len(uniq)), "spellings_dropped": int(len(by)),
+    rep["tracks"] = {"spellings_in": int(len(uniq)), "spellings_dropped": int(len(all_gone)),
                      "spellings_kept": int(len(kept)), "names_out": int(d["track"].nunique()),
                      "spellings_merged_into_another_name": int(sum(len(v) for v in groups.values())),
                      "rows_renamed": int(moved.sum())}
@@ -205,7 +252,7 @@ def apply(t: pd.DataFrame, canon: dict[str, dict] | None = None) -> tuple[pd.Dat
                                  for s in sorted(kept) if s in canon and canon[s].get("merged") != "yes"
                                  and canon[s].get("proposed_canonical") not in ("", None, s)}
     rep["spellings_not_in_the_map"] = sorted(str(s) for s in kept if s not in canon) if canon else "no map file"
-    rep["map_file"] = {"spellings": len(canon), "merges": len(to)}
+    rep["map_file"] = {"spellings": len(canon), "merges": len(to), "distance_bands": [list(b) for b in bands]}
     return d, rep
 
 
@@ -239,6 +286,7 @@ def _read(nb: pd.DataFrame, span: pd.DataFrame) -> dict[str, pd.DataFrame]:
 def evidence(t: pd.DataFrame, proposed: list[dict]) -> tuple[list[dict], dict]:
     """Every spelling held with its marks, its proposal and the shared-runner reads: the rows of us/track_canon.csv."""
     prop = {r["betfair_track"]: (r.get("proposed_canonical") or r["betfair_track"]) for r in proposed}
+    runners_only = {r["betfair_track"] for r in proposed if r.get("runners_only") == "yes"}
     d = t[t["track"].notna()].copy()
     d["date"] = pd.to_datetime(d["meeting_date"])
     span = d.groupby("track")["date"].agg(first="min", last="max")
@@ -251,7 +299,7 @@ def evidence(t: pd.DataFrame, proposed: list[dict]) -> tuple[list[dict], dict]:
                                        else "quarter horse" if marker(s) == R_QH else "")
     reads = _read(nb, span)
     canonicals = sorted(c for c in set(prop.values()) if marker(c) is None)     # a marked name is no thoroughbred track
-    out = []
+    out, proven = [], {}
     for s in sorted(rows.index):
         c = group(s)
         mk = marker(s)
@@ -273,15 +321,40 @@ def evidence(t: pd.DataFrame, proposed: list[dict]) -> tuple[list[dict], dict]:
                 best["own"] = max(best["own"], own / n)
                 best["harness"] = max(best["harness"], r[f"harness_{name}"] / n)
                 best["quarter horse"] = max(best["quarter horse"], r[f"qh_{name}"] / n)
-        r.update(decide(s, c, canonicals, best))
+        r.update(decide(s, c, canonicals, best, abbreviation=s not in runners_only))
+        r["_best_own"] = best["own"]
+        if not mk and r["breed"]:
+            proven[s] = r["breed"]
         out.append(r)
+    # one further pass: a spelling the first pass gave a breed counts as that breed for its neighbours
+    # ('Dover (Us) Downs': its runners' other runs are at 'Doverd', which the first pass proved harness)
+    if proven:
+        nb["other_mark2"] = nb["other_mark"].where(nb["other_mark"] != "", nb["other"].map(proven).fillna(""))
+        reads2 = _read(nb, span)
+        for r in out:
+            s = r["betfair_track"]
+            if r["mark"] or r["breed"]:
+                continue
+            best = {"own": r["_best_own"], "harness": 0.0, "quarter horse": 0.0}
+            for name in TESTS:
+                g = reads2[name]
+                g = g[g["track"] == s]
+                if len(g) >= MIN_NEIGHBOURS:
+                    for breed_name in ("harness", "quarter horse"):
+                        best[breed_name] = max(best[breed_name], float((g["other_mark2"] == breed_name).mean()))
+            second = decide(s, r["proposed_canonical"], canonicals, best, abbreviation=s not in runners_only)
+            if second["breed"]:
+                second["basis"] = second["basis"].replace("spellings Betfair marks as", "spellings Betfair marks, or the first pass proved, as")
+                r.update(second)
+    for r in out:
+        r.pop("_best_own", None)
     info = {"spellings": len(out), "neighbour_rows": int(len(nb)),
             "spellings_not_in_the_proposals": sorted(s for s in rows.index if s not in prop),
             "proposals_not_in_the_targets": sorted(s for s in prop if s not in rows.index)}
     return out, info
 
 
-def decide(spelling: str, proposed: str, canonicals: list[str], best: dict) -> dict:
+def decide(spelling: str, proposed: str, canonicals: list[str], best: dict, abbreviation: bool = True) -> dict:
     """The rule of the module docstring on one spelling: its breed, whether it is merged, and why.
 
     ``best`` holds, over the reads with MIN_NEIGHBOURS runs or more, the highest share of the spelling's nearest
@@ -298,7 +371,7 @@ def decide(spelling: str, proposed: str, canonicals: list[str], best: dict) -> d
     if proposed == spelling:
         return {"breed": "", "canonical": spelling, "merged": "no", "basis": "its own name"}
     shared = best["own"] >= MIN_SHARE
-    abbr = unambiguous_abbreviation(spelling, proposed, canonicals)
+    abbr = abbreviation and unambiguous_abbreviation(spelling, proposed, canonicals)
     if shared or abbr:
         why = []
         if abbr:
@@ -310,9 +383,54 @@ def decide(spelling: str, proposed: str, canonicals: list[str], best: dict) -> d
         return {"breed": "", "canonical": proposed, "merged": "yes", "basis": "; ".join(why)}
     amb = related(spelling, proposed)
     return {"breed": "", "canonical": spelling, "merged": "no",
-            "basis": ("UNMERGED: " + ("the abbreviation fits more than one track" if amb else "not an abbreviation")
+            "basis": ("UNMERGED: " + ("the abbreviation ground is withdrawn for this spelling (the proposals file)" if not abbreviation
+                                      else "the abbreviation fits more than one track" if amb else "not an abbreviation")
                       + (f"; shared runners {best['own']:.0%}, below the bar" if best["own"] > 0
                          else f"; fewer than {MIN_NEIGHBOURS} nearest other runs, or none at the proposed track"))}
+
+
+def distance_evidence(t: pd.DataFrame, canon: dict[str, dict]) -> list[dict]:
+    """The rows of us/breed_distance.csv. For the rows left once the marked and proved spellings are out, by
+    distance band: the same name's nearest runs before and after (any track, within NEIGHBOUR_DAYS), and how many of
+    them are under SHORT_M or at a (Qh)-marked spelling. A band is given 'quarter horse' on BAND_MIN_SHARE of
+    BAND_MIN_NEIGHBOURS or more."""
+    d = t[["horse_norm", "track", "meeting_date", "distance_m"]].dropna(subset=["horse_norm", "track"]).copy()
+    d["date"] = pd.to_datetime(d["meeting_date"])
+    d["dist"] = pd.to_numeric(d["distance_m"], errors="coerce")
+    d["qh"] = d["track"].map(lambda s: marker(s) == R_QH)
+    out_spellings = {s for s in d["track"].unique() if marker(s) or (canon.get(s) or {}).get("breed")}
+    d["kept"] = ~d["track"].isin(out_spellings)
+    d = d.sort_values(["horse_norm", "date", "track"], kind="mergesort")
+    g = d.groupby("horse_norm", sort=False)
+    parts = []
+    for k in (1, -1):
+        o = pd.DataFrame({"dist": d["dist"], "kept": d["kept"], "o_dist": g["dist"].shift(k), "o_qh": g["qh"].shift(k),
+                          "gap": (d["date"] - g["date"].shift(k)).dt.days.abs()})
+        parts.append(o[o["kept"] & o["dist"].notna() & o["gap"].notna() & (o["gap"] > 0) & (o["gap"] <= NEIGHBOUR_DAYS)])
+    nb = pd.concat(parts, ignore_index=True)
+    nb["hit"] = (nb["o_dist"] < SHORT_M) | (nb["o_qh"] == True)                      # noqa: E712
+    labels = list(zip(DISTANCE_EDGES[:-1], DISTANCE_EDGES[1:]))
+    kept = d[d["kept"] & d["dist"].notna()]
+    rows = []
+    for lo, hi in labels:
+        n_rows = int(((kept["dist"] >= lo) & (kept["dist"] < hi)).sum())
+        m = nb[(nb["dist"] >= lo) & (nb["dist"] < hi)]
+        n, hit = int(len(m)), int(m["hit"].sum())
+        share = hit / n if n else 0.0
+        rows.append({"from_m": lo, "to_m": hi, "rows": n_rows, "nearest_other_runs": n, "under_800m_or_qh_marked": hit,
+                     "share": round(share, 4),
+                     "breed": "quarter horse" if n >= BAND_MIN_NEIGHBOURS and share >= BAND_MIN_SHARE and hi <= SHORT_M + 50 else ""})
+    return rows
+
+
+DISTANCE_COLUMNS = ["from_m", "to_m", "rows", "nearest_other_runs", "under_800m_or_qh_marked", "share", "breed"]
+DISTANCE_HEAD = """# Distance bands (metres: from, and up to but not including) of the US targets' rows whose track carries no breed
+# mark and no proved breed, with the shared-runner read of each. WRITTEN BY `python -m us.breed --evidence` ({run});
+# do not edit by hand. rows: the unmarked rows in the band. nearest_other_runs: the same names' nearest runs before
+# and after, within 90 days, at any track. under_800m_or_qh_marked: how many of those are under 800 metres or at a
+# (Qh)-marked spelling. breed 'quarter horse': share 0.9 or more on 500 or more runs, band ending at 850 m or
+# below; us/breed.py drops those rows under --thoroughbred-only. Blank: kept.
+"""
 
 
 def breed_profile(t: pd.DataFrame) -> dict:
@@ -391,13 +509,27 @@ def main(argv=None) -> int:
     rows, info = evidence(t, read_csv(PROPOSED_FILE))
     write_canon(rows, out / "track_canon.csv", CANON_HEAD.format(run=a.run))
     canon = {r["betfair_track"]: {k: str(v) for k, v in r.items()} for r in rows}
-    _, applied = apply(t, canon)
+    dist_rows = distance_evidence(t, canon)
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=DISTANCE_COLUMNS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(dist_rows)
+    (out / "breed_distance.csv").write_text(DISTANCE_HEAD.format(run=a.run) + buf.getvalue())
+    bands = [(float(r["from_m"]), float(r["to_m"]), r["breed"]) for r in dist_rows if r["breed"]]
+    _, applied = apply(t, canon, bands)
+    kept_rows = [r for r in rows if not r["mark"] and not r["breed"]]
+    residual = {"nearest_other_runs_at_harness_marked_spellings": int(sum(r["harness_all"] for r in kept_rows)),
+                "nearest_other_runs_at_qh_marked_spellings": int(sum(r["qh_all"] for r in kept_rows)),
+                "nearest_other_runs": int(sum(r["n_all"] for r in kept_rows)),
+                "spellings_with_most_harness_neighbours": {r["betfair_track"]: [r["harness_all"], r["n_all"]] for r in
+                                                           sorted(kept_rows, key=lambda r: -r["harness_all"])[:10]}}
     rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "run": a.run,
            "reads": "horse name, track, day, race name and distance only: no price and no result",
            "targets": {"rows": int(len(t)), "dates": [str(t["meeting_date"].min()), str(t["meeting_date"].max())]},
            "rule": {"neighbour_days": NEIGHBOUR_DAYS, "edge_days": EDGE_DAYS, "min_neighbours": MIN_NEIGHBOURS,
                     "min_share": MIN_SHARE},
-           "evidence": info, "applied": applied, "breed_profile": breed_profile(t)}
+           "evidence": info, "distance_bands": dist_rows, "applied": applied,
+           "kept_spellings_residual": residual, "breed_profile": breed_profile(t)}
     (out / "us_breed_evidence.json").write_text(json.dumps(rep, indent=1, default=str))
     print(json.dumps(rep, indent=1, default=str))
     return 0
