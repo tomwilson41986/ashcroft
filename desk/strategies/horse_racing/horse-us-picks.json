@@ -1,9 +1,9 @@
 {
   "id": "horse-us-picks",
   "sport": "horse_racing",
-  "name": "US contest picks: WIN and PLACE at the early price (the BSP for any part unmatched)",
+  "name": "US contest picks: a GBP5 WIN back decided 2 minutes before the off (the best back, or the BSP)",
   "stage": "legacy",
-  "hypothesis": "No edge is claimed: the owner's small-stakes record of the US contest lines (entry 1, entry 2, the model line) on Betfair, at the early price and at the BSP. The picks backtest at the BSP (ledger us-picks-bsp-1202) covered 5 days for the entries and is descriptive only.",
+  "hypothesis": "No edge is claimed: the owner's small-stakes record of the US contest lines on Betfair (entry 1 and entry 2 of the HRN Power Picks download, lines B and D; or a hand-made picks file). The picks backtest at the BSP (ledger us-picks-bsp-1202) is descriptive only, and on the one stream day read (3 Dec 2026, ledger us-b2l-stream-1203) the settled bets were about level at the BSP and lost at the prices taken.",
   "markets": [
     "WIN"
   ],
@@ -20,8 +20,24 @@
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"), a WIN and a PLACE bet a pick at the early price, any part unmatched by the off at the BSP (\"only win bets and place bets please\", \"bet early price\"), no money cap (\"no cap\"), the ceiling one bet a market a pick, no bet over 30-1, real orders only with US_LIVE=yes",
-      "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE); tests/test_us_bettor.py"
+      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"), no money cap (\"no cap\"), no bet where the best back is over 30-1, one order reference a bet read back before placing, real orders only with --live and US_LIVE=yes",
+      "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE, REF_PREFIX); tests/test_us_bettor.py"
+    },
+    {
+      "claim": "The bet is decided at the first book inside 2 minutes of the scheduled off (the owner, 4 Dec 2026: \"Bet 2 mins before the off\"). US_ORDER_MODE unset or 'take' (the default): a LIMIT back at the best back once it holds the stake, any part unmatched at the off at the BSP, and the whole bet at the BSP with no such price by 1 minute out. US_ORDER_MODE=sp: the whole stake at the BSP (MARKET_ON_CLOSE), not verified live",
+      "source": "us/bettor.py (TAKE_MINUTES, LATE_MINUTES, Bettor.step, sp_instruction); us/config.py (ORDER_MODES, order_mode)"
+    },
+    {
+      "claim": "Each ledger line records the book as the bet was decided (the owner, 4 Dec 2026: \"track liquidity and depth so we can make decisions on stake size later\"): best back and lay with sizes, three levels each side, runner and market matched money",
+      "source": "us/bettor.py (depth, Bettor._decision)"
+    },
+    {
+      "claim": "WIN bets only in practice. The code also looks for a PLACE market on the pick's race (the owner, 3 Dec 2026: \"only win bets and place bets please\") and Betfair has listed none on any US day held: 74 WIN markets and no PLACE market on 3 Dec 2026, and 0 rows in every usaplace price file for 15 Nov - 1 Dec 2026",
+      "source": "reports/research_ledger.jsonl: us-b2l-stream-1203 diagnostic (run 47317662083), us-picks-bsp-1202 result (run 46844319864); us/bettor.py match_picks"
+    },
+    {
+      "claim": "P&L is settled with commission on each market's net winnings at us.config.COMMISSION_US (5%, not confirmed against the account's statement); a pass needs the deflated Sharpe at 0.95 or more on 30 or more days with every US trial counted",
+      "source": "us/settle.py; us/gate.py; tests/test_us_settle.py; tests/test_us_gate.py"
     }
   ],
   "approved": {

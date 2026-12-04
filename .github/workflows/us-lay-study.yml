@@ -29,6 +29,9 @@ jobs:
       - name: Tests
         run: python -m pytest -q tests/test_us_lay_study.py
       - name: Study
+        # a registered read is run once (us-lay-bsp-1204, run 47308970259): a push runs the tests only, unless its
+        # commit message asks for the read
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[us-lay-run]')
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}

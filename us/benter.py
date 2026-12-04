@@ -81,7 +81,8 @@ BLOCKS = {"hrn": ("hrn_r1", "hrn_r2", "hrn_r3", "hrn_r4", "hrn_score_z", "hrn_r1
           "psr": ("psr_z", "psr_fts")}
 #: Holm over the two blocks at a family level of 0.05 one-sided (a 90% interval clear of zero is 0.05 one-sided):
 #: the smaller p must be at or under 0.025, the other at or under 0.05
-HOLM_FIRST, HOLM_SECOND = 0.025, 0.05
+HOLM_FIRST = 0.025
+HOLM_SECOND = 0.05
 
 
 # -------------------------------------------------------------------------------------------------------- the model

@@ -55,10 +55,33 @@ def test_the_build_keeps_us_rows_and_accounts_for_every_drop():
     assert rep["rows_in"] == 5 and rep["rows_out"] == 2
     assert rep["dropped"]["not American (country in the meeting name)"] == 1
     assert rep["dropped"]["meeting name unreadable"] == 1
-    assert rep["dropped"]["duplicate (market, selection): first kept"] == 1
+    assert rep["dropped"]["duplicate (market, selection): the row with a BSP and a result kept"] == 1
+    assert rep["duplicates"]["rows_dropped"] == 1 and rep["duplicates"]["kept_is_not_the_first"] == 0
     assert rep["rows_in_minus_out_equals_dropped"] is True
     assert set(t["track"]) == {"Parx"} and t["meeting_date"].iloc[0] == "2026-12-02"
     assert rep["markets_winners"] == {"one": 1, "dead_heat": 0, "none": 0}
+
+
+def test_a_doubled_runner_keeps_the_row_with_a_bsp_and_a_result():
+    """Review item 20: the first file's row was kept blindly. Here the first copy has no BSP and no result (a file
+    written before the race); the second has both. A third runner's copies disagree on the BSP: the first is kept."""
+    base = {"MENU_HINT": "Parx (US) 2nd Dec", "EVENT_NAME": "R1 6f Clm", "EVENT_DT": "02-12-2026 17:05",
+            "PPTRADEDVOL": "1", "IPTRADEDVOL": "0", "EVENT_ID": "101"}
+    rows = [dict(base, SELECTION_ID="11", SELECTION_NAME="1. Fixture One", BSP="", WIN_LOSE=""),
+            dict(base, SELECTION_ID="12", SELECTION_NAME="2. Fixture Two", BSP="3.0", WIN_LOSE=""),
+            dict(base, SELECTION_ID="13", SELECTION_NAME="3. Fixture Three", BSP="6.0", WIN_LOSE="0"),
+            dict(base, SELECTION_ID="11", SELECTION_NAME="1. Fixture One", BSP="4.5", WIN_LOSE="1"),
+            dict(base, SELECTION_ID="12", SELECTION_NAME="2. Fixture Two", BSP="", WIN_LOSE="0"),
+            dict(base, SELECTION_ID="13", SELECTION_NAME="3. Fixture Three", BSP="6.2", WIN_LOSE="0")]
+    raw = pd.DataFrame(rows)[KEEP].assign(FILE=["a.csv"] * 3 + ["b.csv"] * 3)
+    t, rep = build_targets(raw)
+    got = t.set_index("selection_id")
+    assert len(t) == 3 and rep["rows_in_minus_out_equals_dropped"] is True
+    assert (got.loc[11, "bsp"], got.loc[11, "won"], got.loc[11, "source_file"]) == (4.5, 1, "b.csv")
+    assert got.loc[12, "bsp"] == 3.0 and got.loc[12, "source_file"] == "a.csv"       # a BSP outranks a result alone
+    assert got.loc[13, "bsp"] == 6.0                                                 # equals: the first, as before
+    assert rep["duplicates"] == {"rows_dropped": 3, "pairs": 3, "kept_is_not_the_first": 1, "pairs_with_two_bsps": 1,
+                                 "pairs_with_two_results": 0}
 
 
 def test_the_liquidity_report_counts_runners_and_markets():
