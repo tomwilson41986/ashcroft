@@ -149,7 +149,71 @@ def test_a_turn_that_arrives_on_a_fresh_image_has_no_turn_book():
                         (OFF_MS + 300_000, {"id": "1.1", "marketDefinition": SETTLED})]))
     df = scan([ls]).set_index("selection_id")
     assert df.loc[1, "turn_clean"] == False and pd.isna(df.loc[1, "bb_turn"]) and df.loc[1, "late_turn"]   # noqa: E712
-    assert df.loc[1, "ip_min"] == 6.0 and df.loc[1, "ip_min_incl_turn"] == 2.2
+    # no in-running low for a turn that is not clean; the old window's figure is kept beside it
+    assert pd.isna(df.loc[1, "ip_min"]) and pd.isna(df.loc[1, "ip_max"]) and df.loc[1, "ip_min_incl_turn"] == 2.2
+
+
+def _conn(pt_ms):
+    """A connection message as the recorder writes it (no publish time of its own: the receive time is read)."""
+    rt = pd.Timestamp(pt_ms, unit="ms", tz="UTC").strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return json.dumps({"rt": rt, "m": json.dumps({"op": "connection", "connectionId": "fixture"})})
+
+
+def _resumed_turn():
+    """The market turns in play inside a 40 s reconnect gap, and the resumed connection answers with a delta, not
+    an image: the last line is 20 s after the off, the new connection at 60 s, then the catch-up message."""
+    return (with_beats([(OFF_MS - 40 * 60_000, IMAGE), (OFF_MS + 20_000, {"id": "1.1", "rc": []})])
+            + [_conn(OFF_MS + 60_000)]
+            + with_beats([(OFF_MS + 61_000, {"id": "1.1", "marketDefinition": {**DEFN, "inPlay": True},
+                                             "rc": [{"id": 1, "trd": [[4.0, 10], [2.2, 30]]}]}),
+                          (OFF_MS + 75_000, {"id": "1.1", "rc": [{"id": 1, "trd": [[6.0, 3]]}]}),
+                          (OFF_MS + 300_000, {"id": "1.1", "marketDefinition": SETTLED})]))
+
+
+def test_a_turn_in_the_first_message_after_a_reconnect_is_not_clean():
+    """A gap of 20 to 60 s is under the 60 s silence test and a resumed connection sends no image: before, this
+    turn was clean, its book 40 s old, and the 30 traded at 2.2 during the gap was in neither figure."""
+    tape = {}
+    df = scan([_resumed_turn()], tape=tape).set_index("selection_id")
+    assert [(g["seconds"], g["reconnect"]) for g in tape["gaps"]] == [(40.0, True)]
+    assert df.loc[1, "turn_clean"] == False and df.loc[1, "late_turn"] and pd.isna(df.loc[1, "bb_turn"])   # noqa: E712
+    assert pd.isna(df.loc[1, "ip_min"]) and pd.isna(df.loc[1, "ip_max"])
+    assert df.loc[1, "ip_min_incl_turn"] == 2.2 and df.loc[1, "ip_max_incl_turn"] == 6.0
+    from us.review_day import tape_quality
+    assert tape_quality(df.reset_index())["in_running_window"]["markets_turn_not_clean"] == 1
+    # the back-to-lay leaves the market's runners out and counts them: a lay at 2.3 is not scored unmatched
+    df = df.reset_index()
+    df["p"] = [5.0, 5.0]
+    r = b2l(df, "p", 0.0)
+    assert r == {"bets": 0, "turn_not_clean_left_out": 2}
+
+
+def test_a_turn_after_a_quiet_of_over_20_seconds_is_not_clean():
+    """No connection line (the lines were lost): 25 s without a line, then the turn."""
+    ls = (with_beats([(OFF_MS - 40 * 60_000, IMAGE), (OFF_MS + 20_000, {"id": "1.1", "rc": []})])
+          + with_beats([(OFF_MS + 45_000, {"id": "1.1", "marketDefinition": {**DEFN, "inPlay": True}}),
+                        (OFF_MS + 60_000, {"id": "1.1", "rc": [{"id": 1, "trd": [[6.0, 3]]}]}),
+                        (OFF_MS + 300_000, {"id": "1.1", "marketDefinition": SETTLED})]))
+    df = scan([ls]).set_index("selection_id")
+    assert df.loc[1, "turn_clean"] == False and pd.isna(df.loc[1, "ip_min"])   # noqa: E712
+
+
+def test_a_reconnect_long_before_the_turn_leaves_it_clean():
+    """The catch-up message after the reconnect is not the turn: the book is whole again by the turn. A resumed
+    connection with nothing to send answers with an empty RESUB_DELTA, which ends the catch-up too."""
+    delta = json.dumps({"rt": "x", "m": json.dumps({"op": "mcm", "pt": OFF_MS - 10 * 60_000 + 1_000, "ct": "RESUB_DELTA"})})
+    for catch_up in ([line(OFF_MS - 10 * 60_000 + 1_000, {"id": "1.1", "rc": [{"id": 1, "atb": [[4.0, 0], [3.9, 20]]}]})],
+                     [delta]):
+        ls = (with_beats([(OFF_MS - 40 * 60_000, IMAGE), (OFF_MS - 10 * 60_000 - 30_000, {"id": "1.1", "rc": []})])
+              + [_conn(OFF_MS - 10 * 60_000)] + catch_up + beats(OFF_MS - 10 * 60_000, OFF_MS + 60_000)
+              + with_beats([(OFF_MS + 60_000, {"id": "1.1", "marketDefinition": {**DEFN, "inPlay": True}}),
+                            (OFF_MS + 90_000, {"id": "1.1", "rc": [{"id": 1, "trd": [[4.0, 10], [1.8, 5]]}]}),
+                            (OFF_MS + 300_000, {"id": "1.1", "marketDefinition": SETTLED})]))
+        df = scan([ls]).set_index("selection_id")
+        assert df.loc[1, "turn_clean"] and not df.loc[1, "late_turn"] and df.loc[1, "ip_min"] == 1.8
+        assert df.loc[1, "bb_turn"] in (3.9, 4.0)
+    r = b2l(df.reset_index().assign(p=5.0), "p", 0.0)
+    assert r["bets"] == 2 and r["turn_not_clean_left_out"] == 0 and r["b2l_0.3"]["matched"] == 1
 
 
 def test_the_days_completeness_counts_win_and_place_markets():

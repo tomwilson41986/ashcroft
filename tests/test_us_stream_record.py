@@ -290,6 +290,125 @@ def test_a_missing_or_stale_status_file_is_a_problem():
     assert "no time" in us.status_problem({"lines": 5}, until, until)
 
 
+def test_a_fresh_status_file_with_no_market_data_is_a_problem():
+    """A night can end with a fresh status file, lines above zero and exit status 0, and no market recorded: the
+    connection loop writes the connection message and the authentication reply before it checks the reply."""
+    until = datetime(2026, 12, 3, 4, 45, tzinfo=timezone.utc)
+    ok = {"time_utc": "2026-12-03T04:45:02Z", "markets": 150, "lines": 5000, "connects": 4, "auth_failures": 1,
+          "errors": 3, "last_error": "timed out", "subscribed": 12, "markets_on_tape": 148}
+    assert us.status_problem(ok, until, until) is None
+    # one expired session cured by a new login, then a clean night: not a problem
+    assert us.status_problem({**ok, "connects": 2, "auth_failures": 1}, until, until) is None
+    why = us.status_problem({**ok, "connects": 40, "auth_failures": 40, "lines": 80, "subscribed": 0,
+                             "markets_on_tape": 0, "last_error": "authentication: INVALID_SESSION_INFORMATION None"},
+                            until, until)
+    assert "refused the authentication on 40 of 40" in why and "INVALID_SESSION_INFORMATION" in why
+    assert "no subscription" in us.status_problem({**ok, "subscribed": 0, "markets_on_tape": 0}, until, until)
+    assert "0 of 150 catalogue markets" in us.status_problem({**ok, "markets_on_tape": 0}, until, until)
+    assert "60 of 150 catalogue markets" in us.status_problem({**ok, "markets_on_tape": 60}, until, until)
+    assert us.status_problem({**ok, "markets_on_tape": 75}, until, until) is None           # the floor is a half
+    # the catalogue call failed all night: no market, no line, errors
+    why = us.status_problem({"time_utc": ok["time_utc"], "markets": 0, "lines": 0, "errors": 55,
+                             "last_error": "listMarketCatalogue: 503"}, until, until)
+    assert "catalogue was never read" in why and "503" in why
+    # no US racing that night: no market and no error
+    assert us.status_problem({"time_utc": ok["time_utc"], "markets": 0, "lines": 0, "errors": 0}, until, until) is None
+    # a status written before these fields existed is judged on what it carries
+    assert us.status_problem({"time_utc": ok["time_utc"], "markets": 150, "lines": 5000}, until, until) is None
+
+
+def _auth_night(tmp_path, refuse, token="TOKEN"):
+    """The connection loop on a scripted connection (a fixture): ``refuse(session)`` says whether the stream refuses
+    the authentication. Returns the last status written, the tape and the logins made."""
+    class Clock:
+        t = T0
+
+        def __call__(self):
+            return self.t
+
+    clock, statuses = Clock(), []
+
+    class Client:
+        app_key, session_token, logins = "KEY", token, 0
+
+    class Data:
+        client = Client()
+
+        def login(self):
+            self.client.logins += 1
+            self.client.session_token = f"NEW{self.client.logins}"
+
+    class Conn:
+        def __init__(self):
+            self.q = [json.dumps({"op": "connection", "connectionId": "fixture"})]
+
+        def send(self, msg):
+            if msg["op"] == "authentication":
+                bad = refuse(msg["session"])
+                self.q.append(json.dumps({"op": "status", "id": msg["id"], "statusCode": "FAILURE" if bad else "SUCCESS",
+                                          **({"errorCode": "INVALID_SESSION_INFORMATION"} if bad else {})}))
+            elif msg["op"] == "marketSubscription":
+                self.q.append(json.dumps({"op": "mcm", "id": msg["id"], "ct": "SUB_IMAGE", "initialClk": "i", "clk": "c",
+                                          "mc": [{"id": "1.1", "img": True, "marketDefinition": {
+                                              "status": "OPEN", "marketType": "WIN", "runners": []}}]}))
+
+        def line(self):
+            clock.t += timedelta(seconds=10)
+            return self.q.pop(0) if self.q else json.dumps({"op": "mcm", "ct": "HEARTBEAT"})
+
+        def close(self):
+            pass
+
+    w = sr.Writer(date(2026, 12, 2), put=lambda k, b: None, root=tmp_path, clock=lambda: 0.0, prefix=us.PREFIX,
+                  keep_local=False)
+    cat = [{"marketId": "1.1", "marketStartTime": (T0 + timedelta(hours=1)).isoformat()}]
+    tape, data = us.Tape(w), Data()
+    mono = lambda: (clock.t - T0).total_seconds()                              # noqa: E731
+    until = T0 + timedelta(minutes=15)
+    sr.run(date(2026, 12, 2), until, us.credentials_from(data, tape, clock=mono), lambda: cat, Conn, tape, now=clock,
+           sleep=lambda s: None, status=lambda b: statuses.append({**b, **tape.status_extra()}), pick=tape.pick,
+           subscribe=tape.subscribe)
+    return statuses[-1], tape, data.client, until
+
+
+def test_a_night_of_refused_authentications_does_not_finish_green(tmp_path):
+    """The recorder exits 0 with a fresh status file and lines above zero; the status check must still fail."""
+    st, tape, client, until = _auth_night(tmp_path, refuse=lambda session: True)
+    assert st["connects"] == st["auth_failures"] > 3 and st["lines"] == 2 * st["connects"]
+    assert st["subscribed"] == 0 and st["markets"] == 1 and st["markets_on_tape"] == 0
+    assert tape.auth_failures == st["auth_failures"]
+    why = us.status_problem(st, until, until + timedelta(seconds=30))
+    assert why and "refused the authentication" in why
+    # a refusal that a new login does not cure: one login every RELOGIN_SECONDS, not one every connection
+    assert 1 <= client.logins <= 15 * 60 / us.RELOGIN_SECONDS + 1 < st["connects"]
+
+
+def test_an_expired_session_is_replaced_after_the_stream_refuses_it(tmp_path):
+    st, tape, client, until = _auth_night(tmp_path, refuse=lambda session: session == "TOKEN")
+    assert client.logins == 1 and st["auth_failures"] == 1 and st["connects"] == 2
+    assert st["subscribed"] == 1 and st["markets_on_tape"] == 1 and not tape.auth_refused
+    assert us.status_problem(st, until, until + timedelta(seconds=30)) is None
+
+
+def test_no_token_logs_in_as_before():
+    class Client:
+        app_key, session_token = "KEY", ""
+
+    class Data:
+        client, logins = Client(), 0
+
+        def login(self):
+            self.logins += 1
+            self.client.session_token = "T"
+
+    class T:
+        auth_refused = False
+
+    d = Data()
+    cred = us.credentials_from(d, T(), clock=lambda: 0.0)
+    assert cred() == ("KEY", "T") and cred() == ("KEY", "T") and d.logins == 1
+
+
 def test_the_night_fails_when_the_recorder_stopped_early_and_tests_run_first():
     import yaml
     from pathlib import Path

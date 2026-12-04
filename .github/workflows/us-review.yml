@@ -36,6 +36,8 @@ jobs:
       - name: Tests
         run: python -m pytest -q tests/test_us_review_day.py tests/test_us_stream_record.py
       - name: Review
+        # a push runs the tests only, unless its commit message asks for the read: a registered read is run once
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[us-review-run]')
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}

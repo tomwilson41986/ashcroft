@@ -95,5 +95,5 @@ jobs:
             FAIL=1
           fi
           # S3 only, no Betfair call: the status the recorder writes each minute, read back
-          python -m us.stream_record --check-status --date "$DAY" --until "$UNTIL" || { echo "::error::the US recorder's status file is missing or stale"; FAIL=1; }
+          python -m us.stream_record --check-status --date "$DAY" --until "$UNTIL" || { echo "::error::the US recorder's status file is missing or stale, or shows a night with no market data"; FAIL=1; }
           exit "$FAIL"

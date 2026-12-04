@@ -34,8 +34,16 @@ What differs from the GB/IE horse recorder:
 - a second run on the same day starts its parts after those already in S3 (the writer counts local parts only, and an
   uploaded part is deleted locally, so without this a restart would write over part-000).
 
-``--check-status`` reads the status file back and exits 1 if it is missing or stale: us-stream.yml runs it after the
-recorder, so a night that stopped early does not finish green.
+``--check-status`` reads the status file back and exits 1 if it is missing or stale, or if it shows a night with no
+market data: no line, the catalogue never read, authentication refused on most connections, no market subscribed or
+on the tape, or under half the catalogue on the tape (``status_problem``). us-stream.yml runs it after the recorder,
+so a night that stopped early or recorded nothing does not finish green. The connection loop writes the connection
+message and the authentication reply before it checks the reply and never stops for an error, so a line count above
+zero and a clean exit do not show that a market was recorded.
+
+A refused stream authentication makes the next connection log in again (``credentials_from``; at most once every
+``RELOGIN_SECONDS``): a session that expires during the 15-hour night is replaced, where before the token was only
+replaced when empty.
 
 Where it runs: us-stream.yml, on a runner of its own (US_RUNNER), never the live trader's. It needs the live key
 (Betfair opens the stream on no delayed key).
@@ -50,6 +58,7 @@ import json
 import logging
 import os
 import re
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -68,6 +77,9 @@ UNTIL = "04:45"                  # UK, the next morning: stop before any morning
 HOLD_MINUTES = 45.0              # a market stays subscribed this long after its scheduled off, unless CLOSED sooner
 MAX_MARKETS = sr.MAX_MARKETS     # 190: under Betfair's default subscription limit of 200
 STALE_SECONDS = 300.0            # the status is written each minute: older than this and the recorder had stopped
+RELOGIN_SECONDS = 300.0          # after a refused stream authentication, at most one new login in this long
+MIN_ON_TAPE = 0.5                # --check-status fails a night with under this share of the catalogue on the tape
+MIN_AUTH_FAILURES = 3            # ... or with this many refused authentications that are over half the connections
 GAPS_KEPT = 200                  # reconnect gaps listed in the completeness line (all are counted)
 IDS_KEPT = 60                    # market ids listed under each heading of the completeness line (all are counted)
 SETTLED = ("WINNER", "LOSER", "PLACED")
@@ -190,6 +202,8 @@ class Tape:
         self.resumes = self.resumes_failed = self.unread = 0
         self.last_line: datetime | None = None
         self.connections = 0
+        self.auth_refused = False                    # the last authentication was refused: log in before the next
+        self.auth_failures = 0
         self.gaps: list[dict] = []
 
     # the writer's face, as greyhound.stream_record.run uses it
@@ -229,6 +243,9 @@ class Tape:
                 self._forget_clk(failed=True)
             self.fresh = True
         elif op == "status":
+            if msg.get("statusCode") == "FAILURE" and self.fresh:      # before any subscription: the authentication
+                self.auth_refused = True
+                self.auth_failures += 1
             if msg.get("statusCode") == "FAILURE" and (self.resume_pending or msg.get("id") == self.sub_id):
                 self._forget_clk(failed=self.resume_pending)
         elif op == "mcm":
@@ -297,6 +314,26 @@ class Tape:
                 "resumes": self.resumes, "resumes_failed": self.resumes_failed, "lines_unread": self.unread}
 
 
+def credentials_from(data, tape, clock=time.monotonic, every: float = RELOGIN_SECONDS):
+    """The (app key, session token) the stream authenticates with. It logs in when there is no token, as the
+    greyhound recorder does, and also after the stream refused the last authentication (an expired session), at most
+    once every ``every`` seconds so a refusal that a new login does not cure is not a login every five seconds."""
+    last: list = [None]
+
+    def credentials():
+        c = data.client
+        again = tape.auth_refused and (last[0] is None or clock() - last[0] >= every)
+        if again:
+            log.warning("stream: the authentication was refused; logging in again")
+            last[0] = clock()
+        if again or not c.session_token:
+            data.login()
+            tape.auth_refused = False
+        return c.app_key, c.session_token
+
+    return credentials
+
+
 def next_part(keys, local: int = 0) -> int:
     """The number the next part takes: after every part already in S3 for the day, and never under the local count."""
     nums = [int(m.group(1)) for m in (_PART.search(str(k)) for k in keys) if m]
@@ -306,7 +343,12 @@ def next_part(keys, local: int = 0) -> int:
 def status_problem(status: dict | None, until: datetime, now: datetime, max_age: float = STALE_SECONDS) -> str | None:
     """Why the recorder's status file says the night was not recorded to ``until``, or None. The status is written
     each minute and once more as the recorder ends, so its time should be within ``max_age`` of now, or of ``until``
-    once that has passed."""
+    once that has passed. A fresh file is not enough: the connection loop writes the connection message and the
+    authentication reply before it checks the reply, and never stops for an error, so a night where every
+    authentication is refused ends with lines above zero and exit status 0. So the file must also show market data:
+    authentication not refused on most connections, a subscription sent, and at least ``MIN_ON_TAPE`` of the
+    catalogue's markets on the tape. A night with no market and no error is a night with no US racing: no problem.
+    A field the file does not carry (a status written before 4 Dec 2026) is not judged."""
     if not status:
         return "no status file: the recorder never wrote one"
     t = sr._utc(status.get("time_utc"))
@@ -317,8 +359,27 @@ def status_problem(status: dict | None, until: datetime, now: datetime, max_age:
     if age > max_age:
         return (f"the status file is stale: last written {t.strftime(_Z)}, {age / 60:.0f} minutes before "
                 f"{ref.strftime(_Z)}")
-    if status.get("markets") and not status.get("lines"):
+    def n(k) -> float:
+        try:
+            return float(status.get(k) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    markets, last = n("markets"), str(status.get("last_error") or "")[:200]
+    if markets and not n("lines"):
         return f"the status file shows {status['markets']} markets and no line recorded"
+    if not markets and n("errors"):
+        return (f"no market found and {int(n('errors'))} errors: the catalogue was never read (last error: {last})")
+    if n("auth_failures") >= MIN_AUTH_FAILURES and 2 * n("auth_failures") > n("connects"):
+        return (f"the stream refused the authentication on {int(n('auth_failures'))} of {int(n('connects'))} "
+                f"connections (last error: {last})")
+    if markets and "subscribed" in status and not n("subscribed"):
+        return f"{int(markets)} markets in the catalogue and no subscription was ever sent (last error: {last})"
+    if markets and "markets_on_tape" in status:
+        share = n("markets_on_tape") / markets
+        if share < MIN_ON_TAPE:
+            return (f"{int(n('markets_on_tape'))} of {int(markets)} catalogue markets reached the tape "
+                    f"({share:.0%}, under {MIN_ON_TAPE:.0%}; last error: {last})")
     return None
 
 
@@ -333,7 +394,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-resume", action="store_true",
                     help="after a reconnect ask for a full image, never a resume from the stored clk")
     ap.add_argument("--check-status", action="store_true",
-                    help="record nothing: read the day's status file back and exit 1 if it is missing or stale")
+                    help="record nothing: read the day's status file back and exit 1 if it is missing or stale, or shows a "
+                         "night with no market data")
     a = ap.parse_args(argv)
     day = date.fromisoformat(a.date) if a.date else uk_today()
     s3 = s3_client()
@@ -353,11 +415,6 @@ def main(argv=None) -> int:
 
     def put(key: str, body: bytes) -> None:
         s3.put_object(Bucket=bucket(), Key=key, Body=body)
-
-    def credentials():
-        if not data.client.session_token:
-            data.login()
-        return data.client.app_key, data.client.session_token
 
     seen: dict[str, dict] = {}
 
@@ -381,6 +438,7 @@ def main(argv=None) -> int:
     except Exception as exc:
         log.warning("parts in S3 not listed (%s): numbering from %d", exc, writer.part)
     tape = Tape(writer, conflate_ms=a.conflate_ms, resume=not a.no_resume)
+    credentials = credentials_from(data, tape)
     started = datetime.now(timezone.utc)
 
     def status(body: dict) -> None:

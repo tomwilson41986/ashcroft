@@ -21,6 +21,12 @@ The review of 4 Dec 2026, items 11 and 12:
   - the in-running window starts one message after the turn, so whatever traded volume the turn message itself
     carries (matched before the off, or at the BSP reconciliation) is not read as in-running. ``ip_min_incl_turn``
     and ``ip_max_incl_turn`` keep the old window beside it, and ``turn_msg_vol`` is the volume that message added.
+A turn is clean only when the book held just before it is whole: not on an image, not after a silence of 60 seconds,
+and not in the first market message after a new connection or a quiet of more than 20 seconds (the recorder remakes
+a connection after 20 seconds, and a resumed connection answers with a delta, not an image, so the image test alone
+misses it). A turn that is not clean has no turn book and no ``ip_min`` or ``ip_max``: what traded in running during
+the gap cannot be told from what traded before the off. ``ip_min_incl_turn`` is kept as it was, and the back-to-lay
+leaves those runners out and counts them (``turn_not_clean_left_out``).
 The report gains ``completeness`` (the share of the day's markets, WIN and PLACE, whose last definition is CLOSED with
 a BSP and a winner, and the gaps in the tape) and ``tape_quality``; every older key is as it was.
 
@@ -59,6 +65,7 @@ COMMISSIONS = (0.02, 0.05)
 MAX_PRICE = 31.0                              # the bettor's ceiling (us/bettor.py MAX_EARLY_PRICE)
 SEEN_LATE_SECONDS = 60.0                      # a checkpoint first seen later than this after its time is left empty
 GAP_SECONDS = 20.0                            # the recorder remakes a connection silent this long (READ_TIMEOUT)
+CATCH_UP = ("SUB_IMAGE", "RESUB_DELTA")       # what the stream answers a subscription with: the book after a gap
 SNAP_FIELDS = ("bb", "bl", "ltp", "bbsize", "backd3", "layd3", "rmatched", "mmatched")
 NUMERIC = ["bsp", "won", "pre_vol", "ip_min", "ip_max", "ip_min_incl_turn", "ip_max_incl_turn", "turn_msg_vol"]
 
@@ -110,7 +117,8 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
     time is kept (``seen_<label>``). It is left empty when that line came more than ``SEEN_LATE_SECONDS`` after the
     checkpoint (the market reached the tape late) or after a silence that long (the book held is from before a gap).
     The in-running window starts one message after the turn; ``ip_min_incl_turn`` keeps the window that started with
-    the turn message itself. ``tape``, if given, is filled with every market's last definition and the gaps."""
+    the turn message itself. A turn carried by an image, or by the first market message after a new connection or a
+    quiet of more than ``GAP_SECONDS``, is not clean: no turn book, no ``ip_min`` or ``ip_max``. ``tape``, if given, is filled with every market's last definition and the gaps."""
     from research.greyhound.stream_replay import apply
     from us.stream_record import HOLD_MINUTES, market_state
     markets: dict = {}
@@ -119,6 +127,7 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
     gaps: list = []
     prev = first = None
     n_lines = connections = 0
+    catch_up = False                                  # a break in the tape whose first market message is still to come
 
     def snap(m, label):
         s = st[m.id]["snaps"].setdefault(label, {})
@@ -141,6 +150,8 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
             silent = quiet > SEEN_LATE_SECONDS
             new_conn = msg.get("op") == "connection"
             connections += int(new_conn)
+            if new_conn or quiet > GAP_SECONDS:
+                catch_up = True
             if prev is not None and (new_conn or quiet > GAP_SECONDS):
                 lo = prev - timedelta(minutes=HOLD_MINUTES)
                 gaps.append({"from_utc": prev.strftime("%Y-%m-%dT%H:%M:%SZ"), "to_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -166,6 +177,10 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
             prev = t
             if msg.get("op") != "mcm":
                 continue
+            # the first market message after a break brings the book up to date: what it carries happened in the gap
+            caught = catch_up or msg.get("ct") in CATCH_UP
+            if (msg.get("mc") or msg.get("ct") in CATCH_UP) and msg.get("segmentType") in (None, "SEG_END"):
+                catch_up = False
             for mc in msg.get("mc") or []:
                 mid = str(mc["id"])
                 m = markets.get(mid)
@@ -176,7 +191,7 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
                     s = st[mid]
                     s["turn"] = t
                     s["pre_trd"] = {sid: dict(r.trd) for sid, r in m.runners.items()}
-                    s["turn_clean"] = not (silent or mc.get("img"))      # else the book held is from before a gap
+                    s["turn_clean"] = not (silent or caught or mc.get("img"))    # else the book held is from before a gap
                     if s["turn_clean"]:
                         snap(m, "turn")
                 mid, changed = apply(markets, mc)
@@ -200,7 +215,7 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
                         for p, v in r.trd.items():
                             if v > pre.get(p, 0.0) + 1e-9:
                                 widen(s["ip_incl"], sid, p)
-                            if not turning and v > base.get(p, 0.0) + 1e-9:
+                            if not turning and s["turn_clean"] and v > base.get(p, 0.0) + 1e-9:
                                 widen(s["ip"], sid, p)
     if tape is not None:
         tape.update({"lines": n_lines, "connections": connections, "first_line_utc": _iso(first),
@@ -278,11 +293,15 @@ def b2l(df: pd.DataFrame, price_col: str, c: float) -> dict:
     """Back GBP1 at ``price_col``, lay in running at L = 1 + (P - 1) f: per-f bets, matched share, P&L and ROI,
     beside the back alone."""
     d = df[(df[price_col] > 1) & df["won"].notna()].copy()
+    dirty = int((d["turn_clean"] == False).sum()) if "turn_clean" in d else 0      # noqa: E712
+    if dirty:                                         # no in-running low to score a lay against: left out, counted
+        d = d[d["turn_clean"] != False]               # noqa: E712
     if d.empty:
-        return {"bets": 0}
+        return {"bets": 0, "turn_not_clean_left_out": dirty}
     P, w = d[price_col], d["won"] == 1
     back = np.where(w, (P - 1) * (1 - c), -1.0)
-    out = {"bets": int(len(d)), "winners": int(w.sum()), "with_inplay_trades": int(d["ip_min"].notna().sum()),
+    out = {"bets": int(len(d)), "turn_not_clean_left_out": dirty, "winners": int(w.sum()),
+           "with_inplay_trades": int(d["ip_min"].notna().sum()),
            "back_only": {"pl": round(float(back.sum()), 2), "roi": round(float(back.mean()), 4)}}
     for f in FRACTIONS:
         L = 1 + (P - 1) * f
