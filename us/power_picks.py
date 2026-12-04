@@ -16,8 +16,14 @@ PDFs parsed (us/power_picks_parse.py). The entries follow winchell_ea_ratings' r
 and the day's picks file for the US bettor (us/bettor.py), one row a horse a race with the lines that play it, goes to
 sources/us/picks/<date>.csv. The model line (winchell_ea_ratings' build_model_line.py) is not built here.
 
+A day's stored picks are never made smaller by a later run (US review, 4 Dec 2026, item 6): a track whose PDF this
+run did not get, could not read or found unusable keeps the rows already stored, and the report says which it was -
+"not posted" (HRN answers 403 or 404), "fetch failed" (no answer, another status, or not a PDF), "parse failed",
+"file unusable" (the title's date is not the file's). A race without ranks 1 to 4 is left out and listed.
+
     python -m us.power_picks                      # today and tomorrow (ET)
     python -m us.power_picks --date 2026-12-03
+    python -m us.power_picks --dry-run            # fetch and parse, write nothing, say what would change in S3
 """
 
 from __future__ import annotations
@@ -51,19 +57,25 @@ PARSED_PREFIX = "us/power_picks/parsed"
 
 
 def frac(ml: str) -> float | None:
-    m = re.match(r"\s*(\d+)\s*[/-]\s*(\d+)", str(ml or ""))
-    return int(m.group(1)) / int(m.group(2)) if m else None
+    """A morning line as odds to one: '9/2' 4.5, 'Even' 1.0, blank or unread None."""
+    t = str(ml or "").strip()
+    if re.fullmatch(r"(?i)evens?|evs", t):
+        return 1.0
+    m = re.match(r"\s*(\d+)\s*[/-]\s*(\d+)", t)
+    return int(m.group(1)) / int(m.group(2)) if m and int(m.group(2)) else None
 
 
 def entries(rows: list[dict]) -> list[dict]:
-    """One track's parsed picks (all races) -> one row a race: entry 1 (B), entry 2 (D) and their alternates."""
+    """One track's parsed picks (all races) -> one row a race: entry 1 (B), entry 2 (D) and their alternates.
+    A race that does not hold ranks 1, 2, 3 and 4 once each gives no entry (unusable() says why): the rules read the
+    ranks by position, so with a rank missing they would play another horse as HRN's first or second."""
     by = {}
     for p in rows:
         by.setdefault(int(p["race"]), []).append(p)
     out = []
     for race in sorted(by):
         ps = sorted(by[race], key=lambda p: int(p["pick_rank"]))
-        if len(ps) < 2:
+        if [int(p["pick_rank"]) for p in ps] != [1, 2, 3, 4]:
             continue
         lead = int(ps[1]["score"]) - int(ps[0]["score"])
         b = ps[0] if lead >= 11 else ps[1]
@@ -88,52 +100,154 @@ def picks_rows(track: str, day: str, ents: list[dict]) -> list[dict]:
     return rows
 
 
+def unusable(rows: list[dict]) -> dict:
+    """{race: why} for the races of one track's parsed rows that entries() leaves out."""
+    by = {}
+    for p in rows:
+        by.setdefault(int(p["race"]), []).append(int(p["pick_rank"]))
+    return {race: f"ranks {sorted(r)} (needs 1, 2, 3, 4 once each)" for race, r in sorted(by.items()) if sorted(r) != [1, 2, 3, 4]}
+
+
+NOT_POSTED, FETCH_FAILED = "not posted", "fetch failed"
+
+
+def fetch_why(session, url: str, tries: int = 2, pause: float = 2.0) -> tuple[bytes | None, str]:
+    """(the PDF, '') or (None, why): 'not posted' when HRN answers 403 or 404 (its bucket's answer for a file that is
+    not there), 'fetch failed: ...' for anything else - no answer, another status, a body that is not a PDF. A failed
+    fetch is tried once more; a file not posted is not."""
+    why = FETCH_FAILED
+    for n in range(tries):
+        try:
+            r = session.get(url, timeout=60)
+        except Exception as exc:
+            log.warning("%s: %s", url, exc)
+            why = f"{FETCH_FAILED}: {type(exc).__name__}"
+        else:
+            if r.status_code == 200 and r.content[:4] == b"%PDF":
+                return r.content, ""
+            if r.status_code in (403, 404):
+                return None, NOT_POSTED
+            why = f"{FETCH_FAILED}: status {r.status_code}" + (", not a PDF" if r.status_code == 200 else "")
+        if n + 1 < tries:
+            time.sleep(pause)
+    return None, why
+
+
 def fetch(session, url: str) -> bytes | None:
-    try:
-        r = session.get(url, timeout=60)
-    except Exception as exc:
-        log.warning("%s: %s", url, exc)
-        return None
-    return r.content if r.status_code == 200 and r.content[:4] == b"%PDF" else None
+    return fetch_why(session, url, tries=1)[0]
 
 
-def run_day(day: date, store, session, pause: float = 1.0) -> dict:
-    from us.power_picks_parse import parse_track
+def merge(stored: bytes | None, fresh: list[dict], tracks_fresh: set, column: str) -> tuple[pd.DataFrame, dict]:
+    """A day's stored rows with this run's: every track this run produced rows for is replaced by them, every other
+    track keeps what is stored. Returns (the table to store, {track: rows kept from the store})."""
+    new = pd.DataFrame(fresh)
+    old = pd.DataFrame()
+    if stored:
+        try:
+            old = pd.read_csv(io.BytesIO(stored), dtype=str, keep_default_na=False)
+        except Exception as exc:
+            log.warning("stored %s table not read (%s): written from this run alone", column, exc)
+    if old.empty or column not in old.columns:
+        return new, {}
+    keep = old[~old[column].isin(sorted(tracks_fresh))]
+    if keep.empty:
+        return new, {}
+    kept = {str(k): int(v) for k, v in keep.groupby(column, sort=True).size().items()}
+    if new.empty:
+        return keep.reset_index(drop=True), kept
+    # this run's rows as the store would hold them (text, a missing value blank), so the two halves are alike
+    new = pd.read_csv(io.BytesIO(new.to_csv(index=False).encode()), dtype=str, keep_default_na=False)
+    both = pd.concat([new, keep], ignore_index=True)
+    order = {c: i for i, c in enumerate(TRACKS)}
+    both["_o"] = both[column].map(lambda c: order.get(c, len(order)))
+    return both.sort_values("_o", kind="stable").drop(columns="_o").reset_index(drop=True), kept
+
+
+def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False) -> dict:
+    from us.power_picks_parse import check, parse_track
     ds = day.isoformat()
-    rep = {"date": ds, "tracks": {}, "reports": {}, "picks": 0}
+    rep = {"date": ds, "tracks": {}, "not_posted": [], "fetch_failed": {}, "unusable_races": {}, "reports": {}, "picks": 0}
+    put = (lambda k, v: None) if dry_run else store.put
     tmp = Path(tempfile.mkdtemp())
-    all_rows, parsed = [], []
+    all_rows, parsed, got_picks, got_parsed = [], [], set(), set()
     for code in TRACKS:
         name = f"{code}_{ds}.pdf"
         time.sleep(pause)
-        raw = fetch(session, f"{BASE}/{day:%Y/%m}/{name}")
+        raw, why = fetch_why(session, f"{BASE}/{day:%Y/%m}/{name}", pause=max(pause, 0.0) * 2)
         if raw is None:
+            if why == NOT_POSTED:
+                rep["not_posted"].append(code)
+            else:
+                rep["fetch_failed"][code] = why
             continue
-        store.put(f"{RAW_PREFIX}/{ds}/{name}", raw)
+        put(f"{RAW_PREFIX}/{ds}/{name}", raw)
         (tmp / name).write_bytes(raw)
         try:
             rows = parse_track(tmp / name)
         except Exception as exc:                              # one unreadable PDF never stops the day
             rep["tracks"][code] = f"parse failed: {str(exc)[:120]}"
             continue
+        bad = check(rows)
+        if bad["file"]:                                       # another day's picks under this day's name: none used
+            rep["tracks"][code] = f"file unusable: {bad['file']}"
+            continue
+        if bad["races"]:
+            rep["unusable_races"][code] = {str(k): v for k, v in bad["races"].items()}
         parsed += rows
         ents = entries(rows)
         pr = picks_rows(code, ds, ents)
         all_rows += pr
-        rep["tracks"][code] = {"races": len(ents), "picks": len(pr), "rows_parsed": len(rows)}
+        if rows:
+            got_parsed.add(code)
+        if pr:
+            got_picks.add(code)
+        rep["tracks"][code] = {"races": len(ents), "picks": len(pr), "rows_parsed": len(rows),
+                               "races_unusable": len(bad["races"])}
     for r in REPORTS:
         name = f"{r}-{ds}.pdf"
         time.sleep(pause)
-        raw = fetch(session, f"{BASE}/{day:%Y/%m}/{name}")
-        rep["reports"][r] = bool(raw)
+        raw, why = fetch_why(session, f"{BASE}/{day:%Y/%m}/{name}", tries=1)
+        rep["reports"][r] = bool(raw) or why
         if raw:
-            store.put(f"{RAW_PREFIX}/{ds}/{name}", raw)
-    if parsed:
-        store.put(f"{PARSED_PREFIX}/{ds}.csv", pd.DataFrame(parsed).to_csv(index=False).encode())
-    if all_rows:
-        store.put(f"{PICKS_PREFIX}/{ds}.csv", pd.DataFrame(all_rows).to_csv(index=False).encode())
-    rep["picks"] = len(all_rows)
+            put(f"{RAW_PREFIX}/{ds}/{name}", raw)
+    # a track this run has nothing for keeps what an earlier run stored: a later run never makes the day smaller
+    try:
+        old_parsed, old_picks = store.get(f"{PARSED_PREFIX}/{ds}.csv"), store.get(f"{PICKS_PREFIX}/{ds}.csv")
+    except Exception as exc:                                  # what is stored is not known: it is not written over
+        rep.update(picks_this_run=len(all_rows), store=f"stored picks not read ({str(exc)[:120]}): nothing written over")
+        return rep
+    parsed_out, kept_parsed = merge(old_parsed, parsed, got_parsed, "track_code")
+    picks_out, kept = merge(old_picks, all_rows, got_picks, "track")
+    new_parsed = parsed_out.to_csv(index=False).encode() if len(parsed_out) else None
+    new_picks = picks_out.to_csv(index=False).encode() if len(picks_out) else None
+    if new_parsed:
+        put(f"{PARSED_PREFIX}/{ds}.csv", new_parsed)
+    if new_picks:
+        put(f"{PICKS_PREFIX}/{ds}.csv", new_picks)
+    rep["picks"] = len(picks_out)
+    rep["picks_this_run"] = len(all_rows)
+    rep["kept_from_store"] = kept
+    rep["against_store"] = against_store(old_picks, new_picks)
+    if dry_run:
+        rep["dry_run"] = "nothing written"
     return rep
+
+
+def against_store(old: bytes | None, new: bytes | None) -> dict:
+    """What a run changes in a day's stored picks: the rows (track, race, program, lines) only in the store and only
+    in this run's table. Both empty with 'same_bytes' true is a run that changes nothing."""
+    def rows(raw):
+        if not raw:
+            return set()
+        d = pd.read_csv(io.BytesIO(raw), dtype=str, keep_default_na=False)
+        return {tuple(str(x) for x in r) for r in d[["track", "race", "program", "lines"]].itertuples(index=False)}
+    try:
+        a, b = rows(old), rows(new)
+    except Exception as exc:
+        return {"error": str(exc)[:120]}
+    return {"stored_rows": len(a), "run_rows": len(b), "same_bytes": bool(old) and old == new,
+            "only_in_store": sorted(a - b)[:50], "only_in_run": sorted(b - a)[:50],
+            "n_only_in_store": len(a - b), "n_only_in_run": len(b - a)}
 
 
 def main(argv=None) -> int:
@@ -143,6 +257,7 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--date", action="append", help="YYYY-MM-DD (repeatable); default today and tomorrow, ET")
+    ap.add_argument("--dry-run", action="store_true", help="fetch and parse, write nothing to S3; report what would change")
     a = ap.parse_args(argv)
     et = datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date()
     days = [date.fromisoformat(x) for x in a.date] if a.date else [et, et + timedelta(days=1)]
@@ -150,7 +265,7 @@ def main(argv=None) -> int:
     s.headers["User-Agent"] = UA
     store = Store()
     out = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "days": [run_day(d, store, s) for d in days]}
+           "days": [run_day(d, store, s, dry_run=a.dry_run) for d in days]}
     print(json.dumps(out, indent=1))
     return 0
 

@@ -139,3 +139,258 @@ def test_depth_recorded_with_the_bet():
     d = b.depth(q, type("B", (), {"total_matched": 2500.0})())
     assert d == {"bb_price": 4.0, "bb_size": 30.0, "bl_price": 4.1, "bl_size": 15.0, "back_depth3": 60.0,
                  "lay_depth3": 15.0, "runner_matched": 500.0, "market_matched": 2500.0}
+
+
+# ---- the order mode and the hardening (US review, 4 Dec 2026; us/config.py). Fixture books only ----
+
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+
+from us import config  # noqa: E402
+
+T2 = datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)                # 90 seconds before the fixture's off
+T1 = datetime(2026, 12, 2, 17, 59, 30, tzinfo=timezone.utc)                # 30 seconds before
+
+
+class Book2:
+    """A fixture exchange whose book can change between passes: back, market status, in play, runner status."""
+
+    def __init__(self, back=(4.0, 10.0), status="OPEN", inplay=False, runner="ACTIVE", reply="SUCCESS"):
+        self.back, self.status, self.inplay, self.runner, self.reply, self.sent, self.reads = back, status, inplay, runner, reply, [], 0
+
+    def books(self, mids):
+        self.reads += 1
+        q = Quote(selection_id=7, status=self.runner, back=[self.back] if self.back else [])
+        return {m: Book(m, self.status, self.inplay, 100.0, {7: q}) for m in mids}
+
+    def _place(self, mid, instruction, ref):
+        self.sent.append(instruction)
+        return {"status": self.reply, "instructionReports": [{"status": self.reply, "betId": "b1", "sizeMatched": 0}]}
+
+    def orders(self, mids, refs):
+        return []
+
+
+def _ledger(put: dict) -> list[dict]:
+    return [json.loads(x) for x in list(put.values())[-1].decode().splitlines()] if put else []
+
+
+def test_with_the_mode_unset_the_orders_are_todays_to_the_byte(monkeypatch):
+    """US_ORDER_MODE unset: the instructions are the ones the bettor sent before this change. The two strings are the
+    base branch's own output (commit 556af77) for these two books, written here as text so any drift fails."""
+    monkeypatch.delenv(config.ORDER_MODE_ENV, raising=False)
+    monkeypatch.delenv(config.HARDEN_ENV, raising=False)
+    assert config.order_mode() == "take" and config.ORDER_MODE == "take" and config.harden(live=True) is False
+    found, _ = b.match_picks(picks(), CAT)
+    ex = Book2()
+    bt = b.Bettor(ex, DAY, live=True)
+    assert bt.mode == "take" and bt.harden is False and bt.step(found, T2) == 2
+    assert json.dumps(ex.sent) == (
+        '[{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-w-1202-7", '
+        '"limitOrder": {"size": 5.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}, '
+        '{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-p-1202-7", '
+        '"limitOrder": {"size": 5.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}]')
+    thin = Book2(back=(4.0, 1.0))
+    bt2 = b.Bettor(thin, DAY, live=True)
+    assert bt2.step(found, T2) == 0 and bt2.step(found, T1) == 2
+    assert json.dumps(thin.sent) == (
+        '[{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "MARKET_ON_CLOSE", "customerOrderRef": '
+        '"usp-w-1202-7", "marketOnCloseOrder": {"liability": 5.0}}, '
+        '{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "MARKET_ON_CLOSE", "customerOrderRef": '
+        '"usp-p-1202-7", "marketOnCloseOrder": {"liability": 5.0}}]')
+
+
+def test_the_mode_is_read_from_the_environment_and_a_mistyped_one_is_an_error():
+    assert config.order_mode({}) == "take" and config.order_mode({"US_ORDER_MODE": ""}) == "take"
+    assert config.order_mode({"US_ORDER_MODE": " SP "}) == "sp" and config.order_mode({"US_ORDER_MODE": "take"}) == "take"
+    with pytest.raises(ValueError):
+        config.order_mode({"US_ORDER_MODE": "bsp"})
+    with pytest.raises(ValueError):
+        b.Bettor(Book2(), DAY, live=False, mode="limit_on_close")
+    # the hardening: on for paper, off for live orders, unless said
+    assert config.harden(False, {}) is True and config.harden(True, {}) is False
+    assert config.harden(True, {"US_BETTOR_HARDEN": "yes"}) is True and config.harden(False, {"US_BETTOR_HARDEN": "no"}) is False
+    with pytest.raises(ValueError):
+        config.harden(True, {"US_BETTOR_HARDEN": "on"})
+    assert config.COMMISSION_US == 0.05                         # the working rate; the account's is the owner's to confirm
+
+
+def test_sp_mode_sends_one_back_at_the_bsp_and_never_a_limit_on_close():
+    """The sp instruction's shape: the stake at the BSP. Not LIMIT_ON_CLOSE at 31.0 - a back's limit on close is its
+    lowest price (us/bettor.py sp_instruction), so that order would bet only horses at 31.0 or longer."""
+    found, _ = b.match_picks(picks(), CAT)
+    ex = Book2(back=(4.0, 1.0))                                 # GBP1 on the best back: the take mode would wait
+    bt = b.Bettor(ex, DAY, live=True, mode="sp")
+    assert bt.step(found, datetime(2026, 12, 2, 17, 50, tzinfo=timezone.utc)) == 0 and ex.sent == []   # 10 minutes out
+    assert bt.step(found, T2) == 2 and bt.step(found, T2) == 0 and bt.staked == 2 * b.STAKE
+    assert ex.sent == [{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "MARKET_ON_CLOSE",
+                        "customerOrderRef": ref, "marketOnCloseOrder": {"liability": b.STAKE}}
+                       for ref in (b.refs(DAY, 7)["win"], b.refs(DAY, 7)["place"])]
+    assert not any(i["orderType"] == "LIMIT_ON_CLOSE" or "limitOnCloseOrder" in i or "limitOrder" in i for i in ex.sent)
+    assert b.sp_instruction(7, "r") == b.bsp_instruction(7, "r")
+
+
+def test_sp_mode_holds_the_30_1_cap_on_the_best_back_and_on_an_empty_book():
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    over = Book2(back=(32.0, 1.0))                              # over 30-1, whatever money is on it: no bet
+    bt = b.Bettor(over, DAY, live=True, mode="sp", put=lambda k, v: put.__setitem__(k, v))
+    assert bt.step(found, T2) == 0 and over.sent == [] and bt.staked == 0
+    over.back = (4.0, 50.0)                                     # and not asked again when the price comes in
+    assert bt.step(found, T1) == 0 and over.sent == []
+    assert [x["status"] for x in _ledger(put)] == ["SKIPPED: best back 32.0 over 30-1"] * 2
+    # the empty-book path: no back price at 2 minutes waits; none by 1 minute out is not bet, because no order can
+    # carry the cap and there is no price to hold it against
+    put2 = {}
+    empty = Book2(back=None)
+    bt2 = b.Bettor(empty, DAY, live=True, mode="sp", put=lambda k, v: put2.__setitem__(k, v))
+    assert bt2.step(found, T2) == 0 and empty.sent == [] and not bt2.placed
+    assert bt2.step(found, T1) == 0 and empty.sent == [] and bt2.staked == 0
+    assert [x["status"] for x in _ledger(put2)] == ["SKIPPED: no back price to hold the 30-1 cap against"] * 2
+    assert bt2.step(found, T1) == 0 and len(_ledger(put2)) == 2
+    # a price that appears inside the wait is used
+    late = Book2(back=None)
+    bt3 = b.Bettor(late, DAY, live=True, mode="sp")
+    assert bt3.step(found, T2) == 0
+    late.back = (6.0, 2.0)
+    assert bt3.step(found, T1) == 2 and {i["orderType"] for i in late.sent} == {"MARKET_ON_CLOSE"}
+
+
+def test_take_mode_on_an_empty_book_is_as_it_was_and_the_cap_does_not_bind_there():
+    """The review's item 2, confirmed and left alone in the default mode (no live change without the owner): with no
+    back price at all the take mode sends a BSP order one minute out, and nothing limits that BSP."""
+    found, _ = b.match_picks(picks(), CAT)
+    ex = Book2(back=None)
+    bt = b.Bettor(ex, DAY, live=True, mode="take")
+    assert bt.step(found, T2) == 0 and bt.step(found, T1) == 2
+    assert [i["orderType"] for i in ex.sent] == ["MARKET_ON_CLOSE"] * 2 and all("limitOnCloseOrder" not in i for i in ex.sent)
+
+
+@pytest.mark.parametrize("mode", ["take", "sp"])
+def test_the_best_back_at_the_decision_is_logged_beside_every_pick(mode):
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    ex = Book2(back=(4.0, 3.0))                                 # thin at 2 minutes
+    bt = b.Bettor(ex, DAY, live=False, mode=mode, put=lambda k, v: put.__setitem__(k, v))
+    bt.step(found, T2)
+    ex.back = (4.4, 12.0)
+    bt.step(found, T1)
+    rows = _ledger(put)
+    assert len(rows) == 2 and {x["status"] for x in rows} == {"PAPER"} and {x["order_mode"] for x in rows} == {mode}
+    for x in rows:                                               # the book first seen inside 2 minutes, always
+        assert (x["t2_bb_price"], x["t2_bb_size"], x["t2_time_utc"], x["t2_mins_to_off"]) == (4.0, 3.0, "2026-12-02T17:58:30Z", 1.5)
+    if mode == "sp":                                             # bet on the first price: decided at 2 minutes
+        assert [(x["decision_bb_price"], x["decision_bb_size"], x["price"], x["take_would"]) for x in rows] == \
+            [(4.0, 3.0, None, "wait, then the BSP")] * 2
+    else:                                                        # waited for GBP5 on the best back: decided at 1 minute
+        assert [(x["decision_bb_price"], x["decision_bb_size"], x["price"]) for x in rows] == [(4.4, 12.0, 4.4)] * 2
+    skip = {}
+    bt2 = b.Bettor(Book2(back=(40.0, 9.0)), DAY, live=False, mode=mode, put=lambda k, v: skip.__setitem__(k, v))
+    bt2.step(found, T2)
+    assert [(x["decision_bb_price"], x["decision_bb_size"], x["horse"], x["market_id"]) for x in _ledger(skip)] == \
+        [(40.0, 9.0, "Fixture Ho", "1.10"), (40.0, 9.0, "Fixture Ho", "1.11")]
+
+
+def test_a_restart_after_a_skip_or_a_refusal_does_not_decide_again_when_hardened():
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    ex = Book2(back=(40.0, 10.0))
+    first = b.Bettor(ex, DAY, live=True, harden=True, put=lambda k, v: put.__setitem__(k, v))
+    assert first.step(found, T2) == 0                            # both bets skipped over 30-1
+    raw = list(put.values())[-1]
+    again = Book2(back=(4.0, 10.0))                              # the restart finds the price inside the cap
+    bt = b.Bettor(again, DAY, live=True, harden=True, put=lambda k, v: put.__setitem__(k, v))
+    bt.load(raw)
+    bt.sync(found)
+    assert bt.step(found, T1) == 0 and again.sent == [] and bt.staked == 0
+    assert list(put.values())[-1] == raw                         # and nothing more in the ledger
+    # a refused bet (FAILURE) stands too
+    put2 = {}
+    no = Book2(reply="FAILURE")
+    f1 = b.Bettor(no, DAY, live=True, harden=True, put=lambda k, v: put2.__setitem__(k, v))
+    f1.step(found, T2)
+    assert len(no.sent) == 2
+    ok = Book2()
+    f2 = b.Bettor(ok, DAY, live=True, harden=True)
+    f2.load(list(put2.values())[-1])
+    assert f2.step(found, T1) == 0 and ok.sent == []
+    # not hardened (the live default): as before this change, the restart decides again - the review's item 3
+    old = Book2(back=(4.0, 10.0))
+    bt0 = b.Bettor(old, DAY, live=True, harden=False)
+    bt0.load(raw)
+    assert bt0.step(found, T1) == 2 and len(old.sent) == 2
+
+
+def test_a_paper_restart_does_not_log_its_bets_again():
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    p1 = b.Bettor(Book2(), DAY, live=False, harden=True, put=lambda k, v: put.__setitem__(k, v))
+    assert p1.step(found, T2) == 2
+    raw = list(put.values())[-1]
+    p2 = b.Bettor(Book2(), DAY, live=False, harden=True, put=lambda k, v: put.__setitem__(k, v))
+    p2.load(raw)
+    assert p2.staked == 2 * b.STAKE and p2.step(found, T1) == 0 and list(put.values())[-1] == raw
+    assert list(put) == [f"us/bets/{DAY:%Y-%m-%d}_paper.jsonl"]
+    p3 = b.Bettor(Book2(), DAY, live=False, harden=False, put=lambda k, v: put.__setitem__(k, v))   # as it was: logged twice
+    p3.load(raw)
+    assert p3.step(found, T1) == 2 and len(_ledger(put)) == 4
+
+
+LATE_EV = {"id": "e2", "venue": "Mountaineer Park", "name": "Mountaineer Park (US) 2nd Dec"}
+LATE = {"marketId": "1.20", "marketName": "R1 6f Mdn", "marketStartTime": "2026-12-03T00:10:00.000Z", "event": LATE_EV,
+        "description": {"marketType": "WIN"},
+        "runners": [{"selectionId": 21, "runnerName": "Late Listed", "metadata": {"CLOTH_NUMBER": "2"}}]}
+
+
+def test_a_market_listed_later_is_matched_on_the_next_catalogue_read():
+    pk = pd.DataFrame([{"track": "PRX", "race": 3, "program": "5", "horse": "Fixture Ho", "lines": "entry1"},
+                       {"track": "MNR", "race": 1, "program": "2", "horse": "Late Listed", "lines": "entry2"},
+                       {"track": "MVR", "race": 1, "program": "2", "horse": "Nowhere", "lines": "entry1"}])
+    found, missed = b.match_picks(pk, CAT)
+    assert len(found) == 1 and sorted(m["why"] for m in missed) == ["0 WIN markets for the race", "track not mapped"]
+    found[0]["_depth"] = {"bb_price": 4.0}                       # what the bettor wrote on the pick is kept
+    moved = [dict(m, marketStartTime="2026-12-02T18:07:00.000Z") for m in CAT]      # the post time moved 7 minutes
+    out, missed2, added = b.refresh(found, pk, moved + [LATE])
+    assert out is found and [p["market_id"] for p in out] == ["1.10", "1.20"] and [p["selection_id"] for p in added] == [21]
+    assert out[0]["off"] == "2026-12-02T18:07:00.000Z" and out[0]["_depth"] == {"bb_price": 4.0}
+    assert [m["why"] for m in missed2] == ["track not mapped"]
+    assert b.refresh(out, pk, moved + [LATE])[2] == []           # read again: nothing added twice
+
+
+def test_the_loop_ends_only_when_every_market_is_off_or_decided_when_hardened():
+    pk = picks()
+    found, missed = b.match_picks(pk, CAT)
+    after = datetime(2026, 12, 2, 18, 3, tzinfo=timezone.utc)   # 3 minutes after the scheduled off: the race is late
+    sus = Book2(status="SUSPENDED")                              # no decision could be made: the book is suspended
+    bt = b.Bettor(sus, DAY, live=True, harden=True)
+    assert bt.step(found, after) == 0 and not b.loop_done(bt, found, missed, after)
+    old = b.Bettor(Book2(status="SUSPENDED"), DAY, live=True, harden=False)
+    old.step(found, after)
+    assert b.loop_done(old, found, missed, after)                # as it was: the loop ends with the race not yet run
+    sus.status = "OPEN"                                          # the late race opens again: bet, and then done
+    assert bt.step(found, after) == 2 and b.loop_done(bt, found, missed, after)
+    # in play or closed with no bet on: over, and not read again
+    off = Book2(inplay=True)
+    b2 = b.Bettor(off, DAY, live=True, harden=True)
+    assert b2.step(found, after) == 0 and b.loop_done(b2, found, missed, after) and off.sent == []
+    reads = off.reads
+    assert b2.step(found, after) == 0 and off.reads == reads
+    # a scratched horse is over too; a pick whose race Betfair has not listed yet holds the loop
+    out = Book2(runner="REMOVED")
+    b3 = b.Bettor(out, DAY, live=True, harden=True)
+    b3.step(found, T2)
+    assert b.loop_done(b3, found, missed, T2)
+    assert not b.loop_done(b3, found, [{"why": "0 WIN markets for the race"}], T2)
+
+
+def test_the_decisions_file_holds_both_prices_for_a_pick():
+    live = [{"kind": "win", "ref": "usp-w-1202-7", "market_id": "1.10", "selection_id": 7, "status": "SUCCESS", "stake": 5.0,
+             "price": 4.0, "order_mode": "take", "decision_bb_price": 4.0, "decision_bb_size": 10.0, "t2_bb_price": 4.0},
+            {"ref": "x", "kind": "win", "status": "SKIPPED: old line with no market"}]
+    paper = [{"kind": "win", "ref": "usp-w-1202-8", "market_id": "1.10", "selection_id": 8, "status": "PAPER",
+              "order_mode": "sp", "decision_bb_price": 6.0, "decision_bb_size": 2.0, "take_would": "wait, then the BSP"}]
+    rows = b.decision_rows(live, paper, {("1.10", 7): 4.4}, {"usp-w-1202-7": {"priceMatched": 4.0, "profit": -5.0}})
+    assert [(r["ledger"], r["ref"], r["decision_bb_price"], r["bsp"], r["price_matched"], r["profit"]) for r in rows] == \
+        [("live", "usp-w-1202-7", 4.0, 4.4, 4.0, -5.0), ("paper", "usp-w-1202-8", 6.0, None, None, None)]
+    assert rows[1]["take_would"] == "wait, then the BSP" and rows[1]["order_mode"] == "sp"
