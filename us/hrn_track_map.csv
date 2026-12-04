@@ -1,0 +1,9 @@
+# Betfair's US track name, exactly as written in sources/us/bsp_targets.parquet 'track' (matched lower-cased, whole
+# name, never a substring) -> the HRN slug of us/hrn_parse.py SLUG2CODE. Frozen before the registered M2 read (ledger
+# us-bsp-m2-hrn-1202): a change after it is a ledger amendment. A blank hrn_slug is a Betfair track the HRN feed
+# does not fetch. A Betfair track missing from this file is listed in the join report (us/hrn_join.py).
+# source: where the Betfair spelling was read. 'targets report 46848320847' is by_track_last_365_days of the us-data
+# report in run 46848320847's artifact; 'us/track_map.csv' is the DRF map built from us-benter.yml run 47319087343;
+# 'census <run>' is targets_tracks.csv of the us-hrn-census.yml run named.
+betfair_track,hrn_slug,source
+Philadelphia,parx-racing,targets report 46848320847
