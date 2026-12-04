@@ -1,0 +1,81 @@
+name: US HRN form block
+
+# A first US form block from the HRN results we hold (us/form_history.py, us/form_features.py), read once beside the
+# Betfair SP (us/form_read.py; ledger us-benter-hrnform-1205). MODE counts builds the history and the ten columns,
+# joins the card to Betfair's runners and prints COUNTS ONLY: rows, the join by track, feature coverage by fold and
+# the scramble-a-day leak check. It loads no Betfair result. MODE read runs the registered read, once: the module
+# stops if the registration is missing, if its spec is not the code's, if its result is already in the ledger or if
+# the leak check moves a feature. A read runs only from a manual dispatch, first attempt, against the ledger at the
+# branch tip: a push always counts. Races of December 2026 onward are dropped when the data is loaded, in both modes.
+# Read-only: S3 in, a report out as an artifact; nothing written to S3, no exchange login; GitHub's own runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'counts (no result read) or read (the registered read, once)'
+        required: true
+        default: 'counts'
+        type: choice
+        options: ['counts', 'read']
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/form_history.py'
+      - 'us/form_features.py'
+      - 'us/form_read.py'
+      - 'tests/test_us_form.py'
+      - '.github/workflows/us-hrnform.yml'
+
+permissions:
+  contents: read
+
+env:
+  TAG: 'us-benter-hrnform-1205'
+
+jobs:
+  hrnform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_form.py tests/test_us_benter.py tests/test_us_hrn_header.py
+      - name: Form block
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          # a push always counts: no committed value can ask for a read
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'counts' }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -eo pipefail
+          if [ "$MODE" = "read" ]; then
+            if [ "$EVENT" != "workflow_dispatch" ]; then
+              echo "a registered read runs only from workflow_dispatch, not from $EVENT"; exit 1
+            fi
+            if [ "$ATTEMPT" != "1" ]; then
+              echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1
+            fi
+            # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+            git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+            git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+            python -m us.form_read --read --tag "$TAG" --ledger "$RUNNER_TEMP/ledger_tip.jsonl" | tee us_hrnform_read.json
+          else
+            python -m us.form_read --counts | tee us_hrnform_counts.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-hrnform
+          path: us_hrnform_*.json
+          if-no-files-found: ignore
