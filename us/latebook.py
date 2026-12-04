@@ -68,6 +68,8 @@ READ_MARKS = ("t_1", "t_15")
 #: a track or venue Betfair marks as harness or quarter-horse racing in its name
 BREED_RE = re.compile(r"\((?:harness|qh)\)", re.I)
 THOROUGHBRED, OTHER_BREED, NO_MODEL = "thoroughbred", "harness or quarter horse (by name)", "not in the M0 file"
+#: a market name that gives its distance in yards ("R3 350y Mdn"): quarter-horse sprints are written so
+YARDS_RE = re.compile(r"\b\d{3}\s?y(?:ds?)?\b", re.I)
 RAN = ("WINNER", "LOSER")
 #: a price counts as fresh when it last changed within this many minutes of the mark (au/staleness.py's test)
 FRESH_MIN = 5.0
@@ -381,6 +383,15 @@ def step1(rows: pd.DataFrame) -> dict:
                  "venues_not_in_the_m0_file": dict(sorted(
                      ((str(v), int(g["market_id"].nunique()))
                       for v, g in rows[rows["kind"] == NO_MODEL].groupby(rows["venue"].fillna("-").astype(str))), key=lambda kv: -kv[1]))}
+    # Betfair's market names, digits struck out, and the venues whose names give a distance in yards: the only sign
+    # of a quarter-horse or mixed card the tables hold when the track name does not say so
+    names = t.drop_duplicates("market_id")
+    shape = names["market_name"].fillna("-").astype(str).str.replace(r"\d+", "#", regex=True)
+    out["thoroughbred_market_name_shapes"] = {k: int(v) for k, v in shape.value_counts().head(40).items()}
+    yards = names[_named(names["market_name"], YARDS_RE)]
+    out["thoroughbred_markets_named_in_yards"] = {
+        "markets": int(len(yards)), "of": int(len(names)),
+        "by_track": {str(k): int(v) for k, v in yards["track"].value_counts().head(25).items()}}
     out["staleness_thoroughbred"] = _ages(t)
     out["ltp_over_bsp_thoroughbred"] = _ratio_by_band(t)
     out["ltp_over_bsp_thoroughbred_fresh_prices"] = _ratio_by_band(t, fresh=True)

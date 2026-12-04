@@ -153,8 +153,11 @@ def test_step1_reads_no_result_and_counts_the_full_books():
     assert s["registered_fold_sizes"]["t_1"]["fit"]["races"] == 1 and s["registered_fold_sizes"]["t_1"]["score"]["races"] == 0
     assert s["set_aside_by_name"] == {"Fixture Downs (Harness) | Fixture Park": 1}
     assert s["ltp_over_bsp_thoroughbred"]["t_1"]["all"]["runners"] == 3
+    assert s["thoroughbred_market_name_shapes"] == {"R# #f Claim": 2}
+    assert s["thoroughbred_markets_named_in_yards"]["markets"] == 0
+    assert latebook.YARDS_RE.search("R3 350y Mdn") and not latebook.YARDS_RE.search("R3 6f Claim")
     md = latebook.step1_markdown({"built_at": "FIXTURE", "step1": s, "build": built()[1]})
-    assert "| thoroughbred | 2 | 4 |" in md and "—" not in md
+    assert "| thoroughbred | 2 | 4 |" in md and "\u2014" not in md
 
 
 def test_the_sample_normalises_within_the_race():
