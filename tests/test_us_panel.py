@@ -144,6 +144,17 @@ def test_with_no_cloth_number_on_betfair_the_join_is_by_name_and_a_cut_name_by_p
     assert rep["picks_matched_by_name_prefix"] == 0 and rep["picks_not_in_the_betfair_field"] == 2
 
 
+def test_one_name_of_four_is_not_the_same_race_and_two_are():
+    t = targets().assign(cloth=np.nan)
+    one = picks(names=["Alpha Fixture", "Stranger One", "Stranger Two", "Stranger Three"])
+    p, rep = panel.build(one, pd.DataFrame(), t, TMAP)
+    assert p.empty and rep["races_dropped"]["fewer than two picks found in the Betfair field"] == 1
+    assert rep["races_on_betfair_by_picks_found"] == {"1": 1} and rep["races_in_minus_out_equals_dropped"]
+    two = picks(names=["Alpha Fixture", "Bravo Fixture", "Stranger Two", "Stranger Three"])
+    p, rep = panel.build(two, pd.DataFrame(), t, TMAP)
+    assert len(p) == 6 and rep["picks_not_in_the_betfair_field"] == 2 and rep["races_on_betfair_by_picks_found"] == {"2": 1}
+
+
 def test_a_name_finds_its_horse_when_the_program_number_does_not():
     pk = picks(programs=("1A", "2", "3", "4"), names=FIELD[:4])        # a coupled entry Betfair numbers otherwise
     t = targets()

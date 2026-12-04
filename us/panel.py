@@ -16,8 +16,9 @@ For each US race where we hold HRN Power Picks the panel holds every runner Betf
 
 The join is on the meeting date, the track (us/track_map.csv, column hrn_code), the race number and the program
 number, with the name checked (us.backtest_picks.cloth_key and us.benter.name_key, by import); a truncated name
-finds its horse by prefix. A pick that Betfair does not list (a scratch) is counted and the race kept; a program
-number that finds another horse drops the race.
+finds its horse by prefix. Betfair's US price files carry no cloth number, so against the targets the match is by
+name within the race. A pick that Betfair does not list (a scratch) is counted and the race kept while at least two
+of the four picks are found; a program number that finds another horse drops the race.
 
 Two rules are code:
 
@@ -74,6 +75,11 @@ PANEL_PREFIX = "us/panel"
 #: the Power Picks parser fix was merged on this date; cards from FORWARD_FROM on are the registered sample
 PARSER_FIX = "2026-12-04"
 FORWARD_FROM = "2026-12-05"
+#: a race is kept when at least this many of HRN's four picks are in the Betfair field. Betfair's US price files
+#: carry no cloth number, so nothing but the names says the race is the same race: one name of four is not enough
+#: (run 47330617522: MNR 15 Nov race 8 shared one name of four with a Betfair field of ten), two scratches of four
+#: is rare but real
+MIN_PICKS_FOUND = 2
 #: all the builder reads from the Betfair targets: who runs where and the scheduled off. No price, no result.
 SPINE_COLUMNS = ("market_id", "selection_id", "horse", "cloth", "track", "meeting_date", "race_no", "off_uk")
 #: what the read's last step adds, and nothing before it may hold
@@ -87,7 +93,7 @@ CRAMER_COLUMNS = ("track", "date", "race", "program", "pp", "horse", "scratched"
                   "post_time", "file")
 RACE_REASONS = ("track not mapped", "date not in the Betfair targets", "meeting not on Betfair that day",
                 "race not found", "more than one Betfair market for the race", "ranks 1 to 4 not held once each",
-                "name disagrees (the program number finds another horse)", "no pick found in the Betfair field",
+                "name disagrees (the program number finds another horse)", "fewer than two picks found in the Betfair field",
                 "no stamp", "stamped at or after first post")
 PANEL_COLUMNS = ("date", "track_code", "race", "bf_track", "market_id", "selection_id", "bf_horse", "cloth",
                  "forward", "first_post_utc", "first_post_source", "hrn_source", "hrn_stamp_utc", "hrn_stamp_source",
@@ -361,7 +367,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
               "picks_matched_by_program": 0, "picks_matched_by_name": 0, "picks_matched_by_name_prefix": 0,
               "picks_not_in_the_betfair_field": 0, "cramer_rows_in": int(len(cr)),
               "cramer_races_dropped_name_disagrees": 0, "cramer_cards_stamped_late_or_unstamped": 0}
-    disagree, cards, absent = [], [], []
+    disagree, cards, absent, by_found = [], [], [], {}
     for (d, code), card in (picks.groupby(["date", "track_code"], sort=True) if len(picks) else []):
         names = [n.lower() for n in track_map.get(code, [])]
         meet = [by_meeting[(d, n)] for n in names if (d, n) in by_meeting]
@@ -412,7 +418,8 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
                     found[i] = p
             if "disagrees" in how.values():
                 races.append({**base, "status": RACE_REASONS[6]}); continue
-            if not found:
+            by_found[str(len(found))] = by_found.get(str(len(found)), 0) + 1
+            if len(found) < MIN_PICKS_FOUND:
                 races.append({**base, "status": RACE_REASONS[7]}); continue
             if h_stamp is None:
                 races.append({**base, "status": RACE_REASONS[8]}); continue
@@ -478,6 +485,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
     panel = assert_outcome_free(pd.DataFrame(rows, columns=list(PANEL_COLUMNS)))
     rc = pd.DataFrame(races, columns=["date", "track_code", "race", "status", "runners", "psr_whole", "psr_any"])
     rep = report(panel, rc, cards, counts, disagree, picks, cr, t, track_map)
+    rep["races_on_betfair_by_picks_found"] = dict(sorted(by_found.items()))
     rep["picks_not_in_the_betfair_field_examples"] = absent
     return panel, rep
 
