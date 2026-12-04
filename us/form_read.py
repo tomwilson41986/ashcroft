@@ -335,7 +335,16 @@ def main(argv=None) -> int:
                  "mode": "read" if args.read else "counts", "tag": TAG, "columns": COLUMNS,
                  "sample": {"history_from": HISTORY_FROM, "fit": FIT, "score": SCORE, "untouched_from": UNTOUCHED_FROM}}
     db = _db(args.db)
-    results, entries = cut(fh.read_results(db), "race_date"), cut(fh.read_entries(db), "race_date")
+    results, entries = fh.read_results(db), fh.read_entries(db)
+    day = results["race_date"].astype(str)
+    # what the archive holds, before the cut to the registered window (dates and row counts only)
+    rep["archive"] = {"result_rows": int(len(results)), "entry_rows": int(len(entries)),
+                      "result_dates": [day.min(), day.max()] if len(day) else None,
+                      "result_rows_before_history_from": int((day < HISTORY_FROM).sum()),
+                      "result_track_days_before_history_from":
+                          int(results.loc[day < HISTORY_FROM, ["slug", "race_date"]].drop_duplicates().shape[0]),
+                      "result_rows_from_untouched_from": int((day >= UNTOUCHED_FROM).sum())}
+    results, entries = cut(results, "race_date"), cut(entries, "race_date")
     headers, rep["headers"] = fh.read_headers(db)
     headers = cut(headers, "race_date")
     hist, feats, rep["history"] = build(results, entries, headers)

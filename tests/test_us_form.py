@@ -429,6 +429,54 @@ def test_counts_end_to_end_on_a_fixture_archive_print_no_result(tmp_path, capsys
         assert word not in text
 
 
+def test_the_read_runs_end_to_end_on_a_dealt_archive_and_leaves_december_alone(tmp_path, capsys, monkeypatch):
+    """FIXTURE: 39 Saturdays (14 Mar - 5 Dec 2026), three races a day of six made-up horses each, finishing orders
+    dealt by a seeded generator; Betfair prices dealt the same way. No real race."""
+    from us import hrn_feed
+    rng = np.random.default_rng(21)
+    days = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-03-14", "2026-12-05", freq="7D")]
+    assert set(fr.LEAK_DAYS) <= set(days)
+    db = tmp_path / "fixture.sqlite"
+    con = sqlite3.connect(db)
+    con.executescript(hrn_feed.SCHEMA)
+    t = []
+    for day in days:
+        con.execute(f"insert into pages {hrn_feed.PAGE_COLS} values (?,?,?,?,?,?,?,?)",
+                    (SLUG, day, "evening", "fixture", "fixture", 200, zlib.compress(PAGE.encode()), 1))
+        for race in (1, 2, 3):
+            field = [f"{h} {race}" for h in FIELD]
+            order = list(rng.permutation(field))
+            for r in results_rows(day, race=race, order=order, speeds=tuple(int(v) for v in rng.integers(60, 120, 4))):
+                con.execute("insert into results values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (r["slug"], "FXT", r["race_date"], r["race"], r["finish"], r["program"], r["horse"],
+                             r["speed"], None, None, None, "fixture", "fixture"))
+            for e in entries_rows(day, race=race, field=field):
+                con.execute("insert into entries values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (e["slug"], "FXT", e["race_date"], e["kind"], e["race"], e["program"], e["pp"], e["horse"],
+                             e["sire"], e["trainer"], e["jockey"], "5/1", 6.0, 0, 0, "", "", "fixture", "fixture"))
+            x = targets(day=day, market=len(t) + 1, field=field, race=race, winner=field.index(order[0]))
+            x["bsp"] = 1.0 / rng.dirichlet(np.ones(6) * 2.0)
+            t.append(x)
+    con.commit()
+    con.close()
+    pd.concat(t, ignore_index=True).to_parquet(tmp_path / "targets.parquet")
+    led = tmp_path / "ledger.jsonl"
+    reg, _ = benter.registration(fr.TAG)
+    led.write_text(json.dumps(reg) + "\n")
+    monkeypatch.setattr("us.hrn_join.load_track_map", lambda *a, **k: TMAP)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    assert fr.main(["--read", "--tag", fr.TAG, "--db", str(db), "--targets", str(tmp_path / "targets.parquet"),
+                    "--ledger", str(led)]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["archive"]["result_rows_from_untouched_from"] == 18 and rep["history"]["dates"][1] == "2026-11-28"
+    assert rep["join"]["races_joined_whole"] == 38 * 3 and rep["prepare"]["races_out"] == 38 * 3
+    r = rep["read"]
+    assert r["fit_fold"]["races"] == 18 * 3 and r["score_fold"]["races"] == 13 * 3          # May-Aug, Sep-Nov
+    assert r["verdict"] == "underpowered" and set(r["stage_b"]["coef"]) == set(fr.COLUMNS)
+    assert len(r["stage_b"]["ci90"]) == 2 and len(r["shuffled_control"]["ci90"]) == 2
+    assert all(c["ok"] for c in rep["leak_check"])
+
+
 # ---------------------------------------------------------------------------------------------------- the workflow
 
 WORKFLOW = Path(benter.HERE).parent / ".github" / "workflows" / "us-hrnform.yml"
