@@ -6,7 +6,8 @@ model line and the pace line as played, after scratches; HRN's ranked picks 1-4 
 Betfair's US price files (s3://$CAPTURE_BUCKET/betfair_prices_raw/dwbfpricesusawin/usaplace<DDMMYYYY>.csv) on the
 meeting date, track, race number and program number (cloth), with the name checked.
 
-Per GBP1, after commission on the net winnings (COMMISSION, as au/):
+Per GBP1, after commission (us.config.COMMISSION_US, 5%: the working rate; the 2% the first run used, ledger
+us-picks-bsp-1202, is shown beside it), charged bet by bet in the tables by line:
 
     win       back GBP1 at the win BSP
     place     back GBP1 at the place BSP (Betfair's own place terms; WIN_LOSE in the place file)
@@ -14,6 +15,10 @@ Per GBP1, after commission on the net winnings (COMMISSION, as au/):
     b2l_f     back GBP1 at the win BSP, a lay resting in running at L = 1 + (BSP-1) f, matched when IPMIN < L
               (ledger edge-inplay-offsets-1002's rule); matched, the lay is sized to green up: BSP/L - 1 either way;
               unmatched, the back stands
+
+Two of our picks often run in one race, and Betfair charges commission on a market's net winnings, so the P&L of
+the lines the bettor plays (entry 1 and entry 2, one bet a horse) is also settled market by market and day by day
+(us/settle.py): ``our_lines_win_market_net``.
 
 IPMIN is the shortest price traded in running, so "matched" assumes our lay was first in the queue there: an upper
 bound. Read-only on Betfair (no key, no login); writes nothing to S3.
@@ -35,9 +40,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from us import config, settle
+
 log = logging.getLogger(__name__)
 
-COMMISSION = 0.02
+COMMISSION = config.COMMISSION_US
+OUR_LINES = ("entry1", "entry2")                # the lines the bettor plays (us/power_picks.py: B and D)
 FRACTIONS = (0.3, 0.5, 0.7)
 PICKS = Path(__file__).with_name("picks") / "contest_picks.csv"
 #: our track codes -> a word in Betfair's meeting name (Parx is 'Philadelphia' there)
@@ -154,6 +162,20 @@ def returns(j: pd.DataFrame, c: float = COMMISSION) -> pd.DataFrame:
     return j
 
 
+def our_lines_market_net(r: pd.DataFrame, c: float = COMMISSION) -> dict:
+    """The win backs of the lines the bettor plays, GBP1 a horse at the BSP, one bet a horse a race (a horse both
+    lines pick is one bet, as in the bettor's picks file), commission on each market's net winnings: the totals and
+    the P&L by day."""
+    o = r[r["line"].isin(OUR_LINES) & (r["bsp"] > 1) & r["won"].isin([0, 1])]
+    o = o.drop_duplicates(["market_id", "horse_norm"])
+    bets = settle.backs(o, "bsp", 1.0, day_col="date")
+    days = settle.by_day(bets, c)
+    return {"lines": list(OUR_LINES), **settle.summary(bets, c),
+            "by_day": [{"day": str(x.day), "markets": int(x.markets), "bets": int(x.bets), "gross": round(float(x.gross), 2),
+                        "commission": round(float(x.commission), 2), "net": round(float(x.net), 2)}
+                       for x in days.itertuples()]}
+
+
 def summarise(r: pd.DataFrame) -> dict:
     cols = ["win", "place", "lay"] + [f"b2l_{f}" for f in FRACTIONS]
 
@@ -220,9 +242,12 @@ def main(argv=None) -> int:
         report["ipmin_check"] = {"winners": int(len(w)), "winners_ipmin_le_1_05": int((w["ipmin"] <= 1.05).sum()),
                                  "ipmin_missing": int((~(r["ipmin"] > 1)).sum())}
         report["results"] = summarise(r)
-        report["commission_5pct_by_line"] = {k: {s: round(float(g[s].sum()), 2) for s in ("win", "place", "lay",
-                                                                                            "b2l_0.5")}
-                                             for k, g in returns(j, 0.05).groupby("line")}
+        report["our_lines_win_market_net"] = our_lines_market_net(r)
+        for c in config.COMMISSIONS_SHOWN:
+            if c != COMMISSION:                         # the earlier rate, beside the working one
+                report[f"commission_{int(round(c * 100))}pct_by_line"] = {
+                    k: {s: round(float(g[s].sum()), 2) for s in ("win", "place", "lay", "b2l_0.5")}
+                    for k, g in returns(j, c).groupby("line")}
         if args.out:
             r.to_csv(args.out, index=False)
     print(json.dumps(report, indent=1, default=str))
