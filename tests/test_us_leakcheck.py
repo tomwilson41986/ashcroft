@@ -193,3 +193,13 @@ def test_the_codes_are_checked_under_stored_lists():
     cats = lc.build(t)[2]["categories"]
     got = lc.leak_check(t, [PLAIN_DAY], categories=cats)[PLAIN_DAY]
     assert got["nothing_moved"] is True and got["features_checked"] == 58
+
+
+def test_a_day_before_the_hrn_archive_begins_is_checked_on_m0_alone(tmp_path):
+    """The HRN table cut to a day before its first card is empty: the join then adds no line and nothing moves."""
+    t = targets(clash=False)
+    raw = _hrn_raw(tmp_path, t)
+    early = "2026-03-01"
+    got = lc.leak_check(t, [early], raw, track_map={"philadelphia": "parx-racing"})[early]
+    assert got["nothing_moved"] is True and got["hrn_rows_on_the_day"] == 0
+    assert hrn_join.ml_features(hrn_join.declared(raw.iloc[0:0]))["ml_lp"].dtype == float

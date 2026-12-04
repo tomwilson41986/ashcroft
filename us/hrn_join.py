@@ -93,7 +93,7 @@ def declared(raw: pd.DataFrame) -> pd.DataFrame:
     e["horse_norm"] = e["horse"].map(norm)
     e = e[e["horse_norm"] != ""]
     k = KEY + ["horse_norm"]
-    e["has"] = (e["ml_text"].map(line_decimal).notna()).astype(int)
+    e["has"] = pd.to_numeric(e["ml_text"].map(line_decimal), errors="coerce").notna().astype(int)
     e["morning"] = (e["kind"] == "morning").astype(int)
     lines = e[e["has"] == 1].groupby(k)["ml_text"].nunique()
     e = e.sort_values(k + ["has", "morning"], ascending=[True] * len(k) + [False, False], kind="mergesort")
@@ -117,7 +117,7 @@ def ml_features(e: pd.DataFrame) -> pd.DataFrame:
     if "ml_text" not in e and "ml_decimal" in e:               # a table built without the printed text
         dec = pd.to_numeric(e["ml_decimal"], errors="coerce")
     else:
-        dec = e["ml_text"].map(line_decimal)
+        dec = pd.to_numeric(e["ml_text"].map(line_decimal), errors="coerce").astype(float)   # float on an empty table too
     e["ml_inv"] = np.where(dec > 1, 1.0 / dec.where(dec > 1), np.nan)
     g = e.groupby(KEY)
     e["ml_listed"] = g["ml_inv"].transform("size").astype(float)

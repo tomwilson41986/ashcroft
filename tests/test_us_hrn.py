@@ -175,6 +175,11 @@ def test_the_track_table_is_explicit_and_names_only_slugs_the_feed_fetches():
     assert TRACK_MAP.name == "hrn_track_map.csv" and m["philadelphia"] == "parx-racing"
     assert {v for v in m.values() if v} <= set(SLUG2CODE)
     assert all(k == k.strip().lower() for k in m)
+    # whole names only: 'Delaware Park' and 'Delta Downs' are their own rows, a harness or quarter-horse meeting at a
+    # track of the same name has no slug, and Belmont At The Big A is not Belmont Park or Aqueduct
+    assert m["delaware park"] == "delaware-park" and m["delta downs"] == "delta-downs"
+    assert m["woodb (harness)"] == "" and m["deltad (qh)"] == "" and m["belmont at the big a"] == ""
+    assert m["mountaineer"] == m["mountaineer park"] == "mountaineer"
 
 
 # ------------------------------------------------------------------------------- the feed (review items 15 and 22)

@@ -2,8 +2,217 @@
 # name, never a substring) -> the HRN slug of us/hrn_parse.py SLUG2CODE. Frozen before the registered M2 read (ledger
 # us-bsp-m2-hrn-1202): a change after it is a ledger amendment. A blank hrn_slug is a Betfair track the HRN feed
 # does not fetch. A Betfair track missing from this file is listed in the join report (us/hrn_join.py).
-# source: where the Betfair spelling was read. 'targets report 46848320847' is by_track_last_365_days of the us-data
-# report in run 46848320847's artifact; 'us/track_map.csv' is the DRF map built from us-benter.yml run 47319087343;
-# 'census <run>' is targets_tracks.csv of the us-hrn-census.yml run named.
-betfair_track,hrn_slug,source
-Philadelphia,parx-racing,targets report 46848320847
+# Every one of the 208 spellings in the targets of 2012-09-18 to 2026-12-02 is here (us-hrn-census.yml run
+# 47326245300, targets_tracks.csv: rows, first_day and last_day are that table's). basis says how the slug was set:
+# 'census ...' rows are checked on runner names shared with the HRN cards of the same day (track_slug_overlap.csv);
+# 'inferred ...' rows are older spellings read by eye and NOT checked; a wrong one joins nothing (the join also needs
+# the day, the race number and the horse's name) and shows in the census as a slug sharing no names.
+betfair_track,hrn_slug,basis,rows,first_day,last_day
+Aque,aqueduct,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),56462,2012-11-02,2021-04-03
+Aqueduct,aqueduct,census 47326245300: 2368 runner names shared on 43 days (every Betfair name on those days or all but a few),28022,2021-04-08,2026-04-26
+Assiniboia Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",46,2025-05-28,2025-05-28
+Atlanc,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",63,2013-04-25,2013-04-25
+Belmont,belmont-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),52555,2012-09-21,2021-09-23
+Belmont At The Big A,,Belmont At The Big A: census 47326245300 found no HRN slug of the feed sharing this meeting's runners (its HRN page is not fetched),14372,2022-09-15,2026-06-28
+Belmont Atthe Big A,,Belmont At The Big A: census 47326245300 found no HRN slug of the feed sharing this meeting's runners (its HRN page is not fetched),72,2022-10-21,2022-10-21
+Belmont Park,belmont-park,census 47326245300: 3368 runner names shared on 45 days (every Betfair name on those days or all but a few),15030,2021-04-22,2026-11-29
+Belterra Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",8353,2023-07-05,2026-10-12
+Beu/Riv,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",46,2013-05-20,2013-05-20
+Beulah,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",3963,2012-10-09,2013-11-04
+Cantenbury Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",42,2022-06-08,2022-06-08
+Canterbury,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",53,2021-06-13,2021-06-13
+Canterbury Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",14159,2021-06-08,2026-09-19
+Charit,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",929,2017-10-20,2018-03-09
+Charl,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),53,2018-04-04,2018-04-04
+Charl T,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),96,2014-01-16,2014-09-13
+Charles,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),610,2015-09-02,2020-09-10
+Charles Town,charles-town,census 47326245300: 7746 runner names shared on 132 days (every Betfair name on those days or all but a few),55260,2021-04-07,2026-11-28
+Charlest,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),194,2016-07-14,2018-06-21
+Charlt,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),74584,2012-09-21,2021-04-02
+Charlt Us,charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),76,2015-01-17,2015-01-17
+Charlt Us),charles-town,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),61,2019-09-14,2019-09-14
+Chart,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",346,2015-01-10,2017-09-09
+Church,churchill-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),179,2015-05-01,2018-11-03
+Churchill Downs,churchill-downs,census 47326245300: 6626 runner names shared on 82 days (every Betfair name on those days or all but a few),22466,2023-05-02,2026-11-29
+Colonial Downs,colonial-downs,census 47326245300: 2966 runner names shared on 43 days (every Betfair name on those days or all but a few),8168,2024-07-11,2026-09-06
+Del Mar,del-mar,census 47326245300: 3456 runner names shared on 45 days (every Betfair name on those days or all but a few),14359,2017-11-03,2026-11-29
+Delaw,delaware-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),38915,2012-09-22,2020-10-17
+Delaware,delaware-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),51,2023-06-28,2023-06-28
+Delaware Park,delaware-park,census 47326245300: 4289 runner names shared on 73 days (every Betfair name on those days or all but a few),23965,2021-05-26,2026-10-17
+Delawp,delaware-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),169,2014-06-04,2014-06-09
+Delta Donws,delta-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),78,2023-11-01,2023-11-01
+Delta Downs,delta-downs,census 47326245300: 2189 runner names shared on 31 days (every Betfair name on those days or all but a few),28826,2021-04-06,2026-12-02
+Deltad,delta-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),39350,2012-10-24,2021-04-05
+Deltad (Qh),,quarter horse meeting,5363,2016-07-06,2018-05-11
+Deltd,delta-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),103,2016-10-19,2016-10-19
+Dover (Harness),,harness: not thoroughbred racing,314,2017-11-06,2018-12-17
+Dover (Us) Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",105,2017-02-27,2017-02-27
+Dover D (Harness),,harness: not thoroughbred racing,108,2018-01-08,2018-01-08
+Doverd,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",1545,2017-02-20,2019-03-21
+Doverd (Harness),,harness: not thoroughbred racing,15197,2017-02-13,2019-04-03
+Ellis Park,ellis-park,census 47326245300: 1216 runner names shared on 16 days (every Betfair name on those days or all but a few),2973,2024-07-06,2026-08-23
+Emerald,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",24438,2012-09-22,2020-10-29
+Emerald Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",5626,2021-08-22,2026-08-23
+Evang D,evangeline-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),23,2014-07-25,2014-07-25
+Evangd,evangeline-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),31585,2013-04-17,2020-08-29
+Evangd (Qh),,quarter horse meeting,3082,2017-10-04,2017-12-19
+Evangeline Downs,evangeline-downs,census 47326245300: 4559 runner names shared on 64 days (every Betfair name on those days or all but a few),28059,2021-04-28,2026-09-07
+Fair Grounds,fair-grounds,census 47326245300: 2102 runner names shared on 29 days (every Betfair name on those days or all but a few),14091,2023-11-17,2026-11-28
+Fairmp,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",1208,2013-04-02,2013-09-03
+Far Hills,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",93,2025-10-18,2026-10-17
+Fing Lakes,finger-lakes,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),57,2022-10-24,2022-10-24
+Finger Lake,finger-lakes,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),50,2022-04-25,2022-04-25
+Finger Lakes,finger-lakes,census 47326245300: 4655 runner names shared on 87 days (every Betfair name on those days or all but a few),29158,2021-04-26,2026-11-25
+Finger Lales,finger-lakes,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),18,2023-06-06,2023-06-06
+Fingl,finger-lakes,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),55605,2012-09-18,2020-10-28
+Fonner Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",336,2022-03-12,2023-04-28
+Fonnp,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",1301,2020-04-15,2021-02-28
+Fort Erie,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",10628,2021-06-15,2026-10-20
+Forte,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",18006,2012-09-18,2020-10-13
+Fraserd (Harness),,harness: not thoroughbred racing,3384,2017-11-10,2018-04-14
+Fraserd (Harness) (Us) Downs,,harness: not thoroughbred racing,82,2018-01-14,2018-01-14
+Freeh (Harness),,harness: not thoroughbred racing,405,2017-09-21,2017-09-30
+Freehold (Harness),,harness: not thoroughbred racing,7267,2017-10-05,2019-05-03
+Freehold (Harness) (Us) Raceway,,harness: not thoroughbred racing,150,2018-12-14,2019-02-08
+Golden Gate,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",127,2021-09-24,2022-01-01
+Golden Gate Fields,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",20134,2021-08-14,2024-06-09
+Golden State Racing,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",747,2024-11-01,2024-12-18
+Gulf,gulfstream-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),12878,2012-12-12,2018-01-27
+Gulfstream,gulfstream-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),591,2021-12-05,2025-08-22
+Gulfstream Park,gulfstream-park,census 47326245300: 9811 runner names shared on 141 days (every Betfair name on those days or all but a few),76193,2021-08-13,2026-11-29
+Harrah (Harness),,harness: not thoroughbred racing,296,2018-05-16,2018-05-20
+Harrahs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",108,2019-07-11,2019-07-11
+Harrahs (Harness),,harness: not thoroughbred racing,8561,2018-04-25,2019-09-15
+Harrahs (Us) (Harness),,harness: not thoroughbred racing,105,2019-07-07,2019-07-07
+Harrahs (Us) Philadelphia,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",109,2019-04-14,2019-04-14
+Harrahs Harness,,harness: not thoroughbred racing,102,2019-06-27,2019-06-27
+Hastings,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",4252,2019-05-04,2024-10-13
+Hastings Racecourse,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",113,2025-05-11,2025-06-20
+Hawth,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",38791,2012-10-05,2021-04-04
+Hawth (Harness),,harness: not thoroughbred racing,13364,2016-07-14,2018-09-14
+Hawth Harness,,harness: not thoroughbred racing,364,2016-08-25,2016-08-28
+Hawthorne,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",17470,2021-04-10,2026-07-19
+Hawthrone,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",68,2021-10-29,2021-10-29
+Horseshoe Indianapolis,horseshoe-indianapolis,census 47326245300: 7212 runner names shared on 111 days (every Betfair name on those days or all but a few),21570,2024-04-08,2026-11-13
+Indiana,horseshoe-indianapolis,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),58,2014-06-03,2014-06-03
+Keeneland,keeneland,census 47326245300: 2786 runner names shared on 34 days (every Betfair name on those days or all but a few),16269,2021-04-07,2026-10-31
+Keenl,keeneland,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),22924,2012-10-05,2021-04-03
+Keenland,keeneland,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),78,2023-10-08,2023-10-08
+Kentd,kentucky-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),491,2013-09-07,2013-09-25
+Kentucky Downs,kentucky-downs,census 47326245300: 825 runner names shared on 7 days (every Betfair name on those days or all but a few),2654,2022-09-10,2026-09-09
+Laurel,laurel-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),4864,2012-11-22,2014-03-13
+Laurel Park,laurel-park,census 47326245300: 5968 runner names shared on 90 days (every Betfair name on those days or all but a few),45312,2021-09-09,2026-11-29
+Lone,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",10205,2017-04-21,2020-08-12
+Lone (Qh),,quarter horse meeting,1777,2017-09-15,2017-11-11
+Lone (Us) St,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",702,2017-04-20,2018-07-19
+Lone St,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",76,2017-05-05,2017-05-05
+Lone Star,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",330,2025-04-17,2026-04-17
+Lone Star Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",5681,2021-04-22,2026-07-03
+Lonestar Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",71,2025-05-30,2025-05-30
+Los Alamitos,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",3595,2023-06-23,2026-09-20
+Los Alamitos Racecourse,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",372,2025-09-12,2025-09-21
+Louis,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",35902,2012-09-21,2018-09-26
+Louis (Qh),,quarter horse meeting,2218,2018-01-06,2018-03-21
+Louisiana Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",9939,2023-06-19,2026-09-30
+Meadow,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",2657,2013-10-28,2019-10-26
+Meadow (Harness),,harness: not thoroughbred racing,28449,2016-05-14,2019-08-03
+Meadow(Harness),,harness: not thoroughbred racing,137,2018-01-12,2018-01-12
+Mohawk,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",273,2016-07-11,2017-05-08
+Mohawk (Harness),,harness: not thoroughbred racing,20708,2016-06-27,2018-05-28
+Mohawk Harness,,harness: not thoroughbred racing,274,2016-08-25,2016-08-27
+Mohawk(Harness),,harness: not thoroughbred racing,93,2017-10-16,2017-10-16
+Monm,monmouth-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),35565,2012-09-23,2020-10-24
+Monmmouth Park,monmouth-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),104,2021-06-12,2021-06-12
+Monmouth Park,monmouth-park,census 47326245300: 2432 runner names shared on 48 days (every Betfair name on those days or all but a few),16824,2021-05-28,2026-09-13
+Mount P,mountaineer,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),19,2015-07-15,2015-07-15
+Mountaineer,mountaineer,census 47326245300: 369 runner names shared on 7 days (every Betfair name on those days or all but a few),13321,2022-04-25,2026-10-04
+Mountaineer Park,mountaineer,census 47326245300: 6123 runner names shared on 112 days (every Betfair name on those days or all but a few),27010,2021-04-25,2026-12-01
+Mountp,mountaineer,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),60231,2012-09-18,2021-07-26
+Mountp (Us,mountaineer,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),28,2014-05-24,2014-05-24
+Oaklawn Park,oaklawn-park,census 47326245300: 4210 runner names shared on 49 days (every Betfair name on those days or all but a few),16965,2023-12-08,2026-11-28
+Parx,parx-racing,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),93167,2012-09-18,2021-04-05
+Parx (Us) R,parx-racing,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),69,2018-10-02,2018-10-02
+Parx Racing,parx-racing,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),156,2021-04-12,2021-04-13
+Penn,penn-national,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),66370,2012-09-21,2021-11-05
+Penn National,penn-national,census 47326245300: 3993 runner names shared on 94 days (every Betfair name on those days or all but a few),33322,2021-04-07,2026-11-25
+Penn National Us),penn-national,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),44,2021-09-24,2021-09-24
+Philadelphia,parx-racing,census 47326245300: 8109 runner names shared on 124 days (every Betfair name on those days or all but a few),60761,2021-04-06,2026-12-02
+Philadelphia Park,parx-racing,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),81,2023-05-29,2023-05-29
+Philadephia,parx-racing,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),76,2023-06-12,2023-06-12
+Pimlico,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",5862,2013-04-04,2025-05-17
+Plain,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",76,2018-05-22,2018-05-22
+Plain (Harness),,harness: not thoroughbred racing,10094,2017-06-22,2019-09-16
+Plain (Harness) (Us) Park,,harness: not thoroughbred racing,640,2017-07-20,2019-04-08
+Plain Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",82,2017-10-23,2017-10-23
+Plainridge,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",77,2019-08-05,2019-08-05
+Plainridge (Harness) (Us) Park,,harness: not thoroughbred racing,72,2017-10-03,2017-10-03
+Plainridge (Us) Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",139,2019-08-19,2019-10-07
+Praire Meadows,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",46,2023-06-17,2023-06-17
+Prairie Meadows,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",11026,2021-09-13,2026-09-24
+Prairie Medows,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",85,2026-08-10,2026-08-22
+Prairm,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",9087,2013-04-21,2019-09-10
+Prairm (Qh),,quarter horse meeting,1644,2017-08-19,2017-10-14
+Presque Isle Downs,presque-isle-downs,census 47326245300: 3475 runner names shared on 71 days (every Betfair name on those days or all but a few),12014,2023-10-09,2026-10-22
+Prisled,presque-isle-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),33196,2012-09-18,2018-10-04
+Prlsled,presque-isle-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),255,2014-09-25,2015-06-21
+Remington  Park,remington-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),58,2024-11-23,2024-11-23
+Remington (Us) Park,remington-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),160,2021-10-13,2022-11-30
+Remington Park,remington-park,census 47326245300: 2984 runner names shared on 42 days (every Betfair name on those days or all but a few),22141,2021-08-21,2026-11-28
+Remington Park (Us,remington-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),75,2021-10-23,2021-10-23
+Remp,remington-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),25569,2013-12-16,2020-12-22
+Remp (Qh),,quarter horse meeting,5284,2017-05-04,2018-05-11
+Riverd,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",2023,2013-05-21,2013-09-23
+Ruidd,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",4183,2016-07-22,2020-06-07
+Sam,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",6,2018-02-13,2018-02-13
+Sam (Qh),,quarter horse meeting,250,2018-04-02,2018-04-14
+Sam (Us) Houston Race Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",6,2021-03-12,2021-03-12
+Sam H,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",88,2016-02-27,2016-02-27
+Sam Houston,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",9145,2022-01-06,2025-04-05
+Sam Houston Race Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",51,2026-01-02,2026-01-02
+Samh,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",18373,2013-01-20,2021-04-03
+Samh (Qh),,quarter horse meeting,1479,2017-05-05,2018-05-11
+Santa,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",940,2012-11-02,2019-11-02
+Santa Anita,santa-anita,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),1828,2021-10-01,2025-09-26
+Santa Anita Park,santa-anita,census 47326245300: 5227 runner names shared on 77 days (every Betfair name on those days or all but a few),31144,2021-10-02,2026-11-01
+Santa Anita Park Us,santa-anita,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),113,2022-05-21,2022-06-10
+Sara,saratoga,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),25936,2013-07-19,2020-09-07
+Saratoga,saratoga,census 47326245300: 4207 runner names shared on 50 days (every Betfair name on those days or all but a few),21507,2021-07-15,2026-09-07
+Suffd,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",7459,2012-09-18,2018-06-10
+Sunland (Us) Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",65,2022-03-01,2022-03-01
+Sunland Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",4903,2022-01-04,2026-04-05
+Sunp,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",41936,2012-12-09,2020-03-10
+Sunp (,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",99,2014-02-11,2014-02-11
+Sunp (Qh),,quarter horse meeting,603,2018-01-05,2018-03-24
+Sunr,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",2026,2017-05-22,2019-05-26
+Sunr (Qh),,quarter horse meeting,152,2018-04-27,2018-05-11
+Sunr (Us) Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",179,2017-06-02,2019-06-01
+Sunray,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",65,2017-05-26,2017-05-26
+Sunray (Qh) (Us) Park,,quarter horse meeting,79,2018-05-04,2018-05-04
+Sunray (Us) Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",146,2019-05-12,2019-06-02
+Sunray Park,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",163,2023-04-09,2023-04-23
+Sunrp,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",116,2013-04-23,2013-04-30
+T Para,turf-paradise,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),184,2012-10-07,2012-10-09
+Tampa,tampa-bay-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),64623,2012-12-01,2022-03-06
+Tampa Bay,tampa-bay-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),73,2021-12-17,2021-12-17
+Tampa Bay Down,tampa-bay-downs,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),129,2022-01-19,2022-03-25
+Tampa Bay Downs,tampa-bay-downs,census 47326245300: 4150 runner names shared on 57 days (every Betfair name on those days or all but a few),34823,2021-04-07,2026-12-02
+Thistle,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",525,2012-10-04,2013-05-08
+Thistledown,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",49,2025-05-28,2025-05-28
+Tpara,turf-paradise,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),69133,2012-10-05,2021-04-05
+Tpara (Qh),,quarter horse meeting,517,2017-10-15,2019-01-06
+Turf,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",18,2014-01-31,2014-01-31
+Turf Paradise,turf-paradise,census 47326245300: 2604 runner names shared on 57 days (every Betfair name on those days or all but a few),25023,2021-04-07,2026-12-02
+Turfway,turfway-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),23095,2012-09-21,2019-12-04
+Turfway Park,turfway-park,census 47326245300: 2524 runner names shared on 29 days (every Betfair name on those days or all but a few),16487,2023-11-29,2026-12-02
+Will Rogers Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",9425,2021-04-06,2026-04-27
+Will Rorgers Downs,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",78,2021-05-26,2021-05-26
+Willrd,,"no HRN slug in the feed (us/hrn_parse.py SLUG2CODE), or the spelling is not identified",16461,2013-03-04,2021-04-05
+Willrd (Qh),,quarter horse meeting,2577,2017-09-09,2017-11-11
+Wood,woodbine,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),9,2013-12-04,2013-12-04
+Woodb,woodbine,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),81406,2012-09-21,2021-06-27
+Woodb (Harness),,harness: not thoroughbred racing,11792,2016-12-15,2018-04-09
+Woodbine,woodbine,census 47326245300: 7808 runner names shared on 116 days (every Betfair name on those days or all but a few),53901,2021-06-12,2026-11-29
+Zia (Us) Park,zia-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),53,2021-12-13,2021-12-13
+Zia Park,zia-park,census 47326245300: 725 runner names shared on 10 days (every Betfair name on those days or all but a few),6129,2021-11-09,2026-12-01
+Ziap,zia-park,inferred from the spelling; not verified (HRN holds no page before 2026-02-06 and this spelling is not used after it),29233,2012-09-18,2020-11-11
+Ziap (Qh),,quarter horse meeting,1675,2017-09-24,2017-12-11
