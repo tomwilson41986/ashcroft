@@ -57,7 +57,8 @@ def test_the_stored_prices_keep_their_columns_and_gain_the_scorecards():
     was = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
            "p_m0", "p_m1", "p_m2"]
     assert OOS_COLUMNS[:len(was)] == was                       # additive: what was stored before is stored as before
-    assert OOS_COLUMNS[len(was):] == ["race_family", "field", "h_n", "h_days", "pp_vol"]
+    # track_betfair: only a --thoroughbred-only run holds it (Betfair's spelling beside the canonical name)
+    assert OOS_COLUMNS[len(was):] == ["race_family", "field", "h_n", "h_days", "pp_vol", "track_betfair"]
     assert len(set(OOS_COLUMNS)) == len(OOS_COLUMNS)
 
 
@@ -103,3 +104,85 @@ def test_every_run_reports_the_name_clashes_and_the_us_leak_check_and_stores_its
     assert rc == 0 and rep["leak_check_us"][CLASH_DAY]["nothing_moved"] is True
     assert rep["features_built"] == {"split_name_clashes": True, "frozen_categories": True,
                                      "rows_given_their_own_history": 1, "values_not_in_the_stored_lists": {}}
+
+
+# ------------------------------------------------------------------ --thoroughbred-only (us-bsp-model-tb-1205)
+
+def test_the_thoroughbred_flag_never_writes_the_baseline_and_never_rides_with_m2(monkeypatch):
+    from us import model
+    monkeypatch.setattr("sources.common.Store", lambda *a, **k: pytest.fail("the store was opened"))
+    with pytest.raises(SystemExit, match="stored baseline"):
+        model.main(["--targets", "no-such-file.parquet", "--thoroughbred-only", "--out-key", "us/model_report.json"])
+    with pytest.raises(SystemExit, match="hrn-years"):
+        model.main(["--targets", "no-such-file.parquet", "--thoroughbred-only", "--hrn-years", "2025-2026",
+                    "--split-name-clashes", "--out-key", "us/model_report_tb.json"])
+    assert model.BASELINE_OUT_KEY == "us/model_report.json"
+
+
+def _tb_targets():
+    """Fixture: horses a-c at 'Fixp' in 2020 and at 'Fixture Park' in 2021 (one track, two spellings in the fixture
+    map), and trotters x, y at 'Fixp (Harness)' in 2021."""
+    rows = []
+    for mk, (day, track, horses) in enumerate([("2020-05-01", "Fixp", "abc"), ("2021-05-01", "Fixture Park", "abc"),
+                                               ("2021-05-02", "Fixp (Harness)", "xy")], start=1):
+        rows += [(mk, i, day, f"{day} 20:00", track, h, h, 3.0 + i, int(i == 0), 10.0, 1200.0, "Clm", "claiming", 1)
+                 for i, h in enumerate(horses)]
+    return pd.DataFrame(rows, columns=["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse",
+                                       "horse_norm", "bsp", "won", "pp_vol", "distance_m", "race_type", "race_family",
+                                       "race_no"])
+
+
+def _run_model(tmp_path, monkeypatch, capsys, extra):
+    import json
+
+    from us import breed, model
+    path = tmp_path / "t.parquet"
+    _tb_targets().to_parquet(path)
+    canon = {"Fixp": {"canonical": "Fixture Park", "merged": "yes", "breed": ""},
+             "Fixture Park": {"canonical": "Fixture Park", "merged": "no", "breed": ""}}
+    monkeypatch.setattr(breed, "load_canon", lambda path=None: canon)
+    monkeypatch.setattr(breed, "load_distance_bands", lambda path=None: [])
+    seen = {}
+
+    def fake_walk(d, feats, years, rounds):
+        seen["d"] = d.copy()
+        return d.assign(p_model=d["p_norm"], year=d["date"].dt.year)
+    monkeypatch.setattr(model, "walk_forward", fake_walk)
+    monkeypatch.setattr(model, "score", lambda res: {})
+    assert model.main(["--targets", str(path), "--years", "2021-2021"] + extra) == 0
+    return seen["d"], json.loads(capsys.readouterr().out)
+
+
+def test_the_thoroughbred_flag_filters_and_renames_before_the_features_are_built(tmp_path, monkeypatch, capsys):
+    from us import breed
+    d, rep = _run_model(tmp_path, monkeypatch, capsys, ["--thoroughbred-only"])
+    assert set(d["track"]) == {"Fixture Park"} and set(d["track_betfair"]) == {"Fixp", "Fixture Park"}
+    f = rep["thoroughbred_only"]
+    assert f["rows_in"] == 8 and f["rows_out"] == 6 and f["dropped"][breed.R_HARNESS] == 2
+    assert f["merged"] == {"Fixture Park": {"Fixp": 3}} and rep["targets_rows"] == 6
+    # the 2021 run at the renamed track counts the 2020 run at the old spelling: the track record does not reset
+    assert d.loc[d["meeting_date"] == "2021-05-01", "h_track_runs"].tolist() == [1.0, 1.0, 1.0]
+    assert d["track_code"].nunique() == 1
+
+
+def test_without_the_flag_the_table_is_as_it_was(tmp_path, monkeypatch, capsys):
+    d, rep = _run_model(tmp_path, monkeypatch, capsys, [])
+    assert "thoroughbred_only" not in rep and "track_betfair" not in d and rep["targets_rows"] == 8
+    assert set(d["track"]) == {"Fixp", "Fixture Park", "Fixp (Harness)"}
+    assert d.loc[d["meeting_date"] == "2021-05-01", "h_track_runs"].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_the_model_workflow_keeps_the_baseline_unless_a_dispatch_types_otherwise():
+    from pathlib import Path
+
+    import yaml
+    wf = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github" / "workflows" / "us-model.yml").read_text())
+    ins = wf[True]["workflow_dispatch"]["inputs"]
+    assert ins["out_key"]["default"] == "us/model_report.json" and ins["thoroughbred_only"]["default"] == "no"
+    assert ins["rebuild_targets"]["default"] == "yes"
+    step = next(s for s in wf["jobs"]["model"]["steps"] if "us.model" in str(s.get("run", "")))
+    env = step["env"]
+    assert env["OUT_KEY"] == "${{ github.event_name == 'workflow_dispatch' && inputs.out_key || 'us/model_report.json' }}"
+    assert env["TB_ONLY"] == "${{ github.event_name == 'workflow_dispatch' && inputs.thoroughbred_only || 'no' }}"
+    assert env["REBUILD_TARGETS"] == "${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_targets || 'yes' }}"
+    assert 'if [ "$REBUILD_TARGETS" = yes ]; then python -m us.data --build' in step["run"]
