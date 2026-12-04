@@ -22,6 +22,8 @@ Tables written:
                             and not marked yet absent from the results rows
   targets_tracks.csv        Betfair's US track names in the BSP targets with rows and first and last day, beside the
                             HRN slug us/hrn_track_map.csv gives each (blank: none; NOT IN THE MAP: unknown name)
+  track_slug_overlap.csv    Betfair track x HRN slug: runner names the two share on the same day (the evidence for each
+                            row of us/hrn_track_map.csv; names and days only)
   join_report.json          us/hrn_join.join's coverage report by year, track and track-day (names and dates only)
 """
 
@@ -212,6 +214,26 @@ def targets_tracks(t: pd.DataFrame, track_map: dict[str, str]) -> pd.DataFrame:
     return out.sort_values("rows", ascending=False)
 
 
+def track_slug_overlap(t: pd.DataFrame, e: pd.DataFrame) -> pd.DataFrame:
+    """Every (Betfair track, HRN slug) pair sharing a runner name on the same day, with how many and on how many days,
+    beside each side's own rows on the days HRN holds. ``e`` is us.hrn_join.load_entries' declared card."""
+    a = t[["track", "meeting_date", "horse_norm"]].drop_duplicates()
+    a = a[a["meeting_date"].isin(set(e["race_date"]))]
+    b = e[["slug", "race_date", "horse_norm"]].drop_duplicates().rename(columns={"race_date": "meeting_date"})
+    j = a.merge(b, on=["meeting_date", "horse_norm"], how="inner")
+    cols = ["track", "slug", "shared_names", "shared_days", "betfair_names_on_those_days", "share_of_betfair_names"]
+    if j.empty:
+        return pd.DataFrame(columns=cols)
+    g = j.groupby(["track", "slug"])
+    out = pd.DataFrame({"shared_names": g.size(), "shared_days": g["meeting_date"].nunique()}).reset_index()
+    days = j[["track", "slug", "meeting_date"]].drop_duplicates().merge(
+        a.groupby(["track", "meeting_date"]).size().rename("n").reset_index(), on=["track", "meeting_date"])
+    out = out.merge(days.groupby(["track", "slug"])["n"].sum().rename("betfair_names_on_those_days").reset_index(),
+                    on=["track", "slug"])
+    out["share_of_betfair_names"] = (out["shared_names"] / out["betfair_names_on_those_days"]).round(4)
+    return out.sort_values(["track", "shared_names"], ascending=[True, False])[cols]
+
+
 def fetch(path: str) -> int | None:
     """The feed database from S3 to ``path`` (streamed to disk, read-only on S3); its size in bytes, None if absent."""
     from sources.common import PREFIX, Store
@@ -257,8 +279,10 @@ def main(argv=None) -> int:
         tables["targets_tracks"] = targets_tracks(t, tmap)
         rep["targets"] = {"rows": int(len(t)), "tracks": int(t["track"].nunique()),
                           "first_day": str(t["meeting_date"].min()), "last_day": str(t["meeting_date"].max())}
+        e = load_entries(db)
+        tables["track_slug_overlap"] = track_slug_overlap(t[t["bsp"] > 1], e)
         _, jr = join(t.loc[t["bsp"] > 1, ["market_id", "selection_id", "track", "meeting_date", "race_no", "horse_norm"]],
-                     load_entries(db), tmap)
+                     e, tmap)
         (out / "join_report.json").write_text(json.dumps(jr, indent=1, default=str))
         rep["join"] = {k: v for k, v in jr.items() if k not in ("by_track", "by_year")}
         rep["join_by_year"] = jr["by_year"]

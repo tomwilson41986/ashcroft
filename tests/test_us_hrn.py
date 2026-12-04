@@ -175,3 +175,117 @@ def test_the_track_table_is_explicit_and_names_only_slugs_the_feed_fetches():
     assert TRACK_MAP.name == "hrn_track_map.csv" and m["philadelphia"] == "parx-racing"
     assert {v for v in m.values() if v} <= set(SLUG2CODE)
     assert all(k == k.strip().lower() for k in m)
+
+
+# ------------------------------------------------------------------------------- the feed (review items 15 and 22)
+
+def test_the_racing_day_is_the_eastern_date_with_daylight_saving():
+    import datetime as dt
+    utc = dt.timezone.utc
+    assert f.et_today(dt.datetime(2026, 7, 1, 4, 30, tzinfo=utc)) == "2026-07-01"     # 00:30 EDT (a fixed UTC-5: 30 June)
+    assert f.et_today(dt.datetime(2026, 12, 1, 4, 30, tzinfo=utc)) == "2026-11-30"    # 23:30 EST
+
+
+class _Resp:
+    def __init__(self, status, text=""):
+        self.status_code, self.text = status, text
+
+
+class _Session:
+    """HRN stood in for: {slug: a list of answers, the last repeated}; every URL asked is kept."""
+    def __init__(self, answers):
+        self.answers, self.asked = {k: list(v) for k, v in answers.items()}, []
+
+    def get(self, url, timeout=30):
+        slug = url.split("/")[-2]
+        self.asked.append(slug)
+        a = self.answers[slug]
+        return a.pop(0) if len(a) > 1 else a[0]
+
+
+def _backfill(tmp_path, session, **kw):
+    import argparse
+    args = argparse.Namespace(db=str(tmp_path / "hrn.sqlite"), start="2026-12-01", end="2026-12-01", max_minutes=5,
+                              refetch_legacy=False)
+    vars(args).update(kw)
+    f.backfill(args, session=session, sleep=lambda s: None)
+    con = f.connect(args.db)
+    pages = {r[0]: r[1:] for r in con.execute("select slug, http_status, attempts, length(body_zlib) from pages")}
+    cards = {r[0] for r in con.execute("select distinct slug from entries")}
+    con.close()
+    return pages, cards
+
+
+def test_the_backfill_stores_what_hrn_answered_and_asks_again_for_a_miss(tmp_path, monkeypatch):
+    """Review item 15: any miss was written as a 404 with an empty body and never asked again. Now a 404 is a 404
+    (asked once), a 200 with no entries is asked twice, a 503 up to four times, and a card that arrives is kept."""
+    monkeypatch.setattr(f, "SLUG2CODE", {"aqueduct": "AQU", "del-mar": "DMR", "parx-racing": "PRX", "saratoga": "SAR",
+                                         "woodbine": "WO"})
+    s = _Session({"parx-racing": [_Resp(200, page(results=True))], "aqueduct": [_Resp(404, "not found")],
+                  "del-mar": [_Resp(200, "<html>no card</html>")], "saratoga": [_Resp(503, "busy")],
+                  "woodbine": [_Resp(503, "busy"), _Resp(503, "busy"), _Resp(200, page(results=True))]})
+    pages, cards = _backfill(tmp_path, s)
+    assert cards == {"parx-racing"}
+    assert pages["aqueduct"][:2] == (404, 1) and pages["del-mar"][:2] == (200, 1)
+    assert pages["saratoga"][:2] == (503, 1) and pages["woodbine"][:2] == (503, 1)      # never rewritten as a 404
+    assert s.asked.count("saratoga") == 2                         # a 503 is tried once more inside the run
+    s.asked.clear()
+    pages, cards = _backfill(tmp_path, s)                         # the next night
+    assert cards == {"parx-racing", "woodbine"} and pages["woodbine"][:2] == (200, 2)
+    assert "parx-racing" not in s.asked and "aqueduct" not in s.asked                   # held; a real 404
+    assert pages["del-mar"][:2] == (200, 2) and pages["saratoga"][:2] == (503, 2)
+    for _ in range(4):
+        s.asked.clear()
+        pages, _ = _backfill(tmp_path, s)
+    assert pages["saratoga"][:2] == (503, 4) and s.asked == []    # settled: asked four times in all, then left
+
+
+def test_a_failed_request_is_tried_again_and_stored_as_nothing(tmp_path, monkeypatch):
+    import requests
+
+    class Down(_Session):
+        def get(self, url, timeout=30):
+            self.asked.append(url)
+            raise requests.ConnectionError("fixture: no route")
+    monkeypatch.setattr(f, "SLUG2CODE", {"parx-racing": "PRX"})
+    s = Down({})
+    pages, cards = _backfill(tmp_path, s)
+    assert pages == {} and cards == set() and len(s.asked) == 2
+
+
+def test_the_misses_written_before_the_fix_are_left_alone_unless_asked_for(tmp_path, monkeypatch):
+    """A row written before 4 Dec 2026: status 404, empty body, attempts NULL (what HRN answered is not known)."""
+    monkeypatch.setattr(f, "SLUG2CODE", {"parx-racing": "PRX"})
+    con = f.connect(tmp_path / "hrn.sqlite")
+    con.execute("insert into pages (slug, race_date, kind, fetched_at_utc, url, http_status, body_zlib) values "
+                "('parx-racing', '2026-12-01', 'evening', '2026-12-02T08:30:00Z', 'fixture', 404, x'')")
+    con.commit(); con.close()
+    s = _Session({"parx-racing": [_Resp(200, page(results=True))]})
+    pages, cards = _backfill(tmp_path, s)
+    assert s.asked == [] and cards == set() and pages["parx-racing"][:2] == (404, None)
+    pages, cards = _backfill(tmp_path, s, refetch_legacy=True)
+    assert s.asked == ["parx-racing"] and cards == {"parx-racing"} and pages["parx-racing"][:2] == (200, 1)
+
+
+def test_a_database_from_before_the_fix_gains_the_attempts_column(tmp_path):
+    import sqlite3
+    con = sqlite3.connect(tmp_path / "old.sqlite")
+    con.execute("create table pages (slug text, race_date text, kind text, fetched_at_utc text, url text, "
+                "http_status int, body_zlib blob, primary key (slug, race_date, kind))")
+    con.execute("insert into pages values ('parx-racing', '2026-12-01', 'evening', 'x', 'fixture', 404, x'')")
+    con.commit(); con.close()
+    con = f.connect(tmp_path / "old.sqlite")
+    assert [r[1] for r in con.execute("pragma table_info(pages)")][-1] == "attempts"
+    assert con.execute("select http_status, attempts from pages").fetchall() == [(404, None)]
+    assert f.settled((404, None), False) is True and f.settled((404, None), False, refetch_legacy=True) is False
+    assert f.settled(None, False) is False and f.settled((503, 3), False) is False and f.settled((503, 9), True) is True
+
+
+def test_an_empty_page_or_an_error_never_erases_a_card_already_held(tmp_path):
+    con = f.connect(tmp_path / "hrn.sqlite")
+    args = ("parx-racing", "2026-12-02", "morning")
+    assert f.store(con, *args, page(), "fixture", 200, "2026-12-02T12:47:00Z")[0] == 5
+    assert f.store(con, *args, "<html>maintenance</html>", "fixture", 200, "2026-12-02T16:11:00Z") == (0, 0, 0)
+    f.record_miss(con, *args, "fixture", 503, "2026-12-02T16:11:00Z", "busy")
+    assert con.execute("select count(*) from entries").fetchone()[0] == 5
+    assert con.execute("select http_status, fetched_at_utc, attempts from pages").fetchall() == [(200, "2026-12-02T12:47:00Z", 1)]

@@ -37,9 +37,9 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from au.features import build_features, leak_check
+from au.features import leak_check
 from au.model import _race_boot, score, walk_forward
-from us import config
+from us import config, leakcheck
 
 log = logging.getLogger(__name__)
 COMMISSION = 0.02
@@ -119,23 +119,55 @@ def main(argv=None) -> int:
                     help="also fit M1 on MORNINGWAP (void for the US: ledger us-morningwap-check-1202)")
     ap.add_argument("--hrn-years", default="",
                     help="fit M2 (M0 plus HRN's morning line, us/hrn_join.py) and test it on these years, e.g. 2025-2026")
+    ap.add_argument("--split-name-clashes", action="store_true",
+                    help="give the second and later rows of a name on a day their own history, so none reads a "
+                         "same-day row (us/leakcheck.py; off by default: it moves M0's figures)")
+    ap.add_argument("--categories", default="",
+                    help="a stored category file (a key under sources/, or a local path) to take the track and "
+                         "family codes from, in place of codes re-made on this table")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     from sources.common import Store
     store = Store()
-    t = store.get_parquet(config.TARGETS_KEY) if args.targets == "s3" else pd.read_parquet(args.targets)
-    t = t[t["bsp"] > 1].copy()                      # a runner with no BSP (a non-runner) is no target
+    t_all = store.get_parquet(config.TARGETS_KEY) if args.targets == "s3" else pd.read_parquet(args.targets)
+    t = t_all[t_all["bsp"] > 1].copy()              # a runner with no BSP (a non-runner) is no target
     rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "targets_rows": int(len(t)),
            "targets_dates": [str(t["meeting_date"].min()), str(t["meeting_date"].max())],
            "morningwap_by_year": {str(y): round(float((g["morningwap"] > 1).mean()), 4) if "morningwap" in g else None
                                   for y, g in t.groupby(t["meeting_date"].str[:4])}}
+    # same-day name clashes (US review item 18): counted over the whole table on every run
+    rep["same_day_name_clashes"] = {"targets_table": leakcheck.clash_count(t_all),
+                                    "rows_with_a_bsp": leakcheck.clash_count(t)}
+    cats = None
+    if args.categories:
+        from pathlib import Path
+        raw_cats = Path(args.categories).read_bytes() if Path(args.categories).exists() else store.get(args.categories)
+        if not raw_cats:
+            raise SystemExit(f"no category file at {args.categories}")
+        cats = json.loads(raw_cats)["categories"]
+    hrn_raw = None
+    if args.hrn_years:
+        import tempfile
+
+        from us.hrn_join import HRN_FEATURES, declared, fetch_db, join, read_entries
+        path = tempfile.mkstemp(suffix=".sqlite")[1]
+        if fetch_db(path):
+            hrn_raw = read_entries(path)
     held = set(t["meeting_date"].astype(str))
     days = [x for x in args.leak_days.split(",") if x in held]
     rep["leak_check"] = leak_check(t, days) if days else "no leak days in the data"
     if days and not all(v.get("ok") for v in rep["leak_check"].values()):
         print(json.dumps(rep, indent=1, default=str))
         raise SystemExit("leak check failed: a feature read the future")
-    d, f0 = build_features(t)
+    # the US check: the day's BSPs, results and (for M2) scratch marks scrambled; the features must not move
+    rep["leak_check_us"] = (leakcheck.leak_check(t, days, hrn_raw, split_clashes=args.split_name_clashes, categories=cats)
+                            if days else "no leak days in the data")
+    if days and not all(v.get("ok") for v in rep["leak_check_us"].values()):
+        print(json.dumps(rep, indent=1, default=str))
+        raise SystemExit("US leak check failed: a feature moved when the day was scrambled, outside a name clash")
+    d, f0, built = leakcheck.build(t, split_clashes=args.split_name_clashes, categories=cats)
+    rep["features_built"] = {k: v for k, v in built.items() if k != "categories"}
+    rep["categories_counts"] = {k: len(v) for k, v in built["categories"].items()}
     lo, hi = (int(x) for x in args.years.split("-"))
     years = list(range(lo, hi + 1))
     rep["features_m0"] = f0
@@ -153,14 +185,10 @@ def main(argv=None) -> int:
                                                          .reindex(res.set_index(["market_id", "selection_id"]).index)
                                                          ["morningwap"].to_numpy()))
     if args.hrn_years:
-        import tempfile
-
-        from us.hrn_join import HRN_FEATURES, fetch_db, join, load_entries
-        path = tempfile.mkstemp(suffix=".sqlite")[1]
-        if not fetch_db(path):
+        if hrn_raw is None:
             rep["m2"] = "no HRN data found in S3"
         else:
-            d, rep["hrn_join"] = join(d, load_entries(path))
+            d, rep["hrn_join"] = join(d, declared(hrn_raw))
             fh = [c for c in HRN_FEATURES if c in d]
             a, b = (int(x) for x in args.hrn_years.split("-"))
             r2 = walk_forward(d, f0 + fh, list(range(a, b + 1)), args.rounds)
@@ -181,7 +209,14 @@ def main(argv=None) -> int:
         keep = ["market_id", "selection_id", "meeting_date", "off_uk", "track", "horse", "bsp", "won", "p_norm",
                 "p_m0", "p_m1", "p_m2"]
         store.put_parquet(args.out_key.replace(".json", "_oos.parquet"), res[[c for c in keep if c in res]])
-        rep["written"] = [store.where(args.out_key), store.where(args.out_key.replace(".json", "_oos.parquet"))]
+        # the track and family lists behind this run's integer codes, for a live scorer (us/leakcheck.py
+        # apply_categories; US review item 21)
+        cat_key = args.out_key.replace(".json", "_categories.json")
+        store.put(cat_key, json.dumps({"built_at": rep["built_at"], "targets_dates": rep["targets_dates"],
+                                       "code_columns": leakcheck.CODE_COLUMNS, "categories": built["categories"]},
+                                      indent=1).encode())
+        rep["written"] = [store.where(args.out_key), store.where(args.out_key.replace(".json", "_oos.parquet")),
+                          store.where(cat_key)]
     print(json.dumps(rep, indent=1, default=str))
     return 0
 

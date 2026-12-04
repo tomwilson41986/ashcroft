@@ -67,7 +67,8 @@ jobs:
           case "$EVENT:$SCHEDULE" in
             "schedule:47 12 * * *"|"schedule:11 16 * * *") TASK=morning ;;
             "schedule:19 6 * * *") TASK=evening ;;
-            schedule:*|push:*) TASK=backfill ;;
+            schedule:*) TASK=backfill ;;
+            push:*) TASK=tests ;;      # a push runs the tests above and stops: it never fetches a page (4 Dec 2026)
             *) TASK="${TASK_IN:-backfill}" ;;
           esac
           for d in "$START" "$END"; do
@@ -79,6 +80,7 @@ jobs:
             morning)  python -m us.hrn_feed --s3 run --kind morning --date "$TODAY" | tee out/hrn.txt ;;
             evening)  python -m us.hrn_feed --s3 run --kind evening --date "$YDAY" | tee out/hrn.txt ;;
             backfill) python -m us.hrn_feed --s3 backfill --start "$START" --end "${END:-$YDAY}" --max-minutes 290 | tee out/hrn.txt ;;
+            tests)    echo "push: tests only, no page fetched, S3 not touched" | tee out/hrn.txt; exit 0 ;;
             *) echo "unknown task $TASK"; exit 1 ;;
           esac
           python -m us.hrn_feed status | tail -40 | tee -a out/hrn.txt
