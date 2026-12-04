@@ -15,8 +15,9 @@ chance, au/model.py's), never refitted inside Y. Scored out of sample:
   - error against the BSP: mean |log p_model - log p_bsp|, with the uniform, last-run and morning-price baselines;
     race log-loss of the winners; the blend p ~ p_bsp^a p_model^b fitted on earlier years only (au/model.score);
   - the early trade: back GBP1 at the MORNINGWAP wherever p_model > (1 + t) / MORNINGWAP, lay where
-    p_model < (1 - t) / MORNINGWAP, with t in 0, 5, 10, 20%; the CLV (MORNINGWAP / BSP - 1) and the profit after 2%
-    commission, settled on the result, with 90% race-bootstrap intervals; every year and the last two pooled.
+    p_model < (1 - t) / MORNINGWAP, with t in 0, 5, 10, 20%; the CLV (MORNINGWAP / BSP - 1) and the profit after
+    commission (us.config.COMMISSION_US; 2% until 4 Dec 2026, so the ledger's us-bsp-model-1202 figures are at 2%),
+    settled on the result, with 90% race-bootstrap intervals; every year and the last two pooled.
 
 MORNINGWAP is the average price matched in Betfair's "morning" period of the day file (assumed to end before a US
 card starts; not verified). Taking that average assumes the money was there: the morning money matched is reported
@@ -38,13 +39,29 @@ import numpy as np
 import pandas as pd
 
 from au.features import build_features, leak_check
-from au.model import _race_boot, score, walk_forward
+from au.model import _race_boot, walk_forward
+from au.model import score as _au_score
 from us import config
 
 log = logging.getLogger(__name__)
-COMMISSION = 0.02
+COMMISSION = config.COMMISSION_US
 THRESHOLDS = (0.0, 0.05, 0.10, 0.20)
 EARLY_FORBIDDEN = {"ppwap", "ppmax", "ppmin", "ipmax", "ipmin", "pp_vol", "ip_vol"}   # after the morning
+
+
+def score(res: pd.DataFrame) -> dict:
+    """au.model.score, unchanged, with its value-at-the-BSP block charged at the US rate (us.config.COMMISSION_US)
+    in place of au/model.py's own 2%. au/ is not edited: its module constant is set for the length of the call and
+    put back, and the rate used is written into the result. The error, log-loss and blend figures do not use it."""
+    import au.model as aum
+    was = aum.COMMISSION
+    aum.COMMISSION = COMMISSION
+    try:
+        out = _au_score(res)
+    finally:
+        aum.COMMISSION = was
+    out["value_at_bsp_commission"] = COMMISSION
+    return out
 
 
 def early_features(d: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:

@@ -29,7 +29,7 @@ def main() -> int:
     t["file_vs_off_days"] = (fday - off.dt.normalize()).dt.days
     t["lr"] = np.log(t["morningwap"] / t["bsp"])
     t["outside_pp"] = (t["morningwap"] < t["ppmin"] - 1e-9) | (t["morningwap"] > t["ppmax"] + 1e-9)
-    t["back"] = np.where(t["won"] == 1, (t["morningwap"] - 1) * 0.98, -1.0)
+    t["back"] = np.where(t["won"] == 1, (t["morningwap"] - 1) * (1 - config.COMMISSION_US), -1.0)
     out = {"runners_with_morningwap": int(len(t)), "file_vs_off_days": t["file_vs_off_days"].value_counts().head(5).to_dict()}
 
     def summ(g: pd.DataFrame) -> dict:
