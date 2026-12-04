@@ -76,6 +76,24 @@ def test_the_measures_by_hand():
     assert "kl_m0" not in score.cell(d[d["bsp"] > 3], whole_races=False)           # a band cuts races apart
 
 
+def test_a_bsp_outside_the_bands_is_counted_under_the_band_table():
+    """Fixture: the hand-built race with one BSP of 1500, above the last band's edge of 1001."""
+    oos = _oos((0.5, 0.25, 0.25))
+    oos.loc[oos.index[0], "bsp"] = 1500.0
+    d, _ = score.prepare(oos, _targets())
+    s = score.scorecard(d)
+    assert s["outside_bands"] == {"runners": 1, "bsp_missing": 0, "bsp_min": 1500.0, "bsp_max": 1500.0}
+    assert "nan" not in s["by_band"]
+    assert sum(c["runners"] for c in s["by_band"].values()) + s["outside_bands"]["runners"] == s["pooled"]["runners"] == 3
+    assert score._outside_line(s, 3) == ("Runners in no band row: 1 of 3 scored (BSP outside 1 to 1001: 1500 to 1500; "
+                                         "BSP missing on 0).")
+    # a stored run from before the count: the line is the difference of the sums, the BSP not held
+    old = {"by_band": s["by_band"]}
+    assert score._outside_line(old, 3).startswith("Runners in no band row: 1 of 3 scored (their BSP is not held")
+    d2, _ = score.prepare(_oos((0.5, 0.25, 0.25)), _targets())
+    assert score.scorecard(d2)["outside_bands"]["runners"] == 0
+
+
 def test_the_bands_are_the_lay_studys_nine():
     from us.lay_study import BANDS
     assert score.BANDS is BANDS and len(BANDS) - 1 == 9

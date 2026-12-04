@@ -184,6 +184,10 @@ def scorecard(d: pd.DataFrame) -> dict:
            "reliability": reliability(d), "winners_logloss": winners_logloss(d)}
     order = [str(x) for x in pd.cut(pd.Series(BANDS[:-1]), BANDS, right=False)]
     out["by_band"] = {b: out["by_band"][b] for b in order if b in out["by_band"]}
+    off = d[~d["band"].isin(order)]                # a BSP the bands do not cover (missing, or 1001 and over): counted
+    out["outside_bands"] = {"runners": int(len(off)), "bsp_missing": int(off["bsp"].isna().sum()),
+                            "bsp_min": None if off["bsp"].notna().sum() == 0 else float(off["bsp"].min()),
+                            "bsp_max": None if off["bsp"].notna().sum() == 0 else float(off["bsp"].max())}
     out["tracks_scored"] = {"all": int(d["track"].nunique()), f"with_{TRACK_MIN}_runners": len(out["by_track"]),
                             "runners_at_smaller_tracks": int(len(d) - sum(c["runners"] for c in out["by_track"].values()))}
     ll, p = out["winners_logloss"], out["pooled"]
@@ -225,6 +229,19 @@ def _cut_rows(cells: dict, kl: bool) -> tuple[list[str], list[list]]:
     return head, rows
 
 
+def _outside_line(s: dict, scored: int) -> str:
+    """One line under the band table: the scored runners no band row holds (a stored run before the count has only the sum)."""
+    o = s.get("outside_bands")
+    if o is None:
+        n = scored - sum(c["runners"] for c in s["by_band"].values())
+        return f"Runners in no band row: {n:,} of {scored:,} scored (their BSP is not held in this run's file)."
+    if not o["runners"]:
+        return f"Runners in no band row: 0 of {scored:,} scored."
+    span = "-" if o["bsp_min"] is None else f"{o['bsp_min']:g} to {o['bsp_max']:g}"
+    return (f"Runners in no band row: {o['runners']:,} of {scored:,} scored (BSP outside {BANDS[0]:g} to {BANDS[-1]:g}: "
+            f"{span}; BSP missing on {o['bsp_missing']:,}).")
+
+
 def markdown(rep: dict) -> str:
     """The scorecard as plain tables (the JSON beside it holds every figure)."""
     s, g = rep["scorecard"], rep["gate"]
@@ -242,6 +259,8 @@ def markdown(rep: dict) -> str:
     for title, key, kl in (("By BSP band (MAE of log chance; M0 weighted is the primary)", "by_band", False),
                            ("By field size (runners with a BSP)", "by_field", True), ("By year", "by_year", True)):
         out += [f"### {title}", "", _table(*_cut_rows(s[key], kl)), ""]
+        if key == "by_band":
+            out += [_outside_line(s, p["runners"]), ""]
     tracks = dict(sorted(s["by_track"].items(), key=lambda kv: -kv[1]["runners"]))
     out += [f"### By track ({TRACK_MIN:,}+ scored runners, largest first)", "", _table(*_cut_rows(tracks, True)), "",
             "### Reliability: 10 equal-count bins of M0's chance", "",
