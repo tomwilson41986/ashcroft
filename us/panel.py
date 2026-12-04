@@ -294,6 +294,13 @@ def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY) -> 
         if len(h):
             h = stamp_rows(h, {}, ("", ""))
             h["source"] = "history"
+            if len(s3) and "file_sha256_16" in h and "file_sha256_16" in s3:
+                # the same file and bytes held in both: the earlier stamp is when we first held it
+                first = {(f, x): (t_, src) for f, x, t_, src in
+                         zip(h["file"], h["file_sha256_16"], h["stamp_utc"], h["stamp_source"]) if _stamp(t_)}
+                for i, k in zip(s3.index, zip(s3["file"], s3["file_sha256_16"])):
+                    if k in first and (not _stamp(s3.at[i, "stamp_utc"]) or first[k][0] < s3.at[i, "stamp_utc"]):
+                        s3.at[i, "stamp_utc"], s3.at[i, "stamp_source"] = first[k]
             if len(s3):
                 held = set(zip(s3["date"], s3[track_col]))
                 h = h[[k not in held for k in zip(h["date"], h[track_col])]]
@@ -308,8 +315,11 @@ def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY) -> 
 
 def _find(prog, name, runners: pd.DataFrame) -> tuple[int | None, str]:
     """One printed runner (program number, name) in a race's Betfair runners: (row position, how) where how is
-    'program', 'name' (the program number found nobody, the name found one horse), 'disagrees' (the program number
-    finds a horse with another name) or 'absent'."""
+    'program' (the program number finds one horse and the name agrees), 'disagrees' (it finds a horse with another
+    name), 'name' (no program number to go by: the whole name finds one horse), 'name prefix' (a name cut short
+    finds one horse: 8 letters or more, one to one, as us.benter._match_names) or 'absent'. Betfair's US price
+    files carry no cloth number (us.data: the selection name is the horse's name alone), so against
+    sources/us/bsp_targets.parquet every match is by name; the program path is for a source that has one."""
     from us.backtest_picks import cloth_key
     a = benter.name_key(str(name).rstrip("…"))
     ck = cloth_key(prog)
@@ -319,9 +329,13 @@ def _find(prog, name, runners: pd.DataFrame) -> tuple[int | None, str]:
         if a and b and (b.startswith(a[:8]) or a.startswith(b[:8])):
             return hit[0], "program"
         return hit[0], "disagrees"
-    by_name = [i for i, b in enumerate(runners["nk"]) if len(a) >= 5 and b.startswith(a)]
-    if len(by_name) == 1:
-        return by_name[0], "name"
+    nk = list(runners["nk"])
+    exact = [i for i, b in enumerate(nk) if a and b == a]
+    if len(exact) == 1:
+        return exact[0], "name"
+    pre = [i for i, b in enumerate(nk) if len(a) >= 8 and len(b) >= 8 and (b.startswith(a) or a.startswith(b))]
+    if not exact and len(pre) == 1:
+        return pre[0], "name prefix"
     return None, "absent"
 
 
@@ -331,9 +345,10 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
     through spine() only. The report holds counts, stamps and names: no price and no result is read."""
     from us.backtest_picks import cloth_key
     t = spine(targets)
-    t["cloth_k"] = t["cloth"].map(cloth_key)
+    t["cloth_k"] = t["cloth"].map(lambda c: "" if pd.isna(c) else cloth_key(c))
     t["nk"] = t["horse"].map(benter.name_key)
     t_dates = set(t["meeting_date"])
+    t = t[t["meeting_date"].isin(set(pp["date"]) if len(pp) else set())].copy()
     by_meeting = {k: g for k, g in t.groupby(["meeting_date", "track_l"])}
     picks, bad = hrn_features(pp) if len(pp) else (pd.DataFrame(), pd.DataFrame(columns=["date", "track_code", "race", "why"]))
     cr = psr_features(cramer) if len(cramer) else pd.DataFrame()
@@ -341,10 +356,12 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
     rows, races = [], []
     for r in bad.itertuples(index=False):
         races.append({"date": r.date, "track_code": r.track_code, "race": int(r.race), "status": RACE_REASONS[5]})
-    counts = {"picks_in": int(len(pp)), "picks_matched_by_program": 0, "picks_matched_by_name": 0,
+    counts = {"picks_in": int(len(pp)), "betfair_runners_without_a_cloth_number": int((t["cloth_k"] == "").sum()),
+              "betfair_runners_read": int(len(t)),
+              "picks_matched_by_program": 0, "picks_matched_by_name": 0, "picks_matched_by_name_prefix": 0,
               "picks_not_in_the_betfair_field": 0, "cramer_rows_in": int(len(cr)),
               "cramer_races_dropped_name_disagrees": 0, "cramer_cards_stamped_late_or_unstamped": 0}
-    disagree, cards = [], []
+    disagree, cards, absent = [], [], []
     for (d, code), card in (picks.groupby(["date", "track_code"], sort=True) if len(picks) else []):
         names = [n.lower() for n in track_map.get(code, [])]
         meet = [by_meeting[(d, n)] for n in names if (d, n) in by_meeting]
@@ -389,7 +406,9 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
                 if h == "disagrees":
                     disagree.append({**base, "program": p.program, "hrn": p.horse, "betfair": br["horse"].iloc[i]})
                 how[p.pick_rank] = h
-                if h in ("program", "name") and i not in found:
+                if h == "absent" and len(absent) < 60:
+                    absent.append({**base, "hrn": p.horse, "betfair_runners": int(len(br))})
+                if h in ("program", "name", "name prefix") and i not in found:
                     found[i] = p
             if "disagrees" in how.values():
                 races.append({**base, "status": RACE_REASONS[6]}); continue
@@ -401,6 +420,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
                 races.append({**base, "status": RACE_REASONS[9]}); continue
             counts["picks_matched_by_program"] += sum(1 for v in how.values() if v == "program")
             counts["picks_matched_by_name"] += sum(1 for v in how.values() if v == "name")
+            counts["picks_matched_by_name_prefix"] += sum(1 for v in how.values() if v == "name prefix")
             counts["picks_not_in_the_betfair_field"] += sum(1 for v in how.values() if v == "absent")
             cf, c_bad = {}, False
             crace = cc[cc["race"] == race] if (cc is not None and c_ok) else None
@@ -457,7 +477,9 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
                       "cramer_used": c_ok and cc is not None})
     panel = assert_outcome_free(pd.DataFrame(rows, columns=list(PANEL_COLUMNS)))
     rc = pd.DataFrame(races, columns=["date", "track_code", "race", "status", "runners", "psr_whole", "psr_any"])
-    return panel, report(panel, rc, cards, counts, disagree, picks, cr, t, track_map)
+    rep = report(panel, rc, cards, counts, disagree, picks, cr, t, track_map)
+    rep["picks_not_in_the_betfair_field_examples"] = absent
+    return panel, rep
 
 
 def report(panel, rc, cards, counts, disagree, picks, cr, t, track_map) -> dict:

@@ -123,6 +123,27 @@ def test_a_program_number_that_finds_another_horse_drops_the_race():
     assert rep["name_disagrees_examples"][0]["betfair"] == "Bravo Fixture"
 
 
+def test_with_no_cloth_number_on_betfair_the_join_is_by_name_and_a_cut_name_by_prefix():
+    """Betfair's US price files carry no cloth number: every runner's cloth is missing in the targets."""
+    pk = picks(programs=("2", "3", "9", "1"), names=["Bravo Fixture", "Charlie Fixture Lo…", "Gone Fixture", "Alpha Fixture"])
+    t = targets().assign(cloth=np.nan)
+    p, rep = panel.build(pk, cramer(), t, TMAP)
+    assert p["hrn_rank"].tolist() == [4, 1, 2, 0, 0, 0] and p["psr_race_whole"].all()
+    assert p["hrn_matched_by"].tolist()[:3] == ["name", "name", "name prefix"]
+    assert rep["picks_matched_by_program"] == 0 and rep["picks_matched_by_name"] == 2
+    assert rep["picks_matched_by_name_prefix"] == 1 and rep["picks_not_in_the_betfair_field"] == 1
+    assert rep["betfair_runners_without_a_cloth_number"] == 6 == rep["betfair_runners_read"]
+    assert rep["picks_not_in_the_betfair_field_examples"][0]["hrn"] == "Gone Fixture"
+    # a short name must be the whole name: 'Alpha' is not 'Alpha Fixture', and a prefix shared by two finds neither
+    short = picks(names=["Alpha", "Bravo Fixture", "Charlie Fixture Longname", "Delta Fixture"])
+    _, rep = panel.build(short, pd.DataFrame(), t, TMAP)
+    assert rep["picks_not_in_the_betfair_field"] == 1
+    twins = targets(field=["Fixture Runner One", "Fixture Runner Two", "Charlie Fixture", "Delta Fixture"]).assign(cloth=np.nan)
+    _, rep = panel.build(picks(names=["Fixture Runner…", "Charlie Fixture", "Delta Fixture", "Nobody Fixture"]),
+                         pd.DataFrame(), twins, TMAP)
+    assert rep["picks_matched_by_name_prefix"] == 0 and rep["picks_not_in_the_betfair_field"] == 2
+
+
 def test_a_name_finds_its_horse_when_the_program_number_does_not():
     pk = picks(programs=("1A", "2", "3", "4"), names=FIELD[:4])        # a coupled entry Betfair numbers otherwise
     t = targets()
@@ -305,13 +326,19 @@ def test_the_store_s_rows_are_stamped_and_the_history_fills_only_the_cards_the_s
     ts = datetime(2026, 12, 6, 12, 7, tzinfo=timezone.utc).timestamp()
     os.utime(store.root / "us/power_picks/raw/2026-12-06/FXT_2026-12-06.pdf", (ts, ts))
     hist = tmp_path / "h.csv.gz"
-    h = pd.concat([picks().assign(stamp_utc=LATE), picks().assign(track_code="OLD", date="2026-11-20",
+    h = pd.concat([picks().assign(stamp_utc=LATE), picks().assign(track_code="OLD", date="2026-11-20", file="OLD_2026-11-20.pdf",
                                                                   stamp_utc="2026-11-19T09:00:00Z")])
     h.drop(columns="source").to_csv(hist, index=False)
     pp, cr, rep = panel.load_inputs(store, pp_history=hist, cramer_history=tmp_path / "none.csv.gz")
     assert cr.empty and rep["power_picks"]["rows_from_store"] == 8 and rep["power_picks"]["rows_from_history"] == 4
     a = pp[pp["date"] == DAY]
     assert set(a["stamp_utc"]) == {EARLY} and set(a["source"]) == {"s3"}     # the store's card, not the history's
+    # the same file and bytes in both with an earlier stamp in the history: the store's rows take the earlier one
+    h.assign(stamp_utc="2026-12-05T02:00:00Z", stamp_source="fixture history").drop(columns="source").to_csv(hist, index=False)
+    pp2, _, _ = panel.load_inputs(store, pp_history=hist, cramer_history=tmp_path / "none.csv.gz")
+    a2 = pp2[pp2["date"] == DAY]
+    assert set(a2["stamp_utc"]) == {"2026-12-05T02:00:00Z"} and set(a2["stamp_source"]) == {"fixture history"}
+    assert set(a2["source"]) == {"s3"} and len(a2) == 4
     assert set(a["stamp_source"]) == {"fetched_at_utc (first stored)"}
     b = pp[pp["date"] == "2026-12-06"]
     assert set(b["stamp_utc"]) == {"2026-12-06T12:07:00Z"}                   # the raw file's time, not the table's

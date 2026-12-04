@@ -5,8 +5,12 @@
 # One row a pair: a code Betfair writes two ways takes two rows.
 # hrn_code: HRN's Power Picks track code (us/power_picks.py TRACKS) for us/panel.py; hrn_name: the track name HRN
 # prints on the Power Picks we hold (winchell_ea_ratings contests/data/parsed/power_picks.csv), blank where we hold none.
-# A row with no drf_code is a Power Picks track outside the DRF tracks table. On the rows that have one, hrn_code is
-# the same code (HRN uses the same letters); TO BE FILLED from the us-panel.yml counts run.
+# A row with no drf_code is a Power Picks track outside the DRF tracks table; on the rows that have one, hrn_code
+# is the same code. betfair_track on the hrn-only rows, from the us-panel.yml counts run 47329866580 (Betfair's
+# tracks on our Power Picks dates, 15 Nov - 2 Dec 2026): TAM and ZIA by runner names shared on the same date (147
+# and 74 names); BEL, DED, FG and TP because HRN prints the same track name Betfair writes; OP and TUP by the
+# track's name alone (no shared-name evidence yet: the name check on every runner guards them). WO: Woodbine, seen
+# in run 47319324608. Blank = not seen on Betfair on our dates (MVR: 318 names held, none shared with any track).
 drf_code,drf_name,betfair_track,hrn_code,hrn_name
 ALB,Albuquerque,,ALB,
 ARP,Arapahoe Park,,,
@@ -18,7 +22,7 @@ CBY,Canterbury Park,Canterbury Park,CBY,
 CD,Churchill Downs,Churchill Downs,CD,
 CNL,Colonial Downs,Colonial Downs,CNL,
 CT,Charles Town,Charles Town,CT,Charles Town
-DED,Delta Downs,,DED,Delta Downs
+DED,Delta Downs,Delta Downs,DED,Delta Downs
 DEL,Delaware Park,Delaware Park,DEL,
 DMR,Del Mar,Del Mar,DMR,
 ELK,Elko County Fair,,,
@@ -65,20 +69,20 @@ WRD,Will Rogers Downs,,,
 WYO,Wyoming Downs,,,
 ,,,AP,
 ,,,AQU,
-,,,BEL,Belmont Park
+,,Belmont Park,BEL,Belmont Park
 ,,,EVA,
-,,,FG,Fair Grounds
+,,Fair Grounds,FG,Fair Grounds
 ,,,FON,
 ,,,GG,
 ,,,HOU,
 ,,,KEE,
 ,,,MVR,Mahoning Valley
-,,,OP,
+,,Oaklawn Park,OP,
 ,,,RUI,
 ,,,SA,
 ,,,SUN,
-,,,TAM,Tampa Bay Downs
-,,,TP,Turfway Park
-,,,TUP,
+,,Tampa Bay Downs,TAM,Tampa Bay Downs
+,,Turfway Park,TP,Turfway Park
+,,Turf Paradise,TUP,
 ,,Woodbine,WO,Woodbine
-,,,ZIA,
+,,Zia Park,ZIA,
