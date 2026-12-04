@@ -383,6 +383,7 @@ def test_a_read_from_the_command_line_stops_before_anything_is_loaded(monkeypatc
     led = tmp_path / "ledger.jsonl"
     led.write_text("")
     monkeypatch.setattr(fr, "_db", lambda arg: pytest.fail("the database was opened before the registration was read"))
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)         # off Actions first: the ledger is what stops it
     with pytest.raises(SystemExit, match="--tag"):
         fr.main(["--read", "--tag", "something-else", "--ledger", str(led)])
     with pytest.raises(SystemExit, match="not registered"):
