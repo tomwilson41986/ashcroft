@@ -47,6 +47,9 @@ on:
           - b2l_cadence
           - b2l_teamnews
           - b2l_busy
+          - deep_rest
+          - draw_total
+          - close_by_tier
           - warehouse
           - warehouse_models
           - team_news
@@ -301,6 +304,21 @@ jobs:
         run: |
           mkdir -p out
           timeout 230m python -m research.open_close.football_b2l_busy --out-json out/b2l_busy.json
+      - name: A back resting above the forecast close, held to the result (football-deep-rest-1204)
+        if: inputs.job == 'deep_rest'
+        run: |
+          mkdir -p out
+          timeout 230m python -m research.open_close.football_deep_rest --out-json out/deep_rest.json
+      - name: Match odds against over/under 2.5 through the draw's rho (football-draw-total-1204)
+        if: inputs.job == 'draw_total'
+        run: |
+          mkdir -p out
+          timeout 230m python -m research.open_close.football_draw_total --out-json out/draw_total.json
+      - name: The close's calibration by liquidity tier (football-close-tier-1204, descriptive)
+        if: inputs.job == 'close_by_tier'
+        run: |
+          mkdir -p out
+          timeout 60m python -m research.open_close.football_close_by_tier --out-json out/close_by_tier.json
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
