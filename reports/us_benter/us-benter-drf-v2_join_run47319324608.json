@@ -1,0 +1,1266 @@
+{
+ "built_at": "2026-12-04T10:48:49Z",
+ "mode": "join-only",
+ "targets_rows": 2378661,
+ "targets_dates": [
+  "2012-09-18",
+  "2026-12-02"
+ ],
+ "join": {
+  "preds_dates": [
+   "2026-07-15",
+   "2026-09-14"
+  ],
+  "rows_in": 51591,
+  "races_in": 7149,
+  "rows_joined": 29615,
+  "races_joined": 4080,
+  "rows_dropped": {
+   "track not mapped": 15650,
+   "meeting not on Betfair that day": 5590,
+   "race not found": 647,
+   "more than one Betfair market for the race": 8,
+   "runner not found": 32,
+   "name disagrees": 0,
+   "no BSP": 0,
+   "race incomplete (another runner unmatched)": 49
+  },
+  "races_touched_by_reason": {
+   "track not mapped": 2147,
+   "meeting not on Betfair that day": 823,
+   "race not found": 87,
+   "more than one Betfair market for the race": 1,
+   "runner not found": 7,
+   "name disagrees": 0,
+   "no BSP": 0,
+   "race incomplete (another runner unmatched)": 8
+  },
+  "rows_in_minus_joined_equals_dropped": true,
+  "duplicate_joined_runners": 0,
+  "betfair_runners_with_bsp_left_without_a_prediction": 35,
+  "by_track": [
+   {
+    "drf_code": "SAR",
+    "betfair_track": "Saratoga",
+    "races": 394,
+    "runners": 3113,
+    "races_on_betfair": 394,
+    "races_joined_whole": 392,
+    "runners_joined": 3100,
+    "race_join_rate": 0.9949
+   },
+   {
+    "drf_code": "PRM",
+    "betfair_track": "Prairie Meadows; Prairie Medows",
+    "races": 335,
+    "runners": 2243,
+    "races_on_betfair": 81,
+    "races_joined_whole": 81,
+    "runners_joined": 522,
+    "race_join_rate": 0.2418
+   },
+   {
+    "drf_code": "CNL",
+    "betfair_track": "Colonial Downs",
+    "races": 303,
+    "runners": 2448,
+    "races_on_betfair": 271,
+    "races_joined_whole": 271,
+    "runners_joined": 2187,
+    "race_join_rate": 0.8944
+   },
+   {
+    "drf_code": "DMR",
+    "betfair_track": "Del Mar",
+    "races": 299,
+    "runners": 2562,
+    "races_on_betfair": 299,
+    "races_joined_whole": 299,
+    "runners_joined": 2562,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "IND",
+    "betfair_track": "Horseshoe Indianapolis",
+    "races": 294,
+    "runners": 2402,
+    "races_on_betfair": 235,
+    "races_joined_whole": 235,
+    "runners_joined": 1884,
+    "race_join_rate": 0.7993
+   },
+   {
+    "drf_code": "ALB",
+    "betfair_track": null,
+    "races": 286,
+    "runners": 2422,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "BTP",
+    "betfair_track": "Belterra Park",
+    "races": 286,
+    "runners": 1582,
+    "races_on_betfair": 127,
+    "races_joined_whole": 127,
+    "runners_joined": 717,
+    "race_join_rate": 0.4441
+   },
+   {
+    "drf_code": "TDN",
+    "betfair_track": null,
+    "races": 274,
+    "runners": 1827,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "races": 272,
+    "runners": 1840,
+    "races_on_betfair": 267,
+    "races_joined_whole": 267,
+    "runners_joined": 1805,
+    "race_join_rate": 0.9816
+   },
+   {
+    "drf_code": "GP",
+    "betfair_track": "Gulfstream Park",
+    "races": 252,
+    "runners": 1667,
+    "races_on_betfair": 250,
+    "races_joined_whole": 250,
+    "runners_joined": 1661,
+    "race_join_rate": 0.9921
+   },
+   {
+    "drf_code": "DEL",
+    "betfair_track": "Delaware Park",
+    "races": 248,
+    "runners": 1734,
+    "races_on_betfair": 246,
+    "races_joined_whole": 243,
+    "runners_joined": 1699,
+    "race_join_rate": 0.9798
+   },
+   {
+    "drf_code": "EVD",
+    "betfair_track": "Evangeline Downs",
+    "races": 216,
+    "runners": 1731,
+    "races_on_betfair": 173,
+    "races_joined_whole": 173,
+    "runners_joined": 1384,
+    "race_join_rate": 0.8009
+   },
+   {
+    "drf_code": "FL",
+    "betfair_track": "Finger Lakes",
+    "races": 205,
+    "runners": 1364,
+    "races_on_betfair": 205,
+    "races_joined_whole": 205,
+    "runners_joined": 1364,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "MTH",
+    "betfair_track": "Monmouth Park",
+    "races": 203,
+    "runners": 1288,
+    "races_on_betfair": 203,
+    "races_joined_whole": 203,
+    "runners_joined": 1288,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "PID",
+    "betfair_track": "Presque Isle Downs",
+    "races": 200,
+    "runners": 1260,
+    "races_on_betfair": 192,
+    "races_joined_whole": 192,
+    "runners_joined": 1211,
+    "race_join_rate": 0.96
+   },
+   {
+    "drf_code": "CT",
+    "betfair_track": "Charles Town",
+    "races": 197,
+    "runners": 1398,
+    "races_on_betfair": 197,
+    "races_joined_whole": 197,
+    "runners_joined": 1398,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "EMD",
+    "betfair_track": "Emerald Downs",
+    "races": 185,
+    "runners": 1206,
+    "races_on_betfair": 20,
+    "races_joined_whole": 19,
+    "runners_joined": 129,
+    "race_join_rate": 0.1027
+   },
+   {
+    "drf_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "races": 179,
+    "runners": 1286,
+    "races_on_betfair": 179,
+    "races_joined_whole": 179,
+    "runners_joined": 1286,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "CBY",
+    "betfair_track": "Canterbury Park",
+    "races": 177,
+    "runners": 1092,
+    "races_on_betfair": 97,
+    "races_joined_whole": 97,
+    "runners_joined": 574,
+    "race_join_rate": 0.548
+   },
+   {
+    "drf_code": "ELP",
+    "betfair_track": "Ellis Park",
+    "races": 165,
+    "runners": 1412,
+    "races_on_betfair": 108,
+    "races_joined_whole": 105,
+    "runners_joined": 880,
+    "race_join_rate": 0.6364
+   },
+   {
+    "drf_code": "RET",
+    "betfair_track": null,
+    "races": 160,
+    "runners": 1363,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "DED",
+    "betfair_track": null,
+    "races": 157,
+    "runners": 1286,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "PEN",
+    "betfair_track": "Penn National",
+    "races": 153,
+    "runners": 895,
+    "races_on_betfair": 153,
+    "races_joined_whole": 152,
+    "runners_joined": 889,
+    "race_join_rate": 0.9935
+   },
+   {
+    "drf_code": "LAD",
+    "betfair_track": "Louisiana Downs",
+    "races": 146,
+    "runners": 973,
+    "races_on_betfair": 146,
+    "races_joined_whole": 145,
+    "runners_joined": 967,
+    "race_join_rate": 0.9932
+   },
+   {
+    "drf_code": "LA",
+    "betfair_track": null,
+    "races": 145,
+    "runners": 889,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "FP",
+    "betfair_track": null,
+    "races": 125,
+    "runners": 959,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "SWF",
+    "betfair_track": null,
+    "races": 123,
+    "runners": 1016,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "WYO",
+    "betfair_track": null,
+    "races": 123,
+    "runners": 1093,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "RP",
+    "betfair_track": "Remington Park",
+    "races": 108,
+    "runners": 831,
+    "races_on_betfair": 67,
+    "races_joined_whole": 67,
+    "runners_joined": 506,
+    "race_join_rate": 0.6204
+   },
+   {
+    "drf_code": "ARP",
+    "betfair_track": null,
+    "races": 105,
+    "runners": 633,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "HCN",
+    "betfair_track": null,
+    "races": 81,
+    "runners": 476,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "KD",
+    "betfair_track": "Kentucky Downs",
+    "races": 80,
+    "runners": 823,
+    "races_on_betfair": 80,
+    "races_joined_whole": 80,
+    "runners_joined": 823,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "SRR",
+    "betfair_track": null,
+    "races": 68,
+    "runners": 481,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "GIL",
+    "betfair_track": null,
+    "races": 58,
+    "runners": 505,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "TIM",
+    "betfair_track": null,
+    "races": 58,
+    "runners": 318,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "FMT",
+    "betfair_track": null,
+    "races": 54,
+    "runners": 430,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "ELK",
+    "betfair_track": null,
+    "races": 50,
+    "runners": 300,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "FAR",
+    "betfair_track": null,
+    "races": 44,
+    "runners": 253,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "CD",
+    "betfair_track": "Churchill Downs",
+    "races": 39,
+    "runners": 339,
+    "races_on_betfair": 39,
+    "races_joined_whole": 39,
+    "runners_joined": 339,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "PRV",
+    "betfair_track": null,
+    "races": 36,
+    "runners": 211,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "ONE",
+    "betfair_track": null,
+    "races": 32,
+    "runners": 163,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "TIL",
+    "betfair_track": null,
+    "races": 32,
+    "runners": 156,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "BKF",
+    "betfair_track": null,
+    "races": 30,
+    "runners": 168,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "LRL",
+    "betfair_track": "Laurel Park",
+    "races": 30,
+    "runners": 207,
+    "races_on_betfair": 26,
+    "races_joined_whole": 26,
+    "runners_joined": 195,
+    "race_join_rate": 0.8667
+   },
+   {
+    "drf_code": "LRC",
+    "betfair_track": "Los Alamitos",
+    "races": 25,
+    "runners": 176,
+    "races_on_betfair": 25,
+    "races_joined_whole": 25,
+    "runners_joined": 176,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "LS",
+    "betfair_track": null,
+    "races": 21,
+    "runners": 186,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "ATO",
+    "betfair_track": null,
+    "races": 20,
+    "runners": 120,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "ELY",
+    "betfair_track": null,
+    "races": 20,
+    "runners": 120,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "GRP",
+    "betfair_track": null,
+    "races": 16,
+    "runners": 95,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "CAS",
+    "betfair_track": null,
+    "races": 12,
+    "runners": 53,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "HAW",
+    "betfair_track": "Hawthorne",
+    "races": 11,
+    "runners": 69,
+    "races_on_betfair": 11,
+    "races_joined_whole": 11,
+    "runners_joined": 69,
+    "race_join_rate": 1.0
+   },
+   {
+    "drf_code": "WRD",
+    "betfair_track": null,
+    "races": 9,
+    "runners": 75,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "drf_code": "POD",
+    "betfair_track": null,
+    "races": 8,
+    "runners": 52,
+    "races_on_betfair": 0,
+    "races_joined_whole": 0,
+    "runners_joined": 0,
+    "race_join_rate": 0.0
+   }
+  ],
+  "race_join_rate": 0.5707,
+  "betfair_tracks_in_range": [
+   {
+    "track": "Saratoga",
+    "markets": 394,
+    "days": 38,
+    "runners": 3116,
+    "mapped": true
+   },
+   {
+    "track": "Woodbine",
+    "markets": 313,
+    "days": 34,
+    "runners": 2301,
+    "mapped": false
+   },
+   {
+    "track": "Del Mar",
+    "markets": 299,
+    "days": 32,
+    "runners": 2562,
+    "mapped": true
+   },
+   {
+    "track": "Colonial Downs",
+    "markets": 271,
+    "days": 30,
+    "runners": 2187,
+    "mapped": true
+   },
+   {
+    "track": "Mountaineer Park",
+    "markets": 261,
+    "days": 34,
+    "runners": 1756,
+    "mapped": true
+   },
+   {
+    "track": "Gulfstream Park",
+    "markets": 250,
+    "days": 27,
+    "runners": 1661,
+    "mapped": true
+   },
+   {
+    "track": "Delaware Park",
+    "markets": 246,
+    "days": 29,
+    "runners": 1719,
+    "mapped": true
+   },
+   {
+    "track": "Horseshoe Indianapolis",
+    "markets": 235,
+    "days": 28,
+    "runners": 1884,
+    "mapped": true
+   },
+   {
+    "track": "Finger Lakes",
+    "markets": 205,
+    "days": 26,
+    "runners": 1364,
+    "mapped": true
+   },
+   {
+    "track": "Monmouth Park",
+    "markets": 203,
+    "days": 26,
+    "runners": 1288,
+    "mapped": true
+   },
+   {
+    "track": "Charles Town",
+    "markets": 197,
+    "days": 23,
+    "runners": 1398,
+    "mapped": true
+   },
+   {
+    "track": "Presque Isle Downs",
+    "markets": 192,
+    "days": 25,
+    "runners": 1211,
+    "mapped": true
+   },
+   {
+    "track": "Philadelphia",
+    "markets": 179,
+    "days": 19,
+    "runners": 1286,
+    "mapped": true
+   },
+   {
+    "track": "Evangeline Downs",
+    "markets": 173,
+    "days": 20,
+    "runners": 1384,
+    "mapped": true
+   },
+   {
+    "track": "Penn National",
+    "markets": 153,
+    "days": 21,
+    "runners": 896,
+    "mapped": true
+   },
+   {
+    "track": "Louisiana Downs",
+    "markets": 146,
+    "days": 21,
+    "runners": 974,
+    "mapped": true
+   },
+   {
+    "track": "Belterra Park",
+    "markets": 128,
+    "days": 16,
+    "runners": 719,
+    "mapped": true
+   },
+   {
+    "track": "Ellis Park",
+    "markets": 110,
+    "days": 12,
+    "runners": 925,
+    "mapped": true
+   },
+   {
+    "track": "Canterbury Park",
+    "markets": 97,
+    "days": 14,
+    "runners": 574,
+    "mapped": true
+   },
+   {
+    "track": "Fort Erie",
+    "markets": 96,
+    "days": 14,
+    "runners": 609,
+    "mapped": false
+   },
+   {
+    "track": "Kentucky Downs",
+    "markets": 81,
+    "days": 7,
+    "runners": 825,
+    "mapped": true
+   },
+   {
+    "track": "Prairie Meadows",
+    "markets": 68,
+    "days": 10,
+    "runners": 437,
+    "mapped": true
+   },
+   {
+    "track": "Remington Park",
+    "markets": 67,
+    "days": 7,
+    "runners": 506,
+    "mapped": true
+   },
+   {
+    "track": "Churchill Downs",
+    "markets": 39,
+    "days": 4,
+    "runners": 339,
+    "mapped": true
+   },
+   {
+    "track": "Laurel Park",
+    "markets": 26,
+    "days": 3,
+    "runners": 195,
+    "mapped": true
+   },
+   {
+    "track": "Los Alamitos",
+    "markets": 25,
+    "days": 3,
+    "runners": 176,
+    "mapped": true
+   },
+   {
+    "track": "Emerald Downs",
+    "markets": 20,
+    "days": 2,
+    "runners": 133,
+    "mapped": true
+   },
+   {
+    "track": "Prairie Medows",
+    "markets": 13,
+    "days": 2,
+    "runners": 85,
+    "mapped": true
+   },
+   {
+    "track": "Hawthorne",
+    "markets": 11,
+    "days": 1,
+    "runners": 69,
+    "mapped": true
+   },
+   {
+    "track": "Mountaineer",
+    "markets": 8,
+    "days": 1,
+    "runners": 53,
+    "mapped": true
+   }
+  ],
+  "names_matched_by_prefix": 0,
+  "prefix_match_examples": [],
+  "name_disagrees_examples": [],
+  "track_suggestions": {
+   "BTP": {
+    "runners": 1582,
+    "same_day": [
+     {
+      "betfair_track": "Belterra Park",
+      "names": 717
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "CBY": {
+    "runners": 1092,
+    "same_day": [
+     {
+      "betfair_track": "Canterbury Park",
+      "names": 574
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "CD": {
+    "runners": 339,
+    "same_day": [
+     {
+      "betfair_track": "Churchill Downs",
+      "names": 339
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "CNL": {
+    "runners": 2448,
+    "same_day": [
+     {
+      "betfair_track": "Colonial Downs",
+      "names": 2187
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "CT": {
+    "runners": 1398,
+    "same_day": [
+     {
+      "betfair_track": "Charles Town",
+      "names": 1398
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "DEL": {
+    "runners": 1734,
+    "same_day": [
+     {
+      "betfair_track": "Delaware Park",
+      "names": 1719
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "DMR": {
+    "runners": 2562,
+    "same_day": [
+     {
+      "betfair_track": "Del Mar",
+      "names": 2562
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ELP": {
+    "runners": 1412,
+    "same_day": [
+     {
+      "betfair_track": "Ellis Park",
+      "names": 925
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "EMD": {
+    "runners": 1206,
+    "same_day": [
+     {
+      "betfair_track": "Emerald Downs",
+      "names": 133
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "EVD": {
+    "runners": 1731,
+    "same_day": [
+     {
+      "betfair_track": "Evangeline Downs",
+      "names": 1384
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "FL": {
+    "runners": 1364,
+    "same_day": [
+     {
+      "betfair_track": "Finger Lakes",
+      "names": 1364
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "GP": {
+    "runners": 1667,
+    "same_day": [
+     {
+      "betfair_track": "Gulfstream Park",
+      "names": 1661
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "HAW": {
+    "runners": 69,
+    "same_day": [
+     {
+      "betfair_track": "Hawthorne",
+      "names": 69
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "IND": {
+    "runners": 2402,
+    "same_day": [
+     {
+      "betfair_track": "Horseshoe Indianapolis",
+      "names": 1884
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "KD": {
+    "runners": 823,
+    "same_day": [
+     {
+      "betfair_track": "Kentucky Downs",
+      "names": 823
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "LAD": {
+    "runners": 973,
+    "same_day": [
+     {
+      "betfair_track": "Louisiana Downs",
+      "names": 973
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "LRC": {
+    "runners": 176,
+    "same_day": [
+     {
+      "betfair_track": "Los Alamitos",
+      "names": 176
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "LRL": {
+    "runners": 207,
+    "same_day": [
+     {
+      "betfair_track": "Laurel Park",
+      "names": 195
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "MNR": {
+    "runners": 1840,
+    "same_day": [
+     {
+      "betfair_track": "Mountaineer Park",
+      "names": 1752
+     },
+     {
+      "betfair_track": "Mountaineer",
+      "names": 53
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "MTH": {
+    "runners": 1288,
+    "same_day": [
+     {
+      "betfair_track": "Monmouth Park",
+      "names": 1288
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "PEN": {
+    "runners": 895,
+    "same_day": [
+     {
+      "betfair_track": "Penn National",
+      "names": 895
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "PID": {
+    "runners": 1260,
+    "same_day": [
+     {
+      "betfair_track": "Presque Isle Downs",
+      "names": 1211
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "PRM": {
+    "runners": 2243,
+    "same_day": [
+     {
+      "betfair_track": "Prairie Meadows",
+      "names": 437
+     },
+     {
+      "betfair_track": "Prairie Medows",
+      "names": 85
+     },
+     {
+      "betfair_track": "Colonial Downs",
+      "names": 1
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "PRX": {
+    "runners": 1286,
+    "same_day": [
+     {
+      "betfair_track": "Philadelphia",
+      "names": 1286
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "RET": {
+    "runners": 1363,
+    "same_day": [
+     {
+      "betfair_track": "Saratoga",
+      "names": 1
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "RP": {
+    "runners": 831,
+    "same_day": [
+     {
+      "betfair_track": "Remington Park",
+      "names": 506
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "SAR": {
+    "runners": 3113,
+    "same_day": [
+     {
+      "betfair_track": "Saratoga",
+      "names": 3113
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "WYO": {
+    "runners": 1093,
+    "same_day": [
+     {
+      "betfair_track": "Gulfstream Park",
+      "names": 1
+     }
+    ],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ALB": {
+    "runners": 2422,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ARP": {
+    "runners": 633,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ATO": {
+    "runners": 120,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "BKF": {
+    "runners": 168,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "CAS": {
+    "runners": 53,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "DED": {
+    "runners": 1286,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ELK": {
+    "runners": 300,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ELY": {
+    "runners": 120,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "FAR": {
+    "runners": 253,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "FMT": {
+    "runners": 430,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "FP": {
+    "runners": 959,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "GIL": {
+    "runners": 505,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "GRP": {
+    "runners": 95,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "HCN": {
+    "runners": 476,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "LA": {
+    "runners": 889,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "LS": {
+    "runners": 186,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "ONE": {
+    "runners": 163,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "POD": {
+    "runners": 52,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "PRV": {
+    "runners": 211,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "SRR": {
+    "runners": 481,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "SWF": {
+    "runners": 1016,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "TDN": {
+    "runners": 1827,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "TIL": {
+    "runners": 156,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "TIM": {
+    "runners": 318,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   },
+   "WRD": {
+    "runners": 75,
+    "same_day": [],
+    "names_day_-1": 0,
+    "names_day_+1": 0
+   }
+  },
+  "races_joined_by_fold": {
+   "fit": 1960,
+   "score": 2120
+  }
+ }
+}
