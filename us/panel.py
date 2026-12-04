@@ -407,7 +407,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
                     disagree.append({**base, "program": p.program, "hrn": p.horse, "betfair": br["horse"].iloc[i]})
                 how[p.pick_rank] = h
                 if h == "absent" and len(absent) < 60:
-                    absent.append({**base, "hrn": p.horse, "betfair_runners": int(len(br))})
+                    absent.append({**base, "hrn": p.horse, "betfair_names": br["horse"].tolist()})
                 if h in ("program", "name", "name prefix") and i not in found:
                     found[i] = p
             if "disagrees" in how.values():
