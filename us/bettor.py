@@ -2,14 +2,19 @@
 "place betfair bets, small stakes £2 at early price and BFSP"; "automated today").
 
 The picks are the day's contest lines (entry 1, entry 2, the model line), one row a horse a race, in
-``us/picks/live/<YYYY-MM-DD>.csv`` (track code, race, program, horse, lines). For each pick on a track Betfair lists:
+``us/picks/live/<YYYY-MM-DD>.csv`` if one was made by hand, else the day's Power Picks download (us/power_picks.py,
+s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track code, race, program, horse, lines). For each pick on a track Betfair lists:
 
-  early   a back of GBP2 at the best back price on the book, placed once the book offers at least GBP2 there; any
-          part not matched by the off is taken at the BSP (persistence MARKET_ON_CLOSE);
-  bsp     a back of GBP2 at the BSP (MARKET_ON_CLOSE).
+  win     a back of STAKE in the WIN market at the price 2 minutes before the off (TAKE_MINUTES): the best back on
+          the book from then, once it holds STAKE there,
+          any part unmatched by the off taken at the BSP (persistence MARKET_ON_CLOSE);
+  place   the same in the race's PLACE market, where Betfair has one.
+With no early price holding STAKE by LATE_MINUTES before the off, the bet goes on at the BSP. No bet over 30-1.
+(The owner, 3 Dec 2026: "only win bets and place bets please", "bet early price", "record BFSP"; until then GBP2 at
+the early price and at the BSP in the WIN market.) Each settled bet's BSP is recorded by --settle.
 
-Limits (fixed here; the owner's to change): GBP2 a bet (STAKE), at most two bets a pick, at most MAX_DAY_STAKE a
-day; no early back at a price over MAX_EARLY_PRICE (the owner, 25 Nov: "I don't want to bet 30-1 shots at all").
+Limits (fixed here; the owner's to change): STAKE a bet, at most two bets a pick, no money cap (MAX_DAY_STAKE None:
+the day's ceiling is two bets a matched pick); no early back at a price over MAX_EARLY_PRICE (the owner, 25 Nov: "I don't want to bet 30-1 shots at all").
 Every order carries its own reference (``usp-e-``/``usp-s-``, the day, the selection), and Betfair's record of
 orders under that reference is read before placing, so a pick is never bet twice, by a restart or a lost reply.
 An order whose state cannot be learned stops new bets for the day. The S3 objects us/STOP and trading/STOP stop new
@@ -23,6 +28,7 @@ bets. Real orders only with ``--live`` and US_LIVE=yes (us-bets.yml); otherwise 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import logging
 import os
@@ -36,16 +42,20 @@ import pandas as pd
 
 log = logging.getLogger(__name__)
 
-STAKE = 2.0                       # GBP a bet (the owner, 2 Dec 2026)
-MAX_DAY_STAKE = 250.0             # GBP of stakes a day, all bets: a ceiling over the day's picks (45 x 2 x 2 = 180)
+STAKE = 5.0                       # GBP a bet (the owner, 3 Dec 2026: "£5 per bet"; GBP2 from 2 Dec)
+MAX_DAY_STAKE = None              # no money cap (the owner, 3 Dec 2026: "no cap"); the day's ceiling is structural:
+                                  # two bets a matched pick (Bettor.max_stake = 2 x STAKE x picks), so no loop can run on
 MAX_EARLY_PRICE = 31.0            # no early back over 30-1
 REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
 LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a bet a day
 PICKS_DIR = Path(__file__).with_name("picks") / "live"
-POLL_SECONDS = 60
+POLL_SECONDS = 15                 # often enough to bet inside the last two minutes
+LATE_MINUTES = 1.0                # with no price holding STAKE by then, the bet goes on at the BSP
+TAKE_MINUTES = 2.0                # the price is taken 2 minutes before the scheduled off (the owner, 4 Dec 2026: "Bet 2 mins
+                                  # before the off"; 30 minutes from 3 Dec: us/review_day.py on 3 Dec's stream)
 #: our track codes -> a word in Betfair's US venue or meeting name (Parx is 'Philadelphia' there)
-TRACK_WORD = {"PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
+TRACK_WORD = {"BEL": "belmont", "KEE": "keeneland", "SAR": "saratoga", "PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
               "GP": "gulfstream", "AQU": "aqueduct", "TUP": "turf paradise", "DED": "delta", "LRL": "laurel",
               "CD": "churchill", "FG": "fair grounds", "SA": "santa anita", "DMR": "del mar", "WO": "woodbine",
               "OP": "oaklawn", "TP": "turfway", "EVD": "evangeline", "RP": "remington", "FL": "finger lakes"}
@@ -57,12 +67,26 @@ def key(s) -> str:
 
 
 def refs(day: date, selection_id: int) -> dict:
-    return {"early": f"{REF_PREFIX}e-{day:%m%d}-{selection_id}"[:32], "bsp": f"{REF_PREFIX}s-{day:%m%d}-{selection_id}"[:32]}
+    """The day's two bets on a horse: WIN at the BSP and PLACE at the BSP (the owner, 3 Dec 2026: "only win bets and
+    place bets please"; until then the early price and the BSP, both in the WIN market)."""
+    return {"win": f"{REF_PREFIX}w-{day:%m%d}-{selection_id}"[:32], "place": f"{REF_PREFIX}p-{day:%m%d}-{selection_id}"[:32]}
 
 
-def load_picks(day: date, path: Path | None = None) -> pd.DataFrame:
+def mtype(m: dict) -> str:
+    return str((m.get("description") or {}).get("marketType") or "WIN")
+
+
+def load_picks(day: date, path: Path | None = None, store=None) -> pd.DataFrame | None:
+    """The day's picks: a file given, else us/picks/live/<day>.csv in the repository (a hand-made override), else
+    the Power Picks download's s3://$CAPTURE_BUCKET/sources/us/picks/<day>.csv (us/power_picks.py). None if none."""
     p = path or PICKS_DIR / f"{day:%Y-%m-%d}.csv"
-    d = pd.read_csv(p, dtype={"program": str})
+    if p.exists():
+        d = pd.read_csv(p, dtype={"program": str})
+    elif store is not None and (raw := store.get(f"us/picks/{day:%Y-%m-%d}.csv")):
+        import io
+        d = pd.read_csv(io.BytesIO(raw), dtype={"program": str})
+    else:
+        return None
     need = {"track", "race", "program", "horse"}
     if not need <= set(d.columns):
         raise SystemExit(f"{p}: needs columns {sorted(need)}")
@@ -77,8 +101,8 @@ def match_picks(picks: pd.DataFrame, catalogue: list[dict]) -> tuple[list[dict],
         word = TRACK_WORD.get(str(p.track))
         if not word:
             missed.append({**p._asdict(), "why": "track not mapped"}); continue
-        mk = [m for m in catalogue
-              if word in str((m.get("event") or {}).get("venue", "")).lower() + " " + str((m.get("event") or {}).get("name", "")).lower()
+        mk = [m for m in catalogue if mtype(m) == "WIN"
+              and word in str((m.get("event") or {}).get("venue", "")).lower() + " " + str((m.get("event") or {}).get("name", "")).lower()
               and (RACE_RE.match(str(m.get("marketName", ""))) or [None, None])[1] == str(int(p.race))]
         if len(mk) != 1:
             missed.append({**p._asdict(), "why": f"{len(mk)} WIN markets for the race"}); continue
@@ -93,10 +117,27 @@ def match_picks(picks: pd.DataFrame, catalogue: list[dict]) -> tuple[list[dict],
         r = hits[0]
         if want and not key(r.get("runnerName")).startswith(want[:5]):
             missed.append({**p._asdict(), "why": f"name disagrees ({r.get('runnerName')})"}); continue
+        # its PLACE market: the same event and start; the horse's selection id is the same in both
+        pl = [x for x in catalogue if mtype(x) == "PLACE" and (x.get("event") or {}).get("id") == (m.get("event") or {}).get("id")
+              and x.get("marketStartTime") == m.get("marketStartTime")
+              and any(int(y.get("selectionId", 0)) == int(r["selectionId"]) for y in x.get("runners") or [])]
         found.append({"track": p.track, "race": int(p.race), "program": str(p.program), "horse": p.horse,
                       "lines": getattr(p, "lines", ""), "market_id": m["marketId"], "off": m.get("marketStartTime"),
+                      "place_market_id": pl[0]["marketId"] if len(pl) == 1 else None,
                       "selection_id": int(r["selectionId"]), "runner": r.get("runnerName")})
     return found, missed
+
+
+def depth(q, book) -> dict:
+    """Liquidity at the moment of a bet (the owner, 4 Dec 2026: "track liquidity and depth so we can make decisions
+    on stake size later"): the money on the best back and lay, the back and lay money on the top three levels, the
+    horse's and the market's money matched so far, and the time to the off."""
+    bk, ly = list(q.back or [])[:3], list(q.lay or [])[:3]
+    return {"bb_price": bk[0][0] if bk else None, "bb_size": round(bk[0][1], 2) if bk else None,
+            "bl_price": ly[0][0] if ly else None, "bl_size": round(ly[0][1], 2) if ly else None,
+            "back_depth3": round(sum(x[1] for x in bk), 2), "lay_depth3": round(sum(x[1] for x in ly), 2),
+            "runner_matched": round(float(q.traded or 0), 2),
+            "market_matched": getattr(book, "total_matched", None)}
 
 
 def early_instruction(selection_id: int, price: float, ref: str) -> dict:
@@ -111,15 +152,18 @@ def bsp_instruction(selection_id: int, ref: str) -> dict:
 
 
 class Bettor:
-    def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False):
+    def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False, max_stake: float | None = None):
         self.ex, self.day, self.live, self.put, self.stopped = ex, day, live, put, stopped
+        self.max_stake = max_stake if max_stake is not None else (MAX_DAY_STAKE or float("inf"))
         self.placed: dict[str, dict] = {}            # ref -> the bet's record
         self.staked = 0.0
         self.halted = ""
         self.lines: list[str] = []
+        self.logged: set = set()                      # refs already in the ledger
 
     def _record(self, rec: dict) -> None:
         self.lines.append(json.dumps(rec, default=str))
+        self.logged.add(rec.get("ref"))
         if self.put is not None:
             try:
                 self.put(f"{LEDGER_PREFIX}/{self.day:%Y-%m-%d}{'' if self.live else '_paper'}.jsonl",
@@ -131,28 +175,45 @@ class Bettor:
         """Betfair's record of today's orders under our references: what is already bet is never bet again."""
         if not self.live or not picks:
             return
-        mids = sorted({p["market_id"] for p in picks})
+        mids = sorted({p["market_id"] for p in picks} | {p["place_market_id"] for p in picks if p.get("place_market_id")})
         want = [r for p in picks for r in refs(self.day, p["selection_id"]).values()]
         for o in self.ex.orders(mids, want):
             ref = o.get("customerOrderRef")
             if ref and ref not in self.placed:
                 self.placed[ref] = {"ref": ref, "from": "betfair record", "bet_id": o.get("betId")}
                 self.staked += STAKE
+                if ref not in self.logged:                  # a bet of an earlier run the ledger lacks: kept in it
+                    self._record({"time_utc": o.get("placedDate"), "kind": "win" if ref.startswith(f"{REF_PREFIX}w-") else "place",
+                                  "ref": ref, "live": True, "stake": STAKE, "price": (o.get("priceSize") or {}).get("price"),
+                                  "market_id": o.get("marketId"), "selection_id": o.get("selectionId"),
+                                  "status": "SUCCESS (from Betfair's record)", "bet_id": o.get("betId")})
 
-    def _send(self, pick: dict, kind: str, instruction: dict, price: float | None) -> None:
+    def load(self, raw: bytes | None) -> None:
+        """The day's ledger so far (an earlier run's): kept, never overwritten."""
+        for x in (raw or b"").decode().splitlines():
+            if x.strip():
+                self.lines.append(x)
+                try:
+                    self.logged.add(json.loads(x).get("ref"))
+                except ValueError:
+                    pass
+
+    def _send(self, pick: dict, kind: str, instruction: dict, price: float | None, market_id: str | None = None) -> None:
         ref = instruction["customerOrderRef"]
+        mid = market_id or pick["market_id"]
         rec = {"time_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": kind, "ref": ref,
                "live": self.live, "stake": STAKE, "price": price, **{k: pick[k] for k in
-               ("track", "race", "program", "horse", "lines", "market_id", "selection_id", "runner", "off")}}
-        if self.staked + STAKE > MAX_DAY_STAKE + 1e-9:
+               ("track", "race", "program", "horse", "lines", "selection_id", "runner", "off")}, "market_id": mid,
+               **(pick.get("_depth") or {})}
+        if self.staked + STAKE > self.max_stake + 1e-9:
             self.halted = "day stake reached"
             return
         if not self.live:
             rec["status"] = "PAPER"
         else:
-            reply = self.ex._place(pick["market_id"], instruction, ref)
+            reply = self.ex._place(mid, instruction, ref)
             if reply is None or reply.get("status") not in ("SUCCESS", "FAILURE"):
-                got = self.ex.orders([pick["market_id"]], [ref])          # placed or not: Betfair's record decides
+                got = self.ex.orders([mid], [ref])          # placed or not: Betfair's record decides
                 if got:
                     rec.update(status="SUCCESS (confirmed from Betfair's record)", bet_id=got[0].get("betId"))
                 else:
@@ -178,29 +239,61 @@ class Bettor:
         if self.halted or self.stopped():
             self.halted = self.halted or "STOP object"
             return 0
-        todo = [p for p in picks if any(r not in self.placed for r in refs(self.day, p["selection_id"]).values())]
+        todo = [p for p in picks if refs(self.day, p["selection_id"])["win"] not in self.placed
+                or (p.get("place_market_id") and refs(self.day, p["selection_id"])["place"] not in self.placed)]
         if not todo:
             return 0
-        books = self.ex.books(sorted({p["market_id"] for p in todo}))
+        books = self.ex.books(sorted({p["market_id"] for p in todo} | {p["place_market_id"] for p in todo if p.get("place_market_id")}))
         sent = 0
         for p in todo:
-            b = books.get(p["market_id"])
-            if b is None or b.inplay or b.status != "OPEN":
-                continue
-            q = b.runners.get(p["selection_id"])
-            if q is None or q.status != "ACTIVE":
-                continue
             r = refs(self.day, p["selection_id"])
-            if r["bsp"] not in self.placed:
-                self._send(p, "bsp", bsp_instruction(p["selection_id"], r["bsp"]), None)
-                sent += 1
-            bb = q.best_back
-            if r["early"] not in self.placed and bb and bb[1] >= STAKE and bb[0] <= MAX_EARLY_PRICE:
-                self._send(p, "early", early_instruction(p["selection_id"], bb[0], r["early"]), bb[0])
-                sent += 1
-            if self.halted:
-                break
+            for kind, mid in (("win", p["market_id"]), ("place", p.get("place_market_id"))):
+                if not mid or r[kind] in self.placed:
+                    continue
+                b = books.get(mid)
+                if b is None or b.inplay or b.status != "OPEN":
+                    continue
+                q = b.runners.get(p["selection_id"])
+                if q is None or q.status != "ACTIVE":
+                    continue
+                mins = _minutes_to(p.get("off"), now)
+                if mins > TAKE_MINUTES:                         # not yet: the price is taken from 2 minutes out
+                    continue
+                bb = q.best_back
+                p["_depth"] = depth(q, b)                     # the book as the bet goes on (stake sizing later)
+                if bb and bb[0] > MAX_EARLY_PRICE:              # no 30-1 shots: not bet, and not asked again
+                    self.placed[r[kind]] = {"ref": r[kind], "kind": kind, "status": f"SKIPPED: best back {bb[0]} over 30-1"}
+                    self._record(self.placed[r[kind]])
+                    continue
+                if bb and bb[1] >= STAKE:                       # the early price: the best back now, the rest at the BSP
+                    self._send(p, kind, early_instruction(p["selection_id"], bb[0], r[kind]), bb[0], market_id=mid)
+                    sent += 1
+                elif mins <= LATE_MINUTES:  # no early price with GBP STAKE on it by the off
+                    self._send(p, kind, bsp_instruction(p["selection_id"], r[kind]), None, market_id=mid)
+                    sent += 1
+                if self.halted:
+                    return sent
         return sent
+        return sent
+
+
+def _minutes_to(off, now: datetime) -> float:
+    try:
+        return (pd.Timestamp(off).to_pydatetime() - now).total_seconds() / 60
+    except Exception:
+        return float("inf")
+
+
+def stream_markets(day: date) -> set:
+    """Every US WIN market of the day in the stream recorder's catalogue (s3 betfair_stream/us/<day>/catalogue.json):
+    the settle reads our cleared bets on all of them, so a bet the ledger lacks is still settled."""
+    try:
+        from betfair_recorder import bucket, s3_client
+        raw = s3_client().get_object(Bucket=bucket(), Key=f"betfair_stream/us/{day:%Y-%m-%d}/catalogue.json")["Body"].read()
+        return {m["market_id"] for m in json.loads(raw) if m.get("market_id") and m.get("type") in (None, "WIN", "PLACE")}
+    except Exception as exc:
+        log.warning("stream catalogue not read (%s): settling the ledger's markets only", exc)
+        return set()
 
 
 def stop_check(store) -> bool:
@@ -238,24 +331,57 @@ def main(argv=None) -> int:
     if a.settle:
         raw = store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}.jsonl") or b""
         bets = [json.loads(x) for x in raw.decode().splitlines() if x.strip()]
-        mids = sorted({b["market_id"] for b in bets})
+        mids = sorted({b["market_id"] for b in bets if b.get("market_id")} | stream_markets(day))
         cleared = [c for c in (data.cleared(mids) if mids else [])
                    if str(c.get("customerOrderRef", "")).startswith(REF_PREFIX)]
+        # the BSP of every horse bet (the owner, 3 Dec 2026: "record BFSP"), beside the price each bet took
+        bsp = {}
+        for i in range(0, len(mids), 10):
+            for mid, bk in (data.books(mids[i:i + 10], with_sp=True) or {}).items():
+                for sid, q in bk.runners.items():
+                    bsp[(mid, int(sid))] = q.bsp
+        prof = {str(c.get("customerOrderRef")): c for c in cleared}
+        rows = [{**{k: x.get(k) for k in ("kind", "ref", "track", "race", "program", "horse", "market_id", "selection_id",
+                                          "price", "status", "matched", "avg_price")},
+                 "bsp": bsp.get((x.get("market_id"), int(x.get("selection_id") or 0))),
+                 "price_matched": (prof.get(x.get("ref")) or {}).get("priceMatched"),
+                 "profit": (prof.get(x.get("ref")) or {}).get("profit")} for x in bets if x.get("market_id")]
+        have = {x.get("ref") for x in bets}
+        rows += [{"kind": "win" if str(c.get("customerOrderRef", "")).startswith(f"{REF_PREFIX}w-") else "place",
+                  "ref": c.get("customerOrderRef"), "market_id": c.get("marketId"), "selection_id": c.get("selectionId"),
+                  "price": c.get("priceRequested"), "status": "settled (not in the ledger)",
+                  "bsp": bsp.get((c.get("marketId"), int(c.get("selectionId") or 0))),
+                  "price_matched": c.get("priceMatched"), "profit": c.get("profit")}
+                 for c in cleared if c.get("customerOrderRef") not in have]
+        store.put(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_bets_bsp.csv", pd.DataFrame(rows).to_csv(index=False).encode())
         out = {"day": str(day), "bets_logged": len(bets), "settled": len(cleared),
                "profit_gbp": round(sum(float(c.get("profit") or 0) for c in cleared), 2),
                "by_kind": {k: round(sum(float(c.get("profit") or 0) for c in cleared
                                         if str(c.get("customerOrderRef", "")).startswith(f"{REF_PREFIX}{k[0]}-")), 2)
-                           for k in ("early", "sp")}}
+                           for k in ("win", "place")}}
         store.put(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_settled.json", json.dumps({**out, "cleared": cleared}, default=str).encode())
         print(json.dumps(out, indent=1))
         return 0
-    picks = load_picks(day, Path(a.picks) if a.picks else None)
+    picks = load_picks(day, Path(a.picks) if a.picks else None, store)
+    if picks is None:
+        print(json.dumps({"day": str(day), "picks": "no data found (no repository file, nothing in S3)"}))
+        return 0
     start, end = window(day)
-    cat = read_catalogue(data, start, end, ("WIN",), ("US",), event_type="7")
+    cat = read_catalogue(data, start, end, ("WIN", "PLACE"), ("US",), event_type="7")
     found, missed = match_picks(picks, cat)
+    log.info("catalogue: %s", dict(Counter(mtype(m) for m in cat)))
+    try:                                              # every US market type Betfair lists today (read-only): where
+        from betfair_recorder import census           # the place bets go if there is no PLACE market
+        log.info("US market types today: %s", json.dumps(census(data, day, countries=("US",)), default=str)[:3000])
+    except Exception as exc:
+        log.warning("US census not read (%s)", exc)
+    log.info("picks with a PLACE market: %d of %d", sum(1 for p in found if p.get("place_market_id")), len(found))
     log.info("picks %d: %d on Betfair, %d not (%s)", len(picks), len(found), len(missed),
              sorted({m["why"] for m in missed}))
-    bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store))
+    ceiling = MAX_DAY_STAKE if MAX_DAY_STAKE is not None else STAKE * (len(found) + sum(1 for p in found if p.get("place_market_id")))
+    bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling)
+    log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
+    bettor.load(store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}.jsonl"))
     bettor.sync(found)
     until = stop_at(day, a.until)
     while datetime.now(timezone.utc) < until and not bettor.halted:

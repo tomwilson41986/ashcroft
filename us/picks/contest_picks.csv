@@ -1239,3 +1239,234 @@ date,track,race,line,program,horse,ml,how,source
 2026-12-01,MNR,8,hrn4,8,Girvinette,4/1,hrn,power_picks.csv
 2026-12-01,MNR,8,model,12,Empress Coo,10/1,pick,scores_2026-12-01.csv
 2026-12-01,MNR,8,pace,12,Empress Coo,10/1,alternate,scores_2026-12-01_paceline.csv
+2026-12-02,MNR,1,entry1,6,Sonny the Gr,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,1,entry2,6,Sonny the Gr,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,1,hrn1,6,Sonny the Gr…,5/1,hrn,power_picks.csv
+2026-12-02,MNR,1,hrn2,7,Fregon,2/1,hrn,power_picks.csv
+2026-12-02,MNR,1,hrn3,4,Judge Rules,3/1,hrn,power_picks.csv
+2026-12-02,MNR,1,hrn4,1,Verbier,6/1,hrn,power_picks.csv
+2026-12-02,MNR,1,model,6,Sonny the Gr,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,2,entry1,7,Rizz,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,2,entry2,7,Rizz,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,2,hrn1,6,Betty Pack,2/1,hrn,power_picks.csv
+2026-12-02,MNR,2,hrn2,7,Rizz,6/1,hrn,power_picks.csv
+2026-12-02,MNR,2,hrn3,1,I've Had Eno…,7/1,hrn,power_picks.csv
+2026-12-02,MNR,2,hrn4,5,Little Value A…,12/1,hrn,power_picks.csv
+2026-12-02,MNR,2,model,7,Rizz,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,3,entry1,7,Tojo's Mojo,15/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,3,entry2,2,Semper Anticus,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,3,hrn1,3,Ante Antman,3/1,hrn,power_picks.csv
+2026-12-02,MNR,3,hrn2,7,Tojo's Mojo,15/1,hrn,power_picks.csv
+2026-12-02,MNR,3,hrn3,8,Royal Salute,20/1,hrn,power_picks.csv
+2026-12-02,MNR,3,hrn4,2,Semper Anticus,6/1,hrn,power_picks.csv
+2026-12-02,MNR,3,model,3,Ante Antman,3/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,4,entry1,6,Aintnofearove,7/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,4,entry2,6,Aintnofearove,7/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,4,hrn1,9,You Signed It,5/2,hrn,power_picks.csv
+2026-12-02,MNR,4,hrn2,6,Aintnofearove…,7/1,hrn,power_picks.csv
+2026-12-02,MNR,4,hrn3,3,Christina of M…,10/1,hrn,power_picks.csv
+2026-12-02,MNR,4,hrn4,7,Asian Sun,12/1,hrn,power_picks.csv
+2026-12-02,MNR,4,model,6,Aintnofearove,7/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,5,entry1,9,Dropkick Mur,7/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,5,entry2,5,Pallino,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,5,hrn1,5,Pallino,5/1,hrn,power_picks.csv
+2026-12-02,MNR,5,hrn2,9,Dropkick Mur…,7/1,hrn,power_picks.csv
+2026-12-02,MNR,5,hrn3,1,Just for the M…,2/1,hrn,power_picks.csv
+2026-12-02,MNR,5,hrn4,8,Zealous Storm,4/1,hrn,power_picks.csv
+2026-12-02,MNR,5,model,9,Dropkick Mur,7/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,6,entry1,3,Rocky Colavito,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,6,entry2,4,Four Beach F,10/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,6,hrn1,4,Four Beach F…,10/1,hrn,power_picks.csv
+2026-12-02,MNR,6,hrn2,3,Rocky Colavito,4/1,hrn,power_picks.csv
+2026-12-02,MNR,6,hrn3,5,Whatnowdaddy,5/2,hrn,power_picks.csv
+2026-12-02,MNR,6,hrn4,1,My Balboa,8/1,hrn,power_picks.csv
+2026-12-02,MNR,6,model,4,Four Beach F,10/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,7,entry1,10,Johnnyfrenchfri,10/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,7,entry2,10,Johnnyfrenchfri,10/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,7,hrn1,1,A Ok,12/1,hrn,power_picks.csv
+2026-12-02,MNR,7,hrn2,10,Johnnyfrenchfri,10/1,hrn,power_picks.csv
+2026-12-02,MNR,7,hrn3,9,Committee of…,6/5,hrn,power_picks.csv
+2026-12-02,MNR,7,hrn4,6,Thunderian,7/1,hrn,power_picks.csv
+2026-12-02,MNR,7,model,10,Johnnyfrenchfri,10/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,8,entry1,5,He's a Dared,2/1,pick,scores_2026-12-02.csv
+2026-12-02,MNR,8,entry2,5,He's a Dared,2/1,alternate,scores_2026-12-02.csv
+2026-12-02,MNR,8,hrn1,5,He's a Dared…,2/1,hrn,power_picks.csv
+2026-12-02,MNR,8,hrn2,6,Giacomo Cas…,4/1,hrn,power_picks.csv
+2026-12-02,MNR,8,hrn3,8,Bout Tree Fiddy,7/1,hrn,power_picks.csv
+2026-12-02,MNR,8,hrn4,10,Briarcliff,12/1,hrn,power_picks.csv
+2026-12-02,MNR,8,model,5,He's a Dared,2/1,alternate,scores_2026-12-02.csv
+2026-12-02,MVR,1,entry1,2,Six Seven Ce,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,1,entry2,2,Six Seven Ce,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,1,hrn1,3,Colossal Curlin,5/2,hrn,power_picks.csv
+2026-12-02,MVR,1,hrn2,2,Six Seven Ce…,4/1,hrn,power_picks.csv
+2026-12-02,MVR,1,hrn3,1,Rap Sheet,9/2,hrn,power_picks.csv
+2026-12-02,MVR,1,hrn4,4,On a Coffee …,7/2,hrn,power_picks.csv
+2026-12-02,MVR,1,model,2,Six Seven Ce,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,2,entry1,4,Toastmaster,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,2,entry2,4,Toastmaster,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,2,hrn1,6,Larimar,7/2,hrn,power_picks.csv
+2026-12-02,MVR,2,hrn2,4,Toastmaster,6/1,hrn,power_picks.csv
+2026-12-02,MVR,2,hrn3,2,Sweet Unique,5/2,hrn,power_picks.csv
+2026-12-02,MVR,2,hrn4,3,Lucky Cougar,9/2,hrn,power_picks.csv
+2026-12-02,MVR,2,model,4,Toastmaster,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,3,entry1,6,Patriarchal,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,3,entry2,6,Patriarchal,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,3,hrn1,2,Runwithheart,8/5,hrn,power_picks.csv
+2026-12-02,MVR,3,hrn2,6,Patriarchal,4/1,hrn,power_picks.csv
+2026-12-02,MVR,3,hrn3,1,Dr Schuster,5/1,hrn,power_picks.csv
+2026-12-02,MVR,3,hrn4,4,Cool Couple,5/2,hrn,power_picks.csv
+2026-12-02,MVR,3,model,6,Patriarchal,4/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,4,entry1,2,My Kinda Party,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,4,entry2,2,My Kinda Party,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,4,hrn1,1,Pretty Patty,5/2,hrn,power_picks.csv
+2026-12-02,MVR,4,hrn2,2,My Kinda Party,5/1,hrn,power_picks.csv
+2026-12-02,MVR,4,hrn3,4,Midnight God…,8/1,hrn,power_picks.csv
+2026-12-02,MVR,4,hrn4,7,Rollin Freedom,6/1,hrn,power_picks.csv
+2026-12-02,MVR,4,model,2,My Kinda Party,5/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,5,entry1,10,Hidden Access,2/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,5,entry2,10,Hidden Access,2/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,5,hrn1,10,Hidden Access,2/1,hrn,power_picks.csv
+2026-12-02,MVR,5,hrn2,5,Indian Fever,6/1,hrn,power_picks.csv
+2026-12-02,MVR,5,hrn3,7,Teaching Mo…,7/2,hrn,power_picks.csv
+2026-12-02,MVR,5,hrn4,9,Wetzel,12/1,hrn,power_picks.csv
+2026-12-02,MVR,5,model,10,Hidden Access,2/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,6,entry1,4,Little Shance,2/1,alternate,scores_2026-12-02.csv
+2026-12-02,MVR,6,entry2,4,Little Shance,2/1,alternate,scores_2026-12-02.csv
+2026-12-02,MVR,6,hrn1,6,Docs Legend,7/2,hrn,power_picks.csv
+2026-12-02,MVR,6,hrn2,4,Little Shance,2/1,hrn,power_picks.csv
+2026-12-02,MVR,6,hrn3,7,Mr. Bali,10/1,hrn,power_picks.csv
+2026-12-02,MVR,6,hrn4,2,Worthy of It All,4/1,hrn,power_picks.csv
+2026-12-02,MVR,6,model,4,Little Shance,2/1,alternate,scores_2026-12-02.csv
+2026-12-02,MVR,7,entry1,2,Illuminate,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,7,entry2,2,Illuminate,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,7,hrn1,5,Bourbon Sere…,5/2,hrn,power_picks.csv
+2026-12-02,MVR,7,hrn2,2,Illuminate,6/1,hrn,power_picks.csv
+2026-12-02,MVR,7,hrn3,9,She's Willie F…,10/1,hrn,power_picks.csv
+2026-12-02,MVR,7,hrn4,6,Hot Cocoa,8/1,hrn,power_picks.csv
+2026-12-02,MVR,7,model,2,Illuminate,6/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,8,entry1,5,Lizzy's Dream,3/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,8,entry2,4,Gypsy Kat,8/1,pick,scores_2026-12-02.csv
+2026-12-02,MVR,8,hrn1,2,Loco Coco,5/2,hrn,power_picks.csv
+2026-12-02,MVR,8,hrn2,5,Lizzy's Dream,3/1,hrn,power_picks.csv
+2026-12-02,MVR,8,hrn3,4,Gypsy Kat,8/1,hrn,power_picks.csv
+2026-12-02,MVR,8,hrn4,3,Rivers Angel,8/1,hrn,power_picks.csv
+2026-12-02,MVR,8,model,3,Rivers Angel,8/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,1,entry1,6,Banco Di Sicilia,3/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,1,entry2,2,Maureen's E,8/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,1,hrn1,7,Irish Banba,5/2,hrn,power_picks.csv
+2026-12-02,PRX,1,hrn2,6,Banco Di Sicilia,3/1,hrn,power_picks.csv
+2026-12-02,PRX,1,hrn3,2,Maureen's E…,8/1,hrn,power_picks.csv
+2026-12-02,PRX,1,hrn4,3,Berlinwin,7/2,hrn,power_picks.csv
+2026-12-02,PRX,1,model,6,Banco Di Sicilia,3/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,2,entry1,7,Stanford Dro,5/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,2,entry2,6,Register,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,2,hrn1,7,Stanford Dro…,5/2,hrn,power_picks.csv
+2026-12-02,PRX,2,hrn2,5,Fielding,7/2,hrn,power_picks.csv
+2026-12-02,PRX,2,hrn3,6,Register,4/1,hrn,power_picks.csv
+2026-12-02,PRX,2,hrn4,1,Reverse the …,8/1,hrn,power_picks.csv
+2026-12-02,PRX,2,model,7,Stanford Dro,5/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,3,entry1,1,Transcendental,6/5,pick,scores_2026-12-02.csv
+2026-12-02,PRX,3,entry2,5,Traffic Master,6/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,3,hrn1,3,Sagamore Mi…,8/5,hrn,power_picks.csv
+2026-12-02,PRX,3,hrn2,1,Transcendental,6/5,hrn,power_picks.csv
+2026-12-02,PRX,3,hrn3,5,Traffic Master,6/1,hrn,power_picks.csv
+2026-12-02,PRX,3,hrn4,4,Riley's Rockstar,6/1,hrn,power_picks.csv
+2026-12-02,PRX,3,model,3,Sagamore Mi,8/5,pick,scores_2026-12-02.csv
+2026-12-02,PRX,4,entry1,4,Korrongo,7/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,4,entry2,5,Battle Anthem,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,4,hrn1,3,Best Bet,5/2,hrn,power_picks.csv
+2026-12-02,PRX,4,hrn2,4,Korrongo,7/2,hrn,power_picks.csv
+2026-12-02,PRX,4,hrn3,5,Battle Anthem,4/1,hrn,power_picks.csv
+2026-12-02,PRX,4,hrn4,2,Young Squire,3/1,hrn,power_picks.csv
+2026-12-02,PRX,4,model,4,Korrongo,7/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,5,entry1,6,Extrasexymc,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,5,entry2,3,Leo's Foo,5/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,5,hrn1,3,Leo's Foo,5/1,hrn,power_picks.csv
+2026-12-02,PRX,5,hrn2,6,Extrasexymc…,4/1,hrn,power_picks.csv
+2026-12-02,PRX,5,hrn3,8,Horse of the …,3/1,hrn,power_picks.csv
+2026-12-02,PRX,5,hrn4,7,Geostoblame,6/1,hrn,power_picks.csv
+2026-12-02,PRX,5,model,3,Leo's Foo,5/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,6,entry1,1,Dean of Belo,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,6,entry2,1,Dean of Belo,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,6,hrn1,1,Dean of Belo…,4/1,hrn,power_picks.csv
+2026-12-02,PRX,6,hrn2,2,Courageous …,7/2,hrn,power_picks.csv
+2026-12-02,PRX,6,hrn3,6,Pittore d'Oro,5/1,hrn,power_picks.csv
+2026-12-02,PRX,6,hrn4,4,Gingersayschill,9/2,hrn,power_picks.csv
+2026-12-02,PRX,6,model,1,Dean of Belo,4/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,7,entry1,3,Silent Mode,5/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,7,entry2,5,Carentan,2/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,7,hrn1,5,Carentan,2/1,hrn,power_picks.csv
+2026-12-02,PRX,7,hrn2,3,Silent Mode,5/2,hrn,power_picks.csv
+2026-12-02,PRX,7,hrn3,4,Guaponess,7/2,hrn,power_picks.csv
+2026-12-02,PRX,7,hrn4,6,Recker Point,3/1,hrn,power_picks.csv
+2026-12-02,PRX,7,model,3,Silent Mode,5/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,8,entry1,8,Flyin Hawaiian,5/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,8,entry2,3,Okie Den Den,6/1,pick,scores_2026-12-02.csv
+2026-12-02,PRX,8,hrn1,9,Au Some War…,7/2,hrn,power_picks.csv
+2026-12-02,PRX,8,hrn2,8,Flyin Hawaiian,5/2,hrn,power_picks.csv
+2026-12-02,PRX,8,hrn3,3,Okie Den Den,6/1,hrn,power_picks.csv
+2026-12-02,PRX,8,hrn4,1,Great Compo…,6/1,hrn,power_picks.csv
+2026-12-02,PRX,8,model,9,Au Some War,7/2,pick,scores_2026-12-02.csv
+2026-12-02,PRX,9,entry1,1,Gus' Ten,6/1,alternate,scores_2026-12-02.csv
+2026-12-02,PRX,9,entry2,1,Gus' Ten,6/1,alternate,scores_2026-12-02.csv
+2026-12-02,PRX,9,hrn1,4,Next Level B…,6/1,hrn,power_picks.csv
+2026-12-02,PRX,9,hrn2,1,Gus' Ten,6/1,hrn,power_picks.csv
+2026-12-02,PRX,9,hrn3,12,Petey Motto,4/1,hrn,power_picks.csv
+2026-12-02,PRX,9,hrn4,10,Arch Competi…,10/1,hrn,power_picks.csv
+2026-12-02,PRX,9,model,1,Gus' Ten,6/1,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,1,entry1,5,Bundalay,2/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,1,entry2,3,Silver Juani,5/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,1,hrn1,3,Silver Juani,5/1,hrn,power_picks.csv
+2026-12-02,TAM,1,hrn2,5,Bundalay,2/1,hrn,power_picks.csv
+2026-12-02,TAM,1,hrn3,4,She's Wicked…,3/1,hrn,power_picks.csv
+2026-12-02,TAM,1,hrn4,7,Shesa Mischi…,7/2,hrn,power_picks.csv
+2026-12-02,TAM,1,model,3,Silver Juani,5/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,2,entry1,7,Ashweee,9/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,2,entry2,2,Regal Rules,6/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,2,hrn1,7,Ashweee,9/5,hrn,power_picks.csv
+2026-12-02,TAM,2,hrn2,2,Regal Rules,6/1,hrn,power_picks.csv
+2026-12-02,TAM,2,hrn3,6,Tiz Awesome,4/1,hrn,power_picks.csv
+2026-12-02,TAM,2,hrn4,5,D Orbie's Girl,12/1,hrn,power_picks.csv
+2026-12-02,TAM,2,model,2,Regal Rules,6/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,3,entry1,1,Loan Me a Di,5/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,3,entry2,1,Loan Me a Di,5/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,3,hrn1,7,Ky Thirty Won,6/5,hrn,power_picks.csv
+2026-12-02,TAM,3,hrn2,1,Loan Me a Di…,5/1,hrn,power_picks.csv
+2026-12-02,TAM,3,hrn3,6,Astridshadow…,8/1,hrn,power_picks.csv
+2026-12-02,TAM,3,hrn4,5,Street Moment,3/1,hrn,power_picks.csv
+2026-12-02,TAM,3,model,1,Loan Me a Di,5/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,4,entry1,8,Freestate,8/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,4,entry2,5,Metaphor,8/1,pick,scores_2026-12-02.csv
+2026-12-02,TAM,4,hrn1,8,Freestate,8/5,hrn,power_picks.csv
+2026-12-02,TAM,4,hrn2,3,Two Dollar Bill,5/2,hrn,power_picks.csv
+2026-12-02,TAM,4,hrn3,5,Metaphor,8/1,hrn,power_picks.csv
+2026-12-02,TAM,4,hrn4,9,Stone Cold J…,10/1,hrn,power_picks.csv
+2026-12-02,TAM,4,model,8,Freestate,8/5,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,5,entry1,3,Chloe's Toy,4/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,5,entry2,3,Chloe's Toy,4/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,5,hrn1,3,Chloe's Toy,4/5,hrn,power_picks.csv
+2026-12-02,TAM,5,hrn2,5,Lady Valor,7/2,hrn,power_picks.csv
+2026-12-02,TAM,5,hrn3,4,Precious Cat,8/1,hrn,power_picks.csv
+2026-12-02,TAM,5,hrn4,6,Fly Life,4/1,hrn,power_picks.csv
+2026-12-02,TAM,5,model,5,Lady Valor,7/2,pick,scores_2026-12-02.csv
+2026-12-02,TAM,6,entry1,6,Zeus's Echo,6/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,6,entry2,6,Zeus's Echo,6/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,6,hrn1,6,Zeus's Echo,6/5,hrn,power_picks.csv
+2026-12-02,TAM,6,hrn2,4,Ready to Fly,5/2,hrn,power_picks.csv
+2026-12-02,TAM,6,hrn3,8,Lastabitlonger,5/1,hrn,power_picks.csv
+2026-12-02,TAM,6,hrn4,5,Straight Arrow,5/1,hrn,power_picks.csv
+2026-12-02,TAM,6,model,6,Zeus's Echo,6/5,pick,scores_2026-12-02.csv
+2026-12-02,TAM,7,entry1,8,Prospector,7/5,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,7,entry2,8,Prospector,7/5,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,7,hrn1,8,Prospector,7/5,hrn,power_picks.csv
+2026-12-02,TAM,7,hrn2,2,Three Kingdo…,8/1,hrn,power_picks.csv
+2026-12-02,TAM,7,hrn3,5,Far Right,5/2,hrn,power_picks.csv
+2026-12-02,TAM,7,hrn4,1,Illustration,12/1,hrn,power_picks.csv
+2026-12-02,TAM,7,model,8,Prospector,7/5,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,8,entry1,4,Dufoof,9/2,alternate,scores_2026-12-02.csv
+2026-12-02,TAM,8,entry2,4,Dufoof,9/2,pick,scores_2026-12-02.csv
+2026-12-02,TAM,8,hrn1,2,Stan Theman…,1/1,hrn,power_picks.csv
+2026-12-02,TAM,8,hrn2,4,Dufoof,9/2,hrn,power_picks.csv
+2026-12-02,TAM,8,hrn3,7,Goldinthesky,10/1,hrn,power_picks.csv
+2026-12-02,TAM,8,hrn4,3,Fifteen Hundr…,12/1,hrn,power_picks.csv
+2026-12-02,TAM,8,model,4,Dufoof,9/2,pick,scores_2026-12-02.csv
