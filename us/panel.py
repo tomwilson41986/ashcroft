@@ -15,9 +15,9 @@ For each US race where we hold HRN Power Picks the panel holds every runner Betf
                                           first-time starter (no figure; z 0)
 
 The join is on the meeting date, the track (us/track_map.csv, column hrn_code), the race number and the program
-number, with the name checked (us.backtest_picks.cloth_key and us.benter.name_key, by import); a truncated name
-finds its horse by prefix. Betfair's US price files carry no cloth number, so against the targets the match is by
-name within the race. A pick that Betfair does not list (a scratch) is counted and the race kept while at least two
+number, with the name checked (us.backtest_picks.cloth_key and us.benter.name_key, by import); a name HRN cut short
+(name_truncated, or a trailing ellipsis) finds its horse by prefix, a name printed whole must be the whole name.
+Betfair's US price files carry no cloth number, so against the targets the match is by name within the race. A pick that Betfair does not list (a scratch) is counted and the race kept while at least two
 of the four picks are found; a program number that finds another horse drops the race.
 
 Two rules are code:
@@ -319,30 +319,39 @@ def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY) -> 
 
 # ---------------------------------------------------------------------------------------------------------- the join
 
-def _find(prog, name, runners: pd.DataFrame) -> tuple[int | None, str]:
+def _find(prog, name, runners: pd.DataFrame, cut: bool = False) -> tuple[int | None, str]:
     """One printed runner (program number, name) in a race's Betfair runners: (row position, how) where how is
     'program' (the program number finds one horse and the name agrees), 'disagrees' (it finds a horse with another
-    name), 'name' (no program number to go by: the whole name finds one horse), 'name prefix' (a name cut short
-    finds one horse: 8 letters or more, one to one, as us.benter._match_names) or 'absent'. Betfair's US price
-    files carry no cloth number (us.data: the selection name is the horse's name alone), so against
-    sources/us/bsp_targets.parquet every match is by name; the program path is for a source that has one."""
+    name), 'name' (no program number to go by: the whole name finds one horse), 'name prefix' or 'absent'.
+    'name prefix' is for a name the source cut short only (``cut``: HRN's name_truncated, or a trailing ellipsis):
+    the 8 letters or more that were printed start exactly one Betfair name. A name printed whole must be the whole
+    Betfair name: 'Northern Star' is not 'Northern Starlight', in either direction, and a Cramer name is never cut.
+    Betfair's US price files carry no cloth number (us.data: the selection name is the horse's name alone), so
+    against sources/us/bsp_targets.parquet every match is by name; the program path is for a source that has one."""
     from us.backtest_picks import cloth_key
-    a = benter.name_key(str(name).rstrip("…"))
+    raw = str(name).strip()
+    cut = bool(cut) or raw.endswith(("…", "..."))
+    a = benter.name_key(raw.rstrip("….").strip() if cut else raw)
     ck = cloth_key(prog)
     hit = [i for i, c in enumerate(runners["cloth_k"]) if ck and c == ck]
     if len(hit) == 1:
         b = runners["nk"].iloc[hit[0]]
-        if a and b and (b.startswith(a[:8]) or a.startswith(b[:8])):
+        if a and b and (b.startswith(a) if cut else b == a):
             return hit[0], "program"
         return hit[0], "disagrees"
     nk = list(runners["nk"])
     exact = [i for i, b in enumerate(nk) if a and b == a]
     if len(exact) == 1:
         return exact[0], "name"
-    pre = [i for i, b in enumerate(nk) if len(a) >= 8 and len(b) >= 8 and (b.startswith(a) or a.startswith(b))]
-    if not exact and len(pre) == 1:
-        return pre[0], "name prefix"
+    if cut and not exact and len(a) >= 8:
+        pre = [i for i, b in enumerate(nk) if b.startswith(a)]
+        if len(pre) == 1:
+            return pre[0], "name prefix"
     return None, "absent"
+
+
+def _is_cut(v) -> bool:
+    return str(v).strip().lower() == "true"
 
 
 def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_map: dict[str, list[str]]
@@ -408,7 +417,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
             br = br.reset_index(drop=True)
             found, how = {}, {}
             for p in g.itertuples(index=False):
-                i, h = _find(p.program, p.horse, br)
+                i, h = _find(p.program, p.horse, br, _is_cut(getattr(p, "name_truncated", "")))
                 if h == "disagrees":
                     disagree.append({**base, "program": p.program, "hrn": p.horse, "betfair": br["horse"].iloc[i]})
                 how[p.pick_rank] = h
@@ -433,7 +442,7 @@ def build(pp: pd.DataFrame, cramer: pd.DataFrame, targets: pd.DataFrame, track_m
             crace = cc[cc["race"] == race] if (cc is not None and c_ok) else None
             if crace is not None and len(crace):
                 for x in crace.itertuples(index=False):
-                    i, h = _find(x.program, x.horse, br)
+                    i, h = _find(x.program, x.horse, br)          # a Cramer name is whole: no prefix
                     if h == "disagrees":
                         c_bad = True
                     elif i is not None and i not in cf:

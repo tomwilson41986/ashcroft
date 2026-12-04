@@ -138,6 +138,24 @@ def test_with_no_cloth_number_on_betfair_the_join_is_by_name_and_a_cut_name_by_p
     short = picks(names=["Alpha", "Bravo Fixture", "Charlie Fixture Longname", "Delta Fixture"])
     _, rep = panel.build(short, pd.DataFrame(), t, TMAP)
     assert rep["picks_not_in_the_betfair_field"] == 1
+    # a name printed whole is never a prefix: 'Northern Star' is not 'Northern Starlight', in either direction
+    star = targets(field=["Northern Starlight", "Bravo Fixture", "Charlie Fixture", "Delta Fixture"]).assign(cloth=np.nan)
+    p, rep = panel.build(picks(names=["Bravo Fixture", "Charlie Fixture", "Northern Star", "Delta Fixture"]),
+                         pd.DataFrame(), star, TMAP)
+    assert p["hrn_rank"].tolist() == [0, 1, 2, 4] and "name prefix" not in set(p["hrn_matched_by"])
+    assert rep["picks_matched_by_name_prefix"] == 0 and rep["picks_not_in_the_betfair_field"] == 1
+    back = targets(field=["Northern Star", "Bravo Fixture", "Charlie Fixture", "Delta Fixture"]).assign(cloth=np.nan)
+    p, rep = panel.build(picks(names=["Bravo Fixture", "Charlie Fixture", "Northern Starlight", "Delta Fixture"]),
+                         pd.DataFrame(), back, TMAP)
+    assert p["hrn_rank"].tolist() == [0, 1, 2, 4] and rep["picks_matched_by_name_prefix"] == 0
+    # the flag alone (no ellipsis in the file) marks a cut name; a cut name is never the longer of the two
+    flagged = picks(names=["Bravo Fixture", "Charlie Fixture", "Northern Star", "Delta Fixture"])
+    flagged.loc[2, "name_truncated"] = "True"
+    p, rep = panel.build(flagged, pd.DataFrame(), star, TMAP)
+    assert p["hrn_rank"].tolist() == [3, 1, 2, 4] and rep["picks_matched_by_name_prefix"] == 1
+    long_cut = picks(names=["Bravo Fixture", "Charlie Fixture", "Northern Starlight…", "Delta Fixture"])
+    _, rep = panel.build(long_cut, pd.DataFrame(), back, TMAP)
+    assert rep["picks_matched_by_name_prefix"] == 0 and rep["picks_not_in_the_betfair_field"] == 1
     twins = targets(field=["Fixture Runner One", "Fixture Runner Two", "Charlie Fixture", "Delta Fixture"]).assign(cloth=np.nan)
     _, rep = panel.build(picks(names=["Fixture Runner…", "Charlie Fixture", "Delta Fixture", "Nobody Fixture"]),
                          pd.DataFrame(), twins, TMAP)
@@ -309,13 +327,33 @@ def test_a_due_read_joins_the_result_last_and_uses_only_the_registered_sample():
 
 
 def test_the_registration_in_the_ledger_matches_the_code():
-    reg, results = benter.registration("us-benter-hrn-psr-1205")
-    assert reg is not None and reg["n_rules"] == 2 and results == []
+    """The registration only. A block's result line, once committed, must not turn this test red (us-panel.yml runs
+    it before every counts run and before the other block's read); the read-once rule is tested on a tmp_path
+    ledger below and in tests/test_us_benter.py."""
+    reg, _ = benter.registration("us-benter-hrn-psr-1205")
+    assert reg is not None and reg["n_rules"] == 2
     b = reg["spec"]["blocks"]
     assert b["hrn"] == {"from": panel.FORWARD_FROM, "trigger_races": 2000, "columns": benter.block_columns("hrn")}
     assert b["psr"] == {"from": panel.FORWARD_FROM, "trigger_races": 3000, "columns": benter.block_columns("psr")}
+
+
+def test_one_block_s_result_line_stops_that_block_only_and_not_the_registration_test(tmp_path, monkeypatch):
+    """FIXTURE ledger: the real registration line and a hand-built result line for the hrn block after it."""
+    tag = "us-benter-hrn-psr-1205"
+    reg, _ = benter.registration(tag)
+    led = tmp_path / "ledger.jsonl"
+    led.write_text(json.dumps(reg) + "\n")
     for block in ("hrn", "psr"):
-        assert benter.spec_for_block_read("us-benter-hrn-psr-1205", block)["from"] == "2026-12-05"
+        assert benter.spec_for_block_read(tag, block, led)["from"] == "2026-12-05"
+    with led.open("a") as f:
+        f.write(json.dumps({"when": "2027-01-01T00:00Z", "kind": "result", "tag": tag, "block": "hrn",
+                            "result": {"fixture": True}}) + "\n")
+    with pytest.raises(SystemExit, match="already holds the result of block 'hrn'"):
+        benter.spec_for_block_read(tag, "hrn", led)
+    assert benter.spec_for_block_read(tag, "psr", led)["trigger_races"] == 3000
+    monkeypatch.setattr(benter, "LEDGER", led)
+    monkeypatch.setattr(benter.registration, "__defaults__", (led,))
+    test_the_registration_in_the_ledger_matches_the_code()
 
 
 # -------------------------------------------------------------------------------------------------------- the inputs
@@ -478,3 +516,12 @@ def test_the_workflow_counts_only_on_a_push_and_never_logs_in():
     assert "MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'counts' }}" in text
     assert text.count("python -m us.panel --read") == 1 and text.count("python -m us.panel --counts") == 1
     assert 'if [ "$EVENT" != "workflow_dispatch" ]' in text and 'if [ "$ATTEMPT" != "1" ]' in text
+
+
+def test_a_cramer_name_is_matched_whole_so_a_longer_betfair_name_does_not_make_the_race_whole():
+    """FIXTURE: Cramer lists 'Northern Star' (a runner Betfair does not hold); Betfair holds 'Northern Starlight'."""
+    field = ["Northern Star", *FIELD[1:]]
+    t = targets(field=["Northern Starlight", *FIELD[1:]]).assign(cloth=np.nan)
+    p, _ = panel.build(picks(programs=("2", "3", "4", "5")), cramer(field=field), t, TMAP)
+    assert len(p) == 6 and not p["psr_race_whole"].any()
+    assert p["psr_held"].tolist() == [False, True, True, True, True, True]
