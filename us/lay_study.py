@@ -16,6 +16,12 @@ candidate only if its liability ROI at 5% is above zero in the design years with
 above zero, and it is reported on the hold-out beside the same interval. Nothing is traded.
 
     python -m us.lay_study                         # S3 in, JSON on stdout and to sources/us/lay_study.json
+    python -m us.lay_study --thoroughbred-only     # the same on us/breed.py's rows, to sources/us/lay_study_tb.json
+
+The targets hold harness and quarter-horse racing under Betfair's track-name marks (reports/us_scorecard_1204.md),
+so the read of us-lay-bsp-1204 was not thoroughbreds only. --thoroughbred-only (off by default: the registered read
+is as it was) drops those rows and gives each track one name before the cells are cut. It is a new read of years
+already seen, to be registered before it is run.
 """
 
 from __future__ import annotations
@@ -38,6 +44,8 @@ DESIGN = (2018, 2024)
 HOLDOUT = (2025, 2026)
 COMMISSIONS = config.COMMISSIONS_SHOWN
 JUDGED_AT = config.COMMISSION_US                # the rate a candidate cell is chosen and read at
+OUT_KEY = "us/lay_study.json"                   # the registered read (us-lay-bsp-1204)
+OUT_KEY_TB = "us/lay_study_tb.json"             # --thoroughbred-only: never the registered read's file
 
 
 def prepare(t: pd.DataFrame) -> pd.DataFrame:
@@ -113,13 +121,18 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--targets", default="s3")
+    ap.add_argument("--thoroughbred-only", action="store_true",
+                    help="drop the harness and quarter-horse rows and give each track one name (us/breed.py) first")
     a = ap.parse_args(argv)
     store = Store()
     t = store.get_parquet(config.TARGETS_KEY) if a.targets == "s3" else pd.read_parquet(a.targets)
-    rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": store.where(config.TARGETS_KEY),
-           **study(prepare(t))}
+    rep = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": store.where(config.TARGETS_KEY)}
+    if a.thoroughbred_only:
+        from us import breed
+        t, rep["thoroughbred_only"] = breed.apply(t)
+    rep.update(study(prepare(t)))
     if a.targets == "s3":
-        store.put("us/lay_study.json", json.dumps(rep, indent=1, default=str).encode())
+        store.put(OUT_KEY_TB if a.thoroughbred_only else OUT_KEY, json.dumps(rep, indent=1, default=str).encode())
     print(json.dumps(rep, indent=1, default=str))
     return 0
 

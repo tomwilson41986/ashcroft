@@ -1,0 +1,141 @@
+# Short races at spellings with no breed mark and no proved breed in the US targets, with the shared-runner read of
+# each spelling and distance band (metres: from, and up to but not including). WRITTEN BY
+# `python -m us.breed --evidence` (us-breed.yml run 47338651399, commit 758957246bb76f3527bba9665290f29bc49d45a7); do not edit by hand.
+# rows: the rows in the cell. nearest_other_runs: the same names' nearest runs before and after, within 90 days, at
+# any track. under_800m_or_qh_marked: how many of those are under 800 metres or at a (Qh)-marked spelling. breed
+# 'quarter horse': share 0.9 or more on 20 or more runs; us/breed.py drops those rows under --thoroughbred-only.
+# Blank: kept. betfair_track '*': the band over every such spelling, for reference; never used to drop a row.
+betfair_track,from_m,to_m,rows,nearest_other_runs,under_800m_or_qh_marked,share,breed
+*,0,250,17126,16475,16260,0.9869,
+*,250,450,30543,31460,30042,0.9549,
+*,450,700,1942,2363,1815,0.7681,
+*,700,850,14354,19046,1076,0.0565,
+*,850,950,12,15,0,0.0,
+*,950,1100,262796,381218,890,0.0023,
+*,1100,100000,1899296,2977049,1571,0.0005,
+Aque,700,850,8,6,0,0.0,
+Belterra Park,700,850,4,5,0,0.0,
+Beulah,700,850,16,24,0,0.0,
+Canterbury Park,0,250,112,116,116,1.0,quarter horse
+Canterbury Park,250,450,436,399,396,0.9925,quarter horse
+Canterbury Park,700,850,10,0,0,0.0,
+Charit,700,850,89,152,1,0.0066,
+Charl,700,850,46,79,0,0.0,
+Charles Town,700,850,1309,2247,2,0.0009,
+Charlest,700,850,9,15,0,0.0,
+Charlt,700,850,5700,8074,6,0.0007,
+Chart,700,850,14,27,0,0.0,
+Delaw,700,850,24,26,0,0.0,
+Delaware Park,700,850,5,2,0,0.0,
+Delta Downs,450,700,6,9,1,0.1111,
+Delta Downs,700,850,94,141,0,0.0,
+Deltad,0,250,63,32,30,0.9375,quarter horse
+Deltad,250,450,287,287,257,0.8955,
+Deltad,450,700,54,67,1,0.0149,
+Deltad,700,850,21,24,16,0.6667,
+Emerald,0,250,233,231,231,1.0,quarter horse
+Emerald,250,450,440,358,354,0.9888,quarter horse
+Emerald,450,700,19,21,16,0.7619,
+Emerald,700,850,61,46,3,0.0652,
+Emerald Downs,250,450,17,0,0,0.0,
+Evangd,450,700,17,20,0,0.0,
+Evangd,700,850,101,74,3,0.0405,
+Fairmp,450,700,14,14,10,0.7143,
+Fairmp,700,850,6,0,0,0.0,
+Finger Lakes,700,850,9,11,0,0.0,
+Fingl,700,850,384,488,0,0.0,
+Fonner Park,700,850,72,44,0,0.0,
+Fonnp,700,850,146,104,0,0.0,
+Fort Erie,250,450,45,80,30,0.375,
+Fort Erie,700,850,6,6,0,0.0,
+Forte,250,450,115,186,54,0.2903,
+Forte,700,850,49,72,5,0.0694,
+Gulf,700,850,15,1,0,0.0,
+Gulfstream Park,700,850,30,35,0,0.0,
+Hastings,450,700,15,11,0,0.0,
+Hastings,700,850,101,90,8,0.0889,
+Hawthorne,700,850,5,6,0,0.0,
+Horseshoe Indianapolis,0,250,18,0,0,0.0,
+Horseshoe Indianapolis,700,850,7,9,0,0.0,
+Indiana,0,250,6,0,0,0.0,
+Keenl,700,850,89,39,0,0.0,
+Laurel Park,700,850,6,5,0,0.0,
+Lone,700,850,53,51,2,0.0392,
+Lone Star Park,700,850,25,16,0,0.0,
+Louis,0,250,2268,2356,2310,0.9805,quarter horse
+Louis,250,450,2297,2730,2646,0.9692,quarter horse
+Louis,700,850,422,507,132,0.2604,
+Monm,700,850,9,8,0,0.0,
+Monmouth Park,700,850,7,6,0,0.0,
+Mountaineer,250,450,152,238,159,0.6681,
+Mountaineer,700,850,34,57,0,0.0,
+Mountaineer Park,250,450,217,356,195,0.5478,
+Mountaineer Park,700,850,19,21,0,0.0,
+Mountp,0,250,8,12,0,0.0,
+Mountp,250,450,250,381,144,0.378,
+Mountp,700,850,308,423,5,0.0118,
+Parx,250,450,7,11,0,0.0,
+Parx,700,850,40,45,0,0.0,
+Penn,700,850,37,43,0,0.0,
+Penn National,700,850,5,7,0,0.0,
+Philadelphia,250,450,17,11,2,0.1818,
+Philadelphia,700,850,13,17,1,0.0588,
+Pimlico,700,850,38,28,0,0.0,
+Prairie Meadows,0,250,46,8,8,1.0,
+Prairie Meadows,250,450,56,1,1,1.0,
+Prairie Meadows,700,850,6,0,0,0.0,
+Prairm,250,450,27,41,6,0.1463,
+Prairm,700,850,14,4,0,0.0,
+Prisled,700,850,42,47,0,0.0,
+Remp,0,250,2091,1490,1467,0.9846,quarter horse
+Remp,250,450,5288,5340,5258,0.9846,quarter horse
+Remp,450,700,123,158,114,0.7215,
+Remp,700,850,334,356,116,0.3258,
+Ruidd,0,250,86,37,36,0.973,quarter horse
+Ruidd,250,450,2502,1678,1647,0.9815,quarter horse
+Ruidd,450,700,89,96,79,0.8229,
+Ruidd,700,850,178,175,27,0.1543,
+Samh,0,250,273,215,212,0.986,quarter horse
+Samh,250,450,1101,1061,1050,0.9896,quarter horse
+Samh,450,700,27,25,23,0.92,quarter horse
+Samh,700,850,60,62,43,0.6935,
+Sunland Park,0,250,49,0,0,0.0,
+Sunland Park,700,850,37,37,0,0.0,
+Sunp,0,250,4707,4409,4375,0.9923,quarter horse
+Sunp,250,450,7750,8225,8039,0.9774,quarter horse
+Sunp,450,700,460,579,562,0.9706,quarter horse
+Sunp,700,850,1248,1601,241,0.1505,
+Sunp (,0,250,19,36,36,1.0,quarter horse
+Sunp (,250,450,9,8,8,1.0,
+Sunr,0,250,87,74,74,1.0,quarter horse
+Sunr,250,450,498,301,293,0.9734,quarter horse
+Sunr,700,850,244,203,35,0.1724,
+Sunr (Us) Park,0,250,39,29,28,0.9655,quarter horse
+Sunr (Us) Park,250,450,10,3,3,1.0,
+Sunr (Us) Park,700,850,50,36,2,0.0556,
+Sunray,250,450,65,47,46,0.9787,quarter horse
+Sunray (Us) Park,0,250,48,1,1,1.0,
+Sunray Park,700,850,14,0,0,0.0,
+Sunrp,0,250,42,31,31,1.0,quarter horse
+Sunrp,450,700,8,4,4,1.0,
+Sunrp,700,850,39,29,1,0.0345,
+T Para,0,250,44,39,39,1.0,quarter horse
+T Para,700,850,48,44,0,0.0,
+Tpara,0,250,2892,3432,3378,0.9843,quarter horse
+Tpara,250,450,3229,3822,3702,0.9686,quarter horse
+Tpara,450,700,231,304,172,0.5658,
+Tpara,700,850,1286,1826,183,0.1002,
+Turf Paradise,0,250,23,11,11,1.0,
+Turf Paradise,250,450,299,193,170,0.8808,
+Turf Paradise,700,850,39,47,1,0.0213,
+Willrd,0,250,89,82,82,1.0,quarter horse
+Willrd,250,450,18,15,15,1.0,
+Willrd,700,850,14,1,0,0.0,
+Woodb,700,850,91,88,0,0.0,
+Zia Park,0,250,29,0,0,0.0,
+Zia Park,250,450,18,0,0,0.0,
+Zia Park,700,850,25,10,0,0.0,
+Ziap,0,250,3854,3834,3795,0.9898,quarter horse
+Ziap,250,450,5393,5688,5567,0.9787,quarter horse
+Ziap,450,700,879,1055,833,0.7896,
+Ziap,700,850,1139,1399,243,0.1737,
