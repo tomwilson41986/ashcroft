@@ -575,6 +575,68 @@ def test_the_back_to_lay_trader_places_no_new_live_back():
     assert 'if self.mode == "live" and not LIVE_NEW_BACKS:' in src
 
 
+def test_the_us_m2_read_never_runs_without_the_name_clash_split(monkeypatch):
+    """Ledger us-bsp-m2-hrn-1202 (amendment, 4 Dec 2026): the one M2 read is run with --split-name-clashes. The
+    workflow has no input for the flag, so it rides with hrn_years in the command; the schedule never scores M2;
+    and us/model.py refuses --hrn-years without it before it reads anything."""
+    import yaml as _yaml
+    text = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "us-model.yml").read_text()
+    wf = _yaml.safe_load(text)
+    step = next(s for s in wf["jobs"]["model"]["steps"] if "us.model" in str(s.get("run", "")))
+    calls = [ln for ln in step["run"].splitlines() if "python -m us.model" in ln]
+    assert len(calls) == 1
+    assert '${HRN_YEARS:+--hrn-years "$HRN_YEARS" --split-name-clashes}' in calls[0]
+    assert calls[0].count("--hrn-years") == 1                     # no second way to pass it without the split
+    assert step["env"]["HRN_YEARS"] == "${{ github.event_name == 'workflow_dispatch' && inputs.hrn_years || '' }}"
+    assert wf[True]["workflow_dispatch"]["inputs"]["hrn_years"]["default"] == ""
+
+    from us import model
+    monkeypatch.setattr("sources.common.Store", lambda *a, **k: pytest.fail("the store was opened"))
+    with pytest.raises(SystemExit, match="split-name-clashes"):
+        model.main(["--targets", "no-such-file.parquet", "--hrn-years", "2025-2026"])
+
+
+def test_no_literal_commission_in_the_us_package():
+    """US review, 4 Dec 2026 (section 2 item 7): commission was 2% in some US scripts and 5% in others. The rate is
+    us/config.py's alone (COMMISSION_US, with COMMISSION_US_EARLIER shown beside it); every other us/*.py file takes
+    it from there. Read from the syntax tree, so a docstring or a comment that says 5% is not a hit: the numbers
+    0.02, 0.05, 0.95 and 0.98 may not appear as code in us/*.py outside config.py, except as the value of one of the
+    named constants below, none of which is a commission (the deflated Sharpe's 0.95 bar is research/overfit.py's,
+    imported by us/gate.py as DSR_PASS)."""
+    import ast
+    banned = {0.02, 0.05, 0.95, 0.98}
+    named = {("model.py", "THRESHOLDS")}          # the early trade's edge thresholds: 0, 5, 10 and 20%
+    named |= {("benter.py", "HOLM_SECOND")}        # the Holm level of the two-block read (us-benter-hrn-psr-1205): a p-value
+    hits = []
+    for path in sorted((ROOT / "us").glob("*.py")):
+        if path.name == "config.py":
+            continue
+        tree = ast.parse(path.read_text())
+        allowed = set()
+        for node in ast.walk(tree):
+            targets = (node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign)
+                       else [])
+            names = {t.id for t in targets if isinstance(t, ast.Name)}
+            if names and all((path.name, n) in named or "DSR" in n for n in names):
+                allowed |= {id(c) for c in ast.walk(node)}
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, float) and node.value in banned
+                    and id(node) not in allowed):
+                hits.append(f"us/{path.name}:{node.lineno}: {node.value}")
+    assert not hits, "a literal commission (or a bare 0.95) in us/: use us.config.COMMISSION_US: " + "; ".join(hits)
+    from us import config
+    assert config.COMMISSIONS_SHOWN == (config.COMMISSION_US_EARLIER, config.COMMISSION_US)
+    assert (ROOT / "us" / "gate.py").read_text().count("DSR_PASS = DSR_THRESHOLD") == 1
+
+
+def test_the_us_lay_study_is_not_read_again_by_a_push():
+    """us-lay-bsp-1204 is a registered read, run once (run 47308970259). A push that touches us/lay_study.py runs its
+    tests; the study itself runs on a dispatch, or on a push whose commit message asks for it."""
+    wf = yaml.safe_load((WORKFLOWS / "us-lay-study.yml").read_text())
+    step = next(s for s in wf["jobs"]["study"]["steps"] if s.get("name") == "Study")
+    assert "github.event_name != 'push'" in step["if"] and "[us-lay-run]" in step["if"]
+
+
 def test_football_is_stopped_no_schedule_and_no_real_order():
     """The owner, 4 Dec 2026: "stop our football trading and all associated functionality"."""
     import football.live as fl

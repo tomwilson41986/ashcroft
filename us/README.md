@@ -36,14 +36,78 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 ## What is here
 
 - `config.py`: the jurisdiction's settings (price-file market, country codes, store keys, race times in UK hours,
-  race-type families, US distance units).
+  race-type families, US distance units), the commission rate (`COMMISSION_US`) and the bettor's switches.
 - `data.py`: `--markets` lists the archived markets that look American; `--build` writes the BSP targets and the
-  liquidity report to `s3://$CAPTURE_BUCKET/sources/us/`.
+  liquidity report to `s3://$CAPTURE_BUCKET/sources/us/` (workflow `us-data.yml`, daily).
+- `model.py`, `morning_check.py`, `hrn_feed.py`, `hrn_parse.py`, `hrn_join.py`: the walk-forward BSP forecast (M0
+  from Betfair's own history, M2 with HRN's morning line) and the HRN entries feed (`us-model.yml`, `us-hrn.yml`).
+- `power_picks.py`, `power_picks_parse.py`: the nightly HRN Power Picks download and the day's picks file for the
+  bettor: entry 1 (line B) and entry 2 (line D), one row a horse a race (`us-power-picks.yml`).
+- `stream_record.py`: the US Exchange Stream recorder (`us-stream.yml`, read-only), from 3 Dec 2026.
+- `bettor.py`: the picks on Betfair (below).
+- `backtest_picks.py`, `review_day.py`, `lay_study.py`: the picks at the BSP, a stream day read back, and laying at
+  the BSP on Betfair's history (`us-picks-backtest.yml`, `us-review.yml`, `us-lay-study.yml`).
+- `benter.py`: the model-plus-market test (below).
+- `settle.py`, `gate.py`: how a bet is settled and what a pass is (below).
 
-## Status (2 Dec 2026)
+## The bettor (us/bettor.py), as the code stands on 4 Dec 2026
 
-Stage 1 written, not yet run: the first `us-data.yml` run reads the archive and reports the market name, rows in and
-out, drops and the liquidity by year, track and price band. No figure is claimed here until it has run.
+It runs inside `us-stream.yml` after the recorder starts, and sends real orders only with `--live` and the
+repository variable `US_LIVE=yes`; otherwise every bet is logged and none is sent. It is registered as
+`desk/strategies/horse_racing/horse-us-picks.json`. No edge is claimed for it.
+
+- The bet: a back of GBP5 (`STAKE`) on each pick in the race's WIN market, decided at the first book seen inside
+  2 minutes of the scheduled off (`TAKE_MINUTES`).
+- `US_ORDER_MODE` unset or `take` (the default): a LIMIT back at the best back once it holds the GBP5, any part
+  unmatched at the off taken at the BSP; with no price holding the stake by 1 minute out, the whole bet at the BSP.
+- `US_ORDER_MODE=sp`: the whole stake at the BSP (one MARKET_ON_CLOSE back). Not verified live.
+- No bet where the best back is over 30-1 (`MAX_EARLY_PRICE` 31.0). In `sp` mode a horse with no back price to hold
+  the cap against is not bet.
+- No money cap (`MAX_DAY_STAKE` None): the day's ceiling is the number of bets the picks allow.
+- Every ledger line carries the book as the bet was decided: best back and lay with their sizes, the top three
+  levels each side, the runner's and the market's matched money, and the best back when the horse was first seen
+  inside 2 minutes.
+- One order reference a bet (`usp-`), read back from Betfair before placing, so a restart does not bet twice. The
+  S3 objects `us/STOP` and `trading/STOP` stop new bets.
+- `US_BETTOR_HARDEN=yes` (on for paper, off for live unless set): decisions restored from the ledger after a
+  restart, the catalogue read again every 300 seconds, the loop kept until every pick's market is off.
+- The PLACE leg. The code still looks for a PLACE market on the pick's race and would back it the same way. Betfair
+  has listed none on any US day we hold: the 3 Dec 2026 catalogue has 74 WIN markets and no PLACE market (run
+  47317662083), and every `usaplace` price file for 15 Nov - 1 Dec 2026 has 0 rows (ledger `us-picks-bsp-1202`). In
+  practice every bet is a WIN bet.
+
+## Commission and settlement (us/config.py, us/settle.py)
+
+`COMMISSION_US` is 5%. It is not confirmed: the account's rate on US markets is on the owner's statement, and every
+US result is re-signed when it is known. Until 4 Dec 2026 some US scripts charged 2% and others 5%; the 2% is kept
+as `COMMISSION_US_EARLIER` and is only ever shown beside the 5%. `tests/test_workflow_guards.py` fails if a literal
+rate appears in any other `us/*.py` file.
+
+Betfair charges commission on a market's net winnings, not on each winning bet. `us/settle.py` settles a set of bets
+market by market and day by day; `us/review_day.py` and `us/backtest_picks.py` use it for our own bets, because two
+of our picks often run in one race. Discounts and the Expert Fee are not modelled.
+
+## The gate (us/gate.py)
+
+A pass needs the deflated Sharpe at 0.95 or more on at least 30 days of settled daily P&L, with every US trial
+counted (`research/overfit.py`, imported unchanged). The count on 4 Dec 2026 is 286: 136 rules in the ledger's `us-`
+lines and the 150 pick-rule variants searched to choose lines B and D (winchell_ea_ratings
+`contests/scripts/eval_pick_rules.py`). `python -m us.gate --count` prints it. Nothing has been put through the gate
+yet: no US rule has 30 days of settled P&L.
+
+## Where each stage stands (4 Dec 2026)
+
+Every figure is from `reports/research_ledger.jsonl`, under the tag given.
+
+| Stage | Stands | Source |
+|---|---|---|
+| 1. Data | Run daily. 2,328,320 runners with a BSP and a result, 18 Sep 2012 to 2 Dec 2026. Gate A (liquidity at a stake the owner names) has not been read | `us-lay-bsp-1204`, run 47308970259 |
+| 2. Picks at the BSP | Descriptive only: 617 of 1,240 picks matched (15-30 Nov 2026), 524 at meetings Betfair did not list. No line passes anything | `us-picks-bsp-1202`, run 46844319864 |
+| 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). M2 is registered and not yet read | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202` |
+| 4. Books | The stream is recorded from 3 Dec 2026. That night 61 of 74 markets ended CLOSED with a BSP and a winner | `us-b2l-stream-1203` diagnostic, run 47317662083 |
+| 5. Trading | The picks are bet at GBP5 as above. On 3 Dec the 91 settled bets were about level at the BSP and lost 16% at the prices taken (per GBP1, 5% charged bet by bet). One day | `us-b2l-stream-1203` result, run 47306310871 |
+| Lay at the BSP | Fail: no cell of 103 is a candidate at 5% | `us-lay-bsp-1204` result, run 47308970259 |
+| BSP against the taken price | Registered, forward, 30 days, not started | `us-sp-vs-take-1205` |
 
 ## The Benter test (us/benter.py)
 
@@ -58,3 +122,18 @@ First read, `us-benter-drf-v2` (4 Dec 2026, run 47319600756): the DRF form model
 Underpowered as registered (2,117 scored races, minimum 2,500). Beta alone 0.9677, the model's weight -0.1167
 (se 0.076), delta log loss -0.000121 a race (90% -0.001444 to +0.001214). 4,080 of 7,149 races joined whole
 (57.1%): Betfair listed 26 of the 53 DRF tracks in 15 Jul - 14 Sep 2026. Reports in `reports/us_benter/`.
+
+## The forward panel (us/panel.py)
+
+One row a Betfair runner for every US race where we hold HRN Power Picks: rank dummies, the score's z within the
+four, the lead, and Cramer's Projected Speed Rating over the whole field where a Cramer file is held. A card is used
+only when its file was held before first post, and the builder reads no price and no result. Workflow
+`us-panel.yml` builds it daily to `sources/us/panel/<date>.parquet` and prints counts only. The two blocks are
+registered as `us-benter-hrn-psr-1205`: block `hrn` is read once at 2,000 joined forward races (cards from 5 Dec
+2026), block `psr` once at 3,000; nothing is read before. History for the join-rate check: `us/panel_inputs/`.
+
+Cramer PDFs arrive by hand. `python -m us.cramer_parse <folder> --store` parses a folder of
+`<TRACK>_<YYYY-MM-DD>_full_pp.pdf` files and archives them to `sources/us/cramer/raw/<date>/` and
+`sources/us/cramer/parsed/<date>.csv`, each row stamped with the time its file was first stored. No fetcher is
+built. `us/power_picks.py` now writes the same first-stored stamp (`fetched_at_utc`) into its parsed table; the
+picks file the bettor reads is unchanged.

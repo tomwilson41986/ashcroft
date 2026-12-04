@@ -229,3 +229,40 @@ def test_a_push_to_a_branch_only_ever_dry_runs_the_download():
     assert "DRY: ${{ github.event_name == 'push' && '--dry-run' || '' }}" in text
     assert 'python -m us.power_picks ${DAY:+--date "$DAY"} $DRY | tee power_picks.json' in text
     assert text.count("python -m us.power_picks") == 1
+
+
+# ------------------------------------------------------------------------------- the first-seen stamp (us/panel.py)
+
+def _filed(code, day, sha="aaaa"):
+    return [dict(r, file=f"{code}_{day}.pdf", file_sha256_16=sha) for r in _rows(code, day)]
+
+
+def test_a_file_keeps_the_stamp_of_the_run_that_first_stored_its_bytes():
+    day = "2026-12-05"
+    first = pp.first_seen(_filed("AQU", day), None, "2026-12-05T02:37:00Z")
+    assert {r["fetched_at_utc"] for r in first} == {"2026-12-05T02:37:00Z"}
+    stored = pd.DataFrame(first).to_csv(index=False).encode()
+    # the run after the races downloads the same bytes again: the stamp does not move
+    again = pp.first_seen(_filed("AQU", day), stored, "2026-12-06T02:37:00Z")
+    assert {r["fetched_at_utc"] for r in again} == {"2026-12-05T02:37:00Z"}
+    # other bytes under the same name are a new file, held from this run on
+    changed = pp.first_seen(_filed("AQU", day, sha="bbbb"), stored, "2026-12-06T02:37:00Z")
+    assert {r["fetched_at_utc"] for r in changed} == {"2026-12-06T02:37:00Z"}
+    # a table stored before this column existed gives no stamp to carry
+    old = pd.DataFrame(_filed("AQU", day)).to_csv(index=False).encode()
+    assert {r["fetched_at_utc"] for r in pp.first_seen(_filed("AQU", day), old, "2026-12-06T02:37:00Z")} == {"2026-12-06T02:37:00Z"}
+
+
+def test_the_stamp_goes_in_the_parsed_table_and_never_in_the_picks_the_bettor_reads(monkeypatch):
+    parse = pytest.importorskip("us.power_picks_parse", reason="pdfplumber (us/requirements-picks.txt)")
+    day, rows = "2026-12-05", {"AQU": _filed("AQU", "2026-12-05")}
+    monkeypatch.setattr(parse, "parse_track", lambda path: rows[path.stem.split("_")[0]])
+    monkeypatch.setattr(pp.time, "sleep", lambda s: None)
+    store = _Store()
+    pp.run_day(date(2026, 12, 5), store, _Session({"AQU": _Reply(200)}), pause=0, now="2026-12-05T02:37:00Z")
+    picks = store.held["us/picks/2026-12-05.csv"]
+    assert picks == pd.DataFrame(picks_rows("AQU", day, entries(rows["AQU"]))).to_csv(index=False).encode()
+    assert b"fetched_at_utc" not in picks
+    pp.run_day(date(2026, 12, 5), store, _Session({"AQU": _Reply(200)}), pause=0, now="2026-12-06T02:37:00Z")
+    parsed = pd.read_csv(io.BytesIO(store.held["us/power_picks/parsed/2026-12-05.csv"]), dtype=str)
+    assert set(parsed["fetched_at_utc"]) == {"2026-12-05T02:37:00Z"} and store.held["us/picks/2026-12-05.csv"] == picks

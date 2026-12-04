@@ -34,6 +34,11 @@ MILE_M = 1609.344
 #: read from the statement (US review, 4 Dec 2026, decision 1); 5% is the working figure until then, and every US
 #: result is re-signed when it is confirmed.
 COMMISSION_US = 0.05
+#: the 2% the first US reads were scored at (au/model.py's figure, ledger us-picks-bsp-1202 and us-bsp-model-1202).
+#: Kept ONLY so a report can show it beside COMMISSION_US; nothing is judged at it.
+COMMISSION_US_EARLIER = 0.02
+#: the rates a report shows side by side: the earlier figure, then the working one
+COMMISSIONS_SHOWN = (COMMISSION_US_EARLIER, COMMISSION_US)
 
 #: how the picks bettor (us/bettor.py) sends a bet, from the environment variable US_ORDER_MODE:
 #:   take  (the default: the behaviour of 4 Dec 2026) a LIMIT back at the best back 2 minutes before the scheduled

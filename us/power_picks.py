@@ -163,8 +163,28 @@ def merge(stored: bytes | None, fresh: list[dict], tracks_fresh: set, column: st
     return both.sort_values("_o", kind="stable").drop(columns="_o").reset_index(drop=True), kept
 
 
-def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False) -> dict:
+def first_seen(rows: list[dict], stored: bytes | None, now: str) -> list[dict]:
+    """fetched_at_utc on each parsed row: the stamp the day's stored table already holds for the same file name and
+    sha256, else ``now``. HRN's files are downloaded again after the races (the 02:37 UTC run takes yesterday's
+    too), so the store's own object time says nothing about when we first held a file; this column does. The same
+    bytes downloaded again keep their first stamp; new bytes under the same name take the time of this run.
+    us/panel.py uses a card only when this stamp is before its first post. The picks file is not touched."""
+    seen: dict = {}
+    if stored:
+        try:
+            old = pd.read_csv(io.BytesIO(stored), dtype=str, keep_default_na=False)
+        except Exception:
+            old = pd.DataFrame()
+        if {"file", "file_sha256_16", "fetched_at_utc"} <= set(old.columns):
+            for f, h, t in old[["file", "file_sha256_16", "fetched_at_utc"]].itertuples(index=False):
+                if t:
+                    seen[(f, h)] = min(t, seen.get((f, h), t))
+    return [{**r, "fetched_at_utc": seen.get((r.get("file"), r.get("file_sha256_16")), now)} for r in rows]
+
+
+def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False, now: str | None = None) -> dict:
     from us.power_picks_parse import check, parse_track
+    now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ds = day.isoformat()
     rep = {"date": ds, "tracks": {}, "not_posted": [], "fetch_failed": {}, "unusable_races": {}, "reports": {}, "picks": 0}
     put = (lambda k, v: None) if dry_run else store.put
@@ -216,7 +236,7 @@ def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False
     except Exception as exc:                                  # what is stored is not known: it is not written over
         rep.update(picks_this_run=len(all_rows), store=f"stored picks not read ({str(exc)[:120]}): nothing written over")
         return rep
-    parsed_out, kept_parsed = merge(old_parsed, parsed, got_parsed, "track_code")
+    parsed_out, kept_parsed = merge(old_parsed, first_seen(parsed, old_parsed, now), got_parsed, "track_code")
     picks_out, kept = merge(old_picks, all_rows, got_picks, "track")
     new_parsed = parsed_out.to_csv(index=False).encode() if len(parsed_out) else None
     new_picks = picks_out.to_csv(index=False).encode() if len(picks_out) else None
