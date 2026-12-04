@@ -139,7 +139,7 @@ Every fifth has a mean move below zero, and at T-1 the two fifths M0 rates highe
 
 ## Not verified
 
-- Whether a plain track name hides quarter-horse or mixed cards (Los Alamitos, Remington Park and others race both). The name filter found nothing to drop; step 1 now also lists Betfair's market-name shapes and the markets named in yards, see the note below.
+- Whether a plain track name hides quarter-horse or mixed cards (Los Alamitos, Remington Park and others race both). The name filter found nothing to drop. A later step-1 run (47346751524, commit d75db69, artifact 15847809512; every other table identical to run 47342604797) lists Betfair's market names: none of the 67,897 gives a distance in yards, all are written in furlongs and miles ("R# #f Claim" 18,017, "R# #m Claim" 8,698, "R# #f Mdn Claim" 7,172). A quarter-horse sprint written as "2f" would not show, so this stays open.
 - The account's commission rate. No P&L is computed here, so it does not enter.
 - M0's known look-aheads (the final field in its within-race features, same-day name clashes: review section 2 items 18 and 19) are not corrected. Both lean toward M0, and M0 still fails (b).
 - BASIC's resolution. The ages are of the price's last change as the files carry it; a trade at an unchanged price leaves no mark, so a price can be fresher than its age and never staler.
