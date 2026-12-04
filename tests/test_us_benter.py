@@ -199,6 +199,42 @@ def test_the_read_needs_its_registration_and_runs_once(tmp_path):
         benter.spec_for_read("fixture-tag", led)
 
 
+def test_on_actions_a_read_needs_a_manual_dispatch_and_a_first_attempt():
+    benter.read_guard({})                                                    # off Actions: nothing to check
+    on = {"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1"}
+    benter.read_guard(on)
+    with pytest.raises(SystemExit, match="only from workflow_dispatch"):
+        benter.read_guard({**on, "GITHUB_EVENT_NAME": "push"})
+    with pytest.raises(SystemExit, match="not re-run"):
+        benter.read_guard({**on, "GITHUB_RUN_ATTEMPT": "2"})
+    with pytest.raises(SystemExit, match="not re-run"):
+        benter.read_guard({"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "workflow_dispatch"})
+
+
+def test_a_pushed_read_stops_before_anything_is_loaded(tmp_path, monkeypatch):
+    led = tmp_path / "ledger.jsonl"                                          # a fixture: registered, no result yet
+    led.write_text(json.dumps({"kind": "preregistration", "tag": "fixture-tag", "spec": SPEC}) + "\n")
+    monkeypatch.setattr(benter, "load_preds", lambda *a, **k: pytest.fail("the read went on to load its inputs"))
+    for event, attempt in (("push", "1"), ("workflow_dispatch", "2")):
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
+        with pytest.raises(SystemExit):
+            benter.main(["--read", "--tag", "fixture-tag", "--ledger", str(led), "--targets", "nowhere.parquet"])
+
+
+def test_the_workflow_reads_only_on_a_dispatch_against_the_tip_ledger():
+    from pathlib import Path
+    text = (Path(benter.HERE).parent / ".github" / "workflows" / "us-benter.yml").read_text()
+    assert "PUSH_MODE" not in text                                           # no committed switch to a read
+    assert "github.event_name == 'workflow_dispatch' && inputs.mode || 'join-only'" in text
+    read = text[text.index('if [ "$MODE" = "read" ]'):text.index("else")]
+    assert '"$EVENT" != "workflow_dispatch"' in read and '"$ATTEMPT" != "1"' in read
+    assert "git show FETCH_HEAD:reports/research_ledger.jsonl" in read
+    assert read.index("git show FETCH_HEAD") < read.index("python -m us.benter --read")
+    assert "--ledger" in read[read.index("python -m us.benter --read"):]
+
+
 def test_the_track_map_is_one_row_a_pair_with_no_code_left_out():
     m = pd.read_csv(benter.TRACK_MAP, dtype=str, keep_default_na=False, comment="#")
     assert list(m.columns) == ["drf_code", "drf_name", "betfair_track"]

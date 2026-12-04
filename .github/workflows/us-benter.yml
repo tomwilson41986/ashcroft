@@ -3,8 +3,10 @@ name: US Benter test
 # The Benter model-plus-market test for US racing (us/benter.py): a candidate column beside the Betfair SP in a
 # conditional logit of the winner. MODE join-only prints the join of the predictions to Betfair's price files and
 # reads no result; MODE read runs the read registered in reports/research_ledger.jsonl under TAG, once (the module
-# stops if the registration is missing or its result is already in the ledger). Read-only: S3 in, a report out as
-# an artifact; nothing written to S3, no Betfair login; GitHub's own runner.
+# stops if the registration is missing or its result is already in the ledger). A read runs only from a manual
+# dispatch, first attempt, and against the ledger at the branch tip: a push always runs join-only, and a re-run of
+# an old run stops before anything is loaded. Read-only: S3 in, a report out as an artifact; nothing written to S3,
+# no Betfair login; GitHub's own runner.
 
 on:
   workflow_dispatch:
@@ -27,8 +29,6 @@ permissions:
   contents: read
 
 env:
-  # what a push runs. 'read' is set here only for the one commit that makes the registered read.
-  PUSH_MODE: 'join-only'
   TAG: 'us-benter-drf-v2'
 
 jobs:
@@ -51,11 +51,23 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
-          MODE: ${{ inputs.mode || env.PUSH_MODE }}
+          # a push is always join-only: no committed value can ask for a read
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'join-only' }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
-          set -o pipefail
+          set -eo pipefail
           if [ "$MODE" = "read" ]; then
-            python -m us.benter --read --tag "$TAG" | tee us_benter_read.json
+            if [ "$EVENT" != "workflow_dispatch" ]; then
+              echo "a registered read runs only from workflow_dispatch, not from $EVENT"; exit 1
+            fi
+            if [ "$ATTEMPT" != "1" ]; then
+              echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1
+            fi
+            # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+            git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+            git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+            python -m us.benter --read --tag "$TAG" --ledger "$RUNNER_TEMP/ledger_tip.jsonl" | tee us_benter_read.json
           else
             python -m us.benter --join-only --tag "$TAG" | tee us_benter_join.json
           fi

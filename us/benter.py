@@ -17,7 +17,9 @@ Three rules are code, not convention:
   - the join never sees a result: --join-only drops every column outside JOIN_COLUMNS when the targets are read;
   - the read is registered and read once: --read takes its folds, columns and minimum race count from the
     preregistration line in reports/research_ledger.jsonl, and stops if that line is missing or a result line with
-    the same tag is already there.
+    the same tag is already there. On GitHub Actions a read also needs a manual dispatch and a first attempt
+    (read_guard), and the workflow hands it the ledger at the branch tip, so a re-run of an old commit, or a push
+    of one, cannot read a second time.
 
 The first candidate is the DRF form model's walk-forward win chance (us/benter_inputs/README.md), joined to Betfair
 on the meeting date, the track (us/track_map.csv), the race number and the horse's name.
@@ -36,6 +38,7 @@ import gzip
 import io
 import json
 import logging
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -433,6 +436,20 @@ def spec_for_read(tag: str, ledger=LEDGER) -> dict:
     return spec
 
 
+def read_guard(env=None) -> None:
+    """On GitHub Actions a read runs only from a manual dispatch, first attempt: never from a push (a committed
+    switch stays in history, and a push of that commit would read again) and never from "Re-run jobs" (which
+    checks out the old commit, whose ledger has no result line yet). Off Actions this does nothing."""
+    env = os.environ if env is None else env
+    if env.get("GITHUB_ACTIONS") != "true":
+        return
+    event, attempt = env.get("GITHUB_EVENT_NAME", ""), env.get("GITHUB_RUN_ATTEMPT", "")
+    if event != "workflow_dispatch":
+        raise SystemExit(f"a registered read runs only from workflow_dispatch, not from '{event}'")
+    if attempt != "1":
+        raise SystemExit(f"a registered read is not re-run: this is attempt '{attempt}' of the run")
+
+
 # ------------------------------------------------------------------------------------------------------------ the CLI
 
 def export_inputs(src: str, dst=PREDS) -> dict:
@@ -482,6 +499,7 @@ def main(argv=None) -> int:
     if args.read:
         if not args.tag:
             raise SystemExit("--read needs --tag")
+        read_guard()
         spec = spec_for_read(args.tag, args.ledger)          # before anything is loaded
     preds = load_preds(args.preds)
     tmap = load_track_map(args.track_map)
