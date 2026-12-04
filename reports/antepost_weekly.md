@@ -1,0 +1,24 @@
+# racing² - Ante-post weekly look-back
+
+How the turn-up model's ante-post picks would have done on GB/IE races run since 25 Oct 2026. These are races the
+models never saw: the Historic Data bundle's last race is 24 Oct. Rerun every Monday at 08:37 UK by a scheduled task
+(the owner, 4 Dec 2026: "add the spread filter and rerun it weekly"). Code: `antepost/recent.py`.
+
+**The picks:**
+- A pick is a horse's first daily snapshot between 60 and 14 days out with P(ran) of at least 0.6.
+- Its book must be two-sided and no wider than 20% (best lay / best back).
+- Each pick is backed GBP1 at the best back.
+
+**Each pick is scored two ways:**
+- **Hold:** laid at the SP if it ran; the stake is lost if it didn't run, and void if Betfair removed it.
+- **Trade out:** laid back at the best lay on the last day its market was open.
+
+**The comparison:**
+- The field is every eligible horse, with no P(ran) bar.
+- The resting-order replay is `antepost/paper.py`.
+
+**This is a look back, not a test.** The sample is small, and nothing here is registered or traded.
+
+| Run date | Run | Races in window | Picks (races) | Picks: hold | Picks: trade out | Field: hold | Field: trade out | Resting orders |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-04 | [47335433916](https://github.com/tomwilson41986/ashcroft/actions/runs/47335433916) | 11 | 9 (4) | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
