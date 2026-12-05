@@ -168,3 +168,45 @@ def test_a_refresh_that_adds_only_the_days_results_keeps_the_key(tmp_path):
     assert live.card_tables_inputs(store, day) != k1                  # a late result of an earlier day: new key
     store.put_parquet("greyhoundapi/runs_IE_2025.parquet", rows)      # another year: by size, as before
     assert "runs_IE_2025.parquet=" in live.card_tables_inputs(store, day)
+
+
+def _raw(store, d, written):
+    """A GBGB raw day file in a local store, written (its mtime) at ``written``."""
+    import os
+    from datetime import datetime, timezone
+    p = store.root / "gbgb" / "raw" / str(d.year) / f"{d:%Y-%m-%d}.json.gz"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"x")
+    t = datetime(written.year, written.month, written.day, 12, tzinfo=timezone.utc).timestamp()
+    os.utime(p, (t, t))
+
+
+def test_the_days_own_raw_file_or_a_refetch_keeps_the_key(tmp_path, monkeypatch):
+    """greyhound-track.yml's first intraday run (11 UTC) writes the day's own GBGB file and the price runs fetch
+    yesterday's again: neither changes what the card tables read, so neither builds them again (3 and 4 Dec 2026: the
+    first run after 11 UTC built every table on a one-runner change)."""
+    from datetime import timedelta
+    monkeypatch.setattr(pit, "stored_fits", lambda store, names: {})
+    store, calls = Store(root=tmp_path), []
+    build, _ = builder(calls)
+    day = date(2026, 12, 4)
+    for k in range(1, 4):
+        _raw(store, day - timedelta(days=k), day - timedelta(days=k))
+    _, how, k1 = live.card_table_columns(store, day, card(), card(), "h", build=build)
+    assert how == "built"
+    _raw(store, day, day)                                          # the day's own file, at 11 UTC
+    _raw(store, day - timedelta(days=1), day)                      # yesterday's fetched again, a day later
+    _, how, k2 = live.card_table_columns(store, day, card(), card(), "h", build=build)
+    assert (how, k2, len(calls)) == ("cached", k1, 1)
+    _raw(store, day - timedelta(days=3), day + timedelta(days=30))  # a day backfilled late: its trainer is unknown
+    _, how, k3 = live.card_table_columns(store, day, card(), card(), "h", build=build)
+    assert how == "built" and k3 != k1
+
+
+def test_the_card_day_is_read_fresh_and_later_days_never():
+    lag = pd.Series({"2026-12-02": 0, "2026-12-03": 9, "2026-12-05": 0})
+    got = live.card_day_lag(lag, date(2026, 12, 4))
+    assert got.to_dict() == {"2026-12-02": 0, "2026-12-03": 9, "2026-12-04": 0}
+    assert live.card_day_lag(lag, date(2026, 12, 4)).equals(
+        live.card_day_lag(pd.concat([lag, pd.Series({"2026-12-04": 0})]), date(2026, 12, 4)))
+    assert live.card_day_lag(None, date(2026, 12, 4)) is None

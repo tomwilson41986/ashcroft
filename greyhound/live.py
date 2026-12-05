@@ -309,7 +309,7 @@ def card_tables(store, day: date, card: pd.DataFrame, fits: dict | None = None,
     hist = runs_through(store, day - timedelta(days=1), first_year=PIT_FIRST_YEAR, trials_out=trial_rows)
     runs = clean(with_cards(hist, card))
     del hist
-    ctx = {"fetch_lag": core.raw_fetch_lag(store) if fetch_lag is None else fetch_lag, "prices": load_prices(store, f"{PIT_FIRST_YEAR}-{day.year}"),
+    ctx = {"fetch_lag": card_day_lag(core.raw_fetch_lag(store), day) if fetch_lag is None else fetch_lag, "prices": load_prices(store, f"{PIT_FIRST_YEAR}-{day.year}"),
            "trial_runs": trial_rows[0] if trial_rows else None,          # the trials table (greyhound/pit/trials.py)
            # the league table's refits from 26 Mondays before the card's week, not from 2014 (greyhound/pit/league.py
            # CARD_WEEKS: the card rows equal the full build's within 1e-3; tests/test_greyhound_league.py)
@@ -370,6 +370,32 @@ def _rows_before_digest(store, key: str, day: date, size) -> str:
     return f"rows:{len(before)}:{h.hexdigest()[:16]}"
 
 
+def card_day_lag(lag: pd.Series | None, day: date) -> pd.Series | None:
+    """The GBGB fetch record (``core.raw_fetch_lag``) as the card tables read it on ``day``: the days before the card,
+    as stored, and the card's day itself fresh (0 days). The card's trainer is today's, as the nightly build reads a
+    day's runs from a file fetched that night (``core.trainer_at_the_time``); a later day is never read.
+
+    The price runs read the record as it stood, and greyhound-track.yml's first intraday run (11 UTC) writes the day's
+    own raw file (greyhound/track.py ``runs_through``): until then the card's trainer was blank in the connections,
+    market and cells tables and filled after, and the key moved, so the day's first run after 11 UTC built every table
+    again (3 and 4 Dec 2026: 2,400 and 1,857 s on a one-runner change; 1 Dec's 11:30 run lost its runner)."""
+    if lag is None:
+        return None
+    ds = f"{day:%Y-%m-%d}"
+    out = lag[lag.index.astype(str) < ds].copy()
+    out.loc[ds] = 0
+    return out
+
+
+def lag_digest(lag: pd.Series) -> str:
+    """What the tables read of a fetch record: which days were fetched fresh (``core.FRESH_DAYS``), not how many days
+    after. A day's raw file fetched again a day later (greyhound/track.py refreshes the last days) is the same key."""
+    import hashlib
+    from greyhound.pit import core
+    fresh = sorted(str(d) for d in lag.index[lag.le(core.FRESH_DAYS).to_numpy()])
+    return f"fresh:{len(lag)}:{len(fresh)}:" + hashlib.sha256(",".join(fresh).encode()).hexdigest()[:16]
+
+
 def card_tables_key(day: date, card: pd.DataFrame, history: str, fits: dict, fetch_lag: pd.Series | None = None,
                     inputs: str = "") -> str:
     """What the card's table rows are a function of: the day, the history read (its size and last run), the card as
@@ -382,7 +408,7 @@ def card_tables_key(day: date, card: pd.DataFrame, history: str, fits: dict, fet
     for part in (f"{day:%Y-%m-%d}", history, pit.engine_hash(),
                  *(f"{n}:{pit.code_hash(n)}" for n in sm.PIT_TABLES),
                  json.dumps(fits, sort_keys=True, default=str), inputs,
-                 "" if fetch_lag is None else fetch_lag.to_json()):
+                 "" if fetch_lag is None else lag_digest(fetch_lag)):
         h.update(str(part).encode())
         h.update(b"\0")
     if card is not None:                          # None: the key of everything but the card (``card_table_columns``)
@@ -446,7 +472,7 @@ def card_table_columns(store, day: date, card: pd.DataFrame, keys: pd.DataFrame,
     from greyhound import pit, stack_model as sm
     from greyhound.pit import core
     fits = pit.stored_fits(store, sm.PIT_TABLES)
-    lag = core.raw_fetch_lag(store)
+    lag = card_day_lag(core.raw_fetch_lag(store), day)
     inputs = card_tables_inputs(store, day)
     base = card_tables_key(day, None, history, fits, lag, inputs)
     key = card_tables_key(day, card, history, fits, lag, inputs)
@@ -570,7 +596,7 @@ def card_field_check(store, day: date, s3=None, names=None) -> dict:
     less = drop_removed(card, take)
     touched = set(card.loc[[(str(m), s) in take for m, s in zip(card.market_id, card.selection_id)], "race_id"])
     names = list(sm.PIT_TABLES if names is None else names)
-    fits, lag = pit.stored_fits(store, sm.PIT_TABLES), core.raw_fetch_lag(store)
+    fits, lag = pit.stored_fits(store, sm.PIT_TABLES), card_day_lag(core.raw_fetch_lag(store), day)
     full = card_tables(store, day, card, fits, lag, names=names)
     gc.collect()
     part = card_tables(store, day, less, fits, lag, names=names)

@@ -71,6 +71,14 @@ jobs:
         run: |
           sudo swapoff -a || true
           sudo fallocate -l 32G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Keep the runner's own processes out of the OOM killer's reach
+        # 1 Dec 2026: two price runs "lost communication with the server" with 32 GB of swap (46637161523,
+        # 46727100571; logs BlobNotFound). If memory runs out, the kernel now kills the Python step, which fails with
+        # its log and the kernel's line below, not the runner's agent, which leaves nothing to read
+        continue-on-error: true
+        run: |
+          for p in $(pgrep -f 'Runner\.(Listener|Worker)'); do echo -1000 | sudo tee "/proc/$p/oom_score_adj" > /dev/null; done
+          pgrep -af 'Runner\.(Listener|Worker)' | cut -c1-80 || true
       - name: Model, prices or settlement
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -113,6 +121,13 @@ jobs:
             running) python -m greyhound.live --running --out out/greyhound_running.md "${ARGS[@]}" | tee out/greyhound_live.json
                      cat out/greyhound_running.md ;;   # the table in the log as well as the summary
           esac
+      - name: Memory at a failure
+        # whether the kernel killed the step for memory, and how much was left (the step above logs [mem] each minute)
+        if: failure()
+        continue-on-error: true
+        run: |
+          sudo dmesg -T 2>/dev/null | grep -iE 'out of memory|killed process|oom' | tail -20 || true
+          free -m
       - name: Summary
         if: always()
         run: |
