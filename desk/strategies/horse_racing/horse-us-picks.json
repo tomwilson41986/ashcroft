@@ -1,7 +1,7 @@
 {
   "id": "horse-us-picks",
   "sport": "horse_racing",
-  "name": "US contest picks: a GBP5 WIN back decided 2 minutes before the off (the best back, or the BSP)",
+  "name": "US contest picks: a GBP2 WIN back decided 2 minutes before the off (the best back, or the BSP)",
   "stage": "legacy",
   "hypothesis": "No edge is claimed: the owner's small-stakes record of the US contest lines on Betfair (entry 1 and entry 2 of the HRN Power Picks download, lines B and D; or a hand-made picks file). The picks backtest at the BSP (ledger us-picks-bsp-1202) is descriptive only, and on the one stream day read (3 Dec 2026, ledger us-b2l-stream-1203) the settled bets were about level at the BSP and lost at the prices taken.",
   "markets": [
@@ -20,7 +20,7 @@
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "GBP 5 a bet (the owner, 3 Dec 2026: \"£5 per bet\"), no money cap (\"no cap\"), no bet where the best back is over 30-1, one order reference a bet read back before placing, real orders only with --live and US_LIVE=yes",
+      "claim": "GBP 2 a bet (the owner, 5 Dec 2026: \"Change stake to £2\"; GBP5 3-4 Dec), no money cap (\"no cap\"), no bet where the best back is over 30-1, one order reference a bet read back before placing, real orders only with --live and US_LIVE=yes",
       "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE, REF_PREFIX); tests/test_us_bettor.py"
     },
     {

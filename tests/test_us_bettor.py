@@ -1,4 +1,4 @@
-"""us/bettor.py: the US picks bettor. GBP5 a bet, two bets a pick, never twice, stops when it cannot tell.
+"""us/bettor.py: the US picks bettor. GBP2 a bet, two bets a pick, never twice, stops when it cannot tell.
 
 Format fixtures only (markets, runners and prices written for the code); no figure here is data."""
 from datetime import date, datetime, timezone
@@ -93,7 +93,7 @@ def test_the_stop_object_and_the_day_cap_hold():
     bt = b.Bettor(FakeEx(), DAY, live=True, max_stake=2 * b.STAKE * len(found))
     bt.staked = 2 * b.STAKE * len(found)
     bt.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc))
-    assert bt.halted == "day stake reached" and b.STAKE == 5.0 and b.MAX_DAY_STAKE is None
+    assert bt.halted == "day stake reached" and b.STAKE == 2.0 and b.MAX_DAY_STAKE is None
 
 
 def test_no_early_price_waits_then_takes_the_bsp_near_the_off_and_never_over_30_1():
@@ -113,7 +113,7 @@ def test_no_early_price_waits_then_takes_the_bsp_near_the_off_and_never_over_30_
 def test_ledger_kept_across_runs_and_synced_bets_recorded():
     import json as _j
     from datetime import date as _d
-    from us.bettor import Bettor, refs
+    from us.bettor import STAKE, Bettor, refs
     day = _d(2026, 12, 3)
     r1, r2 = refs(day, 11)["win"], refs(day, 22)["win"]
 
@@ -130,7 +130,7 @@ def test_ledger_kept_across_runs_and_synced_bets_recorded():
     b.sync([{"market_id": "1.5", "selection_id": 11}, {"market_id": "1.6", "selection_id": 22}])
     rows = [_j.loads(x) for x in list(put.values())[0].decode().splitlines()]
     assert [x["ref"] for x in rows] == [r1, r2]          # the earlier line kept, the missing bet added once
-    assert rows[1]["market_id"] == "1.6" and b.staked == 10.0
+    assert rows[1]["market_id"] == "1.6" and b.staked == 2 * STAKE
 
 
 def test_depth_recorded_with_the_bet():
@@ -188,17 +188,17 @@ def test_with_the_mode_unset_the_orders_are_todays_to_the_byte(monkeypatch):
     assert bt.mode == "take" and bt.harden is False and bt.step(found, T2) == 2
     assert json.dumps(ex.sent) == (
         '[{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-w-1202-7", '
-        '"limitOrder": {"size": 5.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}, '
+        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}, '
         '{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-p-1202-7", '
-        '"limitOrder": {"size": 5.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}]')
+        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}]')
     thin = Book2(back=(4.0, 1.0))
     bt2 = b.Bettor(thin, DAY, live=True)
     assert bt2.step(found, T2) == 0 and bt2.step(found, T1) == 2
     assert json.dumps(thin.sent) == (
         '[{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "MARKET_ON_CLOSE", "customerOrderRef": '
-        '"usp-w-1202-7", "marketOnCloseOrder": {"liability": 5.0}}, '
+        '"usp-w-1202-7", "marketOnCloseOrder": {"liability": 2.0}}, '
         '{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "MARKET_ON_CLOSE", "customerOrderRef": '
-        '"usp-p-1202-7", "marketOnCloseOrder": {"liability": 5.0}}]')
+        '"usp-p-1202-7", "marketOnCloseOrder": {"liability": 2.0}}]')
 
 
 def test_the_mode_is_read_from_the_environment_and_a_mistyped_one_is_an_error():
@@ -271,7 +271,7 @@ def test_take_mode_on_an_empty_book_is_as_it_was_and_the_cap_does_not_bind_there
 def test_the_best_back_at_the_decision_is_logged_beside_every_pick(mode):
     found, _ = b.match_picks(picks(), CAT)
     put = {}
-    ex = Book2(back=(4.0, 3.0))                                 # thin at 2 minutes
+    ex = Book2(back=(4.0, 1.5))                                 # thin at 2 minutes
     bt = b.Bettor(ex, DAY, live=False, mode=mode, put=lambda k, v: put.__setitem__(k, v))
     bt.step(found, T2)
     ex.back = (4.4, 12.0)
@@ -279,11 +279,11 @@ def test_the_best_back_at_the_decision_is_logged_beside_every_pick(mode):
     rows = _ledger(put)
     assert len(rows) == 2 and {x["status"] for x in rows} == {"PAPER"} and {x["order_mode"] for x in rows} == {mode}
     for x in rows:                                               # the book first seen inside 2 minutes, always
-        assert (x["t2_bb_price"], x["t2_bb_size"], x["t2_time_utc"], x["t2_mins_to_off"]) == (4.0, 3.0, "2026-12-02T17:58:30Z", 1.5)
+        assert (x["t2_bb_price"], x["t2_bb_size"], x["t2_time_utc"], x["t2_mins_to_off"]) == (4.0, 1.5, "2026-12-02T17:58:30Z", 1.5)
     if mode == "sp":                                             # bet on the first price: decided at 2 minutes
         assert [(x["decision_bb_price"], x["decision_bb_size"], x["price"], x["take_would"]) for x in rows] == \
-            [(4.0, 3.0, None, "wait, then the BSP")] * 2
-    else:                                                        # waited for GBP5 on the best back: decided at 1 minute
+            [(4.0, 1.5, None, "wait, then the BSP")] * 2
+    else:                                                        # waited for STAKE on the best back: decided at 1 minute
         assert [(x["decision_bb_price"], x["decision_bb_size"], x["price"]) for x in rows] == [(4.4, 12.0, 4.4)] * 2
     skip = {}
     bt2 = b.Bettor(Book2(back=(40.0, 9.0)), DAY, live=False, mode=mode, put=lambda k, v: skip.__setitem__(k, v))
@@ -443,7 +443,7 @@ def test_the_paired_read_takes_only_rows_where_the_take_price_was_seen():
     found, _ = b.match_picks(picks(), CAT)
     for mode, want in (("take", True), ("sp", False)):
         put = {}
-        ex = Book2(back=(4.0, 3.0))
+        ex = Book2(back=(4.0, 1.5))
         bt = b.Bettor(ex, DAY, live=False, mode=mode, put=lambda k, v: put.__setitem__(k, v))
         bt.step(found, T2)
         ex.back = (4.4, 12.0)
