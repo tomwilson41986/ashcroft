@@ -1,0 +1,914 @@
+{
+ "built_at": "2026-12-04T13:30:45Z",
+ "mode": "read",
+ "tag": "us-latebook-1205",
+ "spec": {
+  "fit": [
+   "2024-01-01",
+   "2025-06-30"
+  ],
+  "score": [
+   "2025-07-01",
+   "2026-09-30"
+  ],
+  "columns": [
+   "p_ltp",
+   "p_m0"
+  ],
+  "min_score_races": 2500,
+  "primary_mark": "t_1",
+  "secondary_mark": "t_15"
+ },
+ "build": {
+  "rows_in": 620590,
+  "markets_in": 71212,
+  "duplicate_market_selection": 0,
+  "rows_with_bsp": 513328,
+  "census_check": {
+   "markets": {
+    "census": 71212,
+    "here": 71212,
+    "agrees": true
+   },
+   "runner_rows": {
+    "census": 620590,
+    "here": 620590,
+    "agrees": true
+   },
+   "runners_with_bsp": {
+    "census": 513328,
+    "here": 513328,
+    "agrees": true
+   }
+  },
+  "rows_with_an_infinite_bsp": 25,
+  "rows_dropped": {
+   "not a runner (status not WINNER or LOSER)": 109011,
+   "ran without a usable BSP (none, or infinite)": 34
+  },
+  "removed_runners_with_a_price": {
+   "t_60": 2805,
+   "t_15": 5649,
+   "t_1": 7281
+  },
+  "markets_with_a_starter_without_a_usable_bsp": 3,
+  "rows_out": 511545,
+  "markets_out": 67987,
+  "rows_in_minus_out_equals_dropped": true,
+  "dates": [
+   "2023-12-31",
+   "2026-10-03"
+  ],
+  "nulls": {
+   "market_id": 0,
+   "selection_id": 0,
+   "date": 0,
+   "bsp": 0,
+   "won": 0
+  },
+  "oos_duplicate_market_selection": 0,
+  "m0_join": {
+   "runners": 511545,
+   "runners_with_m0": 510916,
+   "markets_with_m0_on_every_runner": 67892,
+   "markets_with_m0_on_some_runner": 67897,
+   "result_agrees_with_m0_file": [
+    510912,
+    510916
+   ]
+  },
+  "by_kind": {
+   "not in the M0 file": {
+    "markets": 90,
+    "runners": 619
+   },
+   "thoroughbred": {
+    "markets": 67897,
+    "runners": 510926
+   }
+  },
+  "ages_join": {
+   "runners": 511545,
+   "runners_found_in_the_bundle_pass": 511545,
+   "t_60": {
+    "table_prices": 66925,
+    "bundle_pass_agrees": 66810
+   },
+   "t_15": {
+    "table_prices": 343685,
+    "bundle_pass_agrees": 342989
+   },
+   "t_1": {
+    "table_prices": 489908,
+    "bundle_pass_agrees": 489727
+   }
+  },
+  "sources": {
+   "tables": [
+    "betfair_historic/horse_racing_win_2023.parquet",
+    "betfair_historic/horse_racing_win_2024.parquet",
+    "betfair_historic/horse_racing_win_2025.parquet",
+    "betfair_historic/horse_racing_win_2026.parquet",
+    "betfair_historic/horse_racing_win_2027.parquet"
+   ],
+   "m0_file": "s3://ashcroft/sources/us/model_report_oos.parquet",
+   "m0_file_rows": 1467612,
+   "m0_file_dates": [
+    "2018-01-01",
+    "2026-11-30"
+   ],
+   "bundle": "s3://ashcroft/sources/betfair_historic/bundles/horse_racing_basic_2024.tar",
+   "bundle_pass": {
+    "files": 904002,
+    "unreadable": 0,
+    "rows": 1241081,
+    "truncated": "unexpected end of data",
+    "runners": 620590,
+    "markets": 71212
+   }
+  }
+ },
+ "read": {
+  "marks": {
+   "t_1": {
+    "role": "primary",
+    "sample": {
+     "thoroughbred_races": 67897,
+     "dropped_races": {
+      "a starter without a usable BSP": 3,
+      "a runner without a last traded price at the mark": 7323,
+      "a runner without an M0 chance": 1
+     },
+     "races_out": 60570,
+     "runners_out": 448851,
+     "races_in_minus_out_equals_dropped": true,
+     "races_with_a_runner_removed_after_t_1": 4693
+    },
+    "a_bsp_forecast": {
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 33021,
+      "runners": 246932
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 27425,
+      "runners": 200990
+     },
+     "min_score_races": 2500,
+     "exponents": {
+      "price_alone_a0": 1.0351,
+      "blend_a_price": 1.0239,
+      "blend_b_m0": 0.0292
+     },
+     "fit_fold_mae": {
+      "ltp_as_it_stands": 0.19016,
+      "ltp_rescaled": 0.18692,
+      "blend": 0.18643
+     },
+     "score_fold_mae": {
+      "ltp_as_it_stands": 0.20609,
+      "ltp_rescaled": 0.20188,
+      "blend": 0.20135,
+      "m0_alone": 0.74374,
+      "uniform": 0.97048
+     },
+     "blend_minus_ltp": {
+      "mae": -0.004738,
+      "ci90": [
+       -0.00496,
+       -0.004518
+      ]
+     },
+     "blend_minus_ltp_rescaled": {
+      "mae": -0.000524,
+      "ci90": [
+       -0.000586,
+       -0.000458
+      ]
+     },
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "verdict": "pass"
+    },
+    "b_winner": {
+     "races_in": 60570,
+     "dropped_races": {
+      "not exactly one winner": 104
+     },
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 32954,
+      "runners": 246396
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 27389,
+      "runners": 200719
+     },
+     "min_score_races": 2500,
+     "stage_a": {
+      "beta_ltp": 1.0215,
+      "se": 0.0076,
+      "fit_logloss": 1.61015,
+      "score_logloss": 1.58485
+     },
+     "stage_b": {
+      "coef": {
+       "p_ltp": 1.0269,
+       "p_m0": -0.0137
+      },
+      "se": {
+       "p_ltp": 0.0091,
+       "p_m0": 0.0123
+      },
+      "fit_logloss": 1.61014,
+      "score_logloss": 1.58485
+     },
+     "delta_logloss_per_race": 6e-06,
+     "ci90": [
+      -5.6e-05,
+      6.3e-05
+     ],
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "descriptive": {
+      "score_logloss_ltp_as_it_stands": 1.58498,
+      "score_logloss_bsp_as_it_stands": 1.56412,
+      "score_logloss_m0_alone": 1.82997
+     },
+     "verdict": "fail"
+    }
+   },
+   "t_15": {
+    "role": "secondary (reported, not judged)",
+    "sample": {
+     "thoroughbred_races": 67897,
+     "dropped_races": {
+      "a starter without a usable BSP": 3,
+      "a runner without a last traded price at the mark": 45346,
+      "a runner without an M0 chance": 0
+     },
+     "races_out": 22548,
+     "runners_out": 152961,
+     "races_in_minus_out_equals_dropped": true,
+     "races_with_a_runner_removed_after_t_1": 1929
+    },
+    "a_bsp_forecast": {
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 10693,
+      "runners": 74118
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 11821,
+      "runners": 78639
+     },
+     "min_score_races": 2500,
+     "exponents": {
+      "price_alone_a0": 1.0711,
+      "blend_a_price": 1.0117,
+      "blend_b_m0": 0.1407
+     },
+     "fit_fold_mae": {
+      "ltp_as_it_stands": 0.37494,
+      "ltp_rescaled": 0.37011,
+      "blend": 0.36465
+     },
+     "score_fold_mae": {
+      "ltp_as_it_stands": 0.3504,
+      "ltp_rescaled": 0.33883,
+      "blend": 0.33599,
+      "m0_alone": 0.72484,
+      "uniform": 0.93712
+     },
+     "blend_minus_ltp": {
+      "mae": -0.014405,
+      "ci90": [
+       -0.015118,
+       -0.013555
+      ]
+     },
+     "blend_minus_ltp_rescaled": {
+      "mae": -0.002843,
+      "ci90": [
+       -0.00334,
+       -0.002301
+      ]
+     },
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "verdict": "pass"
+    },
+    "b_winner": {
+     "races_in": 22548,
+     "dropped_races": {
+      "not exactly one winner": 43
+     },
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 10668,
+      "runners": 73920
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 11803,
+      "runners": 78513
+     },
+     "min_score_races": 2500,
+     "stage_a": {
+      "beta_ltp": 1.0225,
+      "se": 0.0144,
+      "fit_logloss": 1.59466,
+      "score_logloss": 1.54337
+     },
+     "stage_b": {
+      "coef": {
+       "p_ltp": 0.9802,
+       "p_m0": 0.097
+      },
+      "se": {
+       "p_ltp": 0.0171,
+       "p_m0": 0.0216
+      },
+      "fit_logloss": 1.5937,
+      "score_logloss": 1.54306
+     },
+     "delta_logloss_per_race": -0.000311,
+     "ci90": [
+      -0.000976,
+      0.000328
+     ],
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "descriptive": {
+      "score_logloss_ltp_as_it_stands": 1.54377,
+      "score_logloss_bsp_as_it_stands": 1.49631,
+      "score_logloss_m0_alone": 1.74174
+     },
+     "verdict": "fail"
+    }
+   }
+  },
+  "judged": {
+   "a_bsp_forecast": "pass",
+   "b_winner": "fail"
+  }
+ },
+ "riders": {
+  "fresh_prices": {
+   "t_1": {
+    "sample": {
+     "thoroughbred_races": 67897,
+     "dropped_races": {
+      "a starter without a usable BSP": 3,
+      "a runner without a last traded price at the mark": 7323,
+      "a runner without an M0 chance": 1,
+      "a price older than 5 minutes, or of unknown age": 8667
+     },
+     "races_out": 51903,
+     "runners_out": 377539,
+     "races_in_minus_out_equals_dropped": true,
+     "races_with_a_runner_removed_after_t_1": 4150
+    },
+    "a_bsp_forecast": {
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 29096,
+      "runners": 214169
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 22695,
+      "runners": 162532
+     },
+     "min_score_races": 2500,
+     "exponents": {
+      "price_alone_a0": 1.0318,
+      "blend_a_price": 1.0219,
+      "blend_b_m0": 0.0258
+     },
+     "fit_fold_mae": {
+      "ltp_as_it_stands": 0.1821,
+      "ltp_rescaled": 0.17933,
+      "blend": 0.17894
+     },
+     "score_fold_mae": {
+      "ltp_as_it_stands": 0.19739,
+      "ltp_rescaled": 0.19383,
+      "blend": 0.19343,
+      "m0_alone": 0.7392,
+      "uniform": 0.96221
+     },
+     "blend_minus_ltp": {
+      "mae": -0.003957,
+      "ci90": [
+       -0.004191,
+       -0.003737
+      ]
+     },
+     "blend_minus_ltp_rescaled": {
+      "mae": -0.000399,
+      "ci90": [
+       -0.00046,
+       -0.000334
+      ]
+     },
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "verdict": "descriptive (not judged); by the registered rule it would read: pass"
+    },
+    "b_winner": {
+     "races_in": 51903,
+     "dropped_races": {
+      "not exactly one winner": 84
+     },
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 29041,
+      "runners": 213735
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 22667,
+      "runners": 162329
+     },
+     "min_score_races": 2500,
+     "stage_a": {
+      "beta_ltp": 1.0188,
+      "se": 0.0081,
+      "fit_logloss": 1.59503,
+      "score_logloss": 1.56497
+     },
+     "stage_b": {
+      "coef": {
+       "p_ltp": 1.0232,
+       "p_m0": -0.0114
+      },
+      "se": {
+       "p_ltp": 0.0097,
+       "p_m0": 0.0132
+      },
+      "fit_logloss": 1.59501,
+      "score_logloss": 1.56496
+     },
+     "delta_logloss_per_race": -1.3e-05,
+     "ci90": [
+      -6.8e-05,
+      4.2e-05
+     ],
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "descriptive": {
+      "score_logloss_ltp_as_it_stands": 1.56509,
+      "score_logloss_bsp_as_it_stands": 1.54557,
+      "score_logloss_m0_alone": 1.80954
+     },
+     "verdict": "descriptive (not judged); by the registered rule it would read: fail"
+    }
+   },
+   "t_15": {
+    "sample": {
+     "thoroughbred_races": 67897,
+     "dropped_races": {
+      "a starter without a usable BSP": 3,
+      "a runner without a last traded price at the mark": 45346,
+      "a runner without an M0 chance": 0,
+      "a price older than 5 minutes, or of unknown age": 9832
+     },
+     "races_out": 12716,
+     "runners_out": 84445,
+     "races_in_minus_out_equals_dropped": true,
+     "races_with_a_runner_removed_after_t_1": 1025
+    },
+    "a_bsp_forecast": {
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 5426,
+      "runners": 37010
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 7278,
+      "runners": 47362
+     },
+     "min_score_races": 2500,
+     "exponents": {
+      "price_alone_a0": 1.0639,
+      "blend_a_price": 1.0144,
+      "blend_b_m0": 0.1205
+     },
+     "fit_fold_mae": {
+      "ltp_as_it_stands": 0.35289,
+      "ltp_rescaled": 0.34838,
+      "blend": 0.34443
+     },
+     "score_fold_mae": {
+      "ltp_as_it_stands": 0.33452,
+      "ltp_rescaled": 0.3221,
+      "blend": 0.31999,
+      "m0_alone": 0.72877,
+      "uniform": 0.94323
+     },
+     "blend_minus_ltp": {
+      "mae": -0.014532,
+      "ci90": [
+       -0.015495,
+       -0.013643
+      ]
+     },
+     "blend_minus_ltp_rescaled": {
+      "mae": -0.002108,
+      "ci90": [
+       -0.002671,
+       -0.001547
+      ]
+     },
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "verdict": "descriptive (not judged); by the registered rule it would read: pass"
+    },
+    "b_winner": {
+     "races_in": 12716,
+     "dropped_races": {
+      "not exactly one winner": 23
+     },
+     "fit_fold": {
+      "dates": [
+       "2024-01-01",
+       "2025-06-30"
+      ],
+      "races": 5413,
+      "runners": 36900
+     },
+     "score_fold": {
+      "dates": [
+       "2025-07-01",
+       "2026-09-30"
+      ],
+      "races": 7268,
+      "runners": 47287
+     },
+     "min_score_races": 2500,
+     "stage_a": {
+      "beta_ltp": 0.9966,
+      "se": 0.0196,
+      "fit_logloss": 1.57407,
+      "score_logloss": 1.51335
+     },
+     "stage_b": {
+      "coef": {
+       "p_ltp": 0.9762,
+       "p_m0": 0.0472
+      },
+      "se": {
+       "p_ltp": 0.0236,
+       "p_m0": 0.0305
+      },
+      "fit_logloss": 1.57385,
+      "score_logloss": 1.51346
+     },
+     "delta_logloss_per_race": 0.000112,
+     "ci90": [
+      -0.000323,
+      0.00053
+     ],
+     "bootstrap": {
+      "n": 1000,
+      "seed": 7,
+      "unit": "whole races"
+     },
+     "descriptive": {
+      "score_logloss_ltp_as_it_stands": 1.51326,
+      "score_logloss_bsp_as_it_stands": 1.46893,
+      "score_logloss_m0_alone": 1.72451
+     },
+     "verdict": "descriptive (not judged); by the registered rule it would read: fail"
+    }
+   }
+  },
+  "drift": {
+   "caveat": "A last traded price sits on one side of the spread and may be minutes old, so it carries noise the BSP does not. Noise in the price moves the disagreement and the move the same way, whatever the forecast: a price printed too long looks 'under-rated by M0' and then 'shortens'. A slope above zero is therefore expected from the spread alone and is not evidence that a price could have been taken; the spread and the size on offer are not in the BASIC files. No P&L is claimed.",
+   "t_1": {
+    "all": {
+     "runners": 448851,
+     "races": 60570,
+     "slope_of_move_on_disagreement": -0.0153,
+     "by_fifth": {
+      "1": {
+       "runners": 89771,
+       "median_disagreement": -0.7429,
+       "mean_move": -0.0293,
+       "median_move": -0.0059,
+       "share_moved_toward_m0": 0.5183
+      },
+      "2": {
+       "runners": 89770,
+       "median_disagreement": -0.2173,
+       "mean_move": -0.0354,
+       "median_move": -0.0109,
+       "share_moved_toward_m0": 0.5299
+      },
+      "3": {
+       "runners": 89770,
+       "median_disagreement": 0.1853,
+       "mean_move": -0.0503,
+       "median_move": -0.0237,
+       "share_moved_toward_m0": 0.4524
+      },
+      "4": {
+       "runners": 89770,
+       "median_disagreement": 0.6418,
+       "mean_move": -0.0697,
+       "median_move": -0.0415,
+       "share_moved_toward_m0": 0.427
+      },
+      "5": {
+       "runners": 89770,
+       "median_disagreement": 1.3831,
+       "mean_move": -0.0745,
+       "median_move": -0.0604,
+       "share_moved_toward_m0": 0.4204
+      }
+     }
+    },
+    "score_fold": {
+     "runners": 200990,
+     "races": 27425,
+     "slope_of_move_on_disagreement": -0.0128,
+     "by_fifth": {
+      "1": {
+       "runners": 40198,
+       "median_disagreement": -0.7493,
+       "mean_move": -0.03,
+       "median_move": -0.0084,
+       "share_moved_toward_m0": 0.5248
+      },
+      "2": {
+       "runners": 40198,
+       "median_disagreement": -0.2188,
+       "mean_move": -0.0361,
+       "median_move": -0.013,
+       "share_moved_toward_m0": 0.534
+      },
+      "3": {
+       "runners": 40198,
+       "median_disagreement": 0.1871,
+       "mean_move": -0.0493,
+       "median_move": -0.0258,
+       "share_moved_toward_m0": 0.4517
+      },
+      "4": {
+       "runners": 40198,
+       "median_disagreement": 0.6463,
+       "mean_move": -0.074,
+       "median_move": -0.0471,
+       "share_moved_toward_m0": 0.42
+      },
+      "5": {
+       "runners": 40198,
+       "median_disagreement": 1.404,
+       "mean_move": -0.0743,
+       "median_move": -0.0716,
+       "share_moved_toward_m0": 0.4089
+      }
+     }
+    },
+    "every_price_fresh_score_fold": {
+     "runners": 162532,
+     "races": 22695,
+     "slope_of_move_on_disagreement": -0.0121,
+     "by_fifth": {
+      "1": {
+       "runners": 32507,
+       "median_disagreement": -0.7463,
+       "mean_move": -0.0243,
+       "median_move": -0.0072,
+       "share_moved_toward_m0": 0.5211
+      },
+      "2": {
+       "runners": 32506,
+       "median_disagreement": -0.2183,
+       "mean_move": -0.0325,
+       "median_move": -0.0124,
+       "share_moved_toward_m0": 0.5329
+      },
+      "3": {
+       "runners": 32506,
+       "median_disagreement": 0.1866,
+       "mean_move": -0.0438,
+       "median_move": -0.0245,
+       "share_moved_toward_m0": 0.4524
+      },
+      "4": {
+       "runners": 32506,
+       "median_disagreement": 0.6484,
+       "mean_move": -0.067,
+       "median_move": -0.0442,
+       "share_moved_toward_m0": 0.4219
+      },
+      "5": {
+       "runners": 32507,
+       "median_disagreement": 1.4091,
+       "mean_move": -0.067,
+       "median_move": -0.0672,
+       "share_moved_toward_m0": 0.413
+      }
+     }
+    }
+   },
+   "t_15": {
+    "all": {
+     "runners": 152961,
+     "races": 22548,
+     "slope_of_move_on_disagreement": 0.0511,
+     "by_fifth": {
+      "1": {
+       "runners": 30593,
+       "median_disagreement": -0.7331,
+       "mean_move": -0.1483,
+       "median_move": -0.0399,
+       "share_moved_toward_m0": 0.5625
+      },
+      "2": {
+       "runners": 30592,
+       "median_disagreement": -0.2402,
+       "mean_move": -0.1124,
+       "median_move": -0.0368,
+       "share_moved_toward_m0": 0.5524
+      },
+      "3": {
+       "runners": 30592,
+       "median_disagreement": 0.1184,
+       "mean_move": -0.1217,
+       "median_move": -0.0525,
+       "share_moved_toward_m0": 0.4527
+      },
+      "4": {
+       "runners": 30592,
+       "median_disagreement": 0.5077,
+       "mean_move": -0.15,
+       "median_move": -0.0858,
+       "share_moved_toward_m0": 0.4165
+      },
+      "5": {
+       "runners": 30592,
+       "median_disagreement": 1.1511,
+       "mean_move": -0.0871,
+       "median_move": -0.0902,
+       "share_moved_toward_m0": 0.4316
+      }
+     }
+    },
+    "score_fold": {
+     "runners": 78639,
+     "races": 11821,
+     "slope_of_move_on_disagreement": 0.0274,
+     "by_fifth": {
+      "1": {
+       "runners": 15728,
+       "median_disagreement": -0.7317,
+       "mean_move": -0.123,
+       "median_move": -0.0339,
+       "share_moved_toward_m0": 0.5533
+      },
+      "2": {
+       "runners": 15728,
+       "median_disagreement": -0.2401,
+       "mean_move": -0.105,
+       "median_move": -0.0387,
+       "share_moved_toward_m0": 0.5567
+      },
+      "3": {
+       "runners": 15727,
+       "median_disagreement": 0.1184,
+       "mean_move": -0.1204,
+       "median_move": -0.0602,
+       "share_moved_toward_m0": 0.4452
+      },
+      "4": {
+       "runners": 15728,
+       "median_disagreement": 0.5085,
+       "mean_move": -0.1555,
+       "median_move": -0.1014,
+       "share_moved_toward_m0": 0.3974
+      },
+      "5": {
+       "runners": 15728,
+       "median_disagreement": 1.1562,
+       "mean_move": -0.1194,
+       "median_move": -0.1382,
+       "share_moved_toward_m0": 0.3929
+      }
+     }
+    },
+    "every_price_fresh_score_fold": {
+     "runners": 47362,
+     "races": 7278,
+     "slope_of_move_on_disagreement": -0.0034,
+     "by_fifth": {
+      "1": {
+       "runners": 9473,
+       "median_disagreement": -0.7283,
+       "mean_move": -0.0988,
+       "median_move": -0.0305,
+       "share_moved_toward_m0": 0.55
+      },
+      "2": {
+       "runners": 9472,
+       "median_disagreement": -0.2334,
+       "mean_move": -0.0914,
+       "median_move": -0.0368,
+       "share_moved_toward_m0": 0.5555
+      },
+      "3": {
+       "runners": 9472,
+       "median_disagreement": 0.128,
+       "mean_move": -0.1117,
+       "median_move": -0.0614,
+       "share_moved_toward_m0": 0.4342
+      },
+      "4": {
+       "runners": 9472,
+       "median_disagreement": 0.522,
+       "mean_move": -0.153,
+       "median_move": -0.1102,
+       "share_moved_toward_m0": 0.3838
+      },
+      "5": {
+       "runners": 9473,
+       "median_disagreement": 1.1726,
+       "mean_move": -0.1475,
+       "median_move": -0.1647,
+       "share_moved_toward_m0": 0.3717
+      }
+     }
+    }
+   }
+  }
+ }
+}
