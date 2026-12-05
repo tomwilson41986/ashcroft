@@ -61,8 +61,9 @@ PREDS = HERE / "benter_inputs" / "drf_form_preds_v2.csv.gz"
 TRACK_MAP = HERE / "track_map.csv"
 LEDGER = HERE.parent / "reports" / "research_ledger.jsonl"
 
-#: the only columns that may enter a fit (as logs of within-race chances)
-WHITELIST = ("p_bsp", "p_model")
+#: the only columns that may enter a fit (as logs of within-race chances). p_ml is HRN's printed morning line
+#: (us/ml2026.py, ledger us-ml-benter-1205)
+WHITELIST = ("p_bsp", "p_model", "p_ml")
 #: names that are results, or stand for one, and never enter a fit or a predictions file. ``prog`` is here because
 #: the DRF source carries a program number for the first three home only (us/benter_inputs/README.md)
 OUTCOME_COLUMNS = frozenset({"won", "win", "winner", "pos", "position", "finish_position", "placed", "win_pay",
@@ -225,8 +226,9 @@ def evaluate(d: pd.DataFrame, spec: dict) -> dict:
     out["delta_logloss_per_race"] = round(float(s["d_ll"].mean()), 6)
     out["ci90"] = [round(lo, 6), round(hi, 6)]
     out["bootstrap"] = {"n": BOOT_N, "seed": BOOT_SEED, "unit": "whole races"}
+    cand = f2[cols[1]] / f2.groupby("market_id")[cols[1]].transform("sum")   # the first candidate as a chance of its own
     out["descriptive"] = {"score_logloss_bsp_as_is": round(float(-np.log(f2.loc[won, "p_bsp"]).mean()), 5),
-                          "score_logloss_model_alone": round(float(-np.log(f2.loc[won, "p_model"]).mean()), 5),
+                          "score_logloss_model_alone": round(float(-np.log(cand[won]).mean()), 5),
                           "score_logloss_uniform":
                               round(float(np.log(f2.groupby("market_id")["bsp"].transform("size")[won]).mean()), 5)}
     cand_positive = all(v > 0 for v in b["coef"][1:])

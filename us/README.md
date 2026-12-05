@@ -41,6 +41,8 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
   liquidity report to `s3://$CAPTURE_BUCKET/sources/us/` (workflow `us-data.yml`, daily).
 - `model.py`, `morning_check.py`, `hrn_feed.py`, `hrn_parse.py`, `hrn_join.py`: the walk-forward BSP forecast (M0
   from Betfair's own history, M2 with HRN's morning line) and the HRN entries feed (`us-model.yml`, `us-hrn.yml`).
+- `ml2026.py`: the morning line beside the BSP on the HRN months held, through `benter.py`; with `model.py`'s
+  date-split read of M2 it runs once each from a manual dispatch of `us-ml2026.yml` (a push is a join count only).
 - `power_picks.py`, `power_picks_parse.py`: the nightly HRN Power Picks download and the day's picks file for the
   bettor: entry 1 (line B) and entry 2 (line D), one row a horse a race (`us-power-picks.yml`).
 - `stream_record.py`: the US Exchange Stream recorder (`us-stream.yml`, read-only), from 3 Dec 2026.
@@ -103,7 +105,7 @@ Every figure is from `reports/research_ledger.jsonl`, under the tag given.
 |---|---|---|
 | 1. Data | Run daily. 2,328,320 runners with a BSP and a result, 18 Sep 2012 to 2 Dec 2026. Gate A (liquidity at a stake the owner names) has not been read | `us-lay-bsp-1204`, run 47308970259 |
 | 2. Picks at the BSP | Descriptive only: 617 of 1,240 picks matched (15-30 Nov 2026), 524 at meetings Betfair did not list. No line passes anything | `us-picks-bsp-1202`, run 46844319864 |
-| 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). M2 is registered and not yet read | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202` |
+| 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). The year-split M2 read was closed unread (the HRN archive starts 6 Feb 2026). On the months held: M2's p_norm-weighted error on 7,767 HRN-covered races of Aug-Nov 2026 is 0.3966 against 0.5600 for M0 and 0.4148 for the morning line alone (pass); beside the BSP the line's coefficient is -0.10 (fail: no second opinion at the BSP) | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202`, `us-m2-2026-1205`, `us-ml-benter-1205` |
 | 4. Books | The stream is recorded from 3 Dec 2026. That night 61 of 74 markets ended CLOSED with a BSP and a winner | `us-b2l-stream-1203` diagnostic, run 47317662083 |
 | 5. Trading | The picks are bet at GBP5 as above. On 3 Dec the 91 settled bets were about level at the BSP and lost 16% at the prices taken (per GBP1, 5% charged bet by bet). One day | `us-b2l-stream-1203` result, run 47306310871 |
 | Lay at the BSP | Fail: no cell of 103 is a candidate at 5% | `us-lay-bsp-1204` result, run 47308970259 |
@@ -138,6 +140,43 @@ Cramer PDFs arrive by hand. `python -m us.cramer_parse <folder> --store` parses 
 built. `us/power_picks.py` now writes the same first-stored stamp (`fetched_at_utc`) into its parsed table; the
 picks file the bettor reads is unchanged.
 
+## Thoroughbreds only, one name a track (`us/breed.py`, 4 Dec 2026)
+
+The targets hold harness and quarter-horse racing: `us/data.py` drops harness on the race name, and Betfair writes
+the breed in the track name ("Meadow (Harness)", "Remp (Qh)"). It also writes one track several ways ("Charlt",
+"Charles Town"). `us/breed.py` is a filter a reader applies when asked; the stored targets are not changed.
+
+- `--thoroughbred-only` on `us/model.py` and `us/lay_study.py` (off by default) drops the rows below and renames
+  each merged spelling before anything else reads the table. `us/score.py --compare` sets such a run beside the
+  stored baseline on the rows they share.
+- `us/track_canon.csv` (every spelling, its canonical name, its breed, the evidence) and `us/breed_distance.csv`
+  (short races by spelling and distance band) are written by `python -m us.breed --evidence` (workflow `us-breed.yml`, read-only) from
+  `us/track_canon_proposed.csv`, the by-eye reading. A merge needs an unambiguous abbreviation or shared runners.
+
+Rows of the targets of 18 Sep 2012 to 2 Dec 2026 (2,378,661; us-breed.yml run 47338651399,
+`reports/us_breed/us_breed_evidence_run47338651399.json`):
+
+| Dropped, by reason | rows |
+|---|---:|
+| harness: the track name carries (Harness) | 121,218 |
+| harness: the word Harness without brackets | 740 |
+| harness: an unmarked spelling proved on shared runners (9 spellings) | 2,514 |
+| quarter horse: the track name carries (Qh) | 26,700 |
+| quarter horse: an unmarked short race, proved on shared runners (29 spelling and band cells, 17 spellings) | 46,385 |
+| kept | 2,181,104 |
+
+97 spellings are merged into another name (1,171,178 rows renamed); 161 kept spellings become 65 names. Left as
+Betfair wrote them: "Sunp" (fits Sunland Park and Sunray Park), "Sunrp", "Turf", "Indiana". Not removed: the
+unmarked "Meadow" (803 of its runners' 3,217 nearest other runs are at harness-marked spellings: harness on some
+days, thoroughbreds on others) and 17,580 rows under 850 m whose spelling and band do not reach the 90% bar (most
+are 4-furlong thoroughbred races: "Charlt" 5,700; the nearest to the bar are "Deltad" 287 rows at 90% and "Turf
+Paradise" 299 at 88%, both 250 to 450 m).
+
+The registered read (ledger `us-bsp-model-tb-1205`; runs 47339125191, 47339431038 and 47344474535;
+`reports/us_breed/us_compare_run47344474535.md`): on 1,393,572 thoroughbred runners in 184,777 races, 2018 to
+30 Nov 2026, M0 refitted with the filter scores 0.5597 against the stored M0's 0.5615 on the MAE of log chance
+weighted by the BSP chance, a difference of -0.0018 (90% -0.0019 to -0.0017). It passes, and it is small. The
+flag stays off until the targets are rebuilt with the filter in a later change.
 ## The HRN form block (us/form_history.py, us/form_features.py, us/form_read.py)
 
 One row a starter from HRN's results, the card and the page headers; ten columns a runner from results dated
