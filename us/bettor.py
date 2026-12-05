@@ -53,7 +53,7 @@ from us import config
 
 log = logging.getLogger(__name__)
 
-STAKE = 5.0                       # GBP a bet (the owner, 3 Dec 2026: "£5 per bet"; GBP2 from 2 Dec)
+STAKE = 2.0                       # GBP a bet (the owner, 5 Dec 2026: "Change stake to £2"; GBP5 3-4 Dec, GBP2 from 2 Dec)
 MAX_DAY_STAKE = None              # no money cap (the owner, 3 Dec 2026: "no cap"); the day's ceiling is structural:
                                   # two bets a matched pick (Bettor.max_stake = 2 x STAKE x picks), so no loop can run on
 MAX_EARLY_PRICE = 31.0            # no early back over 30-1

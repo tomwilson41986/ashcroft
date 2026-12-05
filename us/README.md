@@ -60,9 +60,9 @@ It runs inside `us-stream.yml` after the recorder starts, and sends real orders 
 repository variable `US_LIVE=yes`; otherwise every bet is logged and none is sent. It is registered as
 `desk/strategies/horse_racing/horse-us-picks.json`. No edge is claimed for it.
 
-- The bet: a back of GBP5 (`STAKE`) on each pick in the race's WIN market, decided at the first book seen inside
+- The bet: a back of GBP2 (`STAKE`; GBP5 on 3-4 Dec) on each pick in the race's WIN market, decided at the first book seen inside
   2 minutes of the scheduled off (`TAKE_MINUTES`).
-- `US_ORDER_MODE` unset or `take` (the default): a LIMIT back at the best back once it holds the GBP5, any part
+- `US_ORDER_MODE` unset or `take` (the default): a LIMIT back at the best back once it holds the stake, any part
   unmatched at the off taken at the BSP; with no price holding the stake by 1 minute out, the whole bet at the BSP.
 - `US_ORDER_MODE=sp`: the whole stake at the BSP (one MARKET_ON_CLOSE back). Not verified live.
 - No bet where the best back is over 30-1 (`MAX_EARLY_PRICE` 31.0). In `sp` mode a horse with no back price to hold
