@@ -50,6 +50,8 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 - `backtest_picks.py`, `review_day.py`, `lay_study.py`: the picks at the BSP, a stream day read back, and laying at
   the BSP on Betfair's history (`us-picks-backtest.yml`, `us-review.yml`, `us-lay-study.yml`).
 - `benter.py`: the model-plus-market test (below).
+- `latebook.py`: the last traded price before the off in the Betfair Historic BASIC bundle, against the BSP and
+  beside M0 (below).
 - `settle.py`, `gate.py`: how a bet is settled and what a pass is (below).
 
 ## The bettor (us/bettor.py), as the code stands on 4 Dec 2026
@@ -177,6 +179,18 @@ The registered read (ledger `us-bsp-model-tb-1205`; runs 47339125191, 4733943103
 30 Nov 2026, M0 refitted with the filter scores 0.5597 against the stored M0's 0.5615 on the MAE of log chance
 weighted by the BSP chance, a difference of -0.0018 (90% -0.0019 to -0.0017). It passes, and it is small. The
 flag stays off until the targets are rebuilt with the filter in a later change.
+## The late book in the BASIC bundle (us/latebook.py)
+
+The owner's Betfair Historic BASIC bundle holds the last traded price of every US WIN runner 60, 15 and 1 minute
+before the scheduled off (the tables `au/historic.py` parsed), with no size, no offer and no time of the trade.
+`latebook.py` builds one row a runner with those prices, their age (read from the bundle, the `au/staleness.py`
+pass), the BSP, the result and M0's stored out-of-sample chance. Workflow `us-latebook.yml`: `step1` (descriptive,
+no result read) on a push, `read` on a manual dispatch, once. S3 read-only.
+
+Read `us-latebook-1205` (4 Dec 2026, run 47344315927), 27,425 scored races at T-1: beside the last traded price M0
+improves the BSP forecast by 0.0005 of log chance (a pass by its rule, 0.26% of the price's error) and adds nothing
+on the winner (coefficient -0.014, se 0.012: a fail). A last traded price is not a takeable price; nothing is bet
+on this. Report `reports/us_latebook_1205.md`, run files in `reports/us_latebook/`.
 ## The HRN form block (us/form_history.py, us/form_features.py, us/form_read.py)
 
 One row a starter from HRN's results, the card and the page headers; ten columns a runner from results dated
