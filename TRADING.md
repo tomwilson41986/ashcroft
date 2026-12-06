@@ -2134,6 +2134,20 @@ first on the execution fixes of 24 Nov (PR #501: no unknown order state, no kill
   (-0.0001 to +0.0036), at the edge (ledger `model-error-stn-1204`).
 - **The record (the horse trader):** 56 days, +GBP8,005.57, 45 up.
 
+**The sixty-sixth full day** (5 Dec, a Saturday; ledger `live-day-1205`), the fourteenth priced by gate_stn.
+- **+GBP149.68 after commission** on 479 fills on 151 horses, GBP3,999.99 matched (the GBP4,000 day limit), 43 races,
+  CLV +4.27% at the settled price (+4.33% at the fill: first backs +9.4%, top-ups +1.2%); nothing refused. The cap of 3
+  top-ups held (88 horses at 4 fills, none over).
+- **The account.** Session start GBP4,948.37 (-GBP9.26 overnight on the GBP10 open, inferred the US bettor's) ->
+  GBP4,056.80 available and GBP2 in open bets: the horse trader +GBP149.68 and the greyhound lay at the SP -GBP998.74
+  (149 lays, GBP1.26 inside its GBP1,000 day limit), GBP40.51 apart (inferred the US bettor's day, not read; ledger
+  `account-day-1205`). The greyhound lay at the SP over 2-5 Dec: -GBP515.94, +GBP166.59, -GBP787.59, -GBP998.74. The
+  settle email failed a sixth night.
+- **The shadow week read (ledger `shadow-decision-1205`): gate_stn stays served.** Over 21 Nov-5 Dec (5,232 runners)
+  the shadow's error against the BSP was 0.0012 worse (-0.0005 to +0.0031): not resolved better. predict-shadow.yml
+  has no end date and keeps pricing the shadow.
+- **The record (the horse trader):** 57 days, +GBP8,155.25, 46 up.
+
 **21 Nov: gate_stn served from 22 Nov** (ledger `serve-stn-1121`). The owner, 21 Nov: "Serve the Phase 6 result."
 From the 03:00 UTC predictions of 22 Nov the served blend is the stack blend with collateral, future_form and
 nbl_rating in all three members (bfsp-model-72/73/71, 1,263 features, trained through 16 Nov, the gate unchanged).
