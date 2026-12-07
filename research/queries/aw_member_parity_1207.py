@@ -41,6 +41,9 @@ oos, _ = data_a._oos_frame("oos_gate_stn.csv", [(data_a.OOS_RUN, data_a.OOS_PREF
 oos["race_date"] = oos["race_date"].astype(str).str[:10]
 oos = oos[oos["race_date"].isin(DAYS)].copy()
 oos["predicted_bfsp"] = pd.to_numeric(oos["predicted_bfsp"], errors="coerce")
+FEAT = ["code", "trk", "class", "kind", "last surface", "draw_pct", "p_lead", "pred_epf", "shape_exp_leaders",
+        "lead_rank", "aw_before", "dsl", "official_rating", "month", "dist_furlongs"] + INTENT
+oos = oos.drop(columns=[c for c in FEAT if c in oos.columns])           # as aw-member-fit-1207: the history's columns
 r_in = oos.merge(h[KEY + ["code", "trk", "class", "kind", "last surface", "draw_pct", "p_lead", "pred_epf",
                           "shape_exp_leaders", "lead_rank", "aw_before", "dsl", "official_rating", "month",
                           "dist_furlongs"] + INTENT].drop_duplicates(KEY), on=KEY, how="left")
