@@ -60,7 +60,7 @@ jobs:
       - name: Install dependencies
         run: pip install -q -r requirements.txt pytest==8.3.4 pyyaml==6.0.2
       - name: Tests (the US recorder, bettor and picks)
-        run: python -m pytest -q -p no:cacheprovider tests/test_us_stream_record.py tests/test_us_bettor.py tests/test_us_power_picks.py
+        run: python -m pytest -q -p no:cacheprovider tests/test_us_stream_record.py tests/test_us_bettor.py tests/test_us_guard.py tests/test_us_power_picks.py
       - name: Record (read-only)
         env:
           BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}

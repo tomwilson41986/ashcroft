@@ -6,16 +6,19 @@ The picks are the day's contest lines (entry 1, entry 2, the model line), one ro
 s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track code, race, program, horse, lines). For each pick on a track Betfair lists:
 
   win     a back of STAKE in the WIN market at the price 2 minutes before the off (TAKE_MINUTES): the best back on
-          the book from then, once it holds STAKE there,
-          any part unmatched by the off taken at the BSP (persistence MARKET_ON_CLOSE);
+          the book from then, once it holds STAKE there, any part unmatched at the turn in play lapsed (persistence
+          LAPSE, US review 7 Dec 2026 section 5; MARKET_ON_CLOSE until then, which took that part at the BSP with no cap);
   place   the same in the race's PLACE market, where Betfair has one.
-With no early price holding STAKE by LATE_MINUTES before the off, the bet goes on at the BSP. No bet over 30-1.
+With no early price holding STAKE by LATE_MINUTES before the off, the bet goes on at the BSP. No bet over 30-1: no
+order is sent while the best back, Betfair's near SP or its far SP is above MAX_EARLY_PRICE (cap_ok; the three together
+from the US review of 7 Dec 2026, section 5).
 (The owner, 3 Dec 2026: "only win bets and place bets please", "bet early price", "record BFSP"; until then GBP2 at
 the early price and at the BSP in the WIN market.) Each settled bet's BSP is recorded by --settle.
 
 Limits (fixed here; the owner's to change): STAKE a bet, at most two bets a pick, no money cap (MAX_DAY_STAKE None:
 the day's ceiling is two bets a matched pick); no early back at a price over MAX_EARLY_PRICE (the owner, 25 Nov: "I don't want to bet 30-1 shots at all").
-Every order carries its own reference (``usp-e-``/``usp-s-``, the day, the selection), and Betfair's record of
+Every order carries its own reference (``usp-w-`` for the WIN bet, ``usp-p-`` for the PLACE bet, then the day as
+MMDD and the selection: refs()), and Betfair's record of
 orders under that reference is read before placing, so a pick is never bet twice, by a restart or a lost reply.
 An order whose state cannot be learned stops new bets for the day. The S3 objects us/STOP and trading/STOP stop new
 bets. Real orders only with ``--live`` and US_LIVE=yes (us-bets.yml); otherwise every bet is logged, never sent.
@@ -40,6 +43,7 @@ import argparse
 from collections import Counter
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -56,7 +60,7 @@ log = logging.getLogger(__name__)
 STAKE = 2.0                       # GBP a bet (the owner, 5 Dec 2026: "Change stake to £2"; GBP5 3-4 Dec, GBP2 from 2 Dec)
 MAX_DAY_STAKE = None              # no money cap (the owner, 3 Dec 2026: "no cap"); the day's ceiling is structural:
                                   # two bets a matched pick (Bettor.max_stake = 2 x STAKE x picks), so no loop can run on
-MAX_EARLY_PRICE = 31.0            # no early back over 30-1
+MAX_EARLY_PRICE = 31.0            # no back over 30-1: the cap on the best back, the near SP and the far SP (cap_ok)
 REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
 LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a bet a day
@@ -80,8 +84,10 @@ def key(s) -> str:
 
 
 def refs(day: date, selection_id: int) -> dict:
-    """The day's two bets on a horse: WIN at the BSP and PLACE at the BSP (the owner, 3 Dec 2026: "only win bets and
-    place bets please"; until then the early price and the BSP, both in the WIN market)."""
+    """The references of the day's two bets on a horse: ``usp-w-MMDD-<selection>`` for its WIN market bet and
+    ``usp-p-MMDD-<selection>`` for its PLACE market bet (the owner, 3 Dec 2026: "only win bets and place bets please").
+    A reference names the market and the horse only, not the price: in either order mode each bet is the take
+    mode's LIMIT at the best back (or its BSP fallback) or the sp mode's MARKET_ON_CLOSE, under the same reference."""
     return {"win": f"{REF_PREFIX}w-{day:%m%d}-{selection_id}"[:32], "place": f"{REF_PREFIX}p-{day:%m%d}-{selection_id}"[:32]}
 
 
@@ -166,10 +172,60 @@ def depth(q, book) -> dict:
             "market_matched": getattr(book, "total_matched", None)}
 
 
+#: a LIMIT back's persistence (US review, 7 Dec 2026, section 5: "Set LIMIT persistence to LAPSE"). With
+#: MARKET_ON_CLOSE the part unmatched at the turn went to the BSP, which no order can cap from above (sp_instruction):
+#: LAPSE cancels it at the turn in play, so a LIMIT never becomes an uncapped SP bet
+LIMIT_PERSISTENCE = "LAPSE"
+
+
+def _finite(x) -> float | None:
+    """A price as a float; Betfair's "NaN" and "Infinity" projections, blanks and anything not a number, as None."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def cap_ok(best_back, spn=None, spf=None, cap: float = MAX_EARLY_PRICE) -> tuple[bool, str]:
+    """The 30-1 cap held on all three prices at the decision (US review, 7 Dec 2026, section 5): (ok, why). Not ok
+    when the best back, Betfair's near SP (spn) or its far SP (spf) is above ``cap``. A price Betfair does not give
+    (None, NaN, Infinity: no projection yet) is not known and does not refuse by itself; the best back is the one
+    the caller must hold (the sp mode waits for one)."""
+    for name, v in (("best back", best_back), ("near SP", spn), ("far SP", spf)):
+        f = _finite(v)
+        if f is not None and f > cap:
+            return False, f"{name} {f} over 30-1"
+    return True, ""
+
+
+def sp_projection(ex, market_ids: list[str]) -> dict:
+    """Betfair's near and far SP for every runner of these markets: {market id: {selection id: (near, far)}}.
+    Read-only (listMarketBook with SP_AVAILABLE, which carries the projection; weight 3 a market, 25 a call: under
+    Betfair's 200; greyhound/book_record.py: "SP_PROJECTED" is no price-data type). Through the exchange's read-only
+    BetfairData client; an exchange with none (a fixture), or a read that fails, gives {} and the cap is held on the
+    best back alone for that pass, as before."""
+    data = getattr(ex, "data", None)
+    if data is None or not market_ids:
+        return {}
+    out: dict = {}
+    try:
+        for i in range(0, len(market_ids), 25):
+            for m in data._read("listMarketBook", {"marketIds": list(market_ids[i:i + 25]),
+                                                   "priceProjection": {"priceData": ["SP_AVAILABLE"]}}) or []:
+                out[m["marketId"]] = {int(r["selectionId"]): (_finite((r.get("sp") or {}).get("nearPrice")),
+                                                              _finite((r.get("sp") or {}).get("farPrice")))
+                                      for r in m.get("runners") or []}
+    except Exception as exc:
+        log.warning("near and far SP not read (%s): the cap is held on the best back this pass", exc)
+        return {}
+    return out
+
+
 def early_instruction(selection_id: int, price: float, ref: str) -> dict:
     return {"selectionId": int(selection_id), "handicap": 0, "side": "BACK", "orderType": "LIMIT",
             "customerOrderRef": ref, "limitOrder": {"size": STAKE, "price": float(price),
-                                                     "persistenceType": "MARKET_ON_CLOSE"}}
+                                                     "persistenceType": LIMIT_PERSISTENCE}}
 
 
 def bsp_instruction(selection_id: int, ref: str) -> dict:
@@ -226,6 +282,18 @@ def day_ceiling(found: list[dict], bettor: "Bettor | None" = None, day: date | N
     return base + sum(v for ref, v in bettor.restored.items() if ref not in ours)
 
 
+def order_size(o: dict) -> float:
+    """The stake of an order as Betfair's record holds it (listCurrentOrders): a LIMIT back's priceSize.size, a
+    MARKET_ON_CLOSE back's bspLiability (the backer's stake). STAKE only when the record carries neither. Before 7 Dec
+    2026 the sync wrote STAKE for every order, so a bet sent at an earlier stake (GBP5 on 3-4 Dec) was logged and
+    counted at today's."""
+    for v in ((o.get("priceSize") or {}).get("size"), o.get("bspLiability")):
+        f = _finite(v)
+        if f is not None and f > 0:
+            return f
+    return STAKE
+
+
 def decided_status(status) -> str:
     """What a ledger line's status means for a restart: 'placed' (money on, or logged on paper), 'closed' (skipped or
     refused: not asked again), or '' (not a decision)."""
@@ -236,9 +304,16 @@ def decided_status(status) -> str:
 
 
 class Bettor:
+    #: us/guard.Guard: every order through desk/risk.RiskKernel (main sets it; None sends as before, as in old tests)
+    guard = None
+    #: the store's get: each order's ledger line read back after it is written (main sets it)
+    ledger_get = None
+    ledger_breaks = 0
+
     def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False, max_stake: float | None = None,
-                 mode: str | None = None, harden: bool = False):
+                 mode: str | None = None, harden: bool = False, sp_reader=None):
         self.ex, self.day, self.live, self.put, self.stopped = ex, day, live, put, stopped
+        self.sp_reader = sp_reader                    # market ids -> {mid: {sid: (near, far)}}; None: sp_projection
         self.mode = mode if mode is not None else config.order_mode()
         if self.mode not in config.ORDER_MODES:
             raise ValueError(f"order mode {self.mode!r}: must be one of {config.ORDER_MODES}")
@@ -272,11 +347,13 @@ class Bettor:
         for o in self.ex.orders(mids, want):
             ref = o.get("customerOrderRef")
             if ref and ref not in self.placed:
-                self.placed[ref] = {"ref": ref, "from": "betfair record", "bet_id": o.get("betId")}
-                self.staked += STAKE
+                size = order_size(o)
+                self.placed[ref] = {"ref": ref, "from": "betfair record", "bet_id": o.get("betId"), "stake": size}
+                self.staked += size
                 if ref not in self.logged:                  # a bet of an earlier run the ledger lacks: kept in it
                     self._record({"time_utc": o.get("placedDate"), "kind": "win" if ref.startswith(f"{REF_PREFIX}w-") else "place",
-                                  "ref": ref, "live": True, "stake": STAKE, "price": (o.get("priceSize") or {}).get("price"),
+                                  "ref": ref, "live": True, "stake": size, "order_type": o.get("orderType"),
+                                  "price": None if o.get("orderType") == "MARKET_ON_CLOSE" else (o.get("priceSize") or {}).get("price"),
                                   "market_id": o.get("marketId"), "selection_id": o.get("selectionId"),
                                   "status": "SUCCESS (from Betfair's record)", "bet_id": o.get("betId")})
 
@@ -310,6 +387,19 @@ class Bettor:
         if self.staked + STAKE > self.max_stake + 1e-9:
             self.halted = "day stake reached"
             return
+        it = None
+        if self.guard is not None:                    # the risk kernel (us/guard.py): the owner's limits, unset binds nothing
+            it = self.guard.order(mid, pick["selection_id"], price, pick.get("_decision"))
+            v = self.guard.check(it)
+            if not v.ok:
+                if v.reason.startswith("stale book"):  # asked again on the next pass, on a fresh book
+                    log.info("not sent %s: %s", ref, v.reason)
+                    return
+                rec["status"] = f"REFUSED (risk): {v.reason}"
+                self.placed[ref] = rec                  # not asked again tonight
+                self._record(rec)
+                self._read_back(rec)
+                return
         if not self.live:
             rec["status"] = "PAPER"
         else:
@@ -330,11 +420,34 @@ class Bettor:
                     self._record(rec)
                     self.placed[ref] = rec                              # a refused bet is not retried
                     return
+        if it is not None:
+            self.guard.sent(it)
         self.placed[ref] = rec
         self.staked += STAKE
         self._record(rec)
+        self._read_back(rec)
         log.info("%s %s %s R%s #%s %s at %s: %s", "LIVE" if self.live else "PAPER", kind, pick["track"], pick["race"],
                  pick["program"], pick["runner"], price or "BSP", rec.get("status"))
+
+    def _read_back(self, rec: dict) -> bool:
+        """The ledger line just written, read back from the store (US review 7 Dec 2026, section 5: a ledger-write
+        check). A line not found is logged and counted; with the owner's limits set (the guard armed) it also stops
+        new bets, since the night's record is then not the ledger's."""
+        if self.ledger_get is None or self.put is None:
+            return True
+        want = json.dumps(rec, default=str)
+        try:
+            raw = self.ledger_get(f"{LEDGER_PREFIX}/{self.day:%Y-%m-%d}{'' if self.live else '_paper'}.jsonl") or b""
+            ok = want in raw.decode().splitlines()
+        except Exception as exc:
+            log.warning("ledger not read back (%s)", exc)
+            ok = False
+        if not ok:
+            self.ledger_breaks += 1
+            log.error("ledger line for %s not found on read-back (%d so far)", rec.get("ref"), self.ledger_breaks)
+            if self.guard is not None and self.guard.armed:
+                self.halted = f"ledger not confirmed ({rec.get('ref')}): no new bets today"
+        return ok
 
     def _skip(self, pick: dict, kind: str, ref: str, mid: str, why: str) -> None:
         """A bet not made and not asked again, in the ledger with the book it was decided on."""
@@ -373,6 +486,10 @@ class Bettor:
         if not todo:
             return 0
         books = self.ex.books(sorted({p["market_id"] for p in todo} | {p["place_market_id"] for p in todo if p.get("place_market_id")}))
+        # the near and far SP, read only for the markets with a pick inside TAKE_MINUTES (a bet may be decided there)
+        due = sorted({mid for p in todo if _minutes_to(p.get("off"), now) <= TAKE_MINUTES
+                      for mid in (p["market_id"], p.get("place_market_id")) if mid})
+        sp = (self.sp_reader or (lambda mids: sp_projection(self.ex, mids)))(due) if due else {}
         sent = 0
         for p in todo:
             r = refs(self.day, p["selection_id"])
@@ -395,12 +512,16 @@ class Bettor:
                 bb = q.best_back
                 p["_depth"] = depth(q, b)                     # the book as the bet goes on (stake sizing later)
                 p["_decision"] = self._decision(r[kind], bb, mins, now)
-                if bb and bb[0] > MAX_EARLY_PRICE:              # no 30-1 shots: not bet, and not asked again
-                    self._skip(p, kind, r[kind], mid, f"best back {bb[0]} over 30-1")
+                spn, spf = (sp.get(mid) or {}).get(p["selection_id"], (None, None))
+                p["_decision"].update(decision_spn=spn, decision_spf=spf)
+                ok, why = cap_ok(bb[0] if bb else None, spn, spf)
+                if not ok:                                      # no 30-1 shots: not bet, and not asked again
+                    self._skip(p, kind, r[kind], mid, why)
                     continue
                 if self.mode == "sp":
                     # the whole stake at the BSP. The cap cannot ride on the order (sp_instruction), so it is held
-                    # against the best back here, whatever money is on it; with no back price at all the bet waits,
+                    # above (cap_ok) against the best back, whatever money is on it, and the near and far SP where
+                    # Betfair gives them; with no back price at all the bet waits,
                     # and at LATE_MINUTES is not made: nothing is bet that the cap was never checked against.
                     # take_would: what the take mode would have done on this book (the paired read's other arm)
                     if bb:
@@ -412,7 +533,7 @@ class Bettor:
                     if self.halted:
                         return sent
                     continue
-                if bb and bb[1] >= STAKE:                       # the early price: the best back now, the rest at the BSP
+                if bb and bb[1] >= STAKE:                       # the early price: the best back now, the rest lapses
                     self._send(p, kind, early_instruction(p["selection_id"], bb[0], r[kind]), bb[0], market_id=mid)
                     sent += 1
                 elif mins <= LATE_MINUTES:  # no early price with GBP STAKE on it by the off
@@ -420,7 +541,6 @@ class Bettor:
                     sent += 1
                 if self.halted:
                     return sent
-        return sent
         return sent
 
 
@@ -457,7 +577,8 @@ def loop_done(bettor: Bettor, found: list[dict], missed: list[dict], now: dateti
 
 
 DECISION_COLUMNS = ("order_mode", "decision_time_utc", "decision_mins_to_off", "decision_bb_price", "decision_bb_size",
-                    "t2_time_utc", "t2_mins_to_off", "t2_bb_price", "t2_bb_size", "take_would")
+                    "decision_spn", "decision_spf", "t2_time_utc", "t2_mins_to_off", "t2_bb_price", "t2_bb_size",
+                    "take_would")
 
 
 def take_observed(line: dict) -> bool:
@@ -599,10 +720,14 @@ def main(argv=None) -> int:
     ceiling = day_ceiling(found)
     bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling,
                     mode=mode, harden=harden)
+    from us.guard import from_registry                # the risk kernel on every order (US review 7 Dec, PR B)
+    bettor.guard, bettor.ledger_get = from_registry(STAKE, funds=ex.funds, live=live), store.get
+    log.info("risk kernel: the owner's limits %s", bettor.guard.slots)
     log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
     log.info("order mode %s; hardening %s", mode, "on" if harden else "off")
     bettor.load(store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}.jsonl"))
     bettor.sync(found)
+    log.info("risk kernel: %d bets already on today counted", bettor.guard.seed(bettor.lines, STAKE))
     if harden:                                        # with the ledger read: stake restored for a pick no longer in the
         bettor.max_stake = day_ceiling(found, bettor)  # picks file does not use up the ceiling of today's matches
     read_at = picks_at = time.monotonic()
@@ -645,7 +770,7 @@ def main(argv=None) -> int:
     print(json.dumps({"day": str(day), "live": live, "order_mode": mode, "hardened": harden,
                       "picks": len(picks), "on_betfair": len(found),
                       "not_on_betfair": missed, "bets": len(bettor.placed), "staked": bettor.staked,
-                      "halted": bettor.halted}, indent=1, default=str))
+                      "halted": bettor.halted, "ledger_breaks": bettor.ledger_breaks}, indent=1, default=str))
     return 0
 
 
