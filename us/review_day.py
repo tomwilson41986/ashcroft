@@ -35,7 +35,7 @@ and cloth number. Back-to-lay, per GBP1 backed: back at P (the best back 30 minu
 running at L = 1 + (P - 1) f for f in 0.3, 0.5, 0.7, matched if the runner traded at L or lower in running; matched, the
 lay is sized to green up (P / L - 1 either way); unmatched, the back runs to the result. "Matched" assumes our lay
 was first in the queue at L: an upper bound. Commission on each bet's winnings at us.config.COMMISSIONS_SHOWN (the
-earlier 2% and the working 5%). Our own bets' P&L (``gbp5_back_at``) is settled as Betfair settles it: commission
+earlier 2% and the working 5%). Our own bets' P&L (``gbp<stake>_back_at``, at --stake, default us/bettor.py STAKE) is settled as Betfair settles it: commission
 at us.config.COMMISSION_US on each market's net winnings (us/settle.py), since two of our picks often share a race.
 
     python -m us.review_day --date 2026-12-03 --bets us/review/bets_2026-12-03.csv
@@ -58,6 +58,7 @@ import numpy as np
 import pandas as pd
 
 from us import config, settle
+from us.bettor import STAKE as _bettor_stake
 
 log = logging.getLogger(__name__)
 
@@ -67,7 +68,9 @@ CHECKPOINTS = (60, 30, 15, 10, 5, 2)          # minutes before the scheduled off
 FRACTIONS = (0.3, 0.5, 0.7)
 COMMISSIONS = config.COMMISSIONS_SHOWN
 BAND_COMMISSION = config.COMMISSION_US_EARLIER  # the by-band back-to-lay table's rate (its key says c2)
-OUR_STAKE = 5.0                               # GBP a bet (us/bettor.py STAKE)
+#: GBP a bet: us/bettor.py STAKE, imported (until 7 Dec 2026 a literal 5.0 here while the bettor bet GBP2 from 5 Dec;
+#: US review 7 Dec 2026, section 6 row 1). A day bet at another stake (GBP5 on 3-4 Dec) is read with --stake 5
+OUR_STAKE = _bettor_stake
 MAX_PRICE = 31.0                              # the bettor's ceiling (us/bettor.py MAX_EARLY_PRICE)
 SEEN_LATE_SECONDS = 60.0                      # a checkpoint first seen later than this after its time is left empty
 GAP_SECONDS = 20.0                            # the recorder remakes a connection silent this long (READ_TIMEOUT)
@@ -379,6 +382,8 @@ def main(argv=None) -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--bets", help="our bets: time_utc, track, race, program, horse, price (BSP or a price)")
     ap.add_argument("--out", help="also write the joined bets here (CSV)")
+    ap.add_argument("--stake", type=float, default=OUR_STAKE,
+                    help="GBP a bet on the day read (default us/bettor.py STAKE; GBP5 on 3-4 Dec 2026)")
     ap.add_argument("--no-store", action="store_true",
                     help="print the report only: leave the stored report and runner table as they are")
     a = ap.parse_args(argv)
@@ -464,8 +469,10 @@ def main(argv=None) -> int:
             rep["our_bets"][f"b2l_taken_c{int(round(c * 100))}"] = b2l(j, "taken", c)
             rep["our_bets"][f"b2l_bsp_c{int(round(c * 100))}"] = b2l(j, "bsp", c)
         res = j[(j["taken"] > 1) & j["won"].notna()]
+        # the key names the stake read: gbp5_back_at at GBP5 (the key of the 3 Dec report), gbp2_back_at at GBP2
+        rep["our_bets"]["stake_gbp"] = a.stake
         for lab in ["taken", "bsp"] + [f"bb_t{k}" for k in CHECKPOINTS] + ["bb_turn"]:
-            rep["our_bets"].setdefault("gbp5_back_at", {})[lab] = our_pl(res, lab)
+            rep["our_bets"].setdefault(f"gbp{a.stake:g}_back_at", {})[lab] = our_pl(res, lab, stake=a.stake)
         if a.out:
             j.to_csv(a.out, index=False)
     if not a.no_store:
