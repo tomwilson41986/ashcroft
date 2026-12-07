@@ -304,6 +304,12 @@ def decided_status(status) -> str:
 
 
 class Bettor:
+    #: us/guard.Guard: every order through desk/risk.RiskKernel (main sets it; None sends as before, as in old tests)
+    guard = None
+    #: the store's get: each order's ledger line read back after it is written (main sets it)
+    ledger_get = None
+    ledger_breaks = 0
+
     def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False, max_stake: float | None = None,
                  mode: str | None = None, harden: bool = False, sp_reader=None):
         self.ex, self.day, self.live, self.put, self.stopped = ex, day, live, put, stopped
@@ -381,6 +387,19 @@ class Bettor:
         if self.staked + STAKE > self.max_stake + 1e-9:
             self.halted = "day stake reached"
             return
+        it = None
+        if self.guard is not None:                    # the risk kernel (us/guard.py): the owner's limits, unset binds nothing
+            it = self.guard.order(mid, pick["selection_id"], price, pick.get("_decision"))
+            v = self.guard.check(it)
+            if not v.ok:
+                if v.reason.startswith("stale book"):  # asked again on the next pass, on a fresh book
+                    log.info("not sent %s: %s", ref, v.reason)
+                    return
+                rec["status"] = f"REFUSED (risk): {v.reason}"
+                self.placed[ref] = rec                  # not asked again tonight
+                self._record(rec)
+                self._read_back(rec)
+                return
         if not self.live:
             rec["status"] = "PAPER"
         else:
@@ -401,11 +420,34 @@ class Bettor:
                     self._record(rec)
                     self.placed[ref] = rec                              # a refused bet is not retried
                     return
+        if it is not None:
+            self.guard.sent(it)
         self.placed[ref] = rec
         self.staked += STAKE
         self._record(rec)
+        self._read_back(rec)
         log.info("%s %s %s R%s #%s %s at %s: %s", "LIVE" if self.live else "PAPER", kind, pick["track"], pick["race"],
                  pick["program"], pick["runner"], price or "BSP", rec.get("status"))
+
+    def _read_back(self, rec: dict) -> bool:
+        """The ledger line just written, read back from the store (US review 7 Dec 2026, section 5: a ledger-write
+        check). A line not found is logged and counted; with the owner's limits set (the guard armed) it also stops
+        new bets, since the night's record is then not the ledger's."""
+        if self.ledger_get is None or self.put is None:
+            return True
+        want = json.dumps(rec, default=str)
+        try:
+            raw = self.ledger_get(f"{LEDGER_PREFIX}/{self.day:%Y-%m-%d}{'' if self.live else '_paper'}.jsonl") or b""
+            ok = want in raw.decode().splitlines()
+        except Exception as exc:
+            log.warning("ledger not read back (%s)", exc)
+            ok = False
+        if not ok:
+            self.ledger_breaks += 1
+            log.error("ledger line for %s not found on read-back (%d so far)", rec.get("ref"), self.ledger_breaks)
+            if self.guard is not None and self.guard.armed:
+                self.halted = f"ledger not confirmed ({rec.get('ref')}): no new bets today"
+        return ok
 
     def _skip(self, pick: dict, kind: str, ref: str, mid: str, why: str) -> None:
         """A bet not made and not asked again, in the ledger with the book it was decided on."""
@@ -678,10 +720,14 @@ def main(argv=None) -> int:
     ceiling = day_ceiling(found)
     bettor = Bettor(ex, day, live, put=store.put, stopped=lambda: stop_check(store), max_stake=ceiling,
                     mode=mode, harden=harden)
+    from us.guard import from_registry                # the risk kernel on every order (US review 7 Dec, PR B)
+    bettor.guard, bettor.ledger_get = from_registry(STAKE, funds=ex.funds, live=live), store.get
+    log.info("risk kernel: the owner's limits %s", bettor.guard.slots)
     log.info("stake GBP%.2f a bet; the day's ceiling GBP%.2f (two bets a pick)", STAKE, ceiling)
     log.info("order mode %s; hardening %s", mode, "on" if harden else "off")
     bettor.load(store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}.jsonl"))
     bettor.sync(found)
+    log.info("risk kernel: %d bets already on today counted", bettor.guard.seed(bettor.lines, STAKE))
     if harden:                                        # with the ledger read: stake restored for a pick no longer in the
         bettor.max_stake = day_ceiling(found, bettor)  # picks file does not use up the ceiling of today's matches
     read_at = picks_at = time.monotonic()
@@ -724,7 +770,7 @@ def main(argv=None) -> int:
     print(json.dumps({"day": str(day), "live": live, "order_mode": mode, "hardened": harden,
                       "picks": len(picks), "on_betfair": len(found),
                       "not_on_betfair": missed, "bets": len(bettor.placed), "staked": bettor.staked,
-                      "halted": bettor.halted}, indent=1, default=str))
+                      "halted": bettor.halted, "ledger_breaks": bettor.ledger_breaks}, indent=1, default=str))
     return 0
 
 
