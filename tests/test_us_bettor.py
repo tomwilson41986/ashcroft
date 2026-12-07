@@ -57,7 +57,7 @@ def test_a_win_and_a_place_bet_at_the_early_price_and_never_twice():
     assert bt.step(found, now) == 2
     assert bt.step(found, now) == 0                                         # already bet: nothing more
     assert [i["orderType"] for i in ex.sent] == ["LIMIT", "LIMIT"]
-    assert all(i["limitOrder"] == {"size": b.STAKE, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"} for i in ex.sent)
+    assert all(i["limitOrder"] == {"size": b.STAKE, "price": 4.0, "persistenceType": "LAPSE"} for i in ex.sent)
     assert [i["customerOrderRef"][:6] for i in ex.sent] == ["usp-w-", "usp-p-"] and bt.staked == 2 * b.STAKE
     assert [bt.placed[r]["market_id"] for r in (b.refs(DAY, 7)["win"], b.refs(DAY, 7)["place"])] == ["1.10", "1.11"]
 
@@ -178,7 +178,8 @@ def _ledger(put: dict) -> list[dict]:
 
 def test_with_the_mode_unset_the_orders_are_todays_to_the_byte(monkeypatch):
     """US_ORDER_MODE unset: the instructions are the ones the bettor sent before this change. The two strings are the
-    base branch's own output (commit 556af77) for these two books, written here as text so any drift fails."""
+    base branch's own output (commit 556af77) for these two books, written here as text so any drift fails, with one
+    change: the LIMIT's persistence is LAPSE from 7 Dec 2026 (US review, section 5), MARKET_ON_CLOSE before."""
     monkeypatch.delenv(config.ORDER_MODE_ENV, raising=False)
     monkeypatch.delenv(config.HARDEN_ENV, raising=False)
     assert config.order_mode() == "take" and config.ORDER_MODE == "take" and config.harden(live=True) is False
@@ -188,9 +189,9 @@ def test_with_the_mode_unset_the_orders_are_todays_to_the_byte(monkeypatch):
     assert bt.mode == "take" and bt.harden is False and bt.step(found, T2) == 2
     assert json.dumps(ex.sent) == (
         '[{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-w-1202-7", '
-        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}, '
+        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "LAPSE"}}, '
         '{"selectionId": 7, "handicap": 0, "side": "BACK", "orderType": "LIMIT", "customerOrderRef": "usp-p-1202-7", '
-        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "MARKET_ON_CLOSE"}}]')
+        '"limitOrder": {"size": 2.0, "price": 4.0, "persistenceType": "LAPSE"}}]')
     thin = Book2(back=(4.0, 1.0))
     bt2 = b.Bettor(thin, DAY, live=True)
     assert bt2.step(found, T2) == 0 and bt2.step(found, T1) == 2
@@ -481,3 +482,103 @@ def test_with_no_picks_the_bettor_waits_for_a_late_file(monkeypatch, capsys):
     import inspect
     src = inspect.getsource(m.main)
     assert "while picks is None and" in src and "PICKS_RETRY_SECONDS" in src
+
+
+# ---- PR A (US review, 7 Dec 2026, sections 5, 6 row 1 and 8): the cap on three prices, LAPSE, the defects.
+# Fixture books and fixture SP projections only; no figure here is data ----
+
+def test_cap_ok_refuses_when_any_of_the_three_prices_is_over_31():
+    assert b.cap_ok(4.0, 4.2, 3.9) == (True, "")
+    assert b.cap_ok(31.0, 31.0, 31.0) == (True, "")                       # 30-1 itself is inside the cap
+    assert b.cap_ok(32.0, 4.0, 4.0) == (False, "best back 32.0 over 30-1")
+    assert b.cap_ok(4.0, 31.5, 4.0) == (False, "near SP 31.5 over 30-1")
+    assert b.cap_ok(4.0, 4.0, 40.0) == (False, "far SP 40.0 over 30-1")
+    # a projection Betfair does not give (None, "NaN", "Infinity") is not known and does not refuse by itself
+    assert b.cap_ok(4.0, None, None)[0] and b.cap_ok(4.0, "NaN", "Infinity")[0] and b.cap_ok(None, None, None)[0]
+    assert b.MAX_EARLY_PRICE == 31.0
+
+
+@pytest.mark.parametrize("mode", ["take", "sp"])
+@pytest.mark.parametrize("spn,spf,why", [(35.0, 6.0, "near SP 35.0 over 30-1"), (5.0, 33.0, "far SP 33.0 over 30-1")])
+def test_no_order_is_sent_when_the_near_or_far_sp_is_over_31(mode, spn, spf, why):
+    found, _ = b.match_picks(picks(), CAT)
+    put, asked = {}, []
+    ex = Book2(back=(4.0, 10.0))                                 # the best back is inside the cap
+    reader = lambda mids: asked.append(list(mids)) or {m: {7: (spn, spf)} for m in mids}   # noqa: E731
+    bt = b.Bettor(ex, DAY, live=True, mode=mode, put=lambda k, v: put.__setitem__(k, v), sp_reader=reader)
+    assert bt.step(found, datetime(2026, 12, 2, 17, 50, tzinfo=timezone.utc)) == 0 and asked == []   # 10 min: not read
+    assert bt.step(found, T2) == 0 and ex.sent == [] and bt.staked == 0
+    assert asked == [["1.10", "1.11"]]
+    rows = _ledger(put)
+    assert [x["status"] for x in rows] == [f"SKIPPED: {why}"] * 2
+    assert {(x["decision_spn"], x["decision_spf"]) for x in rows} == {(spn, spf)}
+    assert bt.step(found, T1) == 0 and ex.sent == []             # not asked again
+
+
+def test_inside_the_cap_on_all_three_the_bet_goes_on_with_the_sp_logged():
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    ex = Book2(back=(4.0, 10.0))
+    bt = b.Bettor(ex, DAY, live=False, put=lambda k, v: put.__setitem__(k, v),
+                  sp_reader=lambda mids: {m: {7: (4.1, 3.8)} for m in mids})
+    assert bt.step(found, T2) == 2
+    assert {(x["decision_spn"], x["decision_spf"]) for x in _ledger(put)} == {(4.1, 3.8)}
+
+
+def test_the_sp_projection_is_read_through_the_read_only_client_and_a_failure_is_not_fatal():
+    class Data:
+        def __init__(self, fail=False):
+            self.fail, self.calls = fail, []
+
+        def _read(self, method, params):
+            self.calls.append((method, params))
+            if self.fail:
+                raise RuntimeError("fixture refusal")
+            return [{"marketId": m, "runners": [{"selectionId": 7, "sp": {"nearPrice": 5.5, "farPrice": "Infinity"}}]}
+                    for m in params["marketIds"]]
+
+    ex = type("Ex", (), {"data": Data()})()
+    assert b.sp_projection(ex, ["1.10"]) == {"1.10": {7: (5.5, None)}}
+    assert ex.data.calls == [("listMarketBook", {"marketIds": ["1.10"], "priceProjection": {"priceData": ["SP_AVAILABLE"]}})]
+    assert b.sp_projection(type("Ex", (), {"data": Data(fail=True)})(), ["1.10"]) == {}
+    assert b.sp_projection(object(), ["1.10"]) == {}             # no read-only client (a fixture): nothing read
+
+
+def test_limit_orders_lapse_at_the_turn():
+    i = b.early_instruction(7, 4.0, "usp-w-1202-7")
+    assert i["orderType"] == "LIMIT" and i["limitOrder"]["persistenceType"] == "LAPSE" == b.LIMIT_PERSISTENCE
+    # the BSP orders are untouched: MARKET_ON_CLOSE carries no persistence
+    assert "persistenceType" not in json.dumps(b.bsp_instruction(7, "r")) and b.sp_instruction(7, "r") == b.bsp_instruction(7, "r")
+
+
+def test_the_sync_records_the_size_betfair_holds_not_the_stake_constant():
+    day = date(2026, 12, 4)
+    r1, r2, r3 = refs = [b.refs(day, s)["win"] for s in (11, 22, 33)]
+
+    class Ex:
+        def orders(self, mids, want):                            # fixture orders: GBP5 LIMIT, GBP5 MOC, no size given
+            return [{"customerOrderRef": r1, "betId": "1", "marketId": "1.5", "selectionId": 11, "orderType": "LIMIT",
+                     "priceSize": {"price": 3.0, "size": 5.0}},
+                    {"customerOrderRef": r2, "betId": "2", "marketId": "1.6", "selectionId": 22,
+                     "orderType": "MARKET_ON_CLOSE", "priceSize": {"price": 0.0, "size": 0.0}, "bspLiability": 5.0},
+                    {"customerOrderRef": r3, "betId": "3", "marketId": "1.7", "selectionId": 33, "orderType": "LIMIT"}]
+
+    put = {}
+    bt = b.Bettor(Ex(), day, live=True, put=lambda k, v: put.__setitem__(k, v))
+    bt.sync([{"market_id": m, "selection_id": s} for m, s in (("1.5", 11), ("1.6", 22), ("1.7", 33))])
+    rows = _ledger(put)
+    assert [x["stake"] for x in rows] == [5.0, 5.0, b.STAKE] and bt.staked == 10.0 + b.STAKE
+    assert [x["price"] for x in rows] == [3.0, None, None] and rows[1]["order_type"] == "MARKET_ON_CLOSE"
+    assert [x["ref"] for x in rows] == refs
+
+
+def test_step_has_one_return_and_the_refs_docstring_names_the_real_prefixes():
+    import ast
+    import inspect
+    import textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(b.Bettor.step)))
+    body = tree.body[0].body
+    assert isinstance(body[-1], ast.Return) and not isinstance(body[-2], ast.Return)
+    assert "usp-w-" in b.refs.__doc__ and "usp-p-" in b.refs.__doc__ and "BSP and PLACE at the BSP" not in b.refs.__doc__
+    assert "usp-e-" not in b.__doc__ and "usp-s-" not in b.__doc__
+    assert b.refs(DAY, 7) == {"win": "usp-w-1202-7", "place": "usp-p-1202-7"}

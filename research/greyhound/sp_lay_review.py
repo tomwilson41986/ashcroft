@@ -26,6 +26,11 @@ Jan-May 2026, the mean of 20 seeds, cuts from each fit's early-stopping days), t
    the bottom 2%, 2-5%, 5-10%) beside flat liability.
 
     python -m research.greyhound.sp_lay_review --out out/study
+
+``--drop-match trainer`` (the trainer drop test, the owner, 7 Dec 2026; ledger greyhound-trainer-drop-1207): the same
+study with every card-safe feature whose name contains one of the given words withheld from the residual. GBGB serves a
+past run with the dog's trainer of today, so a trainer feature may carry the dog's later yard into its earlier runs.
+Each fold's per-race log-loss is written beside the report (race_gains.parquet) so two arms can be paired race by race.
 """
 
 from __future__ import annotations
@@ -618,12 +623,20 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default="out/sp_lay_review")
     ap.add_argument("--seeds", type=int, default=len(SEEDS))
+    ap.add_argument("--drop-match", default="",
+                    help="words, comma-separated: every feature whose name contains one is withheld (the trainer drop test)")
     a = ap.parse_args(argv)
     store = Store()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     df, meta = fl.load_cache(store)
     feats = [f for f in fl.feature_set(meta, "card_safe") if f in df.columns and f not in fl.LABELS and f not in DROP_FEATURES]
+    words = [w.strip().lower() for w in a.drop_match.split(",") if w.strip()]
+    withheld = sorted(f for f in feats if any(w in f.lower() for w in words))
+    if words and not withheld:
+        raise SystemExit(f"--drop-match {a.drop_match!r} matches no feature the residual reads")
+    feats = [f for f in feats if f not in withheld]
+    log.info("withheld (%d): %s", len(withheld), withheld)
     df = df.assign(day=pd.to_datetime(df.t).dt.strftime("%Y-%m-%d"))
     keep, dropped = so.study_rows(df, True)
     # every cache race of the folds, kept or not, for the withdrawal census
@@ -637,10 +650,12 @@ def main(argv=None) -> int:
     del df
     seeds = tuple(range(1, a.seeds + 1))
     log.info("%d rows, %d touched races out, %d features, seeds %s", len(d), dropped, len(feats), seeds)
-    folds = []
+    folds, per_race = [], []
     for lo, hi in so.FOLDS:
         f = so.run_fold(d, feats, lo, hi, seeds=seeds)
-        f.pop("_per_race", None)
+        pr = f.pop("_per_race", None)
+        if pr is not None:
+            per_race.append(pr.assign(fold=lo))
         folds.append(f)
         log.info("fold %s..%s gain %s", lo, hi, f.get("gain"))
     del d
@@ -648,6 +663,10 @@ def main(argv=None) -> int:
     log.info("prices: %d rows (%s)", len(prices), prices.market.value_counts().to_dict() if len(prices) else {})
     res, p = assemble(store, folds, pre, prices, commission(), greyhound_trials(), list(so.FOLDS))
     res["seeds"] = len(seeds)
+    res["features"] = {"read": len(feats), "drop_match": words, "withheld": withheld,
+                       "cache": {k: meta.get(k) for k in ("hash", "last_day")}}
+    if per_race:
+        pd.concat(per_race, ignore_index=True).to_parquet(out / "race_gains.parquet", index=False)
     p.to_parquet(out / "lay_picks.parquet", index=False)
     (out / "report.json").write_text(json.dumps(res, indent=1, default=str))
     (out / "report.md").write_text(markdown(res))
