@@ -45,9 +45,10 @@ COMMISSIONS_SHOWN = (COMMISSION_US_EARLIER, COMMISSION_US)
 #:         off, unmatched part at the BSP; with no price holding the stake by 1 minute out, a MARKET_ON_CLOSE back;
 #:   sp    one MARKET_ON_CLOSE back 2 minutes out: the stake at the BSP. NOT a LIMIT_ON_CLOSE at 31.0: a back's
 #:         limit on close is its MINIMUM price (us/bettor.py sp_instruction gives the sources), so that order would
-#:         bet only the horses whose BSP is 31.0 or longer. No Betfair order caps a back's BSP from above: in this
-#:         mode the 30-1 cap is held against the best back when the bet is decided, and a horse with no back price
-#:         to hold it against is not bet. UNVERIFIED LIVE (see sp_instruction).
+#:         bet only the horses whose BSP is 31.0 or longer. No Betfair order caps a back's BSP from above: in every
+#:         mode the 30-1 cap is held when the bet is decided against the best back, Betfair's near SP and its far SP
+#:         (us/bettor.py cap_ok, US review 7 Dec 2026), and in this mode a horse with no back price to hold it
+#:         against is not bet. The BSP can still drift past 31 after the decision: us/sp_verify.py counts it.
 ORDER_MODES = ("take", "sp")
 ORDER_MODE_ENV = "US_ORDER_MODE"
 #: the 30-1 cap as decimal odds (the owner, 25 Nov 2026: "I don't want to bet 30-1 shots at all")
