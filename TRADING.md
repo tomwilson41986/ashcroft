@@ -2157,6 +2157,17 @@ first on the execution fixes of 24 Nov (PR #501: no unknown order state, no kill
   apart (ledger `account-day-1206`). The settle email failed a seventh night.
 - **The record (the horse trader):** 58 days, +GBP8,056.33, 46 up.
 
+**7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
+the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
+log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
+the predictions of 8 Dec (the night-before run and the 03:00 UTC run); other codes are unchanged. Evidence: against the
+levelled price -0.0023 in error against the BSP (-0.0032 to -0.0014), Brier skill and concordance not resolved worse
+(`aw-confirm-1207`); the serving code matched the research path exactly on 1,012 runners (`aw-member-parity-1207`).
+The trader's closing model reads our price normalised within the race, so only the member's within-race changes reach
+it; the guard reads the price itself, and all-weather prices come out 6-10% longer (median factors 1.06-1.10 on
+20-27 Mar), so fewer all-weather backs pass it. The price before the correction (predicted_bfsp_pre_aw) and the factor
+(aw_factor) are written beside it. Off: remove AW_MEMBER_FILE from predict.yml and predict-evening.yml.
+
 **21 Nov: gate_stn served from 22 Nov** (ledger `serve-stn-1121`). The owner, 21 Nov: "Serve the Phase 6 result."
 From the 03:00 UTC predictions of 22 Nov the served blend is the stack blend with collateral, future_form and
 nbl_rating in all three members (bfsp-model-72/73/71, 1,263 features, trained through 16 Nov, the gate unchanged).
