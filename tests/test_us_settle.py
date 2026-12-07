@@ -80,9 +80,12 @@ def test_the_review_and_the_backtest_settle_our_bets_on_the_market_net():
     from us.backtest_picks import our_lines_market_net
     from us.review_day import our_pl
     res = pd.DataFrame({"market_id": ["m1", "m1", "m2"], "taken": [5.0, 3.0, 4.0], "won": [1.0, 0.0, None]})  # fixture
-    r = our_pl(res, "taken", rate=0.05)
+    r = our_pl(res, "taken", stake=5.0, rate=0.05)                 # GBP5 a bet: the stake of 3-4 Dec, named here
     assert r["n"] == 2 and r["pl"] == 14.25 and r["net_if_charged_per_bet"] == 14.0 and r["charged_on"] == "market net"
     assert our_pl(res, "taken")["commission_rate"] == config.COMMISSION_US
+    # the default stake is the bettor's (US review, 7 Dec 2026: OUR_STAKE was a literal 5.0 while STAKE was 2.0)
+    from us import bettor, review_day
+    assert review_day.OUR_STAKE == bettor.STAKE and our_pl(res, "taken", rate=0.05)["gross"] == round(2 * (4.0 - 1.0), 2)
     # fixture: entry1 and entry2 in one race; the model line's pick and a doubled horse are not extra bets
     picks = pd.DataFrame({"line": ["entry1", "entry2", "model", "entry2"], "market_id": ["m1", "m1", "m1", "m1"],
                           "horse_norm": ["a", "b", "c", "a"], "bsp": [5.0, 3.0, 2.0, 5.0], "won": [1, 0, 0, 1],

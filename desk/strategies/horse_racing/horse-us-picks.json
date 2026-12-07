@@ -44,5 +44,22 @@
     "by": "owner",
     "on": "2026-12-02",
     "source": "the owner, 2 Dec 2026: \"place betfair bets, small stakes £2 at early price and BFSP\"; \"automated today\""
+  },
+  "programme": {
+    "stages": [
+      "paper",
+      "live tracking at the BSP",
+      "sized"
+    ],
+    "stage": null,
+    "rule": "reports/research_ledger.jsonl us-picks-programme-rule; us/programme_check.py",
+    "note": "The owner's to set (reports/us_model_review_1207.md sections 5 and 9, decision 5). Unset (null): no programme stage is chosen, and the bettor runs as its legacy registration says."
+  },
+  "owner_limits": {
+    "max_market_worst_case": null,
+    "max_day_loss": null,
+    "funds_floor": null,
+    "max_book_age_s": null,
+    "note": "GBP, GBP, GBP and seconds; the owner's to set before any dry run (reports/us_model_review_1207.md section 9, decision 3). A null value is unset and binds nothing: the bettor sends as it did before (us/guard.py maps it to no limit in desk/risk.RiskKernel). max_market_worst_case: the worst case of the bettor's bets on one market together; max_day_loss: the day's loss, every bet sent today counted at its worst case (a back loses its stake) until --settle; funds_floor: no bet that would take the account's available funds under it (getAccountFunds, read only when set); max_book_age_s: no bet on a book read longer ago than this."
   }
 }
