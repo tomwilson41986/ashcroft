@@ -93,6 +93,10 @@ jobs:
           # empty on the card, categories outside the vocabulary, NaNs the trees read as 0, the results' gap. Written
           # here and to the job summary; they change no price and never stop the predictions
           SERVING_CHECKS_PATH: out/serving_checks.json
+          # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction";
+          # ledger serve-aw-member-1207): all-weather runners only, the price level x the fitted member; any failure
+          # leaves every price as it was. Unset it to switch the correction off
+          AW_MEMBER_FILE: data/models/aw_member/aw_member_meta.json
         run: python -m pipeline.predict
 
       - name: Serving checks

@@ -320,6 +320,9 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
 - `model/blocks/` — drop-in feature blocks (one file each, computed on the cached matrix, no rebuild; see docs/FAST_LOOP.md). A model that reads one is served it: the live path builds it as training did (`blocks.attach_as_trained`); `train_bfsp.py --feature-cache .feature_cache --blocks form_variants,race_relative`
 - `model/blocks/quant.py` — quant metrics (owner, 30 Sep; `qm_`, not served, retired: iteration 106 found nothing beyond the served main): the yard's, rider's, sire's and horse's record against the Betfair SP as a track record (Sharpe ratio of level-stake returns, signed chi of winners against the prices, A/E) and the horse's form as a return series (volatility, downside deviation, drawdown, the market's trend); `scripts/clv_betfair.py` scores every research arm on the owner's staking (GBP250 to win on each horse whose expected CLV clears 0/3/5%, `race_book.expected_clv_walk_forward`)
 - `model/race_book.py` — the race book (owner, 30 Sep): a closing-price model (conditional logit on the BSP book from the market's price now and ours) and a whole-race book of backs and lays, sized for growth at the close or at the result under a race-level value floor (theta) and a per-position underlay limit (delta); `reports/race_book_model.md`
+- `model/aw_member.py` — the all-weather correction (served from 8 Dec 2026, the owner; ledger `serve-aw-member-1207`):
+  the price level x a fitted member on all-weather runners only, inputs built from the raw history before the engine;
+  on with `AW_MEMBER_FILE` (predict.yml, predict-evening.yml), any failure leaves the prices unchanged
 - `train_bfsp.py` — Walk-forward training with all custom metrics
 - `predict_bfsp_today.py` — Daily BFSP predictions
 - `model/trainer.py` — Win probability model (classification)

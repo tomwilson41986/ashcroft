@@ -1,0 +1,90 @@
+{
+  "tag": "aw-member-fit-1207",
+  "source": "run 44715810929, artifact research-iter131-figure-member-171, oos_gate_stn.csv",
+  "rows": 37957,
+  "races": 4168,
+  "date_from": "2024-12-28",
+  "date_to": "2026-03-27",
+  "level_const_a": 0.07591272126478366,
+  "params": {
+    "objective": "l1",
+    "learning_rate": 0.03,
+    "num_leaves": 15,
+    "min_data_in_leaf": 300,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 10.0,
+    "verbose": -1,
+    "seed": 7
+  },
+  "rounds": 300,
+  "numeric": [
+    "lp",
+    "draw_pct",
+    "p_lead",
+    "pred_epf",
+    "shape_exp_leaders",
+    "lead_rank",
+    "aw_before",
+    "dsl",
+    "nrun",
+    "official_rating",
+    "month",
+    "dist",
+    "it_new_yard",
+    "it_hcap_debut",
+    "it_gelded",
+    "it_ft_headgear",
+    "it_layoff",
+    "it_class_drop",
+    "it_code_switch",
+    "it_debut"
+  ],
+  "categorical": [
+    "trk",
+    "class",
+    "kind",
+    "last surface"
+  ],
+  "categories": {
+    "trk": [
+      "chelmsfordcity",
+      "dundalk",
+      "kempton",
+      "lingfield",
+      "newcastle",
+      "southwell",
+      "wolverhampton"
+    ],
+    "class": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "?"
+    ],
+    "kind": [
+      "handicap",
+      "novice/maiden",
+      "other non-handicap"
+    ],
+    "last surface": [
+      "all-weather",
+      "debut",
+      "jumps",
+      "turf flat"
+    ]
+  },
+  "target": "log(BSP / (served price x level factor))",
+  "apply": "price = served price x exp(level a) x exp(member prediction), all-weather races only",
+  "in_sample_error": {
+    "levelled": 0.3512679228956994,
+    "with_member": 0.3341939977030308
+  },
+  "model_file": "aw_member.txt",
+  "artifact": "research-query-777 (run 47789257266)",
+  "served_from": "the predictions of 8 Dec 2026 (the owner, 7 Dec: 'serve the all-weather correction'; ledger serve-aw-member-1207)"
+}

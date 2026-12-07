@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 
 from ultra_betting.config import DB_PATH, MODEL_DIR
 from ultra_betting.data.schemas import Prediction
@@ -137,6 +138,14 @@ def run_predictions(
             return None
         return f if f > 1.0 else None
 
+    def _factor(v):
+        """The all-weather factor as written (it can be under 1), or None when absent."""
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if np.isfinite(f) and f > 0 else None
+
     predictions = []
     for _, row in preds_df.iterrows():
         predictions.append(Prediction(
@@ -146,6 +155,8 @@ def run_predictions(
             runner_name=str(row.get("horse_name", "")),
             predicted_bfsp=float(row.get("predicted_bfsp", 0)),
             predicted_win_prob=float(row.get("predicted_win_prob_norm", 0)),
+            predicted_bfsp_pre_aw=_price(row.get("predicted_bfsp_pre_aw")),
+            aw_factor=_factor(row.get("aw_factor")),
             # The card's price at prediction time: the only early price there
             # is, and the one closing-line value will be measured against.
             racecard_odds=_price(row.get("odds")),

@@ -121,6 +121,10 @@ jobs:
           # recorded Betfair catalogue (card_betfair.py; price check passed 18 Nov, run 44310518854)
           CARD_FALLBACK: 'on'
           RACECARDS_PREFIX: racecards_evening
+          # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction";
+          # ledger serve-aw-member-1207): all-weather runners only, the price level x the fitted member; any failure
+          # leaves every price as it was. Unset it to switch the correction off
+          AW_MEMBER_FILE: data/models/aw_member/aw_member_meta.json
           DAY_IN: ${{ inputs.date }}
         run: |
           # the racing day just begun: today in the UK at 00:10 UK (the one-day card has turned over at midnight)

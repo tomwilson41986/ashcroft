@@ -666,6 +666,13 @@ def prepare_and_predict(
             [historical_df, target_runners], ignore_index=True
         )
 
+    # the all-weather correction's inputs (model/aw_member.py), from the raw columns before the engine adds its
+    # features (the job's peak memory is the engine's); None, and nothing applied, unless AW_MEMBER_FILE is set
+    from model import aw_member
+    aw_prepared = aw_member.prepare(
+        full_df, (pd.to_datetime(full_df["race_date"]).dt.strftime("%Y-%m-%d") == str(target_date)).to_numpy(),
+        db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
+
     # Calculate all custom metrics on the full dataset
     log.info("Calculating all custom metrics...")
     full_df = engine.calculate_all(full_df)
@@ -715,6 +722,9 @@ def prepare_and_predict(
     # evaluation quote the same number.
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
+    # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
+    # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
+    target_df = aw_member.maybe_apply(target_df, aw_prepared)
     if LAST_SERVING_CHECKS is not None:
         target_df.attrs["serving_checks"] = LAST_SERVING_CHECKS
 
@@ -749,6 +759,7 @@ OUTPUT_COLS = [
     "predicted_bfsp", "predicted_win_prob_norm", "model_rank",
     "actual_bfsp", "bfsp_diff_pct", "value_edge", "placing_numerical",
     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
+    "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
 ]
 
 #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
@@ -854,6 +865,10 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
         p = p / p.groupby(r).transform("sum")
         out.loc[hit, "predicted_win_prob_norm"] = p
         out.loc[hit, "predicted_bfsp"] = 1.0 / p
+        if "aw_factor" in out.columns:                 # the all-weather correction read again off the new book
+            fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
+            out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
+            out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
         for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
             if col in out.columns:
                 out.loc[hit, col] = np.nan
