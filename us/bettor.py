@@ -62,6 +62,8 @@ STOP_KEYS = ("us/STOP", "trading/STOP")
 LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a bet a day
 PICKS_DIR = Path(__file__).with_name("picks") / "live"
 POLL_SECONDS = 15                 # often enough to bet inside the last two minutes
+PICKS_RETRY_SECONDS = 600         # with no picks file yet (HRN posted late: 6 Dec 2026), or to look for tracks added
+                                  # to it since the start, the picks are read again this often
 LATE_MINUTES = 1.0                # with no price holding STAKE by then, the bet goes on at the BSP
 TAKE_MINUTES = 2.0                # the price is taken 2 minutes before the scheduled off (the owner, 4 Dec 2026: "Bet 2 mins
                                   # before the off"; 30 minutes from 3 Dec: us/review_day.py on 3 Dec's stream)
@@ -102,6 +104,19 @@ def load_picks(day: date, path: Path | None = None, store=None) -> pd.DataFrame 
     if not need <= set(d.columns):
         raise SystemExit(f"{p}: needs columns {sorted(need)}")
     return d.drop_duplicates(["track", "race", "program"]).reset_index(drop=True)
+
+
+def merge_picks(old: pd.DataFrame, new: pd.DataFrame | None) -> pd.DataFrame | None:
+    """The picks with any (track, race, program) of a later read added; None when the later read adds nothing. A pick
+    already held is never changed or dropped by a later file."""
+    if new is None or new.empty:
+        return None
+    k = ["track", "race", "program"]
+    have = set(map(tuple, old[k].astype(str).values))
+    extra = new[[tuple(x) not in have for x in new[k].astype(str).values]]
+    if extra.empty:
+        return None
+    return pd.concat([old, extra], ignore_index=True)
 
 
 def match_picks(picks: pd.DataFrame, catalogue: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -558,7 +573,14 @@ def main(argv=None) -> int:
         except Exception as exc:
             log.warning("decisions file not written (%s)", exc)
         return 0
+    until = stop_at(day, a.until)
     picks = load_picks(day, Path(a.picks) if a.picks else None, store)
+    while picks is None and datetime.now(timezone.utc) + timedelta(seconds=PICKS_RETRY_SECONDS) < until:
+        # 6 Dec 2026: HRN posted the day's PDFs after the 12:07 UTC download and the night bet nothing. Wait for the
+        # next download (us-power-picks.yml runs through the evening) rather than stop.
+        log.info("no picks for %s yet: reading again in %d s", day, PICKS_RETRY_SECONDS)
+        time.sleep(PICKS_RETRY_SECONDS)
+        picks = load_picks(day, Path(a.picks) if a.picks else None, store)
     if picks is None:
         print(json.dumps({"day": str(day), "picks": "no data found (no repository file, nothing in S3)"}))
         return 0
@@ -583,9 +605,23 @@ def main(argv=None) -> int:
     bettor.sync(found)
     if harden:                                        # with the ledger read: stake restored for a pick no longer in the
         bettor.max_stake = day_ceiling(found, bettor)  # picks file does not use up the ceiling of today's matches
-    until = stop_at(day, a.until)
-    read_at = time.monotonic()
+    read_at = picks_at = time.monotonic()
     while datetime.now(timezone.utc) < until and not bettor.halted:
+        if not a.picks and time.monotonic() - picks_at >= PICKS_RETRY_SECONDS:
+            picks_at = time.monotonic()               # a track posted late joins the night: picks are only ever added
+            try:
+                again = load_picks(day, None, store)
+                new = merge_picks(picks, again)
+                if new is not None:
+                    picks = new
+                    cat = read_catalogue(data, start, end, ("WIN", "PLACE"), ("US",), event_type="7")
+                    found, missed, added = refresh(found, picks, cat)
+                    log.info("picks read again: %d now, %d more on Betfair", len(picks), len(added))
+                    if added:
+                        bettor.sync(added)
+                    bettor.max_stake = day_ceiling(found, bettor)
+            except Exception as exc:
+                log.warning("picks not read again (%s): the picks so far stand", exc)
         if harden and time.monotonic() - read_at >= config.CATALOGUE_REFRESH_SECONDS:
             read_at = time.monotonic()                # markets listed since the start, and post times moved
             try:
