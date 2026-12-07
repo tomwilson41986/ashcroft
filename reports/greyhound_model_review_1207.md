@@ -209,3 +209,17 @@ A price model is judged on its error against the SP (log-loss, RMSE of log BSP),
 1. Register and run the trainer drop test (A1): one study run, no new code.
 2. Register the refit-cadence backtest (A2) and a switch rule for the challenger.
 3. Register the residual with the point-in-time tables (C7) and the place residual (D10), as one batch.
+
+## 6. The owner's decisions, 7 Dec 2026
+
+The owner, 7 Dec 2026: "run these; the trainer drop test; the refit-cadence backtest and a challenger switch rule; a
+registered forward read for the place lay; skipping 3-place markets in the live trader". Each is in the ledger before
+its run (reports/research_ledger.jsonl, 10:00Z):
+
+| Step | Ledger | What runs | Read |
+|---|---|---|---|
+| Trainer drop test (A1) | greyhound-trainer-drop-1207 | greyhound-api-research.yml sp-lay-review and sp-lay-review-notrainer side by side (`--drop-match trainer`) | once both have run |
+| Refit cadence (A2) | greyhound-refit-cadence-1207 | greyhound-refit-cadence.yml (research/greyhound/refit_cadence.py): fitted once before 2024 against monthly refits, Jan 2024 to Nov 2026 | once the run is done |
+| Challenger switch rule | greyhound-challenger-switch-1207 | the paired races 8 Dec 2026 to 6 Jan 2027 (sp_lay_calibration paired) | 8 Jan 2027; again at the 120-day gate |
+| Place lay forward read (G19) | greyhound-sp-lay-place-forward-1207 | the reconciled place lays 8 Dec 2026 to 21 Jan 2027 | 23 Jan 2027; last read 9 Mar 2027 |
+| No 3-place markets (E15) | greyhound-sp-lay-place-2only-1207 (note) | greyhound/sp_lay.py `place_max_places` 2 | live from the trader's next session (8 Dec) |

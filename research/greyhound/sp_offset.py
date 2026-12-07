@@ -123,7 +123,8 @@ def run_fold(d: pd.DataFrame, feats: list[str], test_from: str, test_to: str, sh
         one = [float((ll_b - race_ll(base[te_i] + f, true_won[te_i], race[te_i])[1]).mean()) for f in each_te]
         out.update({"seeds": [int(x) for x in seeds], "rounds_by_seed": rounds,
                     "gain_by_seed": [round(g, 6) for g in one]})
-    out["_per_race"] = pd.DataFrame({"day": first.reindex(rc).to_numpy(), "ll_bsp": ll_b, "ll_model": ll_m})
+    out["_per_race"] = pd.DataFrame({"day": first.reindex(rc).to_numpy(), "race_id": pd.factorize(d.race_id)[1][rc],
+                                     "ll_bsp": ll_b, "ll_model": ll_m})
     if "bsp" in d and shuffle_seed is None and feature_shuffle_seed is None:
         # stage 2: the residual centred on its race, a card-only signal (no price of the race in it); its cuts are
         # read off the early-stopping days of the fit, never off the test

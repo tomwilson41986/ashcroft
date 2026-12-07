@@ -1,0 +1,86 @@
+name: Greyhound refit cadence (read-only)
+
+# The owner, 7 Dec 2026: "run ... the refit-cadence backtest and a challenger switch rule" (research/greyhound/
+# refit_cadence.py; ledger greyhound-refit-cadence-1207). The residual on the BSP fitted once before 2024 against the
+# same recipe fitted again each month, January 2024 to November 2026, every race scored by both; one job a year, then
+# the pooled reading. S3 reads only (the fast-loop feature cache); holds no Betfair key: nothing reaches Betfair.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greyhound-refit-cadence
+  cancel-in-progress: false
+
+jobs:
+  year:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        year: [2024, 2025, 2026]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The year
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          YEAR: ${{ matrix.year }}
+        run: python -m research.greyhound.refit_cadence --year "$YEAR" --out out/cadence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cadence-${{ matrix.year }}
+          path: out/cadence/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  collect:
+    needs: year
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cadence-*
+          path: out/years
+      - name: The reading
+        run: |
+          python -m research.greyhound.refit_cadence --collect out/years --out out/report
+          cat out/report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cadence-report
+          path: out/report/
+          if-no-files-found: ignore
+          retention-days: 90

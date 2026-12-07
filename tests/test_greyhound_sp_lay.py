@@ -18,9 +18,11 @@ CUT = -0.04
 
 
 class FakeX:
-    def __init__(self, removed=(), status="OPEN"):
+    def __init__(self, removed=(), status="OPEN", places=None):
         self.sent, self.cancelled, self.cleared_rows = [], [], []
         self.removed, self.mstatus = set(removed), status
+        self.places = places or {}                  # PLACE market -> the places it pays (2 unless named; None: unread)
+        self.book_calls = []
 
     def books(self, mids, with_sp=False):
         out = {}
@@ -40,6 +42,9 @@ class FakeX:
         return [c for c in self.cleared_rows if c["marketId"] in mids]
 
     def _call(self, method, params):
+        if method == "listMarketBook":
+            self.book_calls.append(list(params["marketIds"]))
+            return [{"marketId": m, "numberOfWinners": self.places.get(m, 2)} for m in params["marketIds"]]
         self.cancelled.append((method, params))
         return {"status": "SUCCESS"}
 
@@ -185,6 +190,7 @@ def test_the_reconcile_reads_betfairs_settled_bets_on_our_references(store):
 def test_the_owners_settings_win_and_place_at_gbp50_and_one_gbp1000_limit():
     assert sl.CONFIG["liability"] == 50.0 and sl.CONFIG["place_liability"] == 50.0 and sl.CONFIG["place"]
     assert sl.CONFIG["daily_loss_limit"] == 1000.0
+    assert sl.CONFIG["place_max_places"] == 2                       # the owner, 7 Dec 2026: no 3-place markets
     assert sl.ref_for(DAY, "2.100", 106, "place") == "spl-p1121-2.100-106" and sl.is_ours("spl-p1121-2.1-1", DAY)
     assert sl.is_ours("spl-1121-1.1-1", DAY) and not sl.is_ours("spl-1120-1.1-1", DAY) and not sl.is_ours("el-1121", DAY)
 
@@ -227,6 +233,29 @@ def test_a_place_lay_is_skipped_when_its_race_changed_and_the_win_lay_still_goes
     sk = led[(led.action == "skip") & (led.kind == "place")].set_index("market_id")
     # race 0: trap 3 removed from the PLACE market; race 1: trap 2 not in it, so the race cannot be checked whole
     assert sorted(sk.index) == ["2.100", "2.101"] and "runner 103 REMOVED" in sk.loc["2.100", "note"]
+
+
+def test_a_place_market_paying_three_is_skipped_and_its_win_lay_still_goes(store):
+    x = FakeX(places={"2.100": 3})                                  # race 0's PLACE market pays 3, race 1's pays 2
+    t = trader(store, x, cat=catalogue())
+    assert t.step() == 3
+    assert [m for m, *_ in x.sent] == ["1.100", "1.101", "2.101"]
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
+    sk = led[(led.action == "skip") & (led.kind == "place")]
+    assert sk.market_id.tolist() == ["2.100"] and "pays 3 places" in sk.note.iloc[0]
+    assert t.step() == 0 and x.book_calls == [["2.100", "2.101"]]  # each market's places read once, never laid later
+
+
+def test_a_place_market_whose_places_are_not_read_is_held_and_laid_once_they_are(store):
+    x = FakeX(places={"2.100": None})                               # Betfair leaves numberOfWinners out
+    t = trader(store, x, cat=catalogue())
+    assert t.step() == 3 and [m for m, *_ in x.sent] == ["1.100", "1.101", "2.101"]
+    assert t.step() == 0                                            # held, logged once, asked again
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
+    h = led[led.action == "hold"]
+    assert h.market_id.tolist() == ["2.100"] and "not read" in h.note.iloc[0]
+    x.places["2.100"] = 2
+    assert t.step() == 1 and x.sent[-1][0] == "2.100"
 
 
 def test_the_reconcile_splits_win_and_place(store):
