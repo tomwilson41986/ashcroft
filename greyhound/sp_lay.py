@@ -16,6 +16,11 @@ nothing else of the model: it never prices a race itself.
   the SP when each market reconciles at the off. The PLACE market is the race's (the same event and start in the
   recorder's catalogue, betfair_live/<day>/markets_greyhound.csv), the runner matched by name
   (research/greyhound/place_live.py); a race with no single PLACE market, or a runner not found in it, is laid to win only.
+- **Two places only** (the owner, 7 Dec 2026: "skipping 3-place markets in the live trader"): a PLACE market is laid
+  only when it pays at most ``place_max_places`` (2) places, read once a market from Betfair's market book
+  (``numberOfWinners``). The review's backtest lost 25.6% a lay in markets paying 3 (184 lays, 90% -34.8 to -16.4; ledger
+  greyhound-sp-lay-review-1130, run 46388754526) against +2.43% in those paying 2. A market paying more is skipped (its
+  win lay still goes); one whose places cannot be read is not laid that poll (held, tried again the next).
 - **What is skipped**: a pick whose runner, or any runner served in its race, is no longer active in that market (the
   paper test counts only races where every served runner gets an SP); a market that is closed, suspended or in play.
 - **The daily loss limit** (``daily_loss_limit``, GBP1,000, win and place together): no lay whose worst case (the day's
@@ -56,6 +61,7 @@ CONFIG = {
     "liability": 50.0,                 # the owner, 21 Nov 2026: "GBP50 a lay" (the WIN market)
     "place": True,                     # the owner, 21 Nov 2026: "yes add the place lay live, same limit"
     "place_liability": 50.0,           # the same GBP50 a lay in the PLACE market
+    "place_max_places": 2,             # the owner, 7 Dec 2026: skip the PLACE markets paying 3 places
     "daily_loss_limit": 1000.0,        # the owner, 21 Nov 2026: "daily loss limit GBP1000" (win and place together;
                                        # GBP300 from 08:12 UTC that morning, then GBP500 asked, then GBP1,000)
     "place_from_seconds": 600.0,       # lay in the last 10 minutes before the off, so the loss limit acts race by race
@@ -212,6 +218,7 @@ class SpLay:
         self._status_at = 0.0
         self.served = pd.DataFrame()
         self.pairs = place_pairs(None)
+        self.places: dict = {}                      # PLACE market -> the places it pays (Betfair's numberOfWinners)
         self.cut: float | None = None
         self.settled = {"net": 0.0, "markets": set(), "at": None}
         self.stopped_cancelled = False
@@ -353,6 +360,42 @@ class SpLay:
                  f.bet_id, f.error)
         return sent
 
+    def read_places(self, mids) -> None:
+        """The places each PLACE market pays, from Betfair's market book (``numberOfWinners``; no price projection),
+        once a market: a market not read is asked again the next poll."""
+        want = sorted({str(m) for m in mids} - set(self.places))
+        for i in range(0, len(want), 40):
+            try:
+                got = self.x._call("listMarketBook", {"marketIds": want[i:i + 40]}) or []
+            except Exception as exc:
+                log.warning("the places paid were not read (%s): those place lays wait", exc)
+                continue
+            for b in got if isinstance(got, list) else []:
+                n = pd.to_numeric(b.get("numberOfWinners"), errors="coerce")
+                if b.get("marketId") and pd.notna(n) and n > 0:
+                    self.places[str(b["marketId"])] = int(n)
+
+    def place_allowed(self, pmid: str, psid: int, base: dict) -> bool:
+        """Whether a PLACE market's places allow a lay: at most ``place_max_places``. More: skipped for good (its
+        win lay still goes). Not read: held, logged once, and tried again the next poll."""
+        cap = self.cfg.get("place_max_places")
+        k = (str(pmid), int(psid))
+        if not cap or k in self.done:
+            return True
+        n = self.places.get(str(pmid))
+        row = {**base, "kind": "place", "market_id": str(pmid), "selection_id": int(psid),
+               "liability": self.cfg["place_liability"]}
+        if n is None:
+            if ("places", k) not in self.held:
+                self.held.add(("places", k))
+                self._write({**row, "action": "hold", "note": "the places the market pays were not read"})
+            return False
+        if n > cap:
+            self.done.add(k)
+            self._write({**row, "action": "skip", "note": f"the PLACE market pays {n} places (laid only at {cap} or fewer)"})
+            return False
+        return True
+
     def step(self) -> int:
         stopped = self.kill()
         if stopped:
@@ -377,6 +420,8 @@ class SpLay:
             log.warning("books not read (%s): nothing laid this poll", exc)
             return 0
         self.refresh_settled()
+        if self.cfg.get("place") and self.cfg.get("place_max_places"):
+            self.read_places(d.place_market_id.dropna())
         sent = 0
         for r in d.itertuples(index=False):
             base = {"race_id": r.race_id, "track": getattr(r, "track", ""), "race_time": getattr(r, "race_time", ""),
@@ -385,7 +430,8 @@ class SpLay:
             race = self.served[self.served.race_id.astype(str) == str(r.race_id)]
             win_sids = pd.to_numeric(race.selection_id, errors="coerce").dropna().astype("int64").tolist()
             sent += self._lay("win", str(r.market_id), int(r.selection_id), win_sids, books, base)
-            if self.cfg.get("place") and pd.notna(r.place_market_id):
+            if (self.cfg.get("place") and pd.notna(r.place_market_id)
+                    and self.place_allowed(str(r.place_market_id), int(r.place_selection_id), base)):
                 # every runner served in the race, in the PLACE market: one missing from the catalogue is not active
                 pm = self.pairs.set_index(["market_id", "selection_id"]).place_selection_id
                 place_sids = [int(pm.get((str(r.market_id), s), -1)) for s in win_sids]
