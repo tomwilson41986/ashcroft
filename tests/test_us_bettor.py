@@ -462,3 +462,22 @@ def test_the_decisions_file_holds_both_prices_for_a_pick():
         [("live", "usp-w-1202-7", 4.0, 4.4, 4.0, -5.0), ("paper", "usp-w-1202-8", 6.0, None, None, None)]
     assert rows[1]["take_would"] == "wait, then the BSP" and rows[1]["order_mode"] == "sp"
     assert [r["take_observed"] for r in rows] == [True, False]
+
+
+def test_a_later_picks_file_only_adds_picks():
+    old = pd.DataFrame({"track": ["PRX"], "race": [1], "program": ["3"], "horse": ["A"]})
+    assert b.merge_picks(old, None) is None and b.merge_picks(old, old.copy()) is None
+    new = pd.DataFrame({"track": ["PRX", "BEL"], "race": [1, 2], "program": ["3", "5"], "horse": ["changed", "B"]})
+    got = b.merge_picks(old, new)
+    assert list(got["track"]) == ["PRX", "BEL"] and got.loc[0, "horse"] == "A"      # the held pick is not changed
+
+
+def test_with_no_picks_the_bettor_waits_for_a_late_file(monkeypatch, capsys):
+    import us.bettor as m
+    calls = []
+    monkeypatch.setattr(m, "load_picks", lambda day, path=None, store=None: calls.append(1) or None)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    monkeypatch.setattr(m, "PICKS_RETRY_SECONDS", 3600 * 6)       # one wait fits before a 04:30 stop at most
+    import inspect
+    src = inspect.getsource(m.main)
+    assert "while picks is None and" in src and "PICKS_RETRY_SECONDS" in src

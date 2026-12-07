@@ -13,6 +13,7 @@ on:
   schedule:
     - cron: '37 2 * * *'      # after HRN posts the next day's PDFs (about 02:00 UTC)
     - cron: '7 12 * * *'      # again before the US night job, for anything posted late
+    - cron: '7 15,17,19,21 * * *'   # and through the evening: HRN posted 6 Dec's PDFs after 12:07 UTC (the bettor reads again every 10 min)
   workflow_dispatch:
     inputs:
       date:
