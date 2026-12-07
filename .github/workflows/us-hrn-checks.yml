@@ -1,0 +1,96 @@
+name: US HRN data checks
+
+# The two free data checks of the US model review, 7 Dec 2026 (reports/us_model_review_1207.md section 8, PR D), each
+# a registered read, read once:
+#   us/finish_order_check.py  is HRN's also-ran line the finishing order? HRN pages against DRF's results
+#                             (ledger us-hrn-order-check-1207: races >= 98%, positions >= 99%)
+#   us/hrn_lastfig.py         each run's figure from the horse's next card, with available_from; morning against
+#                             evening pages, and the match with the placed figures
+#                             (ledger us-hrn-backfig-1207: differences = 0, match >= 97%)
+# workflow_dispatch only, first attempt only, against the ledger at the branch tip: a push never reads. Read-only
+# over the HRN database in S3 and the DRF database (usracingresultsdb data/drf_results.sqlite, checked out read-only);
+# derived files only, to s3 sources/us/hrn/derived/ and the artifact. Nothing reaches HRN, DRF or Betfair.
+# The DRF repository is checked out with DRF_REPO_TOKEN when that secret is set (read access to it), else the run's
+# own token: if the checkout fails the order check says "no data found" and reads nothing, and the figure check runs.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-hrn-checks
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: DRF results database (read-only checkout)
+        id: drf
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_hrn_checks.py tests/test_us_hrn.py
+      - name: Ledger at the branch tip
+        env:
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -eo pipefail
+          if [ "$EVENT" != "workflow_dispatch" ]; then echo "a registered read runs only from workflow_dispatch"; exit 1; fi
+          if [ "$ATTEMPT" != "1" ]; then echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1; fi
+          # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+          git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+          git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+          mkdir -p out/hrn_checks
+      - name: Finish order check (us-hrn-order-check-1207)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          python -m us.finish_order_check --drf-db drfdb/data/drf_results.sqlite --s3 --read \
+            --tag us-hrn-order-check-1207 --ledger "$RUNNER_TEMP/ledger_tip.jsonl" --out out/hrn_checks \
+            | tee out/hrn_checks/finish_order_stdout.json
+      - name: Next-card figure check (us-hrn-backfig-1207)
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          [ -f "$RUNNER_TEMP/ledger_tip.jsonl" ] || { echo "no ledger at the branch tip: nothing read"; exit 1; }
+          python -m us.hrn_lastfig --s3 --read --tag us-hrn-backfig-1207 --ledger "$RUNNER_TEMP/ledger_tip.jsonl" \
+            --out out/hrn_checks | tee out/hrn_checks/lastfig_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          for f in out/hrn_checks/finish_order_check.json out/hrn_checks/hrn_lastfig_check.json; do
+            [ -f "$f" ] && { echo "## $f"; echo '```'; head -c 30000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-hrn-checks
+          path: out/hrn_checks/
+          if-no-files-found: ignore
