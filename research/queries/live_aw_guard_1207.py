@@ -121,14 +121,15 @@ for keys in (["day", "k_trk", "k_time", "k_name"], ["day", "k_trk", "k_name"], [
     say(f"   match rate on {keys}: {len(a & bb) / max(len(a), 1):.3f} of {len(a):,}")
 M = P.merge(inp.drop(columns=["track", "race_time", "horse_name"]).rename(columns={"race_date": "day"}),
             on=["day", "k_trk", "k_time", "k_name"], how="left")
-M = M.drop_duplicates(["day"] + K)
+JK = ["day", "k_trk", "k_time", "k_name"]                      # amendment 2: the trader's own keys, not Betfair ids
+M = M.drop_duplicates(JK)
 rate = M["code"].notna().mean()
 say(f"matched {rate:.3f} of the predictions rows")
 if rate < 0.9:
     say("no data found: under 90% of the predictions rows matched a race_results row; nothing is scored")
     raise SystemExit(0)
 aw_card = M["code"] == "aw"
-say(f"predictions rows {len(P):,}; matched to an input row {int(M['code'].notna().sum()):,}; all-weather "
+say(f"predictions runners {len(M):,}; matched to an input row {int(M['code'].notna().sum()):,}; all-weather "
     f"{int(aw_card.sum()):,}; all-weather by day matched/unmatched at AW venues: "
     f"{int((M['k_trk'].isin(['chelmsfordcity', 'kempton', 'wolverhampton', 'dundalk']) & M['code'].isna()).sum())} "
     f"unmatched at the all-weather-only venues")
@@ -158,14 +159,29 @@ b["clv"] = b.avg_price * b.settled_price / b.matched_price / b.bsp - 1
 b["locked"] = b.matched * b.clv
 b = b.sort_values(["day", "market_id", "selection_id", "t"], kind="stable").reset_index(drop=True)
 b["first"] = ~b.duplicated(["day"] + K)
-b = b.merge(M[["day"] + K + ["code", "aw_factor", "corrected", "k_trk"]], on=["day"] + K, how="left")
+# the fill's race and runner as the trader's ledger writes them: venue, the off (UTC) in UK time, the runner's name
+off = pd.to_datetime(b["off"], utc=True, errors="coerce").dt.tz_convert("Europe/London")
+b["k_trk"] = am.norm_track(b["venue"])
+b["k_time"] = off.dt.strftime("%H:%M").map(hhmm)
+b["k_name"] = b["runner"].map(name)
+say("\nsamples, fills: " + b[["day", "venue", "off", "runner", "k_trk", "k_time", "k_name"]].head(3).to_string(index=False))
+b = b.merge(M[JK + ["code", "aw_factor", "corrected"]], on=JK, how="left")
+awv = b["k_trk"].isin(["chelmsfordcity", "kempton", "wolverhampton", "dundalk", "lingfield", "newcastle", "southwell"])
+fill_rate = b["code"].notna().mean()
+aw_rate = b.loc[awv, "code"].notna().mean() if awv.any() else float("nan")
+say(f"fills matched to a priced runner with inputs: {fill_rate:.3f} of {len(b):,}; at the all-weather venues "
+    f"{aw_rate:.3f} of {int(awv.sum()):,}")
+if not aw_rate >= 0.9:
+    say("no data found: under 90% of the fills at the all-weather venues matched; nothing is scored")
+    raise SystemExit(0)
 b["aw"] = b["code"] == "aw"
 b["refused"] = b["aw"] & (b["avg_price"] < b["corrected"] - 1e-9)
 first_refused = b[b["first"] & b["refused"]].set_index(["day"] + K).index
 b["horse_dropped"] = pd.MultiIndex.from_frame(b[["day"] + K]).isin(first_refused)
 say(f"scored fills {len(b):,}; on all-weather runners {int(b['aw'].sum()):,} (GBP{b.loc[b['aw'], 'matched'].sum():,.0f}); "
     f"refused by the stricter guard (G1) {int(b['refused'].sum()):,} (GBP{b.loc[b['refused'], 'matched'].sum():,.0f}); "
-    f"all-weather fills with no rebuilt factor: {int((b['k_trk'].isin(['chelmsfordcity', 'kempton', 'wolverhampton', 'dundalk']) & b['code'].isna()).sum())}")
+    f"fills at the all-weather-only venues with no rebuilt factor: "
+    f"{int((b['k_trk'].isin(['chelmsfordcity', 'kempton', 'wolverhampton', 'dundalk']) & b['code'].isna()).sum())}")
 
 DAYS_SCORED = sorted(b["day"].unique())
 LAST30 = DAYS_SCORED[-30:]
