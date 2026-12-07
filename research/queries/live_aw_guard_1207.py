@@ -58,15 +58,19 @@ def say(*a):
 
 
 def hhmm(v):
-    s = str(v).strip().replace(".", ":")
-    h, _, m = s.partition(":")
-    if not (h.isdigit() and m[:2].isdigit()):
-        return s
-    return f"{int(h) % 12 or 12}:{int(m[:2]):02d}"
+    """Any of 1:35, 1.35, 13:35, 13:35:00, 2026-12-01 13:35:00 -> 1:35 (12-hour, as the cards write it)."""
+    import re
+    m = re.search(r"(\d{1,2})[:.](\d{2})(?!\d*-)", str(v).strip()[-8:] if " " in str(v).strip() else str(v).strip())
+    if not m:
+        return str(v).strip()
+    return f"{int(m.group(1)) % 12 or 12}:{int(m.group(2)):02d}"
 
 
 def name(v):
-    return " ".join(str(v).lower().replace("'", "").split())
+    """Lower case, the country suffix '(IRE)' and punctuation dropped."""
+    import re
+    s = re.sub(r"\([a-z]{2,3}\)", "", str(v).lower())
+    return " ".join(re.sub(r"[^a-z0-9 ]", "", s).split())
 
 
 # ------------------------------------------------------------------------- the factors, rebuilt by the served code
@@ -107,9 +111,22 @@ P["selection_id"] = pd.to_numeric(P["selection_id"], errors="coerce")
 P["k_trk"], P["k_time"], P["k_name"] = am.norm_track(P["venue"]), P["race_time"].map(hhmm), P["runner_name"].map(name)
 P["race"] = P["day"] + "|" + P["k_trk"] + "|" + P["k_time"]
 P["nrun"] = P.groupby("race")["runner_name"].transform("size")
+say("\nsamples, predictions: " + P[["day", "venue", "race_time", "runner_name"]].head(4).to_string(index=False))
+d0 = P["day"].iloc[0]
+say("samples, race_results the same day: " + inp[inp["race_date"] == d0][["race_date", "track", "race_time", "horse_name"]]
+    .head(4).to_string(index=False))
+for keys in (["day", "k_trk", "k_time", "k_name"], ["day", "k_trk", "k_name"], ["day", "k_name"]):
+    a = set(map(tuple, P[keys].to_numpy()))
+    bb = set(map(tuple, inp.rename(columns={"race_date": "day"})[keys].to_numpy()))
+    say(f"   match rate on {keys}: {len(a & bb) / max(len(a), 1):.3f} of {len(a):,}")
 M = P.merge(inp.drop(columns=["track", "race_time", "horse_name"]).rename(columns={"race_date": "day"}),
             on=["day", "k_trk", "k_time", "k_name"], how="left")
 M = M.drop_duplicates(["day"] + K)
+rate = M["code"].notna().mean()
+say(f"matched {rate:.3f} of the predictions rows")
+if rate < 0.9:
+    say("no data found: under 90% of the predictions rows matched a race_results row; nothing is scored")
+    raise SystemExit(0)
 aw_card = M["code"] == "aw"
 say(f"predictions rows {len(P):,}; matched to an input row {int(M['code'].notna().sum()):,}; all-weather "
     f"{int(aw_card.sum()):,}; all-weather by day matched/unmatched at AW venues: "
