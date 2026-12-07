@@ -5,6 +5,11 @@ name: Greyhound residual on the BSP, monthly refit challenger (read-only)
 # at the same SP on the same races as the frozen model (greyhound-sp-offset.yml, which this workflow never changes,
 # never waits on and never cancels: its own concurrency groups). Reads and writes S3 only, under
 # sources/greyhound/sp_offset/challenger/; holds no Betfair key: nothing reaches Betfair, no order is placed.
+#
+# From 8 Dec 2026 the live SP lay reads this workflow's served picks and each day's cut (the owner, 7 Dec 2026: "move
+# the frozen model to monthly refits"; greyhound/sp_lay.py CONFIG model "monthly"). This job still sends no order and
+# holds no key. If the 1st's refit fails, a serve uses the latest month refitted (MONTHS_BACK); a day with no serve
+# lays nothing (the frozen model is never a fallback).
 
 on:
   schedule:

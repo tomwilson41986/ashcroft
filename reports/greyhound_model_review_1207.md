@@ -267,3 +267,15 @@ than the BSP in Aug, Sep and Oct 2026, so refitting slows the decay but does not
 carry the trainer features (6.1). This meets the second condition of the challenger switch rule (greyhound-challenger-switch-1207);
 the switch still waits on its forward reading on 8 Jan 2027 and is the owner's decision. Source: the run's artifacts
 (cadence-report/report.json, cadence-<year>/races_<year>.parquet); ledger result line 2026-12-07T13:20Z.
+
+### 6.3 The live SP lay moves to monthly refits, 7 Dec 2026
+
+The owner, 7 Dec 2026: "move the frozen model to monthly refits". From the session of 8 Dec the live SP lay reads the monthly
+refit's served picks and that day's lay_bottom10 cut (`greyhound/sp_lay.py` CONFIG `model` "monthly"; ledger
+greyhound-sp-lay-monthly-1207). December's model was fitted on 1 Dec to every race through 30 Nov (run 46568782445, cut
+-0.04647). It is the same recipe and serving path as the frozen model; only the fit date moves each month. A day the
+refit has not served lays nothing, never falling back to the frozen model. The frozen model goes on serving and settling on
+paper, so the 8 Jan 2027 paired reading still runs, now as a check on the switch. The place lay's forward read
+(8 Dec to 21 Jan) is wholly on the monthly model. Stakes, the GBP1,000 loss limit, the place rule and the 3-place skip
+are unchanged. Off switch: `model` "frozen".
+

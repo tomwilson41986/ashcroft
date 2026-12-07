@@ -62,13 +62,19 @@ def served(n_races=8, minutes_apart=3, first_off_min=5):
     return pd.DataFrame(rows)
 
 
+def put_served(st, frame, prefix="greyhound/sp_offset/challenger/served"):
+    buf = io.StringIO()
+    frame.to_csv(buf, index=False)
+    st.put(f"{prefix}/{DAY}.csv", buf.getvalue().encode())
+
+
 @pytest.fixture
 def store(tmp_path):
+    """The monthly refit's day (the owner, 7 Dec 2026): its served runners and the day's pin with its cut."""
     st = Store(root=tmp_path)
-    st.put("greyhound/sp_offset/meta.json", json.dumps({"cuts": {"lay_bottom10": CUT}}).encode())
-    buf = io.StringIO()
-    served().to_csv(buf, index=False)
-    st.put(f"greyhound/sp_offset/served/{DAY}.csv", buf.getvalue().encode())
+    put_served(st, served())
+    st.put(f"greyhound/sp_offset/challenger/served/{DAY}.json",
+           json.dumps({"day": f"{DAY}", "month": "2026-11", "cuts": {"lay_bottom10": CUT}}).encode())
     return st
 
 
@@ -191,6 +197,7 @@ def test_the_owners_settings_win_and_place_at_gbp50_and_one_gbp1000_limit():
     assert sl.CONFIG["liability"] == 50.0 and sl.CONFIG["place_liability"] == 50.0 and sl.CONFIG["place"]
     assert sl.CONFIG["daily_loss_limit"] == 1000.0
     assert sl.CONFIG["place_max_places"] == 2                       # the owner, 7 Dec 2026: no 3-place markets
+    assert sl.CONFIG["model"] == "monthly"                          # the owner, 7 Dec 2026: monthly refits
     assert sl.ref_for(DAY, "2.100", 106, "place") == "spl-p1121-2.100-106" and sl.is_ours("spl-p1121-2.1-1", DAY)
     assert sl.is_ours("spl-1121-1.1-1", DAY) and not sl.is_ours("spl-1120-1.1-1", DAY) and not sl.is_ours("el-1121", DAY)
 
@@ -285,3 +292,40 @@ def test_a_restart_keeps_the_bet_ids_as_betfair_wrote_them(store):
     t3 = trader(store, x)
     t3.resume()
     assert {v["bet"] for v in t3.placed.values()} == {"452338393168"}
+
+
+
+def test_the_monthly_refits_picks_and_its_days_cut_are_laid_and_the_frozen_files_are_not_read(store):
+    frozen = served().assign(s=lambda f: f.s.where(f.trap != 6, 0.016).where(f.trap != 1, -0.2))
+    store.put("greyhound/sp_offset/meta.json", json.dumps({"cuts": {"lay_bottom10": -0.5}}).encode())
+    put_served(store, frozen, prefix="greyhound/sp_offset/served")
+    x = FakeX()
+    t = trader(store, x, cfg={"place": False})
+    assert t.cut == CUT and t.model == "monthly 2026-11"
+    assert t.step() == 2 and {s[1] for s in x.sent} == {6}          # the refit's trap 6, never the frozen trap 1
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")))
+    assert set(led.model) == {"monthly 2026-11"}
+
+
+def test_a_day_the_monthly_refit_has_not_pinned_lays_nothing_and_never_falls_back_to_the_frozen_model(tmp_path):
+    st = Store(root=tmp_path)
+    put_served(st, served())                                         # served, but no pin yet
+    st.put("greyhound/sp_offset/meta.json", json.dumps({"cuts": {"lay_bottom10": CUT}}).encode())
+    put_served(st, served(), prefix="greyhound/sp_offset/served")
+    x = FakeX()
+    t = trader(st, x, cfg={"place": False})
+    assert t.cut is None and t.step() == 0 and not x.sent
+    st.put(f"greyhound/sp_offset/challenger/served/{DAY}.json",
+           json.dumps({"day": f"{DAY}", "month": "2026-12", "cuts": {"lay_bottom10": CUT}}).encode())
+    t.load()                                                         # the next reload finds the pin
+    assert t.model == "monthly 2026-12" and t.step() == 2
+
+
+def test_the_frozen_model_is_the_off_switch(tmp_path):
+    st = Store(root=tmp_path)
+    st.put("greyhound/sp_offset/meta.json", json.dumps({"cuts": {"lay_bottom10": CUT}}).encode())
+    put_served(st, served(), prefix="greyhound/sp_offset/served")
+    x = FakeX()
+    t = trader(st, x, cfg={"place": False, "model": "frozen"})
+    assert t.model == "frozen" and t.step() == 2
+
