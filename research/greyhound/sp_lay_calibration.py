@@ -178,7 +178,10 @@ def live_read(frame: pd.DataFrame, cuts: dict | None) -> dict:
         r["by_sp_band"] = [{"band": str(k), **ae(x.day, x.won, 1.0 / x.bsp),
                             "gross_per_lay": round(float(lay_gross(x.bsp, x.won).mean()), 4)}
                            for k, x in g.groupby(band, observed=True)]
-        if cuts and "s" in g and g.s.notna().any():
+        if "tier" in g:                                # each day's own cuts (the monthly refit's from 8 Dec 2026)
+            t = g["tier"]
+            r["by_tier"] = [{"tier": k, **ae(x.day, x.won, 1.0 / x.bsp)} for k, x in g.groupby(t) if len(x)]
+        elif cuts and "s" in g and g.s.notna().any():
             t = tier(g.s, cuts)
             r["by_tier"] = [{"tier": k, **ae(x.day, x.won, 1.0 / x.bsp)} for k, x in g.groupby(t) if len(x)]
         out[kind] = r
@@ -227,7 +230,15 @@ def run(store, first: date, last: date, s3=None, closing=None) -> dict:
         close = closing(d, s3=s3)
         row: dict = {"day": ds, "settled_runners": int(len(close))}
         if len(close):
-            lf, lc = live_frame(_csv(store, f"{LAY_PREFIX}/{ds}/ledger.csv"), close, ds)
+            led = _csv(store, f"{LAY_PREFIX}/{ds}/ledger.csv")
+            lf, lc = live_frame(led, close, ds)
+            if len(lf) and "s" in lf:
+                # the day's lays came from the model its ledger names: the monthly refit (the owner, 7 Dec 2026) is
+                # tiered by that day's own cuts (its pin), the frozen model by the frozen cuts
+                monthly = led is not None and "model" in led and led.model.astype(str).str.startswith("monthly").any()
+                pin = store.get(f"{CH_SERVED}/{ds}.json") if monthly else None
+                day_cuts = json.loads(pin)["cuts"] if pin else (None if monthly else cuts)
+                lf = lf.assign(tier=tier(lf.s, day_cuts) if day_cuts else pd.Series(pd.NA, index=lf.index))
             ff, fc = model_frame(_csv(store, f"{SERVED}/{ds}.csv"), close, ds)
             cf, cc = model_frame(_csv(store, f"{CH_SERVED}/{ds}.csv"), close, ds)
             row.update({"live": lc, "frozen": fc, "challenger": cc})

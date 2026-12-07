@@ -100,3 +100,20 @@ def test_a_run_reads_the_stores_files_and_pairs_the_two_models():
     assert res["days"][-1]["note"].startswith("no data found")
     md = cal.markdown(res)
     assert "Live win lays" in md and "Live place lays**: no data found" in md and "Frozen against challenger" in md
+
+
+def test_a_monthly_day_is_tiered_by_its_own_pins_cuts():
+    close = _close(bsp=(2.0, 4.0, 8.0, 8.0), winner=0)
+    led = pd.DataFrame({"action": "lay", "status": "PENDING", "kind": "win", "market_id": "1.1",
+                        "selection_id": [13.0, 14.0], "s": [-0.045, -0.065], "model": "monthly 2026-12"})
+    files = {f"{cal.LAY_PREFIX}/2026-12-08/ledger.csv": led.to_csv(index=False).encode(),
+             f"{cal.CH_SERVED}/2026-12-08.json": b'{"cuts": {"lay_bottom10": -0.06, "lay_bottom5": -0.07, "lay_bottom2": -0.09}}',
+             cal.META_KEY: b'{"cuts": {"lay_bottom10": -0.04, "lay_bottom5": -0.05, "lay_bottom2": -0.07}}'}
+
+    class Store:
+        def get(self, key):
+            return files.get(key)
+
+    res = cal.run(Store(), date(2026, 12, 8), date(2026, 12, 8), closing=lambda d, s3=None: close)
+    tiers = {r["tier"]: r["n"] for r in res["live"]["win"]["by_tier"]}
+    assert tiers == {"5-10": 1}                     # -0.065 under the pin's -0.06 only; -0.045 above it (frozen: 2-5 and 5-10)

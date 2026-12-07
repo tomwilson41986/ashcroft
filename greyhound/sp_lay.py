@@ -21,6 +21,15 @@ nothing else of the model: it never prices a race itself.
   (``numberOfWinners``). The review's backtest lost 25.6% a lay in markets paying 3 (184 lays, 90% -34.8 to -16.4; ledger
   greyhound-sp-lay-review-1130, run 46388754526) against +2.43% in those paying 2. A market paying more is skipped (its
   win lay still goes); one whose places cannot be read is not laid that poll (held, tried again the next).
+- **The model, refitted monthly** (the owner, 7 Dec 2026: "move the frozen model to monthly refits"; ``model``
+  "monthly"): from 8 Dec 2026 the picks and the cut are the monthly refit's (research/greyhound/sp_offset_challenger.py:
+  the same recipe fitted again at 03:13 UTC on the 1st of each month on every race to the end of the month before,
+  served from the same card the same way to ``sp_offset/challenger/served/<day>.csv``), with the day's own
+  lay_bottom10 cut from that day's pin (``challenger/served/<day>.json``: the model is fixed at the day's first serve).
+  The refit cadence backtest (ledger greyhound-refit-cadence-1207, run 47798563984) found the monthly refit ahead of a
+  fit left alone by 0.00041 a race in log-loss (90% 0.00029 to 0.00053). A day with no pin lays nothing: the frozen
+  model is never a fallback, so a day's lays always come from one model. ``model`` "frozen" reads the frozen test's
+  files as before 8 Dec (the off switch). The frozen model goes on serving and settling on paper, unchanged.
 - **What is skipped**: a pick whose runner, or any runner served in its race, is no longer active in that market (the
   paper test counts only races where every served runner gets an SP); a market that is closed, suspended or in play.
 - **The daily loss limit** (``daily_loss_limit``, GBP1,000, win and place together): no lay whose worst case (the day's
@@ -62,6 +71,7 @@ CONFIG = {
     "place": True,                     # the owner, 21 Nov 2026: "yes add the place lay live, same limit"
     "place_liability": 50.0,           # the same GBP50 a lay in the PLACE market
     "place_max_places": 2,             # the owner, 7 Dec 2026: skip the PLACE markets paying 3 places
+    "model": "monthly",                # the owner, 7 Dec 2026: "move the frozen model to monthly refits" ("frozen": as before)
     "daily_loss_limit": 1000.0,        # the owner, 21 Nov 2026: "daily loss limit GBP1000" (win and place together;
                                        # GBP300 from 08:12 UTC that morning, then GBP500 asked, then GBP1,000)
     "place_from_seconds": 600.0,       # lay in the last 10 minutes before the off, so the loss limit acts race by race
@@ -72,7 +82,7 @@ CONFIG = {
 }
 LEDGER_FIELDS = ["time_utc", "mode", "kind", "action", "market_id", "selection_id", "race_id", "track", "race_time",
                  "trap", "dog", "s", "off_utc", "seconds_to_off", "liability", "bet_id", "status", "error",
-                 "settled_net", "open_liability", "note"]
+                 "settled_net", "open_liability", "note", "model"]
 
 
 def switch_on(env=None) -> bool:
@@ -220,6 +230,7 @@ class SpLay:
         self.pairs = place_pairs(None)
         self.places: dict = {}                      # PLACE market -> the places it pays (Betfair's numberOfWinners)
         self.cut: float | None = None
+        self.model = ""                             # the model the day's picks come from: "monthly YYYY-MM" or "frozen"
         self.settled = {"net": 0.0, "markets": set(), "at": None}
         self.stopped_cancelled = False
 
@@ -228,7 +239,7 @@ class SpLay:
         return f"{PREFIX}/{self.mode}/{self.day:%Y-%m-%d}/{name}"
 
     def _write(self, row: dict) -> None:
-        row = {"time_utc": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": self.mode, **row}
+        row = {"time_utc": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": self.mode, "model": self.model, **row}
         self.rows.append({k: row.get(k, "") for k in LEDGER_FIELDS})
         try:
             buf = io.StringIO()
@@ -250,6 +261,7 @@ class SpLay:
                 "lays_sent": len(self.placed), "lays_by_market": kinds, "daily_loss_limit": self.cfg["daily_loss_limit"],
                 "place_on": bool(self.cfg.get("place")), "place_races_mapped": int(len(self.pairs)),
                 "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2),
+                "model": self.model or "no served model yet", "cut": self.cut,
                 **extra}, default=str).encode())
         except Exception as exc:
             log.warning("status not written: %s", exc)
@@ -279,11 +291,23 @@ class SpLay:
     # the served picks ------------------------------------------------------------------------------------------
     def load(self) -> None:
         from research.greyhound import sp_offset_forward as fw
-        if self.cut is None:
-            raw = self.store.get(fw.META_KEY)
-            if raw:
-                self.cut = float(json.loads(raw)["cuts"][RULE])
-        raw = self.store.get(f"{fw.PREFIX}/served/{self.day:%Y-%m-%d}.csv")
+        ds = f"{self.day:%Y-%m-%d}"
+        if self.cfg.get("model", "frozen") == "monthly":
+            from research.greyhound import sp_offset_challenger as ch
+            if self.cut is None:                    # the day's pin: its model month and cut, fixed at its first serve
+                raw = self.store.get(ch.pin_key(ds))
+                if raw:
+                    pin = json.loads(raw)
+                    self.cut, self.model = float(pin["cuts"][RULE]), f"monthly {pin.get('month')}"
+                    log.info("the monthly refit %s serves %s: lay_bottom10 cut %.5f", pin.get("month"), ds, self.cut)
+            served_key = ch.served_key(ds)
+        else:
+            if self.cut is None:
+                raw = self.store.get(fw.META_KEY)
+                if raw:
+                    self.cut, self.model = float(json.loads(raw)["cuts"][RULE]), "frozen"
+            served_key = f"{fw.PREFIX}/served/{ds}.csv"
+        raw = self.store.get(served_key) if self.cut is not None else None
         if raw:
             self.served = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str, "race_id": str})
         if self.cfg.get("place"):
@@ -471,7 +495,7 @@ class SpLay:
             self.refresh_settled(force=True)
             self.status("finished", force=True)
         lays = [r for r in self.rows if r["action"] in ("lay", "paper_lay")]
-        return {"day": f"{self.day}", "mode": self.mode, "picks_served": int(len(picks(self.served, self.cut)))
+        return {"day": f"{self.day}", "mode": self.mode, "model": self.model or "no served model", "picks_served": int(len(picks(self.served, self.cut)))
                 if self.cut is not None and len(self.served) else 0, "lays": len(lays),
                 "lays_win": sum(1 for r in lays if r.get("kind", "win") in ("win", "")),
                 "lays_place": sum(1 for r in lays if r.get("kind") == "place"),
@@ -558,8 +582,8 @@ def main(argv=None) -> int:
         out["reconcile_yesterday"] = rec[0] if rec else {"note": "not reconciled"}
         out["reconcile_recent"] = [{k: r.get(k) for k in ("day", "note", "lays", "settled", "unsettled", "profit_net",
                                                           "by_kind")} for r in rec]
-        log.info("sp lay %s: GBP%.2f a win lay, %s, daily loss limit GBP%.2f (win and place), commission %.3f",
-                 "live" if live else "paper", cfg["liability"],
+        log.info("sp lay %s (model %s): GBP%.2f a win lay, %s, daily loss limit GBP%.2f (win and place), commission %.3f",
+                 "live" if live else "paper", cfg.get("model", "frozen"), cfg["liability"],
                  f"GBP{cfg['place_liability']:.2f} a place lay" if cfg.get("place") else "no place lays",
                  cfg["daily_loss_limit"], comm)
         out["trade"] = SpLay(store, x, cfg, day, live, kill=kill_switch(store), comm=comm).run(uk_time_on(day, a.until))

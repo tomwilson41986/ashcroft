@@ -3,7 +3,7 @@
   "sport": "greyhounds",
   "name": "The residual's bottom 10% laid at the Betfair SP, to win and to be placed",
   "stage": "legacy",
-  "hypothesis": "Runners whose card-only residual on the BSP is in the bottom 10% of their race (the frozen lay_bottom10 cut) are overbet at the SP, to win and to be placed: a lay at the win SP and at the place SP earns after commission.",
+  "hypothesis": "Runners whose card-only residual on the BSP is in the bottom 10% of their race (the lay_bottom10 cut; from 8 Dec 2026 the residual refitted monthly and that day's cut, the frozen model before) are overbet at the SP, to win and to be placed: a lay at the win SP and at the place SP earns after commission.",
   "markets": [
     "GB greyhound WIN",
     "GB greyhound PLACE"
@@ -38,11 +38,15 @@
     {
       "claim": "real orders only with GREYHOUND_SP_LAY=live; GBP50 a lay to win and GBP50 to be placed, one GBP1,000 daily loss limit at the worst case, fixed in code",
       "source": "tests/test_workflow_guards.py; greyhound/sp_lay.py CONFIG"
+    },
+    {
+      "claim": "the monthly refit against a fit left alone, Jan 2024 to Nov 2026: +0.00041 a race in the winner's log-loss (90% 0.00029 to 0.00053), refit_beats_single passed; the live lay reads the monthly refit from 8 Dec 2026",
+      "source": "reports/research_ledger.jsonl greyhound-refit-cadence-1207 (run 47798563984); greyhound/sp_lay.py CONFIG model"
     }
   ],
   "approved": {
     "by": "owner",
     "on": "2026-11-21",
-    "source": "the owner, 21 Nov 2026: \"Put any possible profitable strategies live\"; asked, chose the bottom-10% SP lay only, GBP50 a lay, GBP300 daily loss limit, live today, restarting today's paper-models run; later that day: \"yes add the place lay live, same limit\", \"GBP500 daily loss limit\", then \"daily loss limit GBP1000\""
+    "source": "the owner, 21 Nov 2026: \"Put any possible profitable strategies live\"; asked, chose the bottom-10% SP lay only, GBP50 a lay, GBP300 daily loss limit, live today, restarting today's paper-models run; later that day: \"yes add the place lay live, same limit\", \"GBP500 daily loss limit\", then \"daily loss limit GBP1000\"; the owner, 7 Dec 2026: \"move the frozen model to monthly refits\""
   }
 }
