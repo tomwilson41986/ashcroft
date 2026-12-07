@@ -1,0 +1,13 @@
+{
+  "mode": "const",
+  "a": 0.07591272126478366,
+  "b": 0.0,
+  "centre": 2.302585092994046,
+  "n": 141867,
+  "mae_before": 0.367156159153093,
+  "mae_after": 0.36143682905264995,
+  "median_log_ratio_before": -0.07591272126478366,
+  "source": "run 44715810929, artifact research-iter131-figure-member-171, oos_gate_stn.csv",
+  "tag": "aw-member-fit-1207",
+  "written_utc": "2026-12-07T09:25:53Z"
+}

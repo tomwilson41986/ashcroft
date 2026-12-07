@@ -25,6 +25,9 @@ class Prediction(BaseModel):
     runner_name: str
     predicted_bfsp: float
     predicted_win_prob: float
+    # the all-weather correction (model/aw_member.py): the price before it and the factor applied; None off it
+    predicted_bfsp_pre_aw: float | None = None
+    aw_factor: float | None = None
     predicted_at: datetime = Field(default_factory=datetime.utcnow)
     prediction_id: str = ""  # {date}_{market_id}_{selection_id}
 
