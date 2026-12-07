@@ -218,8 +218,52 @@ its run (reports/research_ledger.jsonl, 10:00Z):
 
 | Step | Ledger | What runs | Read |
 |---|---|---|---|
-| Trainer drop test (A1) | greyhound-trainer-drop-1207 | greyhound-api-research.yml sp-lay-review and sp-lay-review-notrainer side by side (`--drop-match trainer`) | once both have run |
-| Refit cadence (A2) | greyhound-refit-cadence-1207 | greyhound-refit-cadence.yml (research/greyhound/refit_cadence.py): fitted once before 2024 against monthly refits, Jan 2024 to Nov 2026 | once the run is done |
+| Trainer drop test (A1) | greyhound-trainer-drop-1207 | greyhound-api-research.yml sp-lay-review and sp-lay-review-notrainer side by side (`--drop-match trainer`) | read 7 Dec: the edge stands without them (6.1) |
+| Refit cadence (A2) | greyhound-refit-cadence-1207 | greyhound-refit-cadence.yml (research/greyhound/refit_cadence.py): fitted once before 2024 against monthly refits, Jan 2024 to Nov 2026 | read 7 Dec: the refit wins (6.2) |
 | Challenger switch rule | greyhound-challenger-switch-1207 | the paired races 8 Dec 2026 to 6 Jan 2027 (sp_lay_calibration paired) | 8 Jan 2027; again at the 120-day gate |
 | Place lay forward read (G19) | greyhound-sp-lay-place-forward-1207 | the reconciled place lays 8 Dec 2026 to 21 Jan 2027 | 23 Jan 2027; last read 9 Mar 2027 |
 | No 3-place markets (E15) | greyhound-sp-lay-place-2only-1207 (note) | greyhound/sp_lay.py `place_max_places` 2 | live from the trader's next session (8 Dec) |
+
+### 6.1 The trainer drop test, read 7 Dec 2026
+
+Runs 47798556122 (baseline, 406 features) and 47798559983 (17 features named for the trainer withheld), both on cache
+296fa691e4b2; 120,038 races on 876 days, paired race by race (bootstrap over days, 10,000 draws, seed 0). Gains are the
+winner's log-loss a race over the BSP; returns are on liability after 2% commission.
+
+| | Baseline | Trainer features out | Baseline less drop |
+|---|---|---|---|
+| Gain over the BSP, pooled (90%) | 0.001003 (0.000773 to 0.001226) | 0.000763 (0.000546 to 0.000979) | 0.000241 (0.000159 to 0.000325) |
+| lay_sp return % (90%) | 1.195 (0.902 to 1.489) | 1.001 (0.704 to 1.298) | |
+| lay_sp deflated Sharpe | 0.994 | 0.929 | |
+| lay_place_sp return % (90%) | 2.354 (1.837 to 2.870) | 1.981 (1.476 to 2.486) | |
+| lay_place_sp deflated Sharpe | 1.000 | 0.990 | |
+
+Baseline less drop by fold: 2024 0.000153 (0.000032 to 0.000271), 2025 0.000362 (0.000225 to 0.000502), Jan-May 2026
+0.000168 (-0.000027 to 0.000365).
+
+**Verdict (registered): the edge stands without the trainer features.** The drop arm's pooled gain and both rules keep
+their 90% lower bounds above zero. The trainer features carry about a quarter of the backtest gain, so the backtest
+expectation should be cut by up to that share where the look-ahead acts: win lay 1.0% rather than 1.2%, place lay 2.0%
+rather than 2.4%. Beside the verdict: without them the win lay's deflated Sharpe is 0.929, under the 0.95 bar. Nothing live
+changes; the frozen model is not refitted, and the forward record serves the day's trainer, so it carries no such
+look-ahead. Source: the two runs' artifacts (study/report.json, study/race_gains.parquet); ledger result line 2026-12-07T12:45Z.
+
+### 6.2 The refit cadence, read 7 Dec 2026
+
+Run 47798563984 (greyhound-refit-cadence.yml), cache 296fa691e4b2, 406 features, the mean of 5 seeds. 142,789 races on
+1,059 days, Jan 2024 to Nov 2026. Gains are the winner's log-loss a race (positive: better); 90% intervals by day.
+
+| Span | Races | Single fit over BSP | Monthly refit over BSP | Refit over single (90%) |
+|---|---|---|---|---|
+| Pooled | 142,789 | 0.000502 | 0.000912 | 0.000410 (0.000291 to 0.000529) |
+| 2024 | 51,751 | 0.000648 | 0.000893 | 0.000245 (0.000100 to 0.000391) |
+| 2025 | 48,829 | 0.000752 | 0.001350 | 0.000598 (0.000384 to 0.000813) |
+| 2026 | 42,209 | 0.000034 | 0.000427 | 0.000393 (0.000131 to 0.000655) |
+
+**Verdict (registered): refit_beats_single passed.** A model left alone loses its edge over the BSP: the single fit is
+near zero by 2026, while the monthly refit keeps most of it. In the first three months the two are not told apart, so the
+frozen model (fitted 20 Nov) is not yet expected to lag by much. Beside the rule: even the monthly refit read worse
+than the BSP in Aug, Sep and Oct 2026, so refitting slows the decay but does not guarantee an edge in every month. Both arms
+carry the trainer features (6.1). This meets the second condition of the challenger switch rule (greyhound-challenger-switch-1207);
+the switch still waits on its forward reading on 8 Jan 2027 and is the owner's decision. Source: the run's artifacts
+(cadence-report/report.json, cadence-<year>/races_<year>.parquet); ledger result line 2026-12-07T13:20Z.
