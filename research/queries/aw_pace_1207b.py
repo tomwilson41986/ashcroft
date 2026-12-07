@@ -1,4 +1,5 @@
-"""aw-pace-1207 (ledger, registered before its run): a better forecast of who leads early on the all-weather.
+"""aw-pace-1207 re-run under its amendment (the hit rate's unparsed top picks counted as misses; the ledger line
+written before this run). aw-pace-1207 (ledger, registered before its first run): a better forecast of who leads early on the all-weather.
 
 The owner, 7 Dec 2026: "Build a better early-pace forecast. Even partly predicting who leads at Chelmsford, Kempton
 and Southwell is where the largest edge left on the all-weather is." aw-review-1207: the ACTUAL early leader beat the
@@ -146,8 +147,12 @@ s["tgt"] = s["led"].fillna(0) / s.groupby("race")["led"].transform(lambda x: np.
 ce = s.assign(cn=-s["tgt"] * np.log(s["q_new"]), co=-s["tgt"] * np.log(s["q_old"])).groupby("race")[["cn", "co"]].sum()
 top_new = s.loc[s.groupby("race")["q_new"].idxmax(), ["race", "led"]].set_index("race")["led"]
 top_old = s.loc[s.groupby("race")["q_old"].idxmax(), ["race", "led"]].set_index("race")["led"]
-R = pd.DataFrame({"d_ce": ce["cn"] - ce["co"], "ce_new": ce["cn"], "ce_old": ce["co"], "hit_new": top_new,
-                  "hit_old": top_old}).join(races[["day", "trk"]])
+# amendment (aw-pace-1207, before this re-run): a top pick whose own early position was not parsed is a miss
+# (led unknown counts 0) for both forecasts; the first run (47787923124) left it NaN and the interval came out NaN
+R = pd.DataFrame({"d_ce": ce["cn"] - ce["co"], "ce_new": ce["cn"], "ce_old": ce["co"], "hit_new": top_new.fillna(0.0),
+                  "hit_old": top_old.fillna(0.0)}).join(races[["day", "trk"]])
+say(f"top picks with no parsed early position: new {int(top_new.isna().sum())}, current {int(top_old.isna().sum())} "
+    f"(counted as misses)")
 R["d_hit"] = R["hit_new"] - R["hit_old"]
 say(f"\ntest races scored: {len(R):,} of {t['race'].nunique():,} (dropped: no parsed leader, or under 80% of the "
     f"field parsed); runners {len(s):,}; {R['day'].min()} to {R['day'].max()}")
