@@ -77,6 +77,7 @@ M0_ENTRY = ("us/leakcheck.py",)
 BLOCKS: dict[str, str] = {
     "usdata": "us.blocks.usdata",
     "form": "us.blocks.form",
+    "connections": "us.blocks.connections",
 }
 
 
