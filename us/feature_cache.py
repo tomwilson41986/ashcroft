@@ -78,6 +78,7 @@ BLOCKS: dict[str, str] = {
     "usdata": "us.blocks.usdata",
     "form": "us.blocks.form",
     "connections": "us.blocks.connections",
+    "intent": "us.blocks.intent",
 }
 
 
