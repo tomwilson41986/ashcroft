@@ -65,6 +65,11 @@ log = logging.getLogger(__name__)
 PREFIX = "betfair_stream/us"
 OUT_PREFIX = "us/review"
 CHECKPOINTS = (60, 30, 15, 10, 5, 2)          # minutes before the scheduled off
+#: minutes before the REAL off, the turn in play (the owner, 8 Dec 2026: "how about the real off time"; "measure it").
+#: US races go off minutes after their scheduled time, so these are read back from the book as it stood at turn - k,
+#: kept only for a clean turn and only when no break in the tape fell between that book and turn - k
+REAL_OFF = (5, 2, 1)
+HIST_MINUTES = max(REAL_OFF) + 1              # how much of each market's book history is held before the turn
 FRACTIONS = (0.3, 0.5, 0.7)
 COMMISSIONS = config.COMMISSIONS_SHOWN
 BAND_COMMISSION = config.COMMISSION_US_EARLIER  # the by-band back-to-lay table's rate (its key says c2)
@@ -76,6 +81,7 @@ SEEN_LATE_SECONDS = 60.0                      # a checkpoint first seen later th
 GAP_SECONDS = 20.0                            # the recorder remakes a connection silent this long (READ_TIMEOUT)
 CATCH_UP = ("SUB_IMAGE", "RESUB_DELTA")       # what the stream answers a subscription with: the book after a gap
 SNAP_FIELDS = ("bb", "bl", "ltp", "bbsize", "backd3", "layd3", "rmatched", "mmatched")
+LABELS = [f"t{k}" for k in CHECKPOINTS] + [f"r{k}" for k in REAL_OFF] + ["turn"]
 NUMERIC = ["bsp", "won", "pre_vol", "ip_min", "ip_max", "ip_min_incl_turn", "ip_max_incl_turn", "turn_msg_vol"]
 
 
@@ -138,14 +144,34 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
     n_lines = connections = 0
     catch_up = False                                  # a break in the tape whose first market message is still to come
 
-    def snap(m, label):
-        s = st[m.id]["snaps"].setdefault(label, {})
+    breaks: list = []                                 # (from, to) of every break in the tape: no book is known inside
+
+    def book(m) -> dict:
         mkt = round(sum(sum(r.trd.values()) for r in m.runners.values()), 2)
+        out = {}
         for sid, r in m.runners.items():
             (bb, bbs), (bl, bls) = r.best_back(), r.best_lay()
             b3 = round(sum(v for _, v in sorted(r.atb.items(), reverse=True)[:3]), 2)
             l3 = round(sum(v for _, v in sorted(r.atl.items())[:3]), 2)
-            s[sid] = (bb, bl, r.ltp, bbs, b3, l3, round(sum(r.trd.values()), 2), mkt)
+            out[sid] = (bb, bl, r.ltp, bbs, b3, l3, round(sum(r.trd.values()), 2), mkt)
+        return out
+
+    def snap(m, label):
+        st[m.id]["snaps"].setdefault(label, {}).update(book(m))
+
+    def real_off(s, turn):
+        """The book at turn - k for each k in REAL_OFF: the last book held at or before it, if no break came between."""
+        hist = s["hist"]
+        for k in REAL_OFF:
+            target = turn - timedelta(minutes=k)
+            held = [h for h in hist if h[0] <= target]
+            if not held:
+                continue
+            at, bk = held[-1]
+            if any(b0 < target and b1 > at for b0, b1 in breaks):
+                continue
+            s["snaps"][f"r{k}"] = bk
+            s["seen"][f"r{k}"] = at
 
     def widen(span: dict, sid, p):
         lo, hi = span.get(sid, (None, None))
@@ -161,6 +187,8 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
             connections += int(new_conn)
             if new_conn or quiet > GAP_SECONDS:
                 catch_up = True
+                if prev is not None:
+                    breaks.append((prev, t))
             if prev is not None and (new_conn or quiet > GAP_SECONDS):
                 lo = prev - timedelta(minutes=HOLD_MINUTES)
                 gaps.append({"from_utc": prev.strftime("%Y-%m-%dT%H:%M:%SZ"), "to_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -203,6 +231,7 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
                     s["turn_clean"] = not (silent or caught or mc.get("img"))    # else the book held is from before a gap
                     if s["turn_clean"]:
                         snap(m, "turn")
+                        real_off(s, t)
                 mid, changed = apply(markets, mc)
                 m = markets[mid]
                 if mid not in st:
@@ -210,11 +239,16 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
                     if (win_ids is not None and mid not in win_ids) or (win_ids is None and mt not in (None, "WIN")):
                         continue
                     st[mid] = {"snaps": {}, "turn": None, "pre_trd": {}, "ip": {}, "ip_incl": {}, "seen": {},
-                               "late": set(), "first": t, "turn_clean": None, "base_trd": {}}
+                               "late": set(), "first": t, "turn_clean": None, "base_trd": {}, "hist": []}
                     off = _off(m)
                     for k in CHECKPOINTS if off is not None else ():
                         heapq.heappush(due, (off - timedelta(minutes=k), mid, k))
                 s = st[mid]
+                if s["turn"] is None and not m.inplay:    # the book as it now stands, before the off (after a catch-up too)
+                    hist = s["hist"]
+                    hist.append((t, book(m)))
+                    while len(hist) >= 2 and hist[1][0] <= t - timedelta(minutes=HIST_MINUTES):
+                        hist.pop(0)
                 if turning:                           # the window opens after this message: what it carries is not in
                     s["base_trd"] = {sid: dict(r.trd) for sid, r in m.runners.items()}
                 if s["turn"] is not None and m.inplay:
@@ -230,7 +264,7 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
         tape.update({"lines": n_lines, "connections": connections, "first_line_utc": _iso(first),
                      "last_line_utc": _iso(prev), "gaps": gaps,
                      "states": {mid: market_state(m.defn) for mid, m in markets.items()}})
-    labels = [f"t{k}" for k in CHECKPOINTS] + ["turn"]
+    labels = LABELS
     rows = []
     for mid, s in st.items():
         m = markets[mid]
@@ -250,7 +284,12 @@ def scan(lines_by_part, win_ids: set | None = None, tape: dict | None = None) ->
                 for i, name in enumerate(SNAP_FIELDS):
                     row[f"{name}_{lab}"] = v[i]
                 row[f"seen_{lab}"] = _iso(s["turn"] if lab == "turn" else s["seen"].get(lab))
-                row[f"late_{lab}"] = (s["turn_clean"] is False) if lab == "turn" else (lab in s["late"])
+                if lab == "turn":
+                    row[f"late_{lab}"] = s["turn_clean"] is False
+                elif lab.startswith("r"):                 # no book at turn - k: an unclean turn or a break before it
+                    row[f"late_{lab}"] = s["turn"] is not None and lab not in s["snaps"]
+                else:
+                    row[f"late_{lab}"] = lab in s["late"]
             rows.append(row)
     df = pd.DataFrame(rows)
     for c in NUMERIC + [f"{name}_{lab}" for lab in labels for name in SNAP_FIELDS]:
@@ -265,7 +304,7 @@ def tape_quality(run: pd.DataFrame) -> dict:
     if not len(run):
         return {}
     out = {"checkpoints": {}}
-    for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+    for lab in LABELS:
         late, seen = run[f"late_{lab}"].fillna(False).astype(bool), run[f"seen_{lab}"].notna()
         out["checkpoints"][lab] = {"runners": int(len(run)), "with_snapshot": int((seen & ~late).sum()),
                                    "seen_late": int((seen & late).sum()), "not_reached": int((~seen).sum())}
@@ -344,7 +383,7 @@ def liquidity(df: pd.DataFrame) -> dict:
     and lay levels and matched on the market so far, and the share of runners whose best back (or top three levels)
     would take each stake whole."""
     out = {}
-    for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+    for lab in LABELS:
         x = df[df.get(f"bb_{lab}", pd.Series(dtype=float)) > 1] if f"bb_{lab}" in df else df.iloc[:0]
         if x.empty:
             continue
@@ -361,7 +400,7 @@ def drift(df: pd.DataFrame) -> dict:
     the BSP than at 30 minutes, and the chance-weighted mean CLV of a back at each checkpoint."""
     d = df[(df["bsp"] > 1)]
     out = {"runners": int(len(d))}
-    for lab in [f"t{k}" for k in CHECKPOINTS] + ["turn"]:
+    for lab in LABELS:
         x = d[d[f"bb_{lab}"] > 1]
         if len(x):
             ratio = x[f"bb_{lab}"] / x["bsp"]
@@ -471,7 +510,7 @@ def main(argv=None) -> int:
         res = j[(j["taken"] > 1) & j["won"].notna()]
         # the key names the stake read: gbp5_back_at at GBP5 (the key of the 3 Dec report), gbp2_back_at at GBP2
         rep["our_bets"]["stake_gbp"] = a.stake
-        for lab in ["taken", "bsp"] + [f"bb_t{k}" for k in CHECKPOINTS] + ["bb_turn"]:
+        for lab in ["taken", "bsp"] + [f"bb_{x}" for x in LABELS]:
             rep["our_bets"].setdefault(f"gbp{a.stake:g}_back_at", {})[lab] = our_pl(res, lab, stake=a.stake)
         if a.out:
             j.to_csv(a.out, index=False)

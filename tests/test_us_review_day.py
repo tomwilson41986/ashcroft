@@ -235,3 +235,39 @@ def test_the_days_completeness_counts_win_and_place_markets():
     assert c["catalogue_never_on_tape_ids"] == ["1.4"] and c["share_of_catalogue_complete"] == 0.25
     assert c["reconnect_gaps"]["count"] == 1 and c["reconnect_gaps"]["gaps"][0]["reconnect"]
     assert tape["connections"] == 1 and tape["lines"] == len(ls)
+
+
+def test_scan_reads_the_book_minutes_before_the_real_off():
+    """Fixture messages. The race goes off 3 minutes late: the book at 5, 2 and 1 minutes before the turn in play is
+    read back from the history held (the owner, 8 Dec 2026: "how about the real off time"; "measure it")."""
+    ls = with_beats([
+        (OFF_MS - 40 * 60_000, IMAGE),
+        (OFF_MS - 4 * 60_000, {"id": "1.1", "rc": [{"id": 1, "atb": [[4.0, 0], [3.8, 60]]}]}),
+        (OFF_MS + 30_000, {"id": "1.1", "rc": [{"id": 1, "atb": [[3.8, 0], [3.6, 60]]}]}),
+        (OFF_MS + 3 * 60_000, {"id": "1.1", "marketDefinition": {**DEFN, "inPlay": True}}),
+        (OFF_MS + 8 * 60_000, {"id": "1.1", "marketDefinition": SETTLED}),
+    ])
+    df = scan([ls]).set_index("selection_id")
+    assert df.loc[1, "bb_r5"] == 3.8 and df.loc[1, "bb_r2"] == 3.6 and df.loc[1, "bb_r1"] == 3.6
+    assert df.loc[1, "bb_t2"] == 3.8 and df.loc[1, "bb_turn"] == 3.6
+    assert df.loc[2, "bb_r5"] == 2.0 and not df.loc[1, "late_r2"]
+    assert df.loc[1, "seen_r5"] == "2025-12-03T19:56:00.000000Z"
+
+
+def test_a_break_before_the_real_off_leaves_that_book_empty():
+    """Fixture messages. The tape goes silent from 4 minutes before the scheduled off to 30 s after it, across turn - 5
+    minutes: that book is not known, so r5 is left empty and marked late; r2 and r1 come after the catch-up message,
+    whose book is the market as it then stood, and are read."""
+    ls = with_beats([
+        (OFF_MS - 40 * 60_000, IMAGE),
+        (OFF_MS - 4 * 60_000, {"id": "1.1", "rc": [{"id": 1, "atb": [[4.0, 0], [3.8, 60]]}]}),
+    ])
+    ls.append(line(OFF_MS + 30_000, {"id": "1.1", "rc": [{"id": 1, "atb": [[3.8, 0], [3.6, 60]]}]}))   # 4.5 min quiet
+    ls += beats(OFF_MS + 30_000, OFF_MS + 3 * 60_000)
+    ls.append(line(OFF_MS + 3 * 60_000, {"id": "1.1", "marketDefinition": {**DEFN, "inPlay": True}}))
+    ls += beats(OFF_MS + 3 * 60_000, OFF_MS + 8 * 60_000)
+    ls.append(line(OFF_MS + 8 * 60_000, {"id": "1.1", "marketDefinition": SETTLED}))
+    df = scan([ls]).set_index("selection_id")
+    assert pd.isna(df.loc[1, "bb_r5"]) and df.loc[1, "late_r5"]
+    assert df.loc[1, "bb_r2"] == 3.6 and not df.loc[1, "late_r2"]
+    assert df.loc[1, "bb_r1"] == 3.6 and not df.loc[1, "late_r1"]
