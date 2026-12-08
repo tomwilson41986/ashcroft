@@ -202,13 +202,14 @@ def test_block_has_at_most_ten_columns():
 
 # ------------------------------------------------------------------------------------------------------ the workflow
 
-def test_ingest_workflow_is_dispatch_only_and_takes_the_link_as_input():
+def test_ingest_workflow_is_dispatch_only_and_takes_the_link_from_a_secret():
     import yaml
     text = (ROOT / ".github" / "workflows" / "us-data-ingest.yml").read_text()
     wf = yaml.safe_load(text)
     on = wf.get("on", wf.get(True))
     assert set(on) == {"workflow_dispatch"}
-    assert on["workflow_dispatch"]["inputs"]["url"]["required"] is True
+    assert "url" not in (on["workflow_dispatch"] or {}).get("inputs", {})   # a dispatch's inputs are public
+    assert "${{ secrets.US_DATA_URL }}" in text
     assert "drive.google.com/file/d/" not in text and "id=" not in text
     runs = "\n".join(str(s.get("run", "")) for j in wf["jobs"].values() for s in j["steps"])
     assert "${{ inputs.url }}" not in runs and "github.event.inputs.url" not in runs      # passed by env, not inlined

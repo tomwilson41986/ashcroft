@@ -1,7 +1,8 @@
 name: US_Data ingest
 
 # The third-party US results file the owner shared on 8 Dec 2026 ("use this data where we can trust it and use it"):
-# downloaded to the runner from the link given at dispatch (never in the repository, which is public), cleaned under
+# downloaded to the runner from the link in the repository secret US_DATA_URL (never in the repository or in the run's
+# inputs: the repository is public, and so are a dispatch's inputs), cleaned under
 # us/us_data.py's trust rules with its census, then the point-in-time block of us/blocks_usdata.py against the BSP
 # targets with its join report and the scramble leak check. Writes sources/us/us_data/ in S3 only (clean.parquet,
 # census.json, block_usdata.parquet, block_usdata_report.json); the downloaded file stays on the runner. No model is
@@ -11,9 +12,6 @@ name: US_Data ingest
 on:
   workflow_dispatch:
     inputs:
-      url:
-        description: 'the download link of US_Data.csv (a direct link that returns the CSV itself)'
-        required: true
       block:
         description: 'also build the block against the BSP targets (yes/no)'
         default: 'yes'
@@ -47,8 +45,9 @@ jobs:
         run: python -m pytest -q tests/test_us_usdata.py
       - name: Download (the link is masked in the log)
         env:
-          USDATA_URL: ${{ inputs.url }}
+          USDATA_URL: ${{ secrets.US_DATA_URL }}
         run: |
+          if [ -z "$USDATA_URL" ]; then echo "set the repository secret US_DATA_URL to the file's direct download link"; exit 1; fi
           echo "::add-mask::$USDATA_URL"
           case "$USDATA_URL" in https://*) ;; *) echo "the link must be https"; exit 1;; esac
           mkdir -p "$RUNNER_TEMP/usdata"
