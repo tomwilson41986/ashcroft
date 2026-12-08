@@ -76,6 +76,7 @@ M0_ENTRY = ("us/leakcheck.py",)
 #: the registered blocks: name -> module. Add a block by adding one line here.
 BLOCKS: dict[str, str] = {
     "usdata": "us.blocks.usdata",
+    "speed": "us.blocks.speed",
 }
 
 
@@ -93,6 +94,16 @@ def _load_hrn_history(arg: str) -> pd.DataFrame:
     return out
 
 
+def _load_hrn_lastfig(arg: str) -> pd.DataFrame:
+    from us.blocks import speed
+    return speed.load_hrn_lastfig(arg)
+
+
+def _load_cramer(arg: str) -> pd.DataFrame:
+    from us.blocks import speed
+    return speed.load_cramer(arg)
+
+
 def _load_drf(arg: str) -> pd.DataFrame:
     if not Path(arg).exists():
         raise SystemExit(f"no data found: {arg}")
@@ -107,6 +118,14 @@ SOURCES: dict[str, dict] = {
                     "from": "us/form_history.py history over the HRN database, one row a starter"},
     "drf": {"date_col": "race_date", "load": _load_drf,
             "from": "us/starters.py read_drf over drf_results.sqlite, one row a DRF starter"},
+    "hrn_lastfig": {"date_col": "known_date", "load": _load_hrn_lastfig,
+                    "from": "us/hrn_lastfig.py s3 sources/us/hrn/derived/hrn_lastfig.parquet via "
+                            "us.blocks.speed.lastfig_events: one row a run with its next-card figure, dated by the "
+                            "UTC date of available_from"},
+    "cramer": {"date_col": "known_date", "load": _load_cramer,
+               "from": "us/cramer_parse.py parsed tables and us/panel_inputs/cramer_history.csv.gz via "
+                       "us.panel.load_inputs and us.blocks.speed.cramer_events: one row a runner, dated by the UTC "
+                       "date we first held its file"},
 }
 
 
