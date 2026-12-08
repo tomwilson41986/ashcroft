@@ -76,6 +76,7 @@ M0_ENTRY = ("us/leakcheck.py",)
 #: the registered blocks: name -> module. Add a block by adding one line here.
 BLOCKS: dict[str, str] = {
     "usdata": "us.blocks.usdata",
+    "fresh_post": "us.blocks.fresh_post",
 }
 
 
@@ -99,6 +100,11 @@ def _load_drf(arg: str) -> pd.DataFrame:
     return S.read_drf(arg)
 
 
+def _load_hrn_post_bias(arg: str) -> pd.DataFrame:
+    from us import hrn_post_bias as PB
+    return PB.load(arg)
+
+
 #: the sources a block may read: name -> its date column, its loader (from 's3' or a path) and where it is from
 SOURCES: dict[str, dict] = {
     "usdata": {"date_col": "date", "load": _load_usdata,
@@ -107,6 +113,9 @@ SOURCES: dict[str, dict] = {
                     "from": "us/form_history.py history over the HRN database, one row a starter"},
     "drf": {"date_col": "race_date", "load": _load_drf,
             "from": "us/starters.py read_drf over drf_results.sqlite, one row a DRF starter"},
+    "hrn_post_bias": {"date_col": "date", "load": _load_hrn_post_bias,
+                      "from": "us/hrn_post_bias.py over us/block_inputs/hrn_post_bias.csv.gz (HRN Post Position Bias "
+                              "reports, one row a report day, track, distance, surface and post)"},
 }
 
 
