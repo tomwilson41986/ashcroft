@@ -45,12 +45,33 @@ jobs:
           for k in greyhound/STOP greyhound/sp_lay/STOP trading/STOP; do
             aws s3 ls "s3://$BUCKET/$k" > /dev/null 2>&1 && echo "ON:  $k" || echo "off: $k"
           done
-          echo; echo "== the forward test's served picks for $D"
+          echo; echo "== the served picks for $D (the model the ledger names)"
           aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/served/$D.csv" served.csv > /dev/null 2>&1 || echo "no served file yet"
           aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/meta.json" meta.json > /dev/null 2>&1 || echo "no frozen model"
           aws s3 cp "$P/ledger.csv" ledger.csv > /dev/null 2>&1 || echo "no ledger yet"
+          # from 8 Dec 2026 the trader reads the monthly refit (greyhound/sp_lay.py CONFIG model; PR 612): its served
+          # picks and the day's pin (model month and cut); the ledger's model column says which model a day used
+          aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/challenger/served/$D.csv" served_monthly.csv > /dev/null 2>&1 || true
+          aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/challenger/served/$D.json" pin_monthly.json > /dev/null 2>&1 || true
           python3 - <<'PY'
           import csv, collections, json, os
+          led = list(csv.DictReader(open("ledger.csv"))) if os.path.exists("ledger.csv") else []
+          monthly = any((r.get("model") or "").startswith("monthly") for r in led)
+          if monthly:
+              # the day's lays came from the monthly refit: its served picks at the day's own cut
+              if os.path.exists("served_monthly.csv") and os.path.exists("pin_monthly.json"):
+                  pin = json.load(open("pin_monthly.json"))
+                  print(f"the monthly refit {pin.get('month')} served this day (pin: cut {pin['cuts']['lay_bottom10']:.5f}, "
+                        f"first serve {pin.get('first_serve_utc')})")
+                  os.replace("served_monthly.csv", "served.csv")
+                  json.dump(pin, open("meta.json", "w"))
+              else:
+                  print("ATTENTION the ledger names the monthly refit but its served file or pin is missing")
+                  for f in ("served.csv", "meta.json"):
+                      if os.path.exists(f):
+                          os.remove(f)
+          if led:
+              print("models in the ledger:", dict(collections.Counter(r.get("model") or "(none: before 8 Dec)" for r in led)))
           if os.path.exists("served.csv") and os.path.exists("meta.json"):
               cut = json.load(open("meta.json"))["cuts"]["lay_bottom10"]
               rows = list(csv.DictReader(open("served.csv")))
