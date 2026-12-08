@@ -81,6 +81,7 @@ BLOCKS: dict[str, str] = {
     "intent": "us.blocks.intent",
     "class": "us.blocks.class",
     "speed": "us.blocks.speed",
+    "pedigree": "us.blocks.pedigree",
 }
 
 
