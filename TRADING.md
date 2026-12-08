@@ -2157,6 +2157,18 @@ first on the execution fixes of 24 Nov (PR #501: no unknown order state, no kill
   apart (ledger `account-day-1206`). The settle email failed a seventh night.
 - **The record (the horse trader):** 58 days, +GBP8,056.33, 46 up.
 
+**The sixty-eighth full day** (7 Dec, a Monday; ledger `live-day-1207`), the sixteenth priced by gate_stn.
+- **-GBP95.06 after commission** on 440 fills on 133 horses, GBP2,685.97 matched, 30 races, CLV -4.84% at the settled
+  price (-4.86% at the fill: first backs -3.7%, top-ups -5.4%), the second day below zero after 6 Dec's -7.23%; 12 backs
+  refused EXPIRED. The cap of 3 top-ups held (88 horses at 4 fills, none over).
+- **The account.** Session start GBP4,345.32 (no overnight change) -> GBP4,807.03 (+GBP461.71): the horse trader
+  -GBP95.06 and the greyhound lay at the SP +GBP553.77 (146 lays), GBP3.00 apart (ledger `account-day-1207`). The settle
+  email failed an eighth night.
+- **The week** (ledger `week-drop-1207`; the record loaded to 5 Dec): CLV +3.62% (+2.57 to +4.49) against +3.99% the week
+  before and +4.97% in the autumn, not resolved apart; gate_stn's top-ups realise 4.00 points under their expected CLV
+  (-5.39 to -2.43).
+- **The record (the horse trader):** 59 days, +GBP7,961.27, 46 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
