@@ -124,10 +124,10 @@ M = P.merge(inp.drop(columns=["track", "race_time", "horse_name"]).rename(column
 JK = ["day", "k_trk", "k_time", "k_name"]                      # amendment 2: the trader's own keys, not Betfair ids
 M = M.drop_duplicates(JK)
 rate = M["code"].notna().mean()
-say(f"matched {rate:.3f} of the predictions rows")
-if rate < 0.9:
-    say("no data found: under 90% of the predictions rows matched a race_results row; nothing is scored")
-    raise SystemExit(0)
+say(f"matched {rate:.3f} of the predictions runners (amendment 3: reported, not a gate; non-runners and days without "
+    f"results have no row)")
+say("by day, predictions runners matched:\n" + M.groupby("day")["code"].apply(lambda s: f"{s.notna().mean():.3f} of {len(s)}")
+    .to_string())
 aw_card = M["code"] == "aw"
 say(f"predictions runners {len(M):,}; matched to an input row {int(M['code'].notna().sum()):,}; all-weather "
     f"{int(aw_card.sum()):,}; all-weather by day matched/unmatched at AW venues: "
@@ -171,6 +171,8 @@ fill_rate = b["code"].notna().mean()
 aw_rate = b.loc[awv, "code"].notna().mean() if awv.any() else float("nan")
 say(f"fills matched to a priced runner with inputs: {fill_rate:.3f} of {len(b):,}; at the all-weather venues "
     f"{aw_rate:.3f} of {int(awv.sum()):,}")
+say("by day, fills at the all-weather venues matched:\n" + b[awv].groupby("day")["code"].apply(
+    lambda s: f"{s.notna().mean():.3f} of {len(s)}").to_string())
 if not aw_rate >= 0.9:
     say("no data found: under 90% of the fills at the all-weather venues matched; nothing is scored")
     raise SystemExit(0)
