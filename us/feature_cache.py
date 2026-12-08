@@ -76,6 +76,7 @@ M0_ENTRY = ("us/leakcheck.py",)
 #: the registered blocks: name -> module. Add a block by adding one line here.
 BLOCKS: dict[str, str] = {
     "usdata": "us.blocks.usdata",
+    "intent": "us.blocks.intent",
 }
 
 
