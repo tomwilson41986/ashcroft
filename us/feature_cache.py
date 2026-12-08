@@ -469,6 +469,28 @@ def build_matrix(starters: pd.DataFrame, blocks: list[str], sources: dict[str, p
     return out, rep
 
 
+def export_blocks(store, prefix: str, matrix: pd.DataFrame, rep: dict, ok: bool) -> dict:
+    """Each block's columns of the matrix (one row an M0 row, KEYS + COLUMNS) at a fixed key, ``<prefix>/<block>.parquet``,
+    and ``<prefix>/manifest.json`` (each block's cache key, columns, rows, non-null counts, the leak checks). The cache
+    keys move with the code and the data; a registered read names fixed paths, so a batch is exported once to its own
+    prefix. Nothing is written when a leak check or the duplicate check failed."""
+    prefix = prefix.strip("/")
+    if not ok:
+        raise SystemExit(f"export to {prefix}: refused, a leak check or the duplicate check failed")
+    out = {"prefix": prefix, "blocks": {}}
+    for name, cols in rep["block_columns"].items():
+        key = f"{prefix}/{name}.parquet"
+        store.put_parquet(key, matrix[KEYS + cols].reset_index(drop=True))
+        out["blocks"][name] = {"path": f"s3:{key}", "columns": cols, "rows": int(len(matrix)),
+                               "cache_key": rep["parts"][name]["key"],
+                               "non_null": rep["parts"][name]["non_null_in_matrix"]}
+    manifest = {**out, "matrix": rep["matrix"], "lockbox_start": rep.get("lockbox_start"),
+                "leak_check": rep.get("leak_check"),
+                "built_utc": rep.get("built_utc")}
+    store.put(f"{prefix}/manifest.json", json.dumps(manifest, indent=1, default=str).encode())
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------- CLI
 
 def _parquet(arg: str, key: str) -> pd.DataFrame:
@@ -493,6 +515,10 @@ def main(argv=None) -> int:
                     help="rows on or after this day are cut before anything is built ('' keeps every row)")
     ap.add_argument("--leak-days", default="", help="comma-separated days: each block's scramble leak check")
     ap.add_argument("--out", default="", help="a local folder for the matrix parquet and the report")
+    ap.add_argument("--export", default="",
+                    help="a store prefix (e.g. us/blocks/batch12_1208): each block's matrix columns written to "
+                         "<prefix>/<block>.parquet with <prefix>/manifest.json, the fixed paths a registered "
+                         "us/block_batch.py --batch read names (needs --store or --root)")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     from sources.common import Store
@@ -516,6 +542,10 @@ def main(argv=None) -> int:
             rep["leak_check"][b] = leak_check(mod, s, days, make_ctx(s, {x: srcs[x] for x in mod.SOURCES}))
             ok = ok and rep["leak_check"][b]["pass"]
     rep["built_utc"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if a.export:
+        if store is None:
+            raise SystemExit("--export needs --store or --root")
+        rep["export"] = export_blocks(store, a.export, m, rep, ok)
     text = json.dumps(rep, indent=1, default=str)
     if a.out:
         Path(a.out).mkdir(parents=True, exist_ok=True)
