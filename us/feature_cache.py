@@ -82,6 +82,7 @@ BLOCKS: dict[str, str] = {
     "class": "us.blocks.class",
     "speed": "us.blocks.speed",
     "pedigree": "us.blocks.pedigree",
+    "fresh_post": "us.blocks.fresh_post",
 }
 
 
@@ -115,6 +116,11 @@ def _load_drf(arg: str) -> pd.DataFrame:
     return S.read_drf(arg)
 
 
+def _load_hrn_post_bias(arg: str) -> pd.DataFrame:
+    from us import hrn_post_bias as PB
+    return PB.load(arg)
+
+
 #: the sources a block may read: name -> its date column, its loader (from 's3' or a path) and where it is from
 SOURCES: dict[str, dict] = {
     "usdata": {"date_col": "date", "load": _load_usdata,
@@ -131,6 +137,9 @@ SOURCES: dict[str, dict] = {
                "from": "us/cramer_parse.py parsed tables and us/panel_inputs/cramer_history.csv.gz via "
                        "us.panel.load_inputs and us.blocks.speed.cramer_events: one row a runner, dated by the UTC "
                        "date we first held its file"},
+    "hrn_post_bias": {"date_col": "date", "load": _load_hrn_post_bias,
+                      "from": "us/hrn_post_bias.py over us/block_inputs/hrn_post_bias.csv.gz (HRN Post Position Bias "
+                              "reports, one row a report day, track, distance, surface and post)"},
 }
 
 
