@@ -1,0 +1,93 @@
+name: US Tom model
+
+# The Tom US Model (us/tom_model.py; batch 3 of reports/us_model_review_1207.md; the owner, 9 Dec 2026: "compare
+# with a 'Tom US Model' using all of our historic data and our Ashcroft Modelling techniques"). The registered read
+# us-tom-model-1209, once: the starter table and the exported blocks from S3 (us-starters.yml), the members, the
+# ensemble, calibration and the Benter stage walk-forward with every stage fitted on earlier folds only, scored
+# against M0 refitted on the same folds (MAE of log chance against the BSP pooled and weighted, winners' log loss,
+# the Benter gain beside the BSP with 90% race-bootstrap intervals). Then the frozen fit on every row dated up to
+# 2026-12-07 (nothing dated 2026-12-08 or later is fitted: us/folds.py lockbox_guard), the combo stage (p_combo) where
+# p_hc is held, and forward prices from 2026-12-09 from pre-off columns only. Writes sources/us/tom_model/1209/ in S3
+# and an artifact. Nothing reaches Betfair. Manual dispatch only; us.benter.read_guard refuses a re-run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      hc:
+        description: 'p_hc for the combo stage: module (us/hrn_cramer_model.py, if on the branch) or blank (none)'
+        default: 'module'
+      forward_to:
+        description: 'last forward day priced, YYYY-MM-DD (blank: the last day the starter table holds)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-tom-model
+  cancel-in-progress: false
+
+jobs:
+  tom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: DRF results database (read-only checkout, for the fresh_post block's source)
+        id: drf
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          free -g | sed -n 2,3p
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_model.py tests/test_us_harness.py tests/test_us_blocks_batch12.py
+      - name: The Tom model (registered read us-tom-model-1209, once)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          HC: ${{ inputs.hc }}
+          FORWARD_TO: ${{ inputs.forward_to }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          case "$HC" in ""|module) ;; *) echo "hc: module or blank"; exit 1;; esac
+          if [ -n "$FORWARD_TO" ] && ! [[ "$FORWARD_TO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "forward_to: YYYY-MM-DD"; exit 1; fi
+          # every block source us-starters.yml passes; the forward days rebuild the chosen blocks from them
+          SRC=(--source usdata=s3 --source hrn_history=s3 --source hrn_lastfig=s3 --source cramer=s3)
+          [ -f drfdb/data/drf_results.sqlite ] && SRC+=(--source drf=drfdb/data/drf_results.sqlite --source hrn_post_bias=repo)
+          python -m us.tom_model --read-tag us-tom-model-1209 --starters s3 "${SRC[@]}" \
+            ${HC:+--hc "$HC" --panel s3} ${FORWARD_TO:+--forward-to "$FORWARD_TO"} \
+            --store-prefix us/tom_model/1209 --out out/ > out/us_tom_model_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          mkdir -p out
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}" > out/run.txt
+          [ -f out/us_tom_model.json ] && python -c "import json;d=json.load(open('out/us_tom_model.json'));print(json.dumps({k:d.get(k) for k in ('blocks','scores','frozen')},indent=1,default=str)[:60000])" | { echo '```'; cat; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-model
+          path: |
+            out/
+            !out/model/member_*.txt
+          if-no-files-found: ignore

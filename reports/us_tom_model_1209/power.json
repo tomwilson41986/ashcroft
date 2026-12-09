@@ -1,0 +1,37 @@
+{
+ "sd_proxy": {
+  "source": "/tmp/claude-0/-home-user/3d063627-0bac-550c-ab87-77e8b412a4c1/scratchpad/usdata_out/clean.parquet (US_Data clean), races from 2023-01-01",
+  "races": 33370,
+  "winners_logloss": {
+   "l1": 1.9563,
+   "m3": 1.8934,
+   "p_norm": 1.5904
+  },
+  "pairs": {
+   "m3_vs_l1": {
+    "mean": -0.0628,
+    "sd": 0.5152
+   },
+   "m3_vs_p_norm": {
+    "mean": 0.3032,
+    "sd": 0.6956
+   }
+  },
+  "sd_used": 0.6956
+ },
+ "power": {
+  "sd": 0.6956,
+  "effect_nats": 0.05,
+  "alpha_two_sided_family": 0.1,
+  "pairs": 2,
+  "holm_first_bar_two_sided": 0.05,
+  "power": 0.8,
+  "races_needed": 1520,
+  "races_fixed": 1600,
+  "expected_read_date_by_races_a_night": {
+   "30": "2027-01-31",
+   "65": "2027-01-02",
+   "100": "2026-12-24"
+  }
+ }
+}
