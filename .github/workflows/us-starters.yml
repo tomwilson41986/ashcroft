@@ -1,0 +1,114 @@
+name: US starters and feature cache
+
+# Batch 1 of the US model plan (reports/us_model_review_1207.md section 3; the owner, 8 Dec 2026: "Full set of blocks
+# and ensemble models for the US"): the canonical starter table (us/starters.py: one row a Betfair WIN thoroughbred
+# runner, HRN, US_Data and DRF joined, every column with its available_from rule) and the US feature cache
+# (us/feature_cache.py: M0 + the registered blocks, each part keyed on its code and its data), with each block's
+# scramble leak check. Writes sources/us/starters.parquet, sources/us/starters_census.json and
+# sources/us/feature_cache/<key>/ in S3 only. No model is fitted, no block is read against a price or a result
+# (that is a registered read through us/block_batch.py), nothing reaches Betfair, HRN or DRF. Manual dispatch only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      blocks:
+        description: 'registered blocks to cache (comma-separated, us/feature_cache.py BLOCKS)'
+        default: 'usdata,form,connections,intent,class,speed,pedigree,fresh_post'
+      leak_days:
+        description: 'days for each block''s scramble leak check (comma-separated YYYY-MM-DD)'
+        default: '2025-03-14,2025-09-12,2026-06-12'
+      export:
+        description: 'store prefix for each block''s fixed copy, the paths a registered us/block_batch.py --batch read names (blank: none)'
+        default: 'us/blocks/batch12_1208'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-starters
+  cancel-in-progress: false
+
+jobs:
+  spine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: DRF results database (read-only checkout)
+        id: drf
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Swap (the targets, the HRN history and 3.3 million US_Data rows in memory)
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          free -g | sed -n 2,3p
+      - name: Tests
+        run: python -m pytest -q tests/test_us_starters.py tests/test_us_usdata.py tests/test_us_blocks_batch12.py tests/test_us_block_*.py tests/test_us_intent_block.py
+      - name: Starter table and census
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          mkdir -p out/starters
+          DRF=none
+          [ -f drfdb/data/drf_results.sqlite ] && DRF=drfdb/data/drf_results.sqlite
+          echo "DRF database: $DRF"
+          python -m us.starters --targets s3 --hrn-db s3 --usdata s3 --drf-db "$DRF" --store --out out/starters \
+            > out/starters/starters_stdout.json
+          rm -f out/starters/starters.parquet
+      - name: Feature cache and leak checks
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          BLOCKS: ${{ inputs.blocks }}
+          LEAK_DAYS: ${{ inputs.leak_days }}
+          EXPORT: ${{ inputs.export }}
+        run: |
+          set -o pipefail
+          mkdir -p out/fc
+          case "$BLOCKS" in *[!a-z0-9_,]*) echo "blocks: lower-case names and commas only"; exit 1;; esac
+          case "$LEAK_DAYS" in *[!0-9,-]*) echo "leak_days: YYYY-MM-DD and commas only"; exit 1;; esac
+          case "$EXPORT" in *[!a-z0-9_/]*) echo "export: lower-case, digits, _ and / only"; exit 1;; esac
+          # every source a requested block reads (us/feature_cache.py SOURCES); build_matrix refuses a missing one
+          SRC=(--source usdata=s3)
+          case ",$BLOCKS," in *,intent,*|*,class,*) SRC+=(--source hrn_history=s3);; esac
+          case ",$BLOCKS," in *,speed,*) SRC+=(--source hrn_lastfig=s3 --source cramer=s3);; esac
+          case ",$BLOCKS," in *,fresh_post,*)
+            [ -f drfdb/data/drf_results.sqlite ] || { echo "fresh_post reads DRF: no data found (drfdb checkout)"; exit 1; }
+            SRC+=(--source drf=drfdb/data/drf_results.sqlite --source hrn_post_bias=repo);; esac
+          EXP=()
+          [ -n "$EXPORT" ] && EXP=(--export "$EXPORT")
+          python -m us.feature_cache --starters s3 --blocks "$BLOCKS" "${SRC[@]}" --store \
+            --leak-days "$LEAK_DAYS" "${EXP[@]}" --out out/fc > out/fc/feature_cache_stdout.json
+          rm -f out/fc/us_feature_matrix.parquet
+      - name: Summary
+        if: always()
+        run: |
+          for f in out/starters/starters_census.json out/fc/us_feature_matrix_report.json; do
+            [ -f "$f" ] && { echo "## $f"; echo '```'; head -c 30000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-starters
+          path: out/
+          if-no-files-found: ignore
