@@ -608,14 +608,15 @@ def card_field_check(store, day: date, s3=None, names=None) -> dict:
 
 
 def _mem(stage: str) -> None:
-    """The process's resident memory now and at its peak, in the log, after each stage of the price run (24 Nov
-    2026: the runs lost their runner; the job's own [mem] line every minute does not say which stage)."""
-    try:
-        got = {k: int(v.split()[0]) // 1024 for k, v in (ln.split(":", 1) for ln in Path("/proc/self/status")
-               .read_text().splitlines() if ln.startswith(("VmRSS", "VmHWM")))}
-        log.info("[stage %s] rss %s MB, peak %s MB", stage, got.get("VmRSS"), got.get("VmHWM"))
-    except Exception:                                  # no /proc (not Linux): nothing logged, nothing stops
-        pass
+    """The process's resident memory now, its peak in the run and its peak in the stage, in the log, after each stage
+    of the price run (24 Nov 2026: the runs lost their runner; the job's own [mem] line every minute does not say which
+    stage), and in the memory trace the job copies to S3 (``pit.trace``; 9 Dec 2026)."""
+    from greyhound import pit
+    rss = pit.mem_now().get("VmRSS")
+    own, run = pit.stage_peak()
+    line = f"[stage {stage}] rss {rss} MB, peak {run or None} MB (in the stage {own or None} MB)"
+    log.info(line)
+    pit.trace(line)
 
 
 def predict_stack(store, day: date, bundle: dict, meta: dict, s3=None) -> dict:

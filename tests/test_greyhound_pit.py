@@ -3,6 +3,7 @@ each table's mechanics (the Kalman spread, the learnt trouble prices, the identi
 import numpy as np
 import pandas as pd
 import pytest
+from pathlib import Path
 
 from greyhound import pit
 from greyhound.data import clean
@@ -462,3 +463,25 @@ def test_the_nightly_groups_keep_each_table_with_what_it_reads_and_cover_every_t
     for g in groups:
         assert g == [t for t in pit.TABLES if t in g]                      # each in build order
     assert pit.build_groups(["ability", "trouble"], 4) == [["ability", "trouble"]]
+
+
+@pytest.mark.skipif(not Path("/proc/self/clear_refs").exists(), reason="Linux only")
+def test_each_table_and_stage_logs_its_own_peak_beside_the_runs_and_the_trace_gets_the_line(tmp_path, monkeypatch):
+    """9 Dec 2026: the price run's "peak" was the run's high-water mark, so no table after the one that set it showed
+    its own; a lost runner (48081470542) left no log at all. ``reset_peak`` makes each table's and stage's peak its
+    own while the run's is kept, and ``trace`` writes each line to the file the job copies to S3."""
+    big = bytearray(200 * 1024 * 1024)                 # filled with zeros, so resident
+    pit.reset_peak()
+    del big
+    pit.reset_peak()                                   # the slot that held it ends here
+    small_own = pit.reset_peak()
+    assert small_own < pit._run_peak - 150            # this slot's peak is its own, the run's is kept
+    own, run = pit.stage_peak()
+    assert run == pit._run_peak and own <= run
+    monkeypatch.delenv("GREYHOUND_MEM_TRACE", raising=False)
+    pit.trace("[table x] nothing written")             # no file named: nothing, no error
+    path = tmp_path / "trace.log"
+    monkeypatch.setenv("GREYHOUND_MEM_TRACE", str(path))
+    pit._log_table("ability", 3)
+    got = path.read_text().splitlines()
+    assert len(got) == 1 and "[table ability] 3s, rss " in got[0] and "(in the table " in got[0]

@@ -90,9 +90,21 @@ jobs:
           TASK: ${{ inputs.task }}
           DAY: ${{ inputs.date }}
         run: |
-          # memory every 60 s in the log, so a lost runner shows how close it was (15 Nov 2026)
-          ( while true; do echo "[mem $(date -u +%H:%M:%S)] $(free -m | awk 'NR==2{printf "used %s avail %s ", $3, $7} NR==3{printf "swap %s", $3}')"; sleep 60; done ) &
-          MEMPID=$!; trap 'kill $MEMPID 2>/dev/null || true' EXIT
+          # memory every 60 s in the log, so a lost runner shows how close it was (15 Nov 2026). A lost runner's log is
+          # lost too (48081470542, 8 Dec 2026: BlobNotFound), so the same lines, with each table's and stage's memory
+          # from the run (greyhound/pit trace), go to a trace file copied to S3 every 2 minutes and at the end:
+          # s3://$CAPTURE_BUCKET/sources/greyhound/live/mem_trace/<UTC day>/<run id>-<attempt>.log (9 Dec 2026)
+          export GREYHOUND_MEM_TRACE="$RUNNER_TEMP/mem_trace.log"; : > "$GREYHOUND_MEM_TRACE"
+          TRACE_KEY="s3://$CAPTURE_BUCKET/sources/greyhound/live/mem_trace/$(date -u +%F)/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.log"
+          # only a run that builds (its first [stage] line: the price run, the refit), not the 10-minute running table
+          put_trace() { grep -q '^[0-9:]* \[stage ' "$GREYHOUND_MEM_TRACE" 2>/dev/null || return 0
+                        aws s3 cp "$GREYHOUND_MEM_TRACE" "$TRACE_KEY" --region "$CAPTURE_REGION" --only-show-errors > /dev/null 2>&1 || true; }
+          ( n=0; while true; do
+              m="[mem $(date -u +%H:%M:%S)] $(free -m | awk 'NR==2{printf "used %s avail %s ", $3, $7} NR==3{printf "swap %s", $3}')"
+              echo "$m"; echo "$m" >> "$GREYHOUND_MEM_TRACE"
+              if [ $((n % 2)) -eq 0 ]; then put_trace; fi; n=$((n + 1)); sleep 60
+            done ) &
+          MEMPID=$!; trap 'kill $MEMPID 2>/dev/null || true; put_trace' EXIT
           if [ "$EVENT" = schedule ]; then
             case "$SCHEDULE" in
               '41 4 * * 0') TASK=train ;;
