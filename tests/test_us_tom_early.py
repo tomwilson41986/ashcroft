@@ -130,7 +130,8 @@ def test_the_rule_maths_backs_above_and_lays_below_the_forecast():
     j2 = j.copy()
     j2.loc[(j2["market_id"] == 1) & (j2["selection_id"] == 11), "ltp_t_60"] = 1.1 * 4.0
     assert (1, 11) not in set(zip(*te.select(j2, ok, rules["t_60_back_t10"])[["market_id", "selection_id"]].T.values))
-    assert len(te.RULES) == 36 and te.SPEC["n_rules"] == 36
+    assert len(te.RULES) == 24 and te.SPEC["n_rules"] == 24
+    assert not [r for r in te.RULES if r["side"] == "lay" and r["mark"] not in ("t_60", "t_15")]
 
 
 def test_commission_is_on_the_market_net_at_the_us_rate():
@@ -201,8 +202,9 @@ def test_the_top_rated_baseline_backs_one_runner_a_race_whatever_the_price():
     res = te.run(j, struck, ledger=_ledger_path())
     assert set(res["top_rated_descriptive"]) == set(te.MARKS)
     assert not any("top_rated" in k for k in res["verdicts"])         # not a rule: never in Holm
-    assert [x["mark"] for x in res["by_mark"]][::7] == list(te.MARKS)  # one table, T-60 first, T-2 last
-    assert len(res["by_mark"]) == len(te.MARKS) * 7
+    seen = [x["mark"] for x in res["by_mark"]]
+    assert list(dict.fromkeys(seen)) == list(te.MARKS)                 # one table, T-60 first, T-2 last
+    assert len(res["by_mark"]) == len(te.RULES) + len(te.MARKS)
 
 
 def test_the_live_bets_do_not_overlap_the_basic_dates():
@@ -221,7 +223,7 @@ def _ledger(tmp_path, *lines) -> str:
     return str(p)
 
 
-REG = {"kind": "preregistration", "tag": "us-tom-earlyprice-FIXTURE", "sport": "horse_racing", "n_rules": 36,
+REG = {"kind": "preregistration", "tag": "us-tom-earlyprice-FIXTURE", "sport": "horse_racing", "n_rules": 24,
        "spec": json.loads(json.dumps(te.SPEC))}
 
 
@@ -311,7 +313,7 @@ def test_the_read_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch):
     assert set(r["read"]["rules"]) == {x["rule"] for x in te.RULES}
     one = r["read"]["rules"]["t_15_back_t10"]
     assert one["bets"] > 0 and "liquidity" in one and one["liquidity"]["share_of_bets_in_markets_pp_vol_under_2000"] is not None
-    assert one["gate"]["n_trials"] >= 150 + 36              # the contest variants and this test's 36, at least
+    assert one["gate"]["n_trials"] >= 150 + 24              # the contest variants and this test's 24, at least
     assert set(r["read"]["verdicts"]) == set(r["read"]["rules"])
     assert "not proof" in r["caveat"] and (tmp_path / "o" / "us_tom_early.md").exists()
     assert r["read"]["rules"]["t_2_back_t10"]["bets"] > 0
@@ -319,9 +321,11 @@ def test_the_read_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch):
 
 def test_the_ledger_registers_this_spec_once():
     reg, results = benter.registration(te.TAG, _ledger_path())
-    assert reg is not None and reg["n_rules"] == len(te.RULES) == 36 and reg["sport"] == "horse_racing"
-    assert reg["spec"] == json.loads(json.dumps(te.SPEC))
-    assert "not proof" in reg["design"]
+    assert reg is not None and reg["sport"] == "horse_racing" and "not proof" in reg["design"]
+    amend = [json.loads(x) for x in _ledger_path().read_text().splitlines()
+             if te.TAG in x and json.loads(x).get("kind") == "preregistration-amendment"]
+    assert amend and amend[-1]["n_rules"] == len(te.RULES) == 24      # backs at 6 marks, lays at T-60 and T-15
+    assert amend[-1]["spec"] == json.loads(json.dumps(te.SPEC))
 
 
 def test_the_workflow_reads_only_on_a_first_dispatch_and_never_bets():

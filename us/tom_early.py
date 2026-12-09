@@ -21,7 +21,8 @@ INPUTS, read-only:
 THE FORECAST: the forecast BSP is 1 / p_tom_blind, as stored (p_tom_blind is already normalised within the race over
 the runners the Tom model priced). Fixed before the read; no renormalisation over the joined book.
 
-THE RULES (RULES below; 6 marks x 3 thresholds x 2 sides = 36 trials): at mark m in {T-60, T-15, T-10, T-8, T-5,
+THE RULES (RULES below; backs at 6 marks x 3 thresholds, lays at T-60 and T-15 x 3 thresholds = 24 trials; amended
+from 36 before any read, the owner 9 Dec 2026: "backs only at 10, 8, 5, 2"): at mark m in {T-60, T-15, T-10, T-8, T-5,
 T-2} and threshold t in {10%, 20%, 30%}, with o the mark's last traded price and f the forecast BSP:
   back GBP1 at o where o > (1 + t) x f (the straight back);
   lay at o where o < (1 - t) x f, BACKER-STAKED: the backer's stake is GBP1, so the liability is o - 1 (us/settle.py's
@@ -71,6 +72,8 @@ TABLE_MARKS = ("t_60", "t_15")
 LIVE_BETS_GLOB = "bets_2026-12-*.csv"
 THRESHOLDS = (0.10, 0.20, 0.30)
 SIDES = ("back", "lay")
+#: the owner, 9 Dec 2026: "run it, backs only at 10, 8, 5, 2": lays only at the table marks (amendment before any read)
+LAY_MARKS = ("t_60", "t_15")
 PRICE_MIN, PRICE_MAX = 1.01, 1000.0
 FRESH_MIN = latebook.FRESH_MIN
 COMMISSION = config.COMMISSION_US
@@ -83,9 +86,9 @@ MIN_TRACK_BETS = 200
 NONE = "no data found"
 
 RULES = [{"rule": f"{m}_{side}_t{int(round(t * 100)):02d}", "mark": m, "threshold": t, "side": side}
-         for m in MARKS for t in THRESHOLDS for side in SIDES]
+         for m in MARKS for t in THRESHOLDS for side in SIDES if side == "back" or m in LAY_MARKS]
 #: what the registration fixes; the read refuses to run if the ledger's spec differs
-SPEC = {"marks": list(MARKS), "thresholds": list(THRESHOLDS), "sides": list(SIDES), "n_rules": len(RULES),
+SPEC = {"marks": list(MARKS), "thresholds": list(THRESHOLDS), "sides": list(SIDES), "lay_marks": list(LAY_MARKS), "n_rules": len(RULES),
         "forecast": f"1 / {FORECAST}, as stored", "lay_sizing": "backer-staked GBP1 (liability = price - 1)",
         "price_range": [PRICE_MIN, PRICE_MAX], "fresh_min": FRESH_MIN, "commission": COMMISSION,
         "ci": CI, "holm_alpha_one_sided": HOLM_ALPHA, "bootstrap": {"n": BOOT_N, "seed": BOOT_SEED, "unit": "markets"},
@@ -541,9 +544,15 @@ def guard(tag: str, ledger) -> dict:
         raise SystemExit(f"{tag}: not registered in the ledger: no read before the registration")
     if results:
         raise SystemExit(f"{tag}: the ledger already holds its result: a registered read is read once")
-    if reg.get("spec") != json.loads(json.dumps(SPEC)):
-        raise SystemExit(f"{tag}: the registered spec is not the code's: {reg.get('spec')} against {SPEC}")
-    return reg
+    spec = reg.get("spec")
+    for raw in Path(ledger or benter.LEDGER).read_text().splitlines():
+        if tag in raw:
+            d = json.loads(raw)
+            if d.get("tag") == tag and d.get("kind") == "preregistration-amendment" and isinstance(d.get("spec"), dict):
+                spec = d["spec"]                          # the latest amendment before the read fixes the spec
+    if spec != json.loads(json.dumps(SPEC)):
+        raise SystemExit(f"{tag}: the registered spec is not the code's: {spec} against {SPEC}")
+    return {**reg, "spec": spec}
 
 
 def load(store, bundle: str | None, tmp: str) -> tuple[pd.DataFrame, dict, pd.Series | None, dict]:
