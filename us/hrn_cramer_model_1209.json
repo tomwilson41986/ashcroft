@@ -1,0 +1,93 @@
+{
+ "coef": {
+  "hrn": {
+   "ml_lp": 1.0704059,
+   "pp_r1": 0.37719632,
+   "pp_r1_lead": -0.09984773,
+   "pp_r2": 0.36210235,
+   "pp_r3": 0.05179771,
+   "pp_r4": 0.04132862,
+   "pp_score_z": 0.07601908,
+   "spd_last_z": 0.12309622,
+   "spd_none": 0.00252266
+  },
+  "psr": {
+   "psr_fts": 0.66491551,
+   "psr_r1": 0.0958122,
+   "psr_z": 0.17930488
+  }
+ },
+ "converged": {
+  "hrn": true,
+  "psr": true
+ },
+ "extra_slugs": {
+  "los-alamitos-day": "LRC"
+ },
+ "form": "two-stage within-race conditional logit",
+ "hrn_columns": [
+  "ml_lp",
+  "spd_last_z",
+  "spd_none",
+  "pp_r1",
+  "pp_r2",
+  "pp_r3",
+  "pp_r4",
+  "pp_score_z",
+  "pp_r1_lead"
+ ],
+ "inputs": {
+  "cramer": {
+   "path_name": "hrn_cramer.csv",
+   "sha256": "04f3ba1df1cad4702b899cc259fe827671ab04f30fb4b962e8ea3c5c829ed727"
+  },
+  "db": {
+   "path_name": "ml_1209_tup.sqlite",
+   "sha256": "033584fcc66964f5b8f1f34dfde3ec85d502dd9eb637d060e55120c4bc06ef73"
+  },
+  "pp": {
+   "path_name": "power_picks.csv",
+   "sha256": "54a987aa902c6c3077b8caa05ab32512b4ac639c1d8fba22d1bd19e57a7afc4b"
+  }
+ },
+ "lambda_hrn": 1.0,
+ "lambda_psr": 4.0,
+ "lockbox_start": "2026-12-08",
+ "morning_by_utc": "16:30",
+ "psr_columns": [
+  "psr_z",
+  "psr_r1",
+  "psr_fts"
+ ],
+ "sample": {
+  "dates": [
+   "2026-11-18",
+   "2026-12-07"
+  ],
+  "hrn_races": 1304,
+  "hrn_runners": 9704,
+  "psr_races": 202,
+  "psr_runners": 1475
+ },
+ "score_from": "2026-12-09",
+ "se": {
+  "hrn": {
+   "ml_lp": 0.06050315,
+   "pp_r1": 0.26684173,
+   "pp_r1_lead": 0.14169128,
+   "pp_r2": 0.15657346,
+   "pp_r3": 0.18025746,
+   "pp_r4": 0.28206034,
+   "pp_score_z": 0.18876538,
+   "spd_last_z": 0.03416403,
+   "spd_none": 0.16039486
+  },
+  "psr": {
+   "psr_fts": 0.3522459,
+   "psr_r1": 0.20865609,
+   "psr_z": 0.11460398
+  }
+ },
+ "tag": "us-hrn-cramer-model-1209",
+ "train_cut": "2026-12-07"
+}
