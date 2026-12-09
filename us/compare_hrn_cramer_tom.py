@@ -127,9 +127,14 @@ def power(sd: float, effect_millinats: float = EFFECT_MILLINATS, alpha: float = 
 
 # --------------------------------------------------------------------------------------------------------- the data
 
-def load_hc(src: str, days: list[str]) -> pd.DataFrame | None:
+def load_hc(src: str, days: list[str], report: dict | None = None) -> pd.DataFrame | None:
     """p_hc for ``days``: 'module' calls us.hrn_cramer_model.predict(day) (the other model's documented interface:
-    date, track, race, program, horse, p_hc, has_psr); else a local parquet. None when it cannot be had."""
+    (frame, report), the frame with date, track, race, program, horse, p_hc, has_psr; its inputs from US_HRN_DB,
+    US_PP_CSV and US_CRAMER_CSV, us/hc_inputs.py); else a local parquet. None when it cannot be had.
+
+    A day predict cannot price, by an exception or by SystemExit (read_inputs exits when the three inputs are not
+    given), is counted in ``report`` and skipped: it never ends the caller's run. None when no day is priced."""
+    rep = report if report is not None else {}
     if not src:
         return None
     if src == "module":
@@ -137,17 +142,29 @@ def load_hc(src: str, days: list[str]) -> pd.DataFrame | None:
             from us import hrn_cramer_model as H
         except ImportError:
             log.warning("us.hrn_cramer_model is not on this branch: no data found for p_hc")
+            rep["note"] = "no data found: us.hrn_cramer_model is not on this branch"
             return None
         parts = []
+        rep.update(days=len(days), days_priced=0, days_empty=0, days_failed={}, rows=0)
         for day in days:
             try:
                 p = H.predict(day)
-            except Exception as exc:                         # a day the other model cannot price is counted, not fatal
-                log.warning("p_hc %s: %s", day, exc)
+            except (SystemExit, Exception) as exc:         # a day the other model cannot price is counted, not fatal
+                why = f"{type(exc).__name__}: {str(exc)[:200]}"
+                log.warning("p_hc %s: %s", day, why)
+                rep["days_failed"][day] = why
                 continue
-            if p is not None and len(p):
-                parts.append(pd.DataFrame(p))
-        d = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=list(HC_COLUMNS))
+            frame = p[0] if isinstance(p, tuple) else p    # predict returns (frame, report)
+            if frame is None or not len(frame):
+                rep["days_empty"] += 1
+                continue
+            rep["days_priced"] += 1
+            parts.append(pd.DataFrame(frame))
+        if not parts:
+            rep["note"] = "no data found: no day priced by us.hrn_cramer_model.predict"
+            return None
+        d = pd.concat(parts, ignore_index=True)
+        rep["rows"] = int(len(d))
     else:
         d = pd.read_parquet(src)
     missing = [c for c in HC_COLUMNS if c not in d]
