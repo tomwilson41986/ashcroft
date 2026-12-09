@@ -838,15 +838,25 @@ def main(argv=None) -> int:
         from us import compare_hrn_cramer_tom as C
         from us import panel as P
         days = [x.strftime("%Y-%m-%d") for x in pd.date_range(P.FORWARD_FROM, cfg.freeze_last_day)]
-        hc = C.load_hc(a.hc, days)
-        pan = C.load_panel(a.panel or "s3", days, store)
+        rep["combo_hc"] = {}
+        try:
+            hc = C.load_hc(a.hc, days, rep["combo_hc"])
+            pan = C.load_panel(a.panel or "s3", days, store)
+        except (SystemExit, Exception) as exc:           # the combo's inputs never end the run: it falls back
+            rep["combo_hc"]["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+            hc = pan = None
         if hc is None or pan is None or hc.empty or pan.empty:
             rep["combo"] = {"note": "no data found: p_hc or the panel is missing for "
                                     f"{days[0]} to {days[-1]}; p_combo falls back to p_tom_blind"}
         else:
-            j, rep["combo_join"] = C.join_hc(hc, pan)
-            o = oos[["market_id", "selection_id", "meeting_date", "p_tom_blind", "p_norm", "won"]]
-            combo_rows = j.merge(o, on=KEYS, how="inner")
+            try:
+                j, rep["combo_join"] = C.join_hc(hc, pan)
+                o = oos[["market_id", "selection_id", "meeting_date", "p_tom_blind", "p_norm", "won"]]
+                combo_rows = j.merge(o, on=KEYS, how="inner")
+            except Exception as exc:                     # a join that fails is reported; p_combo falls back
+                rep["combo"] = {"note": f"no data found: the p_hc join failed ({type(exc).__name__}: "
+                                        f"{str(exc)[:300]}); p_combo falls back to p_tom_blind"}
+                combo_rows = None
     model = freeze(d, f0, blocks, oos, cfg, cats, combo_rows)
     rep["frozen"] = {"meta": model.meta, "weights": model.weights, "benter": model.benter, "combo": model.combo,
                      "calibrated": model.calibrator is not None}
