@@ -87,6 +87,7 @@ import hashlib
 import importlib
 import io
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -232,17 +233,67 @@ def stored_fits(store, names) -> dict:
     return out
 
 
+#: the highest resident memory (MB) the process has reached in the run, kept across ``reset_peak``'s resets
+_run_peak = 0
+#: the highest resident memory (MB) since the last ``stage_peak``, kept across the tables' resets
+_stage_peak = 0
+
+
+def mem_now() -> dict:
+    """The process's resident memory now (VmRSS) and its high-water mark since the last reset (VmHWM), in MB; empty
+    where there is no /proc (not Linux)."""
+    try:
+        return {k: int(v.split()[0]) // 1024 for k, v in (ln.split(":", 1) for ln in Path("/proc/self/status")
+                .read_text().splitlines() if ln.startswith(("VmRSS", "VmHWM")))}
+    except Exception:
+        return {}
+
+
+def reset_peak() -> int:
+    """The high-water mark since the last reset (MB), then reset to the memory now (Linux: /proc/self/clear_refs 5),
+    so the next table's or stage's peak is its own (9 Dec 2026: the price run's "peak" was the run's high-water mark,
+    which said nothing of the tables after the one that set it). The run's and the stage's peaks are kept here."""
+    global _run_peak, _stage_peak
+    hwm = mem_now().get("VmHWM") or 0
+    _run_peak, _stage_peak = max(_run_peak, hwm), max(_stage_peak, hwm)
+    try:
+        Path("/proc/self/clear_refs").write_text("5")
+    except Exception:                                  # no /proc or not allowed: the peaks stay the run's
+        pass
+    return hwm
+
+
+def stage_peak() -> tuple[int, int]:
+    """The peak since the last call (the stage's) and the run's, in MB; the next stage starts from here."""
+    global _stage_peak
+    hwm = reset_peak()
+    got, _stage_peak = max(_stage_peak, hwm), 0
+    return got, _run_peak
+
+
+def trace(line: str) -> None:
+    """``line`` with the UTC time appended to the file in GREYHOUND_MEM_TRACE, when it is set: the price job copies
+    that file to S3 every 2 minutes with its own memory lines, so a run that loses its runner (whose log GitHub then
+    loses: 48081470542, 8 Dec 2026) still shows its last table or stage and its memory. Never fails the build."""
+    path = os.environ.get("GREYHOUND_MEM_TRACE")
+    if not path:
+        return
+    try:
+        with open(path, "a") as f:
+            f.write(f"{datetime.now(timezone.utc):%H:%M:%S} {line}\n")
+    except Exception:
+        pass
+
+
 def _log_table(name: str, seconds: int) -> None:
     """Each table's build time and the process's memory after it, in the log (24 Nov 2026: the price run's tables
-    stage took 50 minutes and reached 15.2 GB with no word of which table)."""
+    stage took 50 minutes and reached 15.2 GB with no word of which table): "peak" is the run's high-water mark,
+    "in the table" the table's own (``reset_peak`` runs before each table)."""
     import logging
-    try:
-        got = {k: int(v.split()[0]) // 1024 for k, v in (ln.split(":", 1) for ln in Path("/proc/self/status")
-               .read_text().splitlines() if ln.startswith(("VmRSS", "VmHWM")))}
-    except Exception:                                  # no /proc (not Linux)
-        got = {}
-    logging.getLogger(__name__).info("[table %s] %ss, rss %s MB, peak %s MB", name, seconds, got.get("VmRSS"),
-                                     got.get("VmHWM"))
+    rss, own = mem_now().get("VmRSS"), reset_peak()
+    line = f"[table {name}] {seconds}s, rss {rss} MB, peak {_run_peak or None} MB (in the table {own or None} MB)"
+    logging.getLogger(__name__).info(line)
+    trace(line)
 
 
 def build_tables(names, runs: pd.DataFrame, store=None, ctx: dict | None = None, keep: bool = False,
@@ -261,6 +312,7 @@ def build_tables(names, runs: pd.DataFrame, store=None, ctx: dict | None = None,
     for name in order:
         mod = module(name)
         t0 = datetime.now(timezone.utc)
+        reset_peak()                                   # the table's own peak in its log line (``_log_table``)
         tab, notes = mod.build(runs, figs, ctx)
         ctx[name] = tab
         meta = {"table": name, "hash": code_hash(name), "engine": engine_hash(),
