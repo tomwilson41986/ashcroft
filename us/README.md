@@ -50,6 +50,9 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 - `backtest_picks.py`, `review_day.py`, `lay_study.py`: the picks at the BSP, a stream day read back, and laying at
   the BSP on Betfair's history (`us-picks-backtest.yml`, `us-review.yml`, `us-lay-study.yml`).
 - `benter.py`: the model-plus-market test (below).
+- `hrn_cramer_model.py`: the HRN + Cramer win model, frozen in `hrn_cramer_model_1209.json` (ledger
+  `us-hrn-cramer-model-1209`; `reports/us_hrn_cramer_model_1209.md`): a two-stage conditional logit on the morning
+  line, the morning page's speed figure, Power Picks and Cramer's PSR, no price. `predict --day D` writes p_hc a runner.
 - `latebook.py`: the last traded price before the off in the Betfair Historic BASIC bundle, against the BSP and
   beside M0 (below).
 - `settle.py`, `gate.py`: how a bet is settled and what a pass is (below).
