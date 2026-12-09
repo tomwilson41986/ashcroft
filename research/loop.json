@@ -1,5 +1,5 @@
 {
-  "tag": "feature-fixes-1130",
+  "tag": "iter134-lead-chance",
   "recipe": "served",
   "replicate_base": false,
   "outcome": false,
@@ -25,89 +25,14 @@
       "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32"
     },
     {
-      "name": "dml_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
+      "name": "stn_lc",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,lead_chance",
       "drop": "sire_runners,damsire_runners",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log"
-    },
-    {
-      "name": "rx16_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500"
-    },
-    {
-      "name": "fx_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
-    },
-    {
-      "name": "fx_dml_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
-    },
-    {
-      "name": "fx_rx16_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32"
     }
   ],
-  "ensembles": [
-    {
-      "name": "gate_stn",
-      "arms": [
-        "stn",
-        "dml_stn"
-      ],
-      "gate": {
-        "arm": "rx16_stn",
-        "weights": [
-          1,
-          1,
-          1,
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
-      "name": "gate_fx",
-      "arms": [
-        "fx_stn",
-        "fx_dml_stn"
-      ],
-      "gate": {
-        "arm": "fx_rx16_stn",
-        "weights": [
-          1,
-          1,
-          1,
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          0
-        ]
-      },
-      "against": "gate_stn"
-    }
-  ],
-  "note": "The 24 Nov audit's confirmed feature defects fixed behind one switch (the owner, 30 Nov 2026: 'fix all of these'; model/feature_fixes.py, ASHCROFT_FEATURE_FIXES=1130, off by default): FA-01 and FA-02 (hca_wt_vs_mark against the race's mode of weight less rating, on the weight before the claim), PED-1 (the prior strength by the one-way ANOVA estimator), BF-1/MT-1 (each fold fitted on the codes of its own training rows' vocabulary, as the trainer stores and serves under the switch), FS-1/CONN-1 (asof_decayed_mean exact past 1,000 half-lives), CMB-3 (the going by exact name), CMB-1 (DSLR in days). The served gate_stn recipe (iteration 130: stn, dml_stn, rx16_stn gated by rx16_stn) fitted twice on iteration 130's folds: on the matrix as served (switch off) and on a matrix rebuilt with the switch on (the fx_ members, built by the workflow's switched job). gate_fx is read paired against gate_stn. Pass: paired error at least 0.0007 below gate_stn, the 90% race-bootstrap interval below zero and the fold-clustered interval read beside it, Brier skill and concordance not resolved worse; CLV reported, not a veto. Development window only; the locked holdout is not read. Ledger feature-fixes-1130.",
+  "ensembles": [],
+  "note": "The chance of leading as a main-model feature on every code (the owner, 9 Dec 2026: 'still use chance of leading as a model feature', 'test it in the main model across all race types'). model/blocks/lead_chance.py (lc_: a walk-forward first-stage classifier of leading early and a regression of the early position, every code). The main (Huber) member stn as served against stn_lc = stn + lead_chance, iteration 130's folds; the locked holdout not read. Ledger iter134-lead-chance.",
   "bfsp_args": "",
   "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
   "start_date": "2018-01-01",
