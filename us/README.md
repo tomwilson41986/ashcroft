@@ -56,6 +56,9 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 - `latebook.py`: the last traded price before the off in the Betfair Historic BASIC bundle, against the BSP and
   beside M0 (below).
 - `settle.py`, `gate.py`: how a bet is settled and what a pass is (below).
+- `tom_model.py`, `compare_hrn_cramer_tom.py`: the Tom US Model (members on M0 plus the blocks, ensemble, calibration,
+  Benter stage; p_tom_blind, p_tom, and p_combo with HRN + Cramer) and its three-way comparison with the HRN + Cramer
+  model (`us-tom-model.yml`; ledger `us-tom-model-1209`, `us-compare-hc-tom-1209`; reports/us_tom_model_1209.md).
 
 ## The bettor (us/bettor.py), as the code stands on 4 Dec 2026
 
