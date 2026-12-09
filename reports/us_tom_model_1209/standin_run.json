@@ -1,0 +1,347 @@
+{
+ "built_utc": "2026-12-09T09:16:15Z",
+ "tag": null,
+ "config": {
+  "test_from": "2025-01",
+  "test_to": "2026-12",
+  "fold_months": 6,
+  "warmup_folds": 1,
+  "rounds": {
+   "lgb_logit": 100,
+   "lgb_xent": 100,
+   "lgb_win": 100
+  },
+  "members": [
+   "lgb_logit",
+   "lgb_xent",
+   "lgb_win"
+  ],
+  "market": "bsp",
+  "lockbox_start": "2026-12-08",
+  "freeze_last_day": "2026-12-07",
+  "params_override": {}
+ },
+ "spec": null,
+ "starters": {
+  "rows_in": 166595,
+  "rows_fit": 166595,
+  "dates_fit": [
+   "2023-01-01",
+   "2026-07-15"
+  ],
+  "lockbox": {
+   "lockbox_start": "2026-12-08",
+   "rows": 166595,
+   "last_date": "2026-07-15"
+  }
+ },
+ "blocks": {
+  "blocks": [],
+  "rule": "none asked"
+ },
+ "matrix": {
+  "rows": 166595,
+  "m0_features": 58,
+  "block_columns": {},
+  "non_null_share": {}
+ },
+ "walk_forward": {
+  "folds": [
+   {
+    "name": "2025-01..2025-06",
+    "fit_before": "2024-12-31",
+    "test": [
+     "2025-01-01",
+     "2025-06-30"
+    ],
+    "purged": [
+     "2024-12-31"
+    ],
+    "inner": []
+   },
+   {
+    "name": "2025-07..2025-12",
+    "fit_before": "2025-06-30",
+    "test": [
+     "2025-07-01",
+     "2025-12-31"
+    ],
+    "purged": [
+     "2025-06-30"
+    ],
+    "inner": []
+   },
+   {
+    "name": "2026-01..2026-06",
+    "fit_before": "2025-12-31",
+    "test": [
+     "2026-01-01",
+     "2026-06-30"
+    ],
+    "purged": [
+     "2025-12-31"
+    ],
+    "inner": []
+   },
+   {
+    "name": "2026-07..2026-12",
+    "fit_before": "2026-06-30",
+    "test": [
+     "2026-07-01",
+     "2026-12-07"
+    ],
+    "purged": [
+     "2026-06-30"
+    ],
+    "inner": []
+   }
+  ],
+  "stages": [
+   {
+    "fold": "2025-01..2025-06",
+    "earlier_rows": 0,
+    "earlier_folds": [],
+    "weights": {
+     "lgb_logit": 0.3333,
+     "lgb_xent": 0.3333,
+     "lgb_win": 0.3333
+    },
+    "calibrated": false,
+    "benter": null,
+    "scored": false
+   },
+   {
+    "fold": "2025-07..2025-12",
+    "earlier_rows": 29290,
+    "earlier_folds": [
+     "2025-01..2025-06"
+    ],
+    "weights": {
+     "lgb_logit": 0.3475,
+     "lgb_xent": 0.6525,
+     "lgb_win": 0.0
+    },
+    "calibrated": true,
+    "benter": {
+     "beta_market": 1.1271,
+     "alpha_model": 0.1016,
+     "se": [
+      0.0252,
+      0.0638
+     ],
+     "races": 3641
+    },
+    "scored": true
+   },
+   {
+    "fold": "2026-01..2026-06",
+    "earlier_rows": 49902,
+    "earlier_folds": [
+     "2025-01..2025-06",
+     "2025-07..2025-12"
+    ],
+    "weights": {
+     "lgb_logit": 0.3243,
+     "lgb_xent": 0.6757,
+     "lgb_win": 0.0
+    },
+    "calibrated": true,
+    "benter": {
+     "beta_market": 1.1291,
+     "alpha_model": 0.0485,
+     "se": [
+      0.019,
+      0.0511
+     ],
+     "races": 6262
+    },
+    "scored": true
+   },
+   {
+    "fold": "2026-07..2026-12",
+    "earlier_rows": 53275,
+    "earlier_folds": [
+     "2025-01..2025-06",
+     "2025-07..2025-12",
+     "2026-01..2026-06"
+    ],
+    "weights": {
+     "lgb_logit": 0.3034,
+     "lgb_xent": 0.6966,
+     "lgb_win": 0.0
+    },
+    "calibrated": true,
+    "benter": {
+     "beta_market": 1.1305,
+     "alpha_model": 0.0264,
+     "se": [
+      0.0184,
+      0.0504
+     ],
+     "races": 6714
+    },
+    "scored": true
+   }
+  ]
+ },
+ "scores": {
+  "runners": 25066,
+  "races": 3223,
+  "dates": [
+   "2025-07-01",
+   "2026-07-15"
+  ],
+  "folds": [
+   "2025-07..2025-12",
+   "2026-01..2026-06",
+   "2026-07..2026-12"
+  ],
+  "mae_log_pooled": {
+   "m0": 0.7739,
+   "lgb_logit": 0.7739,
+   "lgb_xent": 0.77818,
+   "lgb_win": 0.78608,
+   "ens": 0.77613,
+   "tom_blind": 0.77369
+  },
+  "mae_log_weighted": {
+   "m0": 0.65898,
+   "lgb_logit": 0.65898,
+   "lgb_xent": 0.65585,
+   "lgb_win": 0.66187,
+   "ens": 0.6558,
+   "tom_blind": 0.65697
+  },
+  "paired_tom_blind_minus_m0": {
+   "weighted_per_race": {
+    "diff": -0.002005,
+    "ci90": [
+     -0.003092,
+     -0.000972
+    ]
+   },
+   "pooled_per_runner": {
+    "diff": -0.000208,
+    "ci90": [
+     -0.00111,
+     0.000589
+    ]
+   }
+  },
+  "winners_logloss": {
+   "races": 3223,
+   "bsp": 1.61037,
+   "m0": 1.9879,
+   "lgb_logit": 1.9879,
+   "lgb_xent": 1.98511,
+   "lgb_win": 1.991,
+   "ens": 1.98516,
+   "tom_blind": 1.98715,
+   "tom": 1.60662
+  },
+  "winners_logloss_tom_blind_minus_m0": {
+   "diff": -0.000745,
+   "ci90": [
+    -0.002888,
+    0.001422
+   ]
+  },
+  "benter_gain_beside_bsp": {
+   "tom_blind": {
+    "races": 3223,
+    "delta_logloss_per_race": -0.0001,
+    "ci90": [
+     -0.000211,
+     1e-05
+    ],
+    "lr_out_of_sample": 0.647
+   },
+   "m0": {
+    "races": 3223,
+    "delta_logloss_per_race": -6e-05,
+    "ci90": [
+     -0.000133,
+     1.4e-05
+    ],
+    "lr_out_of_sample": 0.388
+   }
+  }
+ },
+ "m0_ledger_baseline": {
+  "mae_log_pooled": 0.7235,
+  "source": "ledger us-bsp-model-1202 (run 46848320847): every breed, yearly folds; the M0 here is refitted on the thoroughbred starter rows and the same folds as the members, so it is the like-for-like baseline"
+ },
+ "frozen": {
+  "meta": {
+   "fitted_utc": "2026-12-09T09:17:06Z",
+   "config": {
+    "test_from": "2025-01",
+    "test_to": "2026-12",
+    "fold_months": 6,
+    "warmup_folds": 1,
+    "rounds": {
+     "lgb_logit": 100,
+     "lgb_xent": 100,
+     "lgb_win": 100
+    },
+    "members": [
+     "lgb_logit",
+     "lgb_xent",
+     "lgb_win"
+    ],
+    "market": "bsp",
+    "lockbox_start": "2026-12-08",
+    "freeze_last_day": "2026-12-07",
+    "params_override": {}
+   },
+   "fit_rows": 166595,
+   "fit_dates": [
+    "2023-01-01",
+    "2026-07-15"
+   ],
+   "stage_rows": 54356,
+   "stage_dates": [
+    "2025-01-01",
+    "2026-07-15"
+   ],
+   "lockbox_start": "2026-12-08"
+  },
+  "weights": {
+   "lgb_logit": 0.2926511275929947,
+   "lgb_xent": 0.7073488724068638,
+   "lgb_win": 1.414592216932279e-13
+  },
+  "benter": {
+   "a": [
+    1.1361928195275783
+   ],
+   "b": [
+    1.133721719759545,
+    0.025764231700826482
+   ],
+   "b_se": [
+    0.0181731674582473,
+    0.05015349717691622
+   ],
+   "races": 6864
+  },
+  "combo": null,
+  "calibrated": true
+ },
+ "model_files": [
+  "member_lgb_logit.txt",
+  "member_lgb_xent.txt",
+  "member_lgb_win.txt",
+  "tom_model.json"
+ ],
+ "forward": {
+  "2026-07-14": {
+   "runners": 9,
+   "races": 1
+  },
+  "2026-07-15": {
+   "runners": 8,
+   "races": 1
+  }
+ }
+}
