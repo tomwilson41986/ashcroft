@@ -1474,3 +1474,13 @@ us-usdata-block-1208,2026-12-08T12:55Z,preregistration,horse_racing,"The owner, 
 live-aw-guard-1207,2026-12-08T14:08Z,amendment,horse_racing,,,,,,1473
 live-aw-guard-1207,2026-12-08T14:12Z,result,horse_racing,,,,,,1474
 aw-topup-guard-forward-1208,2026-12-08T15:31Z,preregistration,horse_racing,"the owner, 8 Dec 2026 ('test a top-up only all-weather guard forward'): with the all-weather correction served from 8 Dec, does applying it to top-ups only (first backs planned on the price before the correction) beat the live rule (the corrected price on every back) on unseen days?","research/forward/aw_topup_guard_0108.py: each day replayed a minute at a time through the live Session on the recorded books (research/arms/core.py), arm A the live rule, arm B first backs planned on predicted_bfsp_pre_aw (the whole race's) and top-ups on the served price. Window 9 Dec 2026 to 7 Jan 2027; none of these days had been raced when this line was written. Read once, on 8 Jan 2027, by copying the file into research/queries/ (a scheduled reading). A plumbing check on 8 Dec (outside the window, intraday books, counts only) runs first.",,,"Outcome: the expected value at the price matched against the Betfair SP after the non-runners' reduction factors (core.score clv_x_stake_reduced, GBP), B less A, a day. PASS if its 90% day-bootstrap interval (seed 7, 10,000 draws) is above zero over the window and the deflated Sharpe of the daily difference is at least 0.95 with every horse-racing rule in the ledger counted (desk/trials.count_rules; research/overfit.dsr_check). COST if the interval is below zero. Else no difference resolved. The settled result prints beside, not read. Days without predicted_bfsp_pre_aw are dropped and counted. Void for the days after the correction is switched off or refitted, or the live rule's bar, guard, top-up cap or staking changes inside the window. A pass goes to the owner as a proposal; nothing changes the live trader without the owner's word.",1475
+live-day-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1476
+account-day-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1477
+changes-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1478
+aw-served-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1479
+replay-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1480
+model-quality-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1481
+marks-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1482
+tote-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1483
+other-markets-1207,2026-12-09T00:19Z,result,horse_racing,,,,,,1484
+night-before-1208,2026-12-09T00:19Z,result,horse_racing,,,,,,1485
