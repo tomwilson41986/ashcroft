@@ -56,7 +56,22 @@ jobs:
           sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
           free -g | sed -n 2,3p
       - name: Tests
-        run: python -m pytest -q tests/test_us_tom_model.py tests/test_us_harness.py tests/test_us_blocks_batch12.py
+        run: python -m pytest -q tests/test_us_tom_model.py tests/test_us_harness.py tests/test_us_blocks_batch12.py tests/test_us_hc_inputs.py
+      - name: HRN + Cramer inputs for p_hc (us/hc_inputs.py, read-only on S3)
+        # the HRN feed (s3 sources/us/hrn/morning_lines.sqlite cut to the combo's days), the Power Picks and Cramer
+        # parsed tables (S3, then us/hc_extracts/, then us/panel_inputs/); exports US_HRN_DB, US_PP_CSV and
+        # US_CRAMER_CSV for us.hrn_cramer_model.predict. A failure here is reported: p_combo then falls back.
+        if: inputs.hc == 'module'
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          python -m us.hc_inputs --out "$RUNNER_TEMP/hc_in" --env-file "$GITHUB_ENV" | tee out/hc_inputs.json
       - name: The Tom model (registered read us-tom-model-1209, once)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
