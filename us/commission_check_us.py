@@ -1,5 +1,6 @@
 """What Betfair charges this account on the US picks' markets (US review, 7 Dec 2026, section 6 row 2 and section 8
-PR A; decision 2: until this read, every US P&L uses us.config.COMMISSION_US, 5%, unconfirmed).
+PR A; decision 2: until this read, every US P&L used 5%, unconfirmed. Read 10 Dec 2026, run 48525682868: 2.00% on
+market net, pass; us.config.COMMISSION_US is now 2%, so working_rate below reports 0.02 on a later read).
 
 Read-only. It never places, cancels or changes an order: every Betfair call goes through trading.exchange.BetfairData,
 whose reader refuses any method but listMarketCatalogue, listMarketBook, listClearedOrders, listEventTypes and
@@ -132,8 +133,11 @@ def ledger_markets(store, day: date) -> set:
         if m:
             mids.add(str(m))
     csv = store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_bets_bsp.csv")
-    if csv:
-        f = pd.read_csv(io.BytesIO(csv), dtype={"market_id": str})
+    if csv and csv.strip():                              # a night with no bets leaves an empty file (6 Dec 2026)
+        try:
+            f = pd.read_csv(io.BytesIO(csv), dtype={"market_id": str})
+        except pd.errors.EmptyDataError:
+            f = pd.DataFrame()
         mids |= set(f.get("market_id", pd.Series(dtype=str)).dropna().astype(str))
     return mids
 

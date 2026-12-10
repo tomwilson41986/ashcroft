@@ -101,7 +101,9 @@ def test_commission_inferred_on_market_net_within_a_tenth_of_a_point():
     assert r["markets_charged"] == 2 and r["markets_won_not_charged"] == 0
     assert r["consistent"] and r["pass"] and r["pooled_rate"] == 0.05
     lo, hi = r["interval"]
-    assert lo <= 0.05 <= hi and hi - lo <= cc.WIDTH_PP and r["working_rate_inside_interval"] is True
+    assert lo <= 0.05 <= hi and hi - lo <= cc.WIDTH_PP
+    # the working rate is the confirmed 2% (10 Dec 2026), so this 5% FIXTURE account is not at it
+    assert r["working_rate"] == cc.config.COMMISSION_US == 0.02 and r["working_rate_inside_interval"] is False
     assert r["greyhound_check_readings"]["markets"] == 3
 
 
@@ -145,3 +147,21 @@ def test_the_execution_check_workflow_runs_only_by_hand_and_reads_betfair_only_w
     assert "us.sp_verify" in verify and "BETFAIR" not in verify and "commission_check_us" not in verify
     assert "us.commission_check_us" in str(jobs["commission"]["steps"])
     assert "LIVE_APP_KEY" not in text and "us.bettor" not in text
+
+
+def test_ledger_markets_survives_an_empty_bets_file():
+    """6 Dec 2026 had no bets, so its <day>_bets_bsp.csv is empty: the commission read must count it as no markets."""
+    from datetime import date
+    from us import commission_check_us as C
+
+    class Store:
+        def get(self, key):
+            return b"" if key.endswith(".jsonl") else b"\n"
+
+    assert C.ledger_markets(Store(), date(2026, 12, 6)) == set()
+
+    class Store2:
+        def get(self, key):
+            return b"" if key.endswith(".jsonl") else b"market_id,x\n1.234,5\n"
+
+    assert C.ledger_markets(Store2(), date(2026, 12, 7)) == {"1.234"}

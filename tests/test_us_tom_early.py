@@ -98,7 +98,7 @@ def test_the_join_counts_every_row_out_with_its_reason():
 def test_the_stale_and_out_of_range_prices_and_reduced_races_are_not_taken():
     j, _, struck = joined()
     # the non-runner of market 1.3 traded at T-15 (table) and T-10 (bundle), not later
-    assert struck == {"t_60": set(), "t_15": {3}, "t_10": {3}, "t_8": set(), "t_5": set(), "t_2": set()}
+    assert struck == {"t_60": set(), "t_30": set(), "t_15": {3}, "t_10": {3}, "t_8": set(), "t_5": set(), "t_2": set()}
     ok60, r60 = te.takeable(j, "t_60", struck["t_60"])
     ok15, r15 = te.takeable(j, "t_15", struck["t_15"])
     # T-60: runner 22 of market 1 is 5.01 min old; 5.0 exactly would be fresh
@@ -134,12 +134,12 @@ def test_the_rule_maths_backs_above_and_lays_below_the_forecast():
     assert not [r for r in te.RULES if r["side"] == "lay" and r["mark"] not in ("t_60", "t_15")]
 
 
-def test_commission_is_on_the_market_net_at_the_us_rate():
+def test_commission_is_on_the_market_net_at_the_rate_given():
     j, _, struck = joined()
     ok, _ = te.takeable(j, "t_60", struck["t_60"])
     b = te.select(j, ok, {"mark": "t_60", "threshold": 0.1, "side": "back"})
     m = te.measure(b, ledger=_ledger_path(), rate=config.COMMISSION_US)
-    # market 1: 11 wins at 6.0 (+5), 33 loses (-1): net of the market +4, commission 5% of 4
+    # market 1: 11 wins at 6.0 (+5), 33 loses (-1): net of the market +4, commission 2% of 4
     assert m["pnl_taken"]["gross"] == 4.0 and np.isclose(m["pnl_taken"]["commission"], 4.0 * config.COMMISSION_US)
     assert np.isclose(m["pnl_taken"]["net"], 4.0 * (1 - config.COMMISSION_US))
     assert np.isclose(m["pnl_taken"]["roi"], 4.0 * (1 - config.COMMISSION_US) / 2)
@@ -147,13 +147,14 @@ def test_commission_is_on_the_market_net_at_the_us_rate():
     lock = (6.0 / 4.0 - 1) + (5.2 / 5.0 - 1)
     assert np.isclose(m["trade_take_early_hedge_at_bsp"]["net"], round(lock * (1 - config.COMMISSION_US), 2))
     lay = te.select(j, ok, {"mark": "t_60", "threshold": 0.1, "side": "lay"})
-    ml = te.measure(lay, ledger=_ledger_path())
-    assert np.isclose(ml["pnl_taken"]["net"], 1 - config.COMMISSION_US)    # the laid horse lost: +1, less 5%
+    ml = te.measure(lay, ledger=_ledger_path())                          # 1209's design: its frozen 5%
+    assert np.isclose(ml["pnl_taken"]["net"], 1 - te.COMMISSION)           # the laid horse lost: +1, less 5%
     assert ml["pnl_taken"]["liability"] == 2.0
     # the trade on a lay that shortened loses 1 - 3/2 = -0.5, and a loss pays no commission
     assert np.isclose(ml["trade_take_early_hedge_at_bsp"]["net"], -0.5)
     s = settle.summary([{"market_id": 1, "side": "back", "price": 6.0, "stake": 1, "won": 1}])
-    assert s["commission_rate"] == te.COMMISSION == config.COMMISSION_US
+    assert s["commission_rate"] == config.COMMISSION_US == te.COMMISSION2 == 0.02      # the confirmed rate
+    assert "roi_at_rates_shown" not in m["pnl_taken"]                     # 1209's output is as it was
 
 
 def test_holm_and_the_pass_rule():
@@ -337,6 +338,112 @@ def test_the_workflow_reads_only_on_a_first_dispatch_and_never_bets():
     step = next(s for s in wf["jobs"]["early"]["steps"] if s.get("name", "").startswith("The early read"))
     run = step["run"]
     assert '"$EVENT" != "workflow_dispatch"' in run and '"$ATTEMPT" != "1"' in run
-    assert "FETCH_HEAD:reports/research_ledger.jsonl" in run and "--store-prefix us/tom_early/1209" in run
+    assert "FETCH_HEAD:reports/research_ledger.jsonl" in run and '--store-prefix "$PREFIX"' in run
+    assert "us-tom-earlyprice-1209) PREFIX=us/tom_early/1209" in run
+    assert "us-tom-earlyprice-2-1210) PREFIX=us/tom_early/1210" in run
+    tag = on["workflow_dispatch"]["inputs"]["tag"]
+    assert tag["type"] == "choice" and set(tag["options"]) == set(te.DESIGNS) and wf["env"]["TAG"] == "${{ inputs.tag }}"
     for banned in ("BETFAIR", "us.bettor", "us-stream", "auto_trade", "live-"):
         assert banned not in text
+
+
+# ------------------------------------------------------------------ the follow-up: us-tom-earlyprice-2-1210
+
+def test_the_follow_up_spec_is_24_backs_at_three_marks_at_the_confirmed_2pct():
+    d = te.DESIGNS[te.TAG2]
+    assert d["marks"] == ("t_60", "t_30", "t_15") and d["spec"] is te.SPEC2
+    assert te.THRESHOLDS2 == (0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.75, 1.00)
+    assert len(te.RULES2) == 24 == te.SPEC2["n_rules"] and {r["side"] for r in te.RULES2} == {"back"}
+    assert {(r["mark"], r["threshold"]) for r in te.RULES2} == {(m, t) for m in te.MARKS2 for t in te.THRESHOLDS2}
+    assert len({r["rule"] for r in te.RULES2}) == 24 and "t_30_back_t05" in {r["rule"] for r in te.RULES2}
+    assert te.COMMISSION2 == te.SPEC2["commission"] == config.COMMISSION_US == 0.02
+    assert d["shown_rates"] == (0.02, 0.05)
+    assert te.SPEC2["mark_sources"] == {"t_60": "parsed table", "t_30": "bundle pass", "t_15": "parsed table"}
+    # stated plainly: the T-60 and T-15 backs at 10/20/30% were read at 5% in us-tom-earlyprice-1209
+    assert te.ALREADY_READ2 == ["t_60_back_t10", "t_60_back_t20", "t_60_back_t30",
+                                "t_15_back_t10", "t_15_back_t20", "t_15_back_t30"]
+    for k in ("price_range", "fresh_min", "ci", "holm_alpha_one_sided", "bootstrap", "forecast", "liquidity_gbp"):
+        assert te.SPEC2[k] == te.SPEC[k]                                  # the same takeable and pass rules
+
+
+def test_the_earlier_tag_still_matches_its_frozen_5pct_spec():
+    assert te.COMMISSION == config.COMMISSION_US_UNCONFIRMED == 0.05 and te.SPEC["commission"] == 0.05
+    assert te.MARKS == ("t_60", "t_15", "t_10", "t_8", "t_5", "t_2") and te.SPEC["marks"] == list(te.MARKS)
+    assert te.DESIGNS[te.TAG]["commission"] == 0.05 and te.DESIGNS[te.TAG]["shown_rates"] == ()
+    lines = [json.loads(x) for x in _ledger_path().read_text().splitlines() if te.TAG in x]
+    spec = [d for d in lines if d.get("tag") == te.TAG and d.get("kind") == "preregistration-amendment"][-1]["spec"]
+    assert spec == json.loads(json.dumps(te.SPEC))
+    res = [d for d in lines if d.get("tag") == te.TAG and d.get("kind") == "result"]
+    assert res and res[0]["result"]["t_60_lay_t30"]["pnl_taken"]["commission_rate"] == te.COMMISSION
+
+
+def test_the_t_30_mark_comes_from_the_bundle_pass():
+    """FIXTURE stream file: runner 11 trades 40 minutes out at 5.0, so at T-30 its price is 5.0, 10 minutes old;
+    runner 22's one trade is 16 minutes out, so it has no T-30 price."""
+    from tests.test_us_latebook import stream_file
+    rows = {r["selection_id"]: r for r in te.bundle_marks(("f.bz2", stream_file()))}
+    assert rows[11]["seen_t_30"] == 5.0 and rows[11]["age_t_30_min"] == 10.0
+    assert rows[22]["seen_t_30"] is None and rows[22]["age_t_30_min"] is None
+    # attached as a bundle mark: price and age from the pass, never from a table column
+    h = latebook.us_rows(hist_fixture())
+    rows_b, _ = latebook.build(h, None, None)
+    ages = ages_fixture()
+    ages["seen_t_30"], ages["age_t_30_min"] = ages["seen_t_15"], 6.0          # FIXTURE: every T-30 price 6 min old
+    r, rep, struck = te.attach_marks(rows_b, h, ages)
+    assert rep["t_30"]["source"] == "bundle pass" and r["age_t_30_min"].dropna().eq(6.0).all()
+    j, _ = te.join(oos_fixture(), r)
+    ok, tr = te.takeable(j, "t_30", struck["t_30"])
+    assert tr["takeable"] == 0 and tr["price_older_than_5_min_or_of_unknown_age"] == 5      # 6 min: stale
+    assert struck["t_30"] == {3}                                      # market 1.3's non-runner traded at T-30
+    # an ages table without T-30 (the earlier pass) gives no T-30 price, not an error
+    r0, rep0, _ = te.attach_marks(rows_b, h, ages_fixture())
+    assert rep0["t_30"]["prices"] == 0
+
+
+REG2 = {"kind": "preregistration", "tag": te.TAG2, "sport": "horse_racing", "n_rules": 24,
+        "spec": json.loads(json.dumps(te.SPEC2))}
+
+
+def test_the_read_guard_for_the_follow_up_tag(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    reg, d = te.guard(te.TAG2, _ledger(tmp_path, REG2))
+    assert d is te.DESIGNS[te.TAG2] and reg["spec"] == REG2["spec"]
+    with pytest.raises(SystemExit, match="read once"):
+        te.guard(te.TAG2, _ledger(tmp_path, REG2, {"kind": "result", "tag": te.TAG2}))
+    with pytest.raises(SystemExit, match="spec is not the code's"):
+        te.guard(te.TAG2, _ledger(tmp_path, dict(REG2, spec=dict(REG2["spec"], commission=0.05))))
+    with pytest.raises(SystemExit, match="spec is not the code's"):         # 1209's spec under the new tag
+        te.guard(te.TAG2, _ledger(tmp_path, dict(REG2, spec=json.loads(json.dumps(te.SPEC)))))
+    with pytest.raises(SystemExit, match="not registered"):
+        te.guard(te.TAG2, _ledger(tmp_path, {"kind": "x", "tag": "y"}))
+    # the real ledger: the follow-up is registered with this spec and unread; the earlier tag is read and refused
+    reg, d = te.guard(te.TAG2, _ledger_path())
+    assert d["tag"] == te.TAG2 and reg["n_rules"] == 24 and "not a fresh test" in reg["design"].lower()
+    with pytest.raises(SystemExit, match="read once"):
+        te.guard(te.TAG, _ledger_path())
+
+
+def test_the_follow_up_read_runs_end_to_end_at_2pct_with_5pct_beside(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    store = _store(tmp_path)
+    ages = pd.read_parquet(store / "ages_fixture.parquet")
+    ages["seen_t_30"], ages["age_t_30_min"] = ages["seen_t_15"], 1.0
+    ages.to_parquet(store / "ages_fixture.parquet", index=False)
+    _fake_bundle(monkeypatch, store)
+    assert te.main(["--read", "--tag", te.TAG2, "--ledger", _ledger(tmp_path, REG2), "--store-root", str(store),
+                    "--bundle", "fixture.tar", "--out", str(tmp_path / "o")]) == 0
+    r = json.loads((tmp_path / "o" / "us_tom_early.json").read_text())
+    assert r["tag"] == te.TAG2 and r["spec"]["commission"] == 0.02 and r["read"]["commission"] == 0.02
+    assert set(r["read"]["rules"]) == {x["rule"] for x in te.RULES2} and len(r["read"]["verdicts"]) == 24
+    assert set(r["read"]["takeable"]) == set(te.MARKS2) and set(r["read"]["top_rated_descriptive"]) == set(te.MARKS2)
+    one = r["read"]["rules"]["t_30_back_t05"]
+    assert one["bets"] > 0 and one["pnl_taken"]["commission_rate"] == 0.02
+    shown = one["pnl_taken"]["roi_at_rates_shown"]
+    assert set(shown) == {"0.02", "0.05"} and shown["0.02"] == one["pnl_taken"]["roi"] and shown["0.05"] <= shown["0.02"]
+    assert {"by_year", "by_taken_price_band", "by_track", "liquidity"} <= set(one)
+    assert one["gate"]["n_trials"] >= 150 + 24
+    assert [x["mark"] for x in r["read"]["by_mark"]][0] == "t_60" and len(r["read"]["by_mark"]) == 24 + 3
+    assert all("roi_at_rates_shown" in x for x in r["read"]["by_mark"])
+    assert te.TAG2 in (tmp_path / "o" / "us_tom_early.md").read_text()

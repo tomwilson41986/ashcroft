@@ -30,15 +30,21 @@ FURLONG_M = 201.168
 YARD_M = 0.9144
 MILE_M = 1609.344
 
-#: Betfair commission on US markets, on a market's net winnings. NOT CONFIRMED: the account's rate is the owner's to
-#: read from the statement (US review, 4 Dec 2026, decision 1); 5% is the working figure until then, and every US
-#: result is re-signed when it is confirmed.
-COMMISSION_US = 0.05
+#: Betfair commission on US markets, on a market's net winnings: 2%, CONFIRMED from the account's settled bets (the
+#: owner, 10 Dec 2026: "make the 2% change and register the follow-up"; us-execution-check.yml run 48525682868,
+#: us/commission_check_us.py, artifact us-commission-2 commission_us.json: 461 bets on 308 markets, 104 charged, every
+#: charged market's half-penny interval meets in [0.02, 0.02006], pass true, pooled 0.02007, account discountRate 14.0;
+#: ledger us-commission-1203). This is the working rate: every US P&L not already registered and read is at it.
+COMMISSION_US = 0.02
 #: the 2% the first US reads were scored at (au/model.py's figure, ledger us-picks-bsp-1202 and us-bsp-model-1202).
-#: Kept ONLY so a report can show it beside COMMISSION_US; nothing is judged at it.
+#: The same figure as COMMISSION_US since 10 Dec 2026; kept for the tables whose key names it (us/review_day.py c2).
 COMMISSION_US_EARLIER = 0.02
-#: the rates a report shows side by side: the earlier figure, then the working one
-COMMISSIONS_SHOWN = (COMMISSION_US_EARLIER, COMMISSION_US)
+#: the 5% that was the UNCONFIRMED working figure from 4 Dec 2026 (US review, decision 1) until the 10 Dec 2026
+#: confirmation. Fixed: the reads registered and read at it keep it (us-tom-earlyprice-1209 in us/tom_early.py,
+#: us-lay-bsp-1204 in us/lay_study.py). Otherwise only ever shown beside COMMISSION_US; nothing new is judged at it.
+COMMISSION_US_UNCONFIRMED = 0.05
+#: the rates a report shows side by side: the working (confirmed) 2% first, then the earlier unconfirmed 5%
+COMMISSIONS_SHOWN = (COMMISSION_US, COMMISSION_US_UNCONFIRMED)
 
 #: how the picks bettor (us/bettor.py) sends a bet, from the environment variable US_ORDER_MODE:
 #:   take  (the default: the behaviour of 4 Dec 2026) a LIMIT back at the best back 2 minutes before the scheduled
