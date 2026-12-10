@@ -132,8 +132,11 @@ def ledger_markets(store, day: date) -> set:
         if m:
             mids.add(str(m))
     csv = store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_bets_bsp.csv")
-    if csv:
-        f = pd.read_csv(io.BytesIO(csv), dtype={"market_id": str})
+    if csv and csv.strip():                              # a night with no bets leaves an empty file (6 Dec 2026)
+        try:
+            f = pd.read_csv(io.BytesIO(csv), dtype={"market_id": str})
+        except pd.errors.EmptyDataError:
+            f = pd.DataFrame()
         mids |= set(f.get("market_id", pd.Series(dtype=str)).dropna().astype(str))
     return mids
 
