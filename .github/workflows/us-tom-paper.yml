@@ -1,0 +1,216 @@
+name: US Tom model T-60 lay, paper
+
+# The owner, 10 Dec 2026: "build the paper trade". The one rule of us-tom-earlyprice-1209 that passed (t_60_lay_t30)
+# on paper, forward (us/tom_paper.py; ledger us-tom-paper-1210; desk strategy horse-us-tom-paper at the paper stage).
+# NO MONEY: nothing here can place an order. Three steps a day:
+# - forecast (GitHub's runner, S3 only, no Betfair login): yesterday's paper lays settled against the price files'
+#   BSP and result, then tonight's US thoroughbred WIN runners priced by the frozen Tom fit from pre-off columns only,
+#   off the us-stream recorder's catalogue (s3 betfair_stream/us/<day>/catalogue.json, written from 13:47 UTC);
+# - watch (a runner of its own, the delayed key, read-only): each market's book read from 8 minutes before its T-60
+#   mark, the rule applied at the mark, each paper lay written to s3 sources/us/tom_paper/<day>.jsonl, to 04:45 UK;
+# - read (manual dispatch, once, first attempt): the registered read, when it is due.
+# It runs only from the default branch: until this file is merged nothing here runs (the owner decides).
+
+on:
+  schedule:
+    - cron: '53 13 * * *'      # UTC: after the us-stream recorder's catalogue (13:47) and before the first T-60 mark (about 16:00)
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'night (settle yesterday, forecast and watch tonight), settle (one day), or read (the registered read, once)'
+        type: choice
+        options: [night, settle, read]
+        default: night
+      date:
+        description: 'settle only: the US racing day to settle (YYYY-MM-DD; blank = yesterday UTC)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-tom-paper-${{ inputs.task || 'night' }}
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || inputs.task != 'read')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: DRF results database (read-only checkout, the starter history's DRF columns)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_paper.py tests/test_us_tom_model.py tests/test_us_tom_early.py
+      - name: Settle yesterday's paper lays (S3 only)
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          DAY_IN: ${{ inputs.date }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          if [ -n "$DAY_IN" ] && ! [[ "$DAY_IN" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date: YYYY-MM-DD"; exit 1; fi
+          D="${DAY_IN:-$(date -u -d yesterday +%F)}"
+          python -m us.tom_paper --settle --date "$D" --out out/ | tee out/settle_stdout.json
+      - name: Tonight's forecasts (the frozen Tom fit, pre-off columns only; S3 only)
+        if: github.event_name == 'schedule' || inputs.task == 'night'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          D="$(TZ=Europe/London date +%F)"
+          SRC=(--source usdata=s3 --source hrn_history=s3 --source hrn_lastfig=s3 --source cramer=s3)
+          DRF=""
+          [ -f drfdb/data/drf_results.sqlite ] && DRF=drfdb/data/drf_results.sqlite
+          python -m us.tom_paper --forecast --date "$D" --catalogue s3 --catalogue-wait-min 40 "${SRC[@]}" \
+            ${DRF:+--drf-db "$DRF"} --tmp "$RUNNER_TEMP/tom_paper" --out out/ > out/forecast_stdout.json
+          tail -c 4000 out/forecast_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}" > out/run.txt 2>/dev/null || true
+          for f in out/settle_stdout.json out/forecast_stdout.json; do
+            [ -f "$f" ] && { echo '```'; head -c 30000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-paper-forecast-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
+
+  watch:
+    needs: forecast
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || inputs.task == 'night')
+    runs-on: ${{ vars.US_PAPER_RUNNER || 'us-paper' }}
+    timeout-minutes: 900
+    steps:
+      - name: Not on another job's runner
+        env:
+          RUNNER_LABEL: ${{ vars.US_PAPER_RUNNER || 'us-paper' }}
+          OTHERS: "${{ vars.BETFAIR_RUNNER }} ${{ vars.US_RUNNER || 'us' }} ${{ vars.FOOTBALL_RUNNER || 'football' }} ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }} ${{ vars.DATA_RUNNER || 'data' }} ${{ vars.MORNING_RUNNER || 'morning' }} ${{ vars.STREAM_RUNNER || 'streams' }}"
+        run: |
+          for other in $OTHERS; do
+            if [ "$RUNNER_LABEL" = "$other" ]; then
+              echo "US_PAPER_RUNNER is another job's runner ($other): the paper watch runs on its own"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      - name: Python (its own environment)
+        run: |
+          VENV="$HOME/.venvs/ashcroft-us-paper"
+          if ! "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+            UV="$HOME/.venvs/uv-us-paper"
+            [ -x "$UV/bin/uv" ] || { python3 -m venv "$UV" && "$UV/bin/pip" install -q uv==0.8.17; }
+            rm -rf "$VENV"
+            "$UV/bin/uv" venv --seed --python 3.12 "$VENV"
+          fi
+          echo "$VENV/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: pip install -q -r requirements.txt pytest==8.3.4
+      - name: Tests (the paper trader and its no-orders guard)
+        run: python -m pytest -q -p no:cacheprovider tests/test_us_tom_paper.py
+      - name: Write the Betfair certificate (its own folder)
+        env:
+          BETFAIR_CERT: ${{ secrets.BETFAIR_CERT }}
+          BETFAIR_KEY: ${{ secrets.BETFAIR_KEY }}
+        run: |
+          if [ -n "$BETFAIR_CERT" ] && [ -n "$BETFAIR_KEY" ]; then
+            D="$HOME/.betfair/certs-us-paper"
+            mkdir -p "$D"
+            printf '%s\n' "$BETFAIR_CERT" > "$D/betfair.crt"
+            printf '%s\n' "$BETFAIR_KEY" > "$D/betfair.key"
+            chmod 600 "$D/betfair.key"
+            echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
+            echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
+          fi
+      - name: Watch tonight's markets and paper-lay at T-60 (read-only, the delayed key)
+        env:
+          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
+          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
+          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          D="$(TZ=Europe/London date +%F)"
+          timeout 14h python -m us.tom_paper --watch --date "$D" --until 04:45 --out out/ | tee out/watch_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/watch_stdout.json ] && { echo '```'; head -c 30000 out/watch_stdout.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-paper-watch-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
+
+  read:
+    if: github.ref_name == github.event.repository.default_branch && github.event_name == 'workflow_dispatch' && inputs.task == 'read'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_paper.py
+      - name: The paper read (registered read us-tom-paper-1210, once)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -eo pipefail
+          mkdir -p out
+          # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+          git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+          git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+          python -m us.tom_paper --read --tag us-tom-paper-1210 --ledger "$RUNNER_TEMP/ledger_tip.jsonl" --out out/ \
+            | tee out/read_stdout.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-paper-read
+          path: out/
+          if-no-files-found: ignore
