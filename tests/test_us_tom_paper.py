@@ -1,4 +1,5 @@
-"""The Tom US Model's T-60 lay on paper (us/tom_paper.py, us-tom-paper.yml, ledger us-tom-paper-1210).
+"""The Tom US Model on paper: the T-60 lay and the T-15 back (us/tom_paper.py, us-tom-paper.yml, ledgers
+us-tom-paper-1210 and us-tom-paper-2-1210).
 
 Every frame and book here is a hand-built or seeded FIXTURE, never market data."""
 
@@ -143,9 +144,10 @@ def _fc(forecast=(10.0, 3.0, 4.0)):
                          "forecast_bsp": list(forecast)})
 
 
-def _book(ltp: dict, status: dict | None = None, inplay=False, mstatus="OPEN", lay=((5.0, 40.0), (5.1, 10.0))):
+def _book(ltp: dict, status: dict | None = None, inplay=False, mstatus="OPEN", lay=((5.0, 40.0), (5.1, 10.0)),
+          back=((4.9, 30.0),)):
     status = status or {}
-    runners = {s: Quote(selection_id=s, status=status.get(s, "ACTIVE"), lay=list(lay), back=[(4.9, 30.0)],
+    runners = {s: Quote(selection_id=s, status=status.get(s, "ACTIVE"), lay=list(lay), back=list(back),
                         last_traded=p) for s, p in ltp.items()}
     return Book(market_id=MID, status=mstatus, inplay=inplay, total_matched=1000.0, runners=runners)
 
@@ -169,25 +171,25 @@ def test_a_fresh_price_under_0_7_of_the_forecast_is_laid_and_recorded_both_ways(
     # Bravo: forecast 3, LTP 2.0 never changes: stale (unknown age) -> no lay; Charlie: 3.6 not under 2.8 -> none
     w = _run([(-7, _book({11: 6.4, 12: 2.0, 13: 3.5})), (-2.5, _book({11: 6.4, 12: 2.0, 13: 3.5})),
               (-2, _book({11: 6.0, 12: 2.0, 13: 3.6})), (0.2, _book({11: 6.0, 12: 2.0, 13: 3.6}))])
-    assert len(w.lays) == 1
-    x = w.lays[0]
+    assert len(w.bets) == 1
+    x = w.bets[0]
     assert (x["selection_id"], x["ltp"], x["best_lay_price"], x["best_lay_size"]) == (11, 6.0, 5.0, 40.0)
     assert x["ltp_age_min"] == pytest.approx(2.7, abs=0.01)      # dated at the read before the change: conservative
     assert x["forecast_bsp"] == 10.0 and x["threshold_price"] == pytest.approx(7.0) and x["best_offer_passes_test"]
     assert x["liability_ltp"] == 5.0 and x["liability_best_offer"] == 4.0 and not x["flag_liability_over_20"]
     assert x["kernel"] == {"size": 1.0, "reason": "", "stage": "paper", "sent": False} and x["paper"] is True
     assert x["traded_at_mark"] == [11, 12, 13] and x["mark_utc"] == "2026-12-02T17:00:00Z"
-    assert w.marks[0]["lays"] == 1 and w.marks[0]["not_takeable"] == {"price older than 5 min or of unknown age": 1}
+    assert w.marks[0]["bets"] == 1 and w.marks[0]["not_takeable"] == {"price older than 5 min or of unknown age": 1}
 
 
 def test_the_age_rule_and_the_flag():
     # Alpha changes 7.5 minutes before the read at the mark, seen 6 minutes before: dated at -7.5 -> 7.5 min old
     w = _run([(-7.5, _book({11: 6.4})), (-6, _book({11: 6.0})), (0, _book({11: 6.0}))])
-    assert not w.lays and w.marks[0]["not_takeable"] == {"price older than 5 min or of unknown age": 1}
+    assert not w.bets and w.marks[0]["not_takeable"] == {"price older than 5 min or of unknown age": 1}
     big = _fc((60.0, 3.0, 4.0))
     w = _run([(-3, _book({11: 30.0}, lay=((32.0, 1.0),))), (-1, _book({11: 28.0}, lay=((32.0, 1.0),))),
               (0, _book({11: 28.0}, lay=((32.0, 1.0),)))], fc=big)
-    assert len(w.lays) == 1 and w.lays[0]["flag_liability_over_20"] and w.lays[0]["best_lay_size"] == 1.0
+    assert len(w.bets) == 1 and w.bets[0]["flag_liability_over_20"] and w.bets[0]["best_lay_size"] == 1.0
     assert w.night()["night_liability_ltp"] == 27.0 and w.night()["flagged_liability_over_20"] == 1
 
 
@@ -198,12 +200,12 @@ def test_the_age_rule_and_the_flag():
 ])
 def test_a_race_is_skipped(book, why):
     w = _run([(-3, _book({11: 6.4, 12: 2.0})), (0, book)])
-    assert not w.lays and why in w.marks[0]["skipped"]
+    assert not w.bets and why in w.marks[0]["skipped"]
 
 
 def test_a_mark_read_too_late_is_missed():
     w = _run([(-3, _book({11: 6.4})), (-1, _book({11: 6.0})), (2.5, _book({11: 6.0}))])
-    assert not w.lays and w.marks[0]["skipped"] == "no read within the grace after the mark"
+    assert not w.bets and w.marks[0]["skipped"] == "no read within the grace after the mark"
 
 
 class FakeData:
@@ -240,9 +242,9 @@ def test_the_night_loop_reads_books_only_decides_once_and_reads_the_closed_book(
     puts = []
     w = P.Watch(DAY, _fc(), risk=P.kernel())
     d = FakeData(script)
-    rep = P.run_watch(w, d, OFF + timedelta(hours=2), put=lambda w_: puts.append(len(w_.lays)),
+    rep = P.run_watch(w, d, OFF + timedelta(hours=2), put=lambda w_: puts.append(len(w_.bets)),
                       now=lambda: clock["t"], sleep=sleep)
-    assert rep["lays"] == 1 and rep["markets_marked"] == 1 and MID in rep["decided"]
+    assert rep["bets"] == 1 and rep["markets_marked"] == 1 and MID in rep["decided"]
     assert len(w.closed) == 1 and w.closed[0]["runners"]["12"]["status"] == "WINNER" and puts
     assert all(c[0] == (MID,) for c in d.calls) and sum(1 for c in d.calls if c[1]) == 1
     assert len([m for m in w.marks if m["market_id"] == MID]) == 1
@@ -261,7 +263,7 @@ def test_settle_joins_the_price_files_voids_a_late_non_runner_and_scores_both_ma
     lays = [_lay(), _lay(sel=21, ltp=2.5, best=2.6, size=1.0, traded=(21, 22), mid="1.250000002")]
     rows, rep = P.settle_day(lays, targets, [])
     a, b = rows
-    assert rep == {"lays": 2, "from_targets": 1, "from_closed_book": 0, "unsettled": 0, "void": 1}
+    assert rep == {"bets": 2, "from_targets": 1, "from_closed_book": 0, "unsettled": 0, "void": 1}
     assert a["bsp"] == 8.0 and a["won"] == 0 and not a["void"]
     assert a["pnl_gross_best_offer"] == 1.0 and a["pnl_gross_ltp"] == 1.0
     assert a["clv_best_offer"] == pytest.approx(1 - 5.0 / 8.0) and a["clv_ltp"] == pytest.approx(0.25)
@@ -298,7 +300,7 @@ def test_measure_uses_market_net_commission_and_the_read_rule():
     m = P.measure(s, intervals=True)
     b = P.evaluable(s, "best_offer")
     want = SET.summary(b[["market_id", "side", "price", "stake", "won"]], P.COMMISSION)["net"]
-    assert m["best_offer"]["net"] == want and m["best_offer"]["lays"] == 12
+    assert m["best_offer"]["net"] == want and m["best_offer"]["bets"] == 12
     assert m["fill"]["share"] == pytest.approx((s["best_lay_size"] >= 2).mean(), abs=1e-4)
     assert len(m["best_offer"]["clv_ci90"]) == 2 and len(m["best_offer"]["roi_ci90"]) == 2
     v = P.verdict(m)
@@ -333,7 +335,9 @@ def _ledger_line(kind="preregistration"):
 
 def test_the_paper_read_is_registered_with_the_code_s_spec():
     d = _ledger_line()
-    assert d and d["spec"] == json.loads(json.dumps(P.SPEC)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
+    _, spec, results = P.registered_spec(P.TAG, ROOT / "reports/research_ledger.jsonl")
+    assert d and spec == json.loads(json.dumps(P.SPEC)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
+    assert not results and P.SPEC["commission"] == P.COMMISSION
     assert P.SPEC["rule"]["factor"] == pytest.approx(0.7) and P.MARK_MIN == 60 and P.FRESH_MIN == 5.0
     assert (P.READ_LAYS, P.READ_DAYS, P.FILL_STAKE_GBP, P.FILL_SHARE, P.LIABILITY_FLAG_GBP) == (300, 60, 2.0, 0.8, 20.0)
     assert P.guard(P.TAG, ROOT / "reports/research_ledger.jsonl")["tag"] == P.TAG
@@ -450,7 +454,302 @@ def test_the_settle_cli_writes_the_night_and_rebuilds_the_summary(tmp_path):
         "meeting_date": DAY}))
     assert P.main(["--settle", "--date", DAY, "--store-root", str(tmp_path / "s"), "--out", str(tmp_path / "o")]) == 0
     s = json.loads(store.get(f"{P.PREFIX}/summary.json"))
-    assert s["progress"]["racing_days"] == 1 and s["progress"]["paper_lays"] == 1 and s["progress"]["read_due_on"] is None
-    assert s["running"]["best_offer"]["lays"] == 1 and s["running"]["best_offer"]["net"] == pytest.approx(0.95)
+    assert s["progress"]["racing_days"] == 1 and s["progress"]["paper_bets"] == 1 and s["progress"]["read_due_on"] is None
+    assert s["running"]["best_offer"]["bets"] == 1 and s["running"]["best_offer"]["net"] == pytest.approx(1 - P.COMMISSION)
     assert P.main(["--settle", "--date", DAY, "--store-root", str(tmp_path / "s"), "--out", str(tmp_path / "o")]) == 0
-    assert json.loads(store.get(f"{P.PREFIX}/summary.json"))["progress"]["paper_lays"] == 1       # a rerun: the same
+    assert json.loads(store.get(f"{P.PREFIX}/summary.json"))["progress"]["paper_bets"] == 1       # a rerun: the same
+
+
+# ------------------------------------------------------------------------------- the T-15 back (us-tom-paper-2-1210)
+
+MARK15 = OFF - timedelta(minutes=15)
+
+
+def _run_back(reads, fc=None, risk=True):
+    """Feed the T-15 back's watch a list of (minutes after its mark, book); returns the watch."""
+    w = P.Watch(DAY, fc if fc is not None else _fc(), risk=P.kernel() if risk else None, rule=P.BACK)
+    for minutes, book in reads:
+        now = MARK15 + timedelta(minutes=minutes)
+        w.observe(MID, book, now)
+        if now >= w.mark_of(MID) and MID not in w.done:
+            w.marks.append(w.decide(MID, book, now))
+    return w
+
+
+def test_the_back_rule_is_us_tom_early_s_t_15_back_t50():
+    r = next(x for x in P.E.RULES2 if x["rule"] == "t_15_back_t50")
+    assert (r["mark"], r["threshold"], r["side"]) == ("t_15", 0.5, "back")
+    assert P.MARK_MIN2 == 15 and P.FACTOR2 == pytest.approx(1.5) and P.BACK["side"] == "back"
+    assert P.BACK["tag"] == P.TAG2 == "us-tom-paper-2-1210" and P.BACK["prefix"] == "us/tom_paper/t_15_back_t50"
+    assert (P.READ_BACKS, P.BACK["read_days"]) == (1000, 60) and P.LAY["read_bets"] == 300
+    w = P.Watch(DAY, _fc(), rule=P.BACK)
+    assert w.mark_of(MID) == OFF - timedelta(minutes=15)
+    assert w.hits(4.6, 3.0) and not w.hits(4.5, 3.0) and not w.hits(4.4, 3.0)      # strictly above 1.5 x 3.0
+    lay = P.Watch(DAY, _fc())
+    assert lay.hits(6.9, 10.0) and not lay.hits(7.0, 10.0)                           # strictly below 0.7 x 10.0
+
+
+def test_a_fresh_price_over_1_5_of_the_forecast_is_backed_at_t_15_and_recorded_both_ways():
+    # Bravo: forecast 3, LTP 4.0 -> 5.0, first seen 2 minutes before the mark: 5.0 > 4.5, fresh -> a back
+    # Alpha: forecast 10, 6.0: not over 15 -> none; Charlie: forecast 4, 7.0 never changes: unknown age -> none
+    back = ((4.8, 25.0), (4.7, 3.0), (4.6, 1.0))
+    w = _run_back([(-7, _book({11: 6.0, 12: 4.0, 13: 7.0}, back=back)),
+                   (-2.5, _book({11: 6.0, 12: 4.0, 13: 7.0}, back=back)),
+                   (-2, _book({11: 6.0, 12: 5.0, 13: 7.0}, back=back)),
+                   (0.3, _book({11: 6.0, 12: 5.0, 13: 7.0}, back=back))])
+    assert len(w.bets) == 1
+    x = w.bets[0]
+    assert (x["rule"], x["side"], x["tag"]) == ("t_15_back_t50", "back", P.TAG2)
+    assert (x["selection_id"], x["ltp"], x["best_back_price"], x["best_back_size"]) == (12, 5.0, 4.8, 25.0)
+    assert x["back_depth3"] == 29.0 and "best_lay_price" not in x and "liability_ltp" not in x
+    assert x["threshold_price"] == pytest.approx(4.5) and x["best_offer_passes_test"]        # 4.8 > 4.5
+    assert x["mark_utc"] == "2026-12-02T17:45:00Z" and x["test"] == "ltp 5.0 > 1.5 x forecast 3.0"
+    assert x["backer_stake"] == 1.0 and x["staking_variable"] == "to_win"
+    assert x["stake_variable_ltp"] == pytest.approx(0.5) and x["stake_variable_best_offer"] == pytest.approx(2 / 3.8, abs=1e-4)
+    assert x["kernel"] == {"size": 1.0, "reason": "", "stage": "paper", "sent": False} and x["paper"] is True
+    assert w.marks[0]["bets"] == 1 and w.marks[0]["rule"] == "t_15_back_t50"
+    n = w.night()
+    assert n["bets"] == 1 and n["night_stake_level"] == 1.0 and n["night_stake_variable_ltp"] == 0.5
+    assert "night_liability_ltp" not in n and n["tag"] == P.TAG2
+
+
+def test_the_best_back_offer_mark_is_the_back_side_of_the_book_and_may_fail_the_test():
+    # the LTP clears 4.5 but the best price to back at (4.4) does not: the bet stands on the LTP (the rule's measure),
+    # and the record says the best offer would not have passed
+    back = ((4.4, 1.5),)
+    w = _run_back([(-3, _book({12: 4.0}, back=back)), (-1, _book({12: 4.7}, back=back)), (0, _book({12: 4.7}, back=back))])
+    x = w.bets[0]
+    assert (x["best_back_price"], x["best_back_size"]) == (4.4, 1.5) and not x["best_offer_passes_test"]
+    w = _run_back([(-3, _book({12: 4.0}, back=())), (-1, _book({12: 4.7}, back=())), (0, _book({12: 4.7}, back=()))])
+    x = w.bets[0]
+    assert x["best_back_price"] is None and x["stake_variable_best_offer"] is None and x["kernel"]["size"] == 1.0
+
+
+def test_the_back_rule_skips_and_ages_like_the_lay():
+    w = _run_back([(-3, _book({12: 4.0, 13: 2.0})), (0, _book({12: 5.0, 13: 2.0}, status={13: "REMOVED"}))])
+    assert not w.bets and w.marks[0]["skipped"] == "a non-runner trading at the mark"
+    w = _run_back([(-7.5, _book({12: 4.0})), (-6, _book({12: 5.0})), (0, _book({12: 5.0}))])        # 7.5 min old
+    assert not w.bets and w.marks[0]["not_takeable"] == {"price older than 5 min or of unknown age": 1}
+
+
+def test_one_loop_reads_books_only_and_decides_each_rule_once_at_its_own_mark():
+    """The no-orders guard on the new path: both rules on one loop, the only call is books(); the lay is decided at
+    T-60 and the back at T-15, each once, and the closed book is read once for both."""
+    clock = {"t": MARK - timedelta(minutes=10)}
+    read_at = []
+
+    def script(ids, with_sp):
+        t = clock["t"]
+        read_at.append(t)
+        if with_sp:
+            b = _book({11: 6.0, 12: 5.0, 13: 3.6}, mstatus="CLOSED")
+            for s_, st in ((11, "LOSER"), (12, "WINNER"), (13, "LOSER")):
+                b.runners[s_].status = st
+            return {MID: b}
+        alpha = 6.0 if t >= MARK - timedelta(minutes=3) else 6.4                  # the T-60 lay on Alpha
+        bravo = 5.0 if t >= MARK15 - timedelta(minutes=3) else 4.0                # the T-15 back on Bravo
+        return {MID: _book({11: alpha, 12: bravo, 13: 3.6})}
+
+    def sleep(s_):
+        clock["t"] += timedelta(seconds=s_)
+
+    puts = []
+    risk = P.kernel()
+    ws = [P.Watch(DAY, _fc(), risk=risk), P.Watch(DAY, _fc(), risk=risk, rule=P.BACK)]
+    d = FakeData(script)
+    rep = P.run_watch(ws, d, OFF + timedelta(hours=2), put=lambda w_: puts.append(w_.rule["id"]),
+                      now=lambda: clock["t"], sleep=sleep)
+    assert set(rep) == {"t_60_lay_t30", "t_15_back_t50"}
+    assert rep["t_60_lay_t30"]["bets"] == 1 and rep["t_15_back_t50"]["bets"] == 1
+    lay, back = ws[0].bets[0], ws[1].bets[0]
+    assert (lay["side"], lay["selection_id"], lay["mark_utc"]) == ("lay", 11, "2026-12-02T17:00:00Z")
+    assert (back["side"], back["selection_id"], back["mark_utc"]) == ("back", 12, "2026-12-02T17:45:00Z")
+    assert all(b_["kernel"]["sent"] is False for b_ in (lay, back))
+    assert all(c[0] == (MID,) for c in d.calls) and sum(1 for c in d.calls if c[1]) == 1
+    assert [len(w.marks) for w in ws] == [1, 1] and all(len(w.closed) == 1 for w in ws)
+    assert set(puts) == {"t_60_lay_t30", "t_15_back_t50"}
+    # no read between the lay's decision and the back's first read 8 minutes before T-15 (T-23)
+    assert not [t for t in read_at if MARK + timedelta(minutes=1) < t < MARK15 - timedelta(minutes=P.WATCH_LEAD_MIN)]
+    assert min(read_at) >= MARK - timedelta(minutes=P.WATCH_LEAD_MIN)
+
+
+def test_the_back_strategy_is_at_the_paper_stage_and_the_kernel_checks_backs():
+    from desk.registry import gate_hash, load
+    from desk.risk import Intent
+    strategies, errs = load()
+    s = next(x for x in strategies if x.id == P.STRATEGY_ID2)
+    assert not errs and s.stage == "paper" and s.ledger_tag == P.TAG2 and s.live_switch is None
+    assert s.gate_sha256 == gate_hash(s.gate) and s.gate["read"] == "forward" and s.order_ref_prefix == "utb-"
+    assert s.limits["max_order"] == P.BACKER_STAKE == s.limits["min_stake"]
+    k = P.kernel()
+    assert k.paper and k.envelope is None and {P.STRATEGY_ID, P.STRATEGY_ID2} <= set(k.by_id)
+    v = k.check(Intent(P.STRATEGY_ID2, MID, 12, "BACK", 5.0, 1.0, 5.0, 1.0))
+    assert v.ok and v.size == 1.0
+
+
+# ----------------------------------------------------------------------------------------------- the stakings
+
+@pytest.mark.parametrize("price", [1.01, 1.5, 3.0, 11.0, 1000.0])
+def test_the_staking_formulas(price):
+    # level: GBP1 on either side
+    assert P.stake_level("back", price) == P.stake_level("lay", price) == 1.0
+    # to win GBP2 on a back: the stake's profit if it wins is exactly 2
+    s = P.stake_to_win(price)
+    assert s == pytest.approx(2.0 / (price - 1)) and P.gross("back", price, s, 1) == pytest.approx(2.0)
+    assert P.gross("back", price, s, 0) == pytest.approx(-s)
+    # GBP2 liability on a lay: the backer's stake whose loss if it wins is exactly 2
+    s = P.stake_fixed_liability(price)
+    assert s == pytest.approx(2.0 / (price - 1)) and P.gross("lay", price, s, 1) == pytest.approx(-2.0)
+    assert P.gross("lay", price, s, 0) == pytest.approx(s)
+    assert P.stake_variable("back", price) == P.stake_to_win(price)
+    assert P.stake_variable("lay", price) == P.stake_fixed_liability(price)
+
+
+def _back(sel=12, ltp=5.0, best=4.8, size=25.0, traded=(11, 12, 13), mid=MID, day=DAY):
+    return {"day": day, "market_id": mid, "selection_id": sel, "side": "back", "rule": "t_15_back_t50", "ltp": ltp,
+            "best_back_price": best, "best_back_size": size, "traded_at_mark": list(traded)}
+
+
+def test_a_back_settles_win_and_lose_at_both_marks_and_both_stakings():
+    targets = pd.DataFrame({"market_id": [250000001] * 3 + [250000002] * 2, "selection_id": [11, 12, 13, 21, 22],
+                            "bsp": [8.0, 4.0, 4.0, 3.0, 6.0], "won": [0, 1, 0, 0, 1]})
+    rows, rep = P.settle_day([_back(), _back(sel=21, ltp=5.0, best=4.6, size=1.0, traded=(21, 22), mid="1.250000002")],
+                             targets, [])
+    a, b = rows
+    assert rep == {"bets": 2, "from_targets": 2, "from_closed_book": 0, "unsettled": 0, "void": 0}
+    # a winner: level wins price - 1; to-win wins 2 at either mark
+    assert a["won"] == 1 and a["pnl_gross_best_offer"] == pytest.approx(3.8) and a["pnl_gross_ltp"] == pytest.approx(4.0)
+    assert a["pnl_gross_variable_best_offer"] == pytest.approx(2.0) and a["pnl_gross_variable_ltp"] == pytest.approx(2.0)
+    assert a["clv_best_offer"] == pytest.approx(4.8 / 4.0 - 1, abs=1e-5) and a["clv_ltp"] == pytest.approx(0.25)
+    # a loser: level loses 1; to-win loses its stake 2 / (price - 1)
+    assert b["won"] == 0 and b["pnl_gross_best_offer"] == -1.0 and b["pnl_gross_ltp"] == -1.0
+    assert b["pnl_gross_variable_best_offer"] == pytest.approx(-2 / 3.6, abs=1e-4)
+    assert b["pnl_gross_variable_ltp"] == pytest.approx(-0.5)
+    assert b["clv_ltp"] == pytest.approx(5.0 / 3.0 - 1, abs=1e-5)
+
+
+def test_a_lay_settles_win_and_lose_at_fixed_liability():
+    targets = pd.DataFrame({"market_id": [250000001] * 3, "selection_id": [11, 12, 13], "bsp": [8.0, 2.0, 4.0],
+                            "won": [0, 1, 0]})
+    rows, _ = P.settle_day([_lay(), _lay(sel=12, ltp=2.0, best=2.1, size=3.0)], targets, [])
+    a, b = rows
+    # a losing runner laid: the lay collects the backer's stake 2 / (price - 1)
+    assert a["pnl_gross_variable_best_offer"] == pytest.approx(0.5) and a["pnl_gross_variable_ltp"] == pytest.approx(0.4)
+    # a winner laid: the lay loses exactly the GBP2 liability at either mark
+    assert b["pnl_gross_variable_best_offer"] == pytest.approx(-2.0) and b["pnl_gross_variable_ltp"] == pytest.approx(-2.0)
+    assert b["pnl_gross_best_offer"] == pytest.approx(-1.1) and b["pnl_gross_ltp"] == pytest.approx(-1.0)
+
+
+def test_measure_charges_commission_on_market_net_for_both_stakings():
+    targets = pd.DataFrame({"market_id": [250000001] * 3 + [250000002] * 2, "selection_id": [11, 12, 13, 21, 22],
+                            "bsp": [8.0, 4.0, 4.0, 3.0, 6.0], "won": [0, 1, 0, 0, 1]})
+    rows, _ = P.settle_day([_back(), _back(sel=21, ltp=5.0, best=4.6, size=1.0, traded=(21, 22), mid="1.250000002")],
+                           targets, [])
+    m = P.measure(pd.DataFrame(rows), intervals=True)
+    c = P.COMMISSION
+    assert m["side"] == "back" and m["fill"] == {"bets": 2, "best_offer_size_at_least_gbp2": 1, "share": 0.5,
+                                                  "needed": 0.8}
+    # level, best offer: market 1 wins 3.8 (commission on it), market 2 loses 1 (none)
+    assert m["best_offer"]["net"] == pytest.approx(round(3.8 * (1 - c) - 1.0, 2))
+    assert m["best_offer"]["roi_on_stake"] == pytest.approx((3.8 * (1 - c) - 1.0) / 2, abs=1e-2)
+    # to win, best offer: market 1 wins 2 (commission on it), market 2 loses 2 / 3.6
+    v = m["best_offer"]["variable"]
+    assert v["staking"] == "to_win" and v["judged"] is False
+    assert v["net"] == pytest.approx(round(2 * (1 - c) - 2 / 3.6, 2)) and v["stake"] == pytest.approx(round(2 / 3.8 + 2 / 3.6, 2))
+    assert len(v["roi_ci90"]) == 2 and "liability" not in v
+    assert m["ltp"]["variable"]["net"] == pytest.approx(round(2 * (1 - c) - 0.5, 2))
+    # the verdict reads the level staking only
+    good = {"best_offer": {"clv_ci90": [0.01, 0.2], "roi_ci90": [0.01, 0.3],
+                           "variable": {"roi_ci90": [-0.5, -0.1]}}, "fill": {"share": 0.8}}
+    assert P.verdict(good)["verdict"].startswith("pass")
+    lay = P.measure(_settled().assign(side="lay"))
+    assert lay["best_offer"]["variable"]["staking"] == "fixed_liability"
+    assert lay["best_offer"]["variable"]["liability"] == pytest.approx(2.0 * lay["best_offer"]["bets"])
+
+
+def test_the_back_read_falls_due_at_1000_backs_or_60_racing_days():
+    nights = [{"day": f"2027-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}", "markets_marked": 3} for i in range(70)]
+    days = [n["day"] for n in nights]
+    s = pd.DataFrame({"day": [d for d in days for _ in range(60)], "void": False})
+    pr = P.progress(nights, s, P.BACK)
+    assert pr["read_due_on"] == days[16] and pr["read_bets"] == 1000      # 60 a day: 1,020 by day 17
+    s = pd.DataFrame({"day": [d for d in days for _ in range(5)], "void": False})
+    assert P.progress(nights, s, P.BACK)["read_due_on"] == days[59]      # 5 a day: the days bar
+
+
+def test_the_settle_cli_settles_both_rules_into_their_own_files(tmp_path):
+    from sources.common import Store
+    store = Store(tmp_path / "s")
+    store.put(f"{P.PREFIX}/{DAY}.jsonl", (json.dumps(_lay()) + "\n").encode())
+    store.put(f"{P.BACK['prefix']}/{DAY}.jsonl", (json.dumps(_back()) + "\n").encode())
+    store.put(f"{P.BACK['prefix']}/nights/{DAY}.json", json.dumps({"day": DAY, "markets_marked": 2, "bets": 1}).encode())
+    store.put_parquet("us/bsp_targets.parquet", pd.DataFrame({
+        "market_id": [250000001] * 3, "selection_id": [11, 12, 13], "bsp": [8.0, 4.0, 4.0], "won": [0, 1, 0],
+        "meeting_date": DAY}))
+    assert P.main(["--settle", "--date", DAY, "--store-root", str(tmp_path / "s"), "--out", str(tmp_path / "o")]) == 0
+    s = json.loads(store.get(f"{P.BACK['prefix']}/summary.json"))
+    assert s["tag"] == P.TAG2 and s["progress"]["paper_bets"] == 1 and s["progress"]["racing_days"] == 1
+    assert s["running"]["best_offer"]["net"] == pytest.approx(round(3.8 * (1 - P.COMMISSION), 2))
+    assert s["running"]["best_offer"]["variable"]["net"] == pytest.approx(round(2 * (1 - P.COMMISSION), 2))
+    lay = json.loads(store.get(f"{P.PREFIX}/summary.json"))
+    assert lay["tag"] == P.TAG and lay["running"]["best_offer"]["bets"] == 1
+    assert len(store.listing(f"{P.PREFIX}/settled/")) == 1          # the lay's settled files hold no back
+
+
+# --------------------------------------------------------------------------------- the registrations (both rules)
+
+def _line(tag, kind):
+    return [json.loads(x) for x in (ROOT / "reports/research_ledger.jsonl").read_text().splitlines()
+            if tag in x and json.loads(x).get("tag") == tag and json.loads(x).get("kind") == kind]
+
+
+def test_the_back_read_is_registered_with_the_code_s_spec_and_says_it_failed_its_backtest():
+    (d,) = _line(P.TAG2, "preregistration")
+    assert d["spec"] == json.loads(json.dumps(P.SPEC2)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
+    assert not _line(P.TAG2, "result")
+    assert "DID NOT PASS IN BACKTEST" in d["question"] and "0.443 against 0.95" in d["question"]
+    assert "48534386307" in d["question"] and "50,672 bets" in d["question"]
+    assert "1,000 paper backs" in d["design"] and "60 racing days" in d["design"] and "about 62 a day" in d["design"]
+    sp = P.SPEC2
+    assert sp["rule"]["side"] == "back" and sp["rule"]["mark_minutes_before_scheduled_off"] == 15
+    assert sp["rule"]["factor"] == pytest.approx(1.5) and sp["commission"] == P.COMMISSION == 0.02
+    assert sp["staking"]["primary"] == "level" and sp["staking"]["descriptive"] == ["to_win"]
+    assert sp["staking"]["judged"] == "level only" and sp["staking"]["to_win_gbp"] == 2.0
+    assert sp["read"] == {"backs": 1000, "racing_days": 60, "rule": "once, at whichever comes first"}
+    assert sp["pass"]["fill_stake_gbp"] == 2.0 and sp["pass"]["fill_share_at_least"] == 0.8
+    assert P.guard(P.TAG2, ROOT / "reports/research_ledger.jsonl")["tag"] == P.TAG2
+
+
+def test_the_lay_amendment_adds_fixed_liability_before_any_lay_and_leaves_the_pass_rule():
+    reg = _line(P.TAG, "preregistration")[0]
+    amends = _line(P.TAG, "preregistration-amendment")
+    last = [a for a in amends if "spec" in a][-1]
+    assert not _line(P.TAG, "result") and last["when"] > reg["when"]
+    assert "before any paper lay" in last["note"] and "THE PASS RULE IS UNCHANGED" in last["note"]
+    sp = last["spec"]
+    assert sp["staking"]["descriptive"] == ["fixed_liability"] and sp["staking"]["fixed_liability_gbp"] == 2.0
+    assert sp["pass"] == reg["spec"]["pass"] and sp["read"] == reg["spec"]["read"] and sp["rule"] == reg["spec"]["rule"]
+    assert {k for k in sp if sp[k] != reg["spec"].get(k)} == {"staking", "commission"}
+    # without the amendment the read is refused: the code's spec is the amended one
+    text = (ROOT / "reports/research_ledger.jsonl").read_text()
+    assert P.registered_spec(P.TAG, ROOT / "reports/research_ledger.jsonl")[1] == json.loads(json.dumps(P.SPEC))
+
+
+def test_the_read_refuses_the_lay_spec_without_its_amendment_and_an_unknown_tag(tmp_path):
+    text = (ROOT / "reports/research_ledger.jsonl").read_text()
+    led = tmp_path / "l.jsonl"
+    led.write_text("\n".join(ln for ln in text.splitlines()
+                             if not (P.TAG in ln and '"preregistration-amendment"' in ln)) + "\n")
+    with pytest.raises(SystemExit):
+        P.guard(P.TAG, led)
+    with pytest.raises(SystemExit):
+        P.guard("us-tom-paper-9-9999", ROOT / "reports/research_ledger.jsonl")
+    led.write_text(text + json.dumps({"when": "2027-02-01T10:00Z", "kind": "result", "tag": P.TAG2}) + "\n")
+    with pytest.raises(SystemExit):
+        P.guard(P.TAG2, led)
+
+
+def test_the_workflow_reads_each_registration_by_its_own_input():
+    text = WORKFLOW.read_text()
+    assert "--read --tag us-tom-paper-2-1210" in text and "options: [night, settle, read, read_back]" in text
+    assert "paper-back at T-15" in text

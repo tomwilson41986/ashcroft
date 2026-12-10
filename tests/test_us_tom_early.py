@@ -324,7 +324,8 @@ def test_the_ledger_registers_this_spec_once():
     reg, results = benter.registration(te.TAG, _ledger_path())
     assert reg is not None and reg["sport"] == "horse_racing" and "not proof" in reg["design"]
     amend = [json.loads(x) for x in _ledger_path().read_text().splitlines()
-             if te.TAG in x and json.loads(x).get("kind") == "preregistration-amendment"]
+             if te.TAG in x and json.loads(x).get("tag") == te.TAG
+             and json.loads(x).get("kind") == "preregistration-amendment"]
     assert amend and amend[-1]["n_rules"] == len(te.RULES) == 24      # backs at 6 marks, lays at T-60 and T-15
     assert amend[-1]["spec"] == json.loads(json.dumps(te.SPEC))
 
