@@ -1,0 +1,69 @@
+name: US Tom early price
+
+# The Tom US Model bet at the last traded price before the off (us/tom_early.py; ledger us-tom-earlyprice-1209; the
+# owner, 9 Dec 2026: "how would our Tom US model if we had been betting it? Look at available prices vs our BFSP
+# prediction"). The registered read, once: tom_oos (sources/us/tom_model/1209/), the BASIC WIN tables and the bundle
+# for the price ages, pp_vol from the US targets. Manual dispatch only, first attempt only, against the ledger at the
+# branch tip. Writes the report to the artifact and to s3 sources/us/tom_early/1209/. No Betfair login, no order.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-tom-early
+  cancel-in-progress: false
+
+env:
+  TAG: 'us-tom-earlyprice-1209'
+
+jobs:
+  early:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_early.py tests/test_us_latebook.py
+      - name: The early read (registered read us-tom-earlyprice-1209, once)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -eo pipefail
+          mkdir -p out
+          echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA" > out/run.txt
+          if [ "$EVENT" != "workflow_dispatch" ]; then
+            echo "a registered read runs only from workflow_dispatch, not from $EVENT"; exit 1
+          fi
+          if [ "$ATTEMPT" != "1" ]; then
+            echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1
+          fi
+          # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+          git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+          git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+          python -m us.tom_early --read --tag "$TAG" --ledger "$RUNNER_TEMP/ledger_tip.jsonl" --bundle s3 \
+            --tmp "$RUNNER_TEMP" --store-prefix us/tom_early/1209 --out out/ | tee out/us_tom_early_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/us_tom_early_stdout.json ] && { echo '```'; head -c 60000 out/us_tom_early_stdout.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-early
+          path: out/
+          if-no-files-found: ignore
