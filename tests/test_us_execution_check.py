@@ -145,3 +145,21 @@ def test_the_execution_check_workflow_runs_only_by_hand_and_reads_betfair_only_w
     assert "us.sp_verify" in verify and "BETFAIR" not in verify and "commission_check_us" not in verify
     assert "us.commission_check_us" in str(jobs["commission"]["steps"])
     assert "LIVE_APP_KEY" not in text and "us.bettor" not in text
+
+
+def test_ledger_markets_survives_an_empty_bets_file():
+    """6 Dec 2026 had no bets, so its <day>_bets_bsp.csv is empty: the commission read must count it as no markets."""
+    from datetime import date
+    from us import commission_check_us as C
+
+    class Store:
+        def get(self, key):
+            return b"" if key.endswith(".jsonl") else b"\n"
+
+    assert C.ledger_markets(Store(), date(2026, 12, 6)) == set()
+
+    class Store2:
+        def get(self, key):
+            return b"" if key.endswith(".jsonl") else b"market_id,x\n1.234,5\n"
+
+    assert C.ledger_markets(Store2(), date(2026, 12, 7)) == {"1.234"}
