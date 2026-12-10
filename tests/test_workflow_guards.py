@@ -596,7 +596,7 @@ def test_the_us_m2_read_never_runs_without_the_name_clash_split(monkeypatch):
 
 def test_no_literal_commission_in_the_us_package():
     """US review, 4 Dec 2026 (section 2 item 7): commission was 2% in some US scripts and 5% in others. The rate is
-    us/config.py's alone (COMMISSION_US, with COMMISSION_US_EARLIER shown beside it); every other us/*.py file takes
+    us/config.py's alone (COMMISSION_US, the confirmed 2%, with COMMISSION_US_UNCONFIRMED, the earlier 5%, shown beside it); every other us/*.py file takes
     it from there. Read from the syntax tree, so a docstring or a comment that says 5% is not a hit: the numbers
     0.02, 0.05, 0.95 and 0.98 may not appear as code in us/*.py outside config.py, except as the value of one of the
     named constants below, none of which is a commission (the deflated Sharpe's 0.95 bar is research/overfit.py's,
@@ -605,6 +605,7 @@ def test_no_literal_commission_in_the_us_package():
     banned = {0.02, 0.05, 0.95, 0.98}
     named = {("model.py", "THRESHOLDS")}          # the early trade's edge thresholds: 0, 5, 10 and 20%
     named |= {("benter.py", "HOLM_SECOND")}        # the Holm level of the two-block read (us-benter-hrn-psr-1205): a p-value
+    named |= {("tom_early.py", "THRESHOLDS2")}     # us-tom-earlyprice-2-1210's price thresholds: 5% to 100% above the forecast
     hits = []
     for path in sorted((ROOT / "us").glob("*.py")):
         if path.name == "config.py":
@@ -623,7 +624,7 @@ def test_no_literal_commission_in_the_us_package():
                 hits.append(f"us/{path.name}:{node.lineno}: {node.value}")
     assert not hits, "a literal commission (or a bare 0.95) in us/: use us.config.COMMISSION_US: " + "; ".join(hits)
     from us import config
-    assert config.COMMISSIONS_SHOWN == (config.COMMISSION_US_EARLIER, config.COMMISSION_US)
+    assert config.COMMISSIONS_SHOWN == (config.COMMISSION_US, config.COMMISSION_US_UNCONFIRMED) == (0.02, 0.05)
     assert (ROOT / "us" / "gate.py").read_text().count("DSR_PASS = DSR_THRESHOLD") == 1
 
 

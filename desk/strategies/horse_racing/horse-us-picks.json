@@ -36,8 +36,8 @@
       "source": "reports/research_ledger.jsonl: us-b2l-stream-1203 diagnostic (run 47317662083), us-picks-bsp-1202 result (run 46844319864); us/bettor.py match_picks"
     },
     {
-      "claim": "P&L is settled with commission on each market's net winnings at us.config.COMMISSION_US (5%, not confirmed against the account's statement); a pass needs the deflated Sharpe at 0.95 or more on 30 or more days with every US trial counted",
-      "source": "us/settle.py; us/gate.py; tests/test_us_settle.py; tests/test_us_gate.py"
+      "claim": "P&L is settled with commission on each market's net winnings at us.config.COMMISSION_US (2%, the account's rate, confirmed 10 Dec 2026 from its settled bets; 5% unconfirmed 4-10 Dec 2026); a pass needs the deflated Sharpe at 0.95 or more on 30 or more days with every US trial counted",
+      "source": "us/settle.py; us/gate.py; us/config.py; reports/research_ledger.jsonl: us-commission-1203 diagnostic (us-execution-check.yml run 48525682868); tests/test_us_settle.py; tests/test_us_gate.py"
     }
   ],
   "approved": {

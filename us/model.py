@@ -16,7 +16,8 @@ chance, au/model.py's), never refitted inside Y. Scored out of sample:
     race log-loss of the winners; the blend p ~ p_bsp^a p_model^b fitted on earlier years only (au/model.score);
   - the early trade: back GBP1 at the MORNINGWAP wherever p_model > (1 + t) / MORNINGWAP, lay where
     p_model < (1 - t) / MORNINGWAP, with t in 0, 5, 10, 20%; the CLV (MORNINGWAP / BSP - 1) and the profit after
-    commission (us.config.COMMISSION_US; 2% until 4 Dec 2026, so the ledger's us-bsp-model-1202 figures are at 2%),
+    commission (us.config.COMMISSION_US: 2%, confirmed 10 Dec 2026; 5% unconfirmed 4-10 Dec; the ledger's
+    us-bsp-model-1202 figures are at 2%),
     settled on the result, with 90% race-bootstrap intervals; every year and the last two pooled.
 
 MORNINGWAP is the average price matched in Betfair's "morning" period of the day file (assumed to end before a US

@@ -4,10 +4,21 @@ name: US Tom early price
 # owner, 9 Dec 2026: "how would our Tom US model if we had been betting it? Look at available prices vs our BFSP
 # prediction"). The registered read, once: tom_oos (sources/us/tom_model/1209/), the BASIC WIN tables and the bundle
 # for the price ages, pp_vol from the US targets. Manual dispatch only, first attempt only, against the ledger at the
-# branch tip. Writes the report to the artifact and to s3 sources/us/tom_early/1209/. No Betfair login, no order.
+# branch tip. Writes the report to the artifact and to s3 sources/us/tom_early/<1209|1210>/. No Betfair login, no order.
+# The input tag picks the registered read: us-tom-earlyprice-1209 (read on 10 Dec 2026, run 48509827251: its guard
+# now refuses it) or the follow-up us-tom-earlyprice-2-1210 (the owner, 9-10 Dec 2026: backs at T-60, T-30 and T-15
+# over 5% to 100% above the forecast, at the confirmed 2%). Each tag is read once: the guard refuses a tag with a result.
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the registered read (each is read once)'
+        required: true
+        type: choice
+        options:
+          - us-tom-earlyprice-2-1210
+          - us-tom-earlyprice-1209
 
 permissions:
   contents: read
@@ -17,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: 'us-tom-earlyprice-1209'
+  TAG: ${{ inputs.tag }}
 
 jobs:
   early:
@@ -33,7 +44,7 @@ jobs:
         run: pip install -r requirements.txt pytest
       - name: Tests
         run: python -m pytest -q tests/test_us_tom_early.py tests/test_us_latebook.py
-      - name: The early read (registered read us-tom-earlyprice-1209, once)
+      - name: The early read (the registered read named by the tag input, once)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -51,11 +62,16 @@ jobs:
           if [ "$ATTEMPT" != "1" ]; then
             echo "a registered read is not re-run: this is attempt $ATTEMPT"; exit 1
           fi
+          case "$TAG" in
+            us-tom-earlyprice-1209) PREFIX=us/tom_early/1209 ;;
+            us-tom-earlyprice-2-1210) PREFIX=us/tom_early/1210 ;;
+            *) echo "not a registered read of us/tom_early.py: '$TAG'"; exit 1 ;;
+          esac
           # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
           git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
           git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
           python -m us.tom_early --read --tag "$TAG" --ledger "$RUNNER_TEMP/ledger_tip.jsonl" --bundle s3 \
-            --tmp "$RUNNER_TEMP" --store-prefix us/tom_early/1209 --out out/ | tee out/us_tom_early_stdout.json
+            --tmp "$RUNNER_TEMP" --store-prefix "$PREFIX" --out out/ | tee out/us_tom_early_stdout.json
       - name: Summary
         if: always()
         run: |

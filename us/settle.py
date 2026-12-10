@@ -19,7 +19,8 @@ A bet is a row with:
     commission  rate x the market's gross where that is above zero, else nothing
     net         gross - commission
 
-The rate defaults to us.config.COMMISSION_US (5%: the working figure, not confirmed against the account's statement).
+The rate defaults to us.config.COMMISSION_US (2%: the account's rate, confirmed 10 Dec 2026 from its settled bets,
+us-execution-check.yml run 48525682868; ledger us-commission-1203).
 Discounts, the Expert Fee and any other account-level charge are not modelled. A bet with no result, a price of 1 or
 less, or a side that is neither word is an error, never a silent zero: void and unsettled bets are the caller's to
 leave out and count.

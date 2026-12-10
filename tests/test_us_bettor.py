@@ -214,7 +214,7 @@ def test_the_mode_is_read_from_the_environment_and_a_mistyped_one_is_an_error():
     assert config.harden(True, {"US_BETTOR_HARDEN": "yes"}) is True and config.harden(False, {"US_BETTOR_HARDEN": "no"}) is False
     with pytest.raises(ValueError):
         config.harden(True, {"US_BETTOR_HARDEN": "on"})
-    assert config.COMMISSION_US == 0.05                         # the working rate; the account's is the owner's to confirm
+    assert config.COMMISSION_US == 0.02                         # the account's rate, confirmed 10 Dec 2026 (run 48525682868)
 
 
 def test_sp_mode_sends_one_back_at_the_bsp_and_never_a_limit_on_close():
