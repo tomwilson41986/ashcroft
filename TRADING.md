@@ -2185,6 +2185,21 @@ with the all-weather correction.
   cancelled).
 - **The record (the horse trader):** 60 days, +GBP8,215.22, 47 up.
 
+**The seventieth full day** (9 Dec, a Wednesday; ledger `live-day-1209`), the eighteenth priced by gate_stn, the second
+with the all-weather correction.
+- **+GBP99.33 after commission** on 355 fills on 114 horses, GBP2,096.62 matched, 35 races, CLV +4.06% at the settled
+  price (first backs +8.5%, top-ups +2.1%); 2 backs refused EXPIRED. The UK runner received a shutdown signal at 06:08
+  UTC and the watchdog's restart took over at 06:21. The cap of 3 top-ups held (70 horses at 4 fills, none over).
+- **The all-weather correction's second day** (ledger `aw-served-1209`): 293 of 400 runners corrected (Dundalk 107,
+  Kempton 101, Lingfield 85), factor median 1.102; the all-weather backs 139 horses, GBP1,346.62, CLV +7.71%.
+- **The account.** Session start GBP5,120.04 (overnight -GBP3.31) -> GBP5,303.38 (+GBP183.34): the horse trader
+  +GBP99.33 and the greyhound lay at the SP +GBP68.67, GBP15.34 apart, GBP4.00 exposure open (ledger
+  `account-day-1209`). The settle email failed a tenth night.
+- **Data.** The results load recovered (3 new days, 1 not published yet); the serving checks flagged track_draw_bias
+  empty for every runner and 25 runners' headgear outside the vocabulary, no short results. The morning-models runner
+  still takes no job (trade queued since 08:31 UTC).
+- **The record (the horse trader):** 61 days, +GBP8,314.55, 48 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
