@@ -154,11 +154,13 @@ jobs:
             echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
             echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
           fi
-      - name: Watch tonight's markets and paper-lay at T-60 (read-only, the delayed key)
+      # the live key, read-only (the owner, 10 Dec 2026: "We should move onto the live key, so we get as accurate prices
+      # and depth as possible"): books only, no order route (tests/test_us_tom_paper.py holds the no-orders guard)
+      - name: Watch tonight's markets and paper-lay at T-60 (read-only, the live key)
         env:
           BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
           BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
-          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          BETFAIR_LIVE_APP_KEY: ${{ secrets.BETFAIR_LIVE_APP_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
@@ -167,7 +169,8 @@ jobs:
           set -o pipefail
           mkdir -p out
           D="$(TZ=Europe/London date +%F)"
-          timeout 14h python -m us.tom_paper --watch --date "$D" --until 04:45 --out out/ | tee out/watch_stdout.json
+          if [ -z "$BETFAIR_LIVE_APP_KEY" ]; then echo "no live key: the paper watch reads the live books"; exit 1; fi
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 14h python -m us.tom_paper --watch --date "$D" --until 04:45 --out out/ | tee out/watch_stdout.json
       - name: Summary
         if: always()
         run: |

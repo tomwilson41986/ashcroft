@@ -171,7 +171,8 @@ def test_only_the_trader_runs_on_the_live_key():
     assert named <= {"live-trade.yml", "greyhound-trade.yml", "football-trade.yml", "paper-models.yml",
                      "morning-models.yml", "greyhound-au-paper.yml",
                      "sports-stream.yml",           # the owner, 26 Nov 2026: every sport's main markets, read-only
-                     "us-stream.yml"}, named        # the owner, 2 Dec 2026: the US markets in detail, read-only
+                     "us-stream.yml",               # the owner, 2 Dec 2026: the US markets in detail, read-only
+                     "us-tom-paper.yml"}, named     # the owner, 10 Dec 2026: the Tom paper watch on the live key, read-only
     # the greyhound stream recorder too (the owner, 5 Nov 2026, the audit C1): read-only, no order subscription; and
     # the horse WIN markets' stream beside the horse trader (the owner, 10 Nov 2026): read-only, no delayed key opens it
     traders = ("auto_trade.py", "greyhound.live --trade", "football.live --trade", "greyhound.book_record",
@@ -181,7 +182,8 @@ def test_only_the_trader_runs_on_the_live_key():
                "greyhound.sp_lay --trade",                    # the owner, 21 Nov 2026: the residual's lay at the SP
                "allsports.stream",                            # the owner, 26 Nov 2026: read-only, no order route
                "us.stream_record",                            # the owner, 2 Dec 2026: read-only, no order route
-               "us.bettor --trade", "us.bettor --settle")    # the owner, 2 Dec 2026: GBP2 a bet, live only with US_LIVE=yes
+               "us.bettor --trade", "us.bettor --settle",    # the owner, 2 Dec 2026: GBP2 a bet, live only with US_LIVE=yes
+               "us.tom_paper --watch")                       # the owner, 10 Dec 2026: paper only, no order route
     for name in named:
         text = (WORKFLOWS / name).read_text()
         for ln in text.splitlines():

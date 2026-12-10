@@ -367,7 +367,17 @@ def test_the_workflow_is_paper_only_runs_from_the_default_branch_and_keeps_off_o
     watch = wf["jobs"]["watch"]
     assert "US_PAPER_RUNNER" in watch["runs-on"] and "BETFAIR_RUNNER" not in watch["runs-on"]
     assert "vars.US_RUNNER" in watch["steps"][0]["env"]["OTHERS"] and "vars.BETFAIR_RUNNER" in watch["steps"][0]["env"]["OTHERS"]
-    assert "BETFAIR_LIVE_APP_KEY" not in text and "TRADER_KEY" not in text
+    # the live key (the owner, 10 Dec 2026): only in the watch step, only for the paper watch's own process
+    assert "TRADER_KEY" not in text
+    for jname, job in wf["jobs"].items():
+        for st in job["steps"]:
+            blob = str(st.get("env", {})) + str(st.get("run", ""))
+            if "LIVE_APP_KEY" in blob:
+                assert jname == "watch" and "paper-lay at T-60" in st.get("name", ""), (jname, st.get("name"))
+    for ln in (x.strip() for x in text.splitlines()):
+        if "LIVE_APP_KEY" in ln and "python" in ln:
+            assert ln.startswith('BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 14h python -m us.tom_paper --watch'), ln
+        assert not re.search(r"echo[^;]*\$\{?BETFAIR_LIVE_APP_KEY\b", ln), ln
     run = "\n".join(s.get("run", "") for j in wf["jobs"].values() for s in j["steps"])
     for ln in run.splitlines():
         if "python -m us." in ln:
