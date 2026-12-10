@@ -101,7 +101,9 @@ def test_commission_inferred_on_market_net_within_a_tenth_of_a_point():
     assert r["markets_charged"] == 2 and r["markets_won_not_charged"] == 0
     assert r["consistent"] and r["pass"] and r["pooled_rate"] == 0.05
     lo, hi = r["interval"]
-    assert lo <= 0.05 <= hi and hi - lo <= cc.WIDTH_PP and r["working_rate_inside_interval"] is True
+    assert lo <= 0.05 <= hi and hi - lo <= cc.WIDTH_PP
+    # the working rate is the confirmed 2% (10 Dec 2026), so this 5% FIXTURE account is not at it
+    assert r["working_rate"] == cc.config.COMMISSION_US == 0.02 and r["working_rate_inside_interval"] is False
     assert r["greyhound_check_readings"]["markets"] == 3
 
 

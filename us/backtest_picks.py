@@ -6,8 +6,8 @@ model line and the pace line as played, after scratches; HRN's ranked picks 1-4 
 Betfair's US price files (s3://$CAPTURE_BUCKET/betfair_prices_raw/dwbfpricesusawin/usaplace<DDMMYYYY>.csv) on the
 meeting date, track, race number and program number (cloth), with the name checked.
 
-Per GBP1, after commission (us.config.COMMISSION_US, 5%: the working rate; the 2% the first run used, ledger
-us-picks-bsp-1202, is shown beside it), charged bet by bet in the tables by line:
+Per GBP1, after commission (us.config.COMMISSION_US, 2%: the account's rate, confirmed 10 Dec 2026, run
+48525682868; the first run, ledger us-picks-bsp-1202, used 2% too; the earlier unconfirmed 5% is shown beside it), charged bet by bet in the tables by line:
 
     win       back GBP1 at the win BSP
     place     back GBP1 at the place BSP (Betfair's own place terms; WIN_LOSE in the place file)
@@ -244,7 +244,7 @@ def main(argv=None) -> int:
         report["results"] = summarise(r)
         report["our_lines_win_market_net"] = our_lines_market_net(r)
         for c in config.COMMISSIONS_SHOWN:
-            if c != COMMISSION:                         # the earlier rate, beside the working one
+            if c != COMMISSION:                         # the earlier unconfirmed 5%, beside the working 2%
                 report[f"commission_{int(round(c * 100))}pct_by_line"] = {
                     k: {s: round(float(g[s].sum()), 2) for s in ("win", "place", "lay", "b2l_0.5")}
                     for k, g in returns(j, c).groupby("line")}

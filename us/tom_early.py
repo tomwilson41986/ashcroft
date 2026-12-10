@@ -36,7 +36,17 @@ A LAST TRADED PRICE IS NOT PROOF THAT A STAKE COULD HAVE BEEN MATCHED. BASIC hol
 price sits on whichever side of the spread the last trade hit. The pp_vol table shows how thin these markets were.
 A pass is a candidate for paper trading, never a bet. Nothing here reaches Betfair.
 
+THE FOLLOW-UP (DESIGNS[TAG2], ledger us-tom-earlyprice-2-1210; the owner, 9 Dec 2026: "how about if we back horses at
+a certain time point, but only if the price is over a certain % threshold vs. our model price", and 10 Dec 2026: "what
+about 5% above"): the same sample, forecast, takeable rule and pass rule; backs only, GBP1, at T-60, T-30 and T-15, where
+o > (1 + t) x f for t in {5, 10, 20, 30, 40, 50, 75, 100%}: 3 x 8 = 24 rules, Holm across these 24. T-30 is not in the
+parsed tables, so its price and age come from the bundle pass, as T-10 to T-2 do. Commission at the confirmed 2%
+(us.config.COMMISSION_US) on market net, with each rule's ROI at the earlier 5% shown beside it (descriptive). The
+T-60 and T-15 backs at 10, 20 and 30% were already read at 5% in us-tom-earlyprice-1209: re-reading them at 2% is not
+a fresh test. us-tom-earlyprice-1209 keeps its registered 5% (COMMISSION below, frozen), so its spec still matches.
+
     python -m us.tom_early --read --tag us-tom-earlyprice-1209 --bundle s3 --store-prefix us/tom_early/1209 --out out/
+    python -m us.tom_early --read --tag us-tom-earlyprice-2-1210 --bundle s3 --store-prefix us/tom_early/1210 --out out/
 """
 
 from __future__ import annotations
@@ -65,9 +75,12 @@ FORECAST = "p_tom_blind"
 #: the marks traded, in minutes before the scheduled off. T-60 and T-15 are in the parsed tables (their age from the
 #: bundle, kept only where the bundle gives the very price the table holds, latebook's rule); T-10, T-8, T-5 and T-2
 #: (the owner, 9 Dec 2026: "look at straight backs using our model too. 10 mins out, 8 mins out, 5 mins out, 2 mins
-#: out.") are not in the tables, so their price and its age come from the bundle pass itself (bundle_marks)
-MARK_MIN = {"t_60": 60, "t_15": 15, "t_10": 10, "t_8": 8, "t_5": 5, "t_2": 2}
-MARKS = tuple(MARK_MIN)
+#: out.") are not in the tables, so their price and its age come from the bundle pass itself (bundle_marks). T-30 is
+#: the follow-up's (us-tom-earlyprice-2-1210), also from the bundle pass. The pass reads every mark here at once.
+MARK_MIN = {"t_60": 60, "t_30": 30, "t_15": 15, "t_10": 10, "t_8": 8, "t_5": 5, "t_2": 2}
+ALL_MARKS = tuple(MARK_MIN)
+#: us-tom-earlyprice-1209's marks, as registered
+MARKS = ("t_60", "t_15", "t_10", "t_8", "t_5", "t_2")
 TABLE_MARKS = ("t_60", "t_15")
 LIVE_BETS_GLOB = "bets_2026-12-*.csv"
 THRESHOLDS = (0.10, 0.20, 0.30)
@@ -76,7 +89,9 @@ SIDES = ("back", "lay")
 LAY_MARKS = ("t_60", "t_15")
 PRICE_MIN, PRICE_MAX = 1.01, 1000.0
 FRESH_MIN = latebook.FRESH_MIN
-COMMISSION = config.COMMISSION_US
+#: us-tom-earlyprice-1209's rate, FROZEN at the 5% it was registered and read at (ledger: "commission": 0.05 in its
+#: spec and result), so its spec and guard still match the ledger after the 2% was confirmed on 10 Dec 2026
+COMMISSION = config.COMMISSION_US_UNCONFIRMED
 #: the 90% interval; a one-sided bootstrap p at (1 - CI) / 2 is the same bar, and Holm is run at that family level
 CI = 0.90
 HOLM_ALPHA = (1.0 - CI) / 2.0
@@ -97,6 +112,43 @@ SPEC = {"marks": list(MARKS), "thresholds": list(THRESHOLDS), "sides": list(SIDE
                          "t_5": "bundle pass", "t_2": "bundle pass"},
         "descriptive_not_rules": ["top_rated: back GBP1 the runner with the highest p_tom_blind in the race at each mark, "
                                   "whatever the price, where its price is takeable"]}
+
+# ------------------------------------------------------------------- the follow-up: us-tom-earlyprice-2-1210
+TAG2 = "us-tom-earlyprice-2-1210"
+STORE_PREFIX2 = "us/tom_early/1210"
+MARKS2 = ("t_60", "t_30", "t_15")
+#: the owner, 9 Dec 2026 ("only if the price is over a certain % threshold vs. our model price") and 10 Dec 2026
+#: ("what about 5% above")
+THRESHOLDS2 = (0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.75, 1.00)
+#: the confirmed rate (us.config.COMMISSION_US, run 48525682868)
+COMMISSION2 = config.COMMISSION_US
+RULES2 = [{"rule": f"{m}_back_t{int(round(t * 100)):02d}", "mark": m, "threshold": t, "side": "back"}
+          for m in MARKS2 for t in THRESHOLDS2]
+#: the follow-up's rules already read at 5% in us-tom-earlyprice-1209 (its T-60 and T-15 backs at 10, 20 and 30%)
+ALREADY_READ2 = [r["rule"] for r in RULES2 if r["mark"] in MARKS and r["threshold"] in THRESHOLDS]
+SPEC2 = {"marks": list(MARKS2), "thresholds": list(THRESHOLDS2), "sides": ["back"], "lay_marks": [],
+         "n_rules": len(RULES2), "stake_gbp": 1, "forecast": f"1 / {FORECAST}, as stored",
+         "sample": f"sources/{OOS_KEY} scored rows joined to the BASIC WIN tables, the overlap of their dates "
+                   "(Jul 2024 - Oct 2026 expected), as us-tom-earlyprice-1209",
+         "price_range": [PRICE_MIN, PRICE_MAX], "fresh_min": FRESH_MIN, "skip_races_with_a_non_runner_trading": True,
+         "commission": COMMISSION2, "commission_charged_on": "market net (us/settle.py)",
+         "ci": CI, "holm_alpha_one_sided": HOLM_ALPHA, "holm_family": len(RULES2),
+         "bootstrap": {"n": BOOT_N, "seed": BOOT_SEED, "unit": "markets"},
+         "liquidity_gbp": list(LIQUIDITY_GBP),
+         "mark_sources": {"t_60": "parsed table", "t_30": "bundle pass", "t_15": "parsed table"},
+         "already_read_at_5pct_in_us-tom-earlyprice-1209": ALREADY_READ2,
+         "descriptive_not_rules": ["top_rated: back GBP1 the runner with the highest p_tom_blind in the race at each mark, "
+                                   "whatever the price, where its price is takeable",
+                                   "by year, by taken-price band, by track (200 or more bets), liquidity shares",
+                                   "each rule's ROI at the taken price at 5% (the earlier unconfirmed rate) beside the 2%"]}
+
+#: every registered design this module reads, by tag: its marks, rules, spec, rate and the rates shown beside it
+DESIGNS = {
+    TAG: {"tag": TAG, "marks": MARKS, "rules": RULES, "spec": SPEC, "commission": COMMISSION, "shown_rates": (),
+          "store_prefix": STORE_PREFIX},
+    TAG2: {"tag": TAG2, "marks": MARKS2, "rules": RULES2, "spec": SPEC2, "commission": COMMISSION2,
+           "shown_rates": tuple(config.COMMISSIONS_SHOWN), "store_prefix": STORE_PREFIX2},
+}
 
 
 def _r(x, n: int = 4):
@@ -190,7 +242,7 @@ def stream_marks(path: str, chunk: int = 4000) -> tuple[pd.DataFrame, dict]:
                 batch = []
         if batch:
             flush()
-    cols = KEYS + [f"{p}_{k}{s}" for k in MARKS for p, s in (("seen", ""), ("age", "_min"))]
+    cols = KEYS + [f"{p}_{k}{s}" for k in ALL_MARKS for p, s in (("seen", ""), ("age", "_min"))]
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=cols)
     df = df.drop_duplicates(KEYS, keep="last")
     rep["runners"], rep["markets"] = int(len(df)), int(df["market_id"].nunique())
@@ -202,15 +254,16 @@ def attach_marks(rows: pd.DataFrame, hist: pd.DataFrame, ages: pd.DataFrame | No
     only where the bundle gives that very price. The bundle-only marks: the bundle's price and age. Also, per mark,
     the markets where a runner that did not run was trading at the mark (struck)."""
     r = rows.drop(columns=[c for c in rows if c.startswith("age_") or c.startswith("seen_")], errors="ignore")
-    a = (ages.copy() if ages is not None and len(ages) else
-         pd.DataFrame(columns=KEYS + [f"{p}_{k}{s}" for k in MARKS for p, s in (("seen", ""), ("age", "_min"))]))
+    cols = KEYS + [f"{p}_{k}{s}" for k in ALL_MARKS for p, s in (("seen", ""), ("age", "_min"))]
+    a = ages.copy() if ages is not None and len(ages) else pd.DataFrame(columns=cols)
+    a = a.reindex(columns=list(dict.fromkeys(list(a.columns) + cols)))      # a mark the pass did not give: no price
     a["market_id"] = latebook._market_int(a["market_id"])
     a["selection_id"] = pd.to_numeric(a["selection_id"], errors="coerce").astype("Int64")
     a = a.drop_duplicates(KEYS, keep="last")
     r = r.merge(a.assign(_in_pass=True), on=KEYS, how="left", validate="one_to_one")
     rep: dict = {"runners": int(len(r)), "runners_in_the_bundle_pass": int(r["_in_pass"].eq(True).sum())}
     r = r.drop(columns="_in_pass")
-    for k in MARKS:
+    for k in ALL_MARKS:
         seen, age = pd.to_numeric(r[f"seen_{k}"], errors="coerce"), pd.to_numeric(r[f"age_{k}_min"], errors="coerce")
         if k in TABLE_MARKS:
             p = pd.to_numeric(r[f"ltp_{k}"], errors="coerce")
@@ -228,7 +281,7 @@ def attach_marks(rows: pd.DataFrame, hist: pd.DataFrame, ages: pd.DataFrame | No
     nr = h[~h["runner_status"].isin(latebook.RAN)]
     nr = nr.merge(a.rename(columns={"market_id": "mi", "selection_id": "si"}), on=["mi", "si"], how="left")
     struck = {}
-    for k in MARKS:
+    for k in ALL_MARKS:
         p = pd.to_numeric(nr[f"ltp_{k}"] if k in TABLE_MARKS else nr[f"seen_{k}"], errors="coerce")
         struck[k] = set(nr.loc[p > 1, "mi"].dropna().astype(int))
     return r, rep, struck
@@ -263,7 +316,7 @@ def join(oos: pd.DataFrame, rows: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     rep["dropped_outside_overlap"] = int((~inside).sum())
     o = o[inside]
     keep = (["market_id", "selection_id", "date", "bsp", "won", "market_key"]
-            + [c for k in MARKS for c in (f"ltp_{k}", f"age_{k}_min")])
+            + [c for k in ALL_MARKS for c in (f"ltp_{k}", f"age_{k}_min")])
     b = rows[[c for c in keep if c in rows]].rename(columns={"bsp": "bsp_basic", "won": "won_basic"})
     j = o.merge(b, on=KEYS, how="left", validate="one_to_one", indicator=True)
     found = j["_merge"] == "both"
@@ -363,9 +416,13 @@ def _cut(b: pd.DataFrame, rate: float) -> dict:
             "net": s["net"], "roi": _r(s["net"] / s["stake"], 5)}
 
 
-def measure(b: pd.DataFrame, pp_vol: pd.Series | None = None, ledger=None, rate: float = COMMISSION) -> dict:
-    """Every registered measure of one rule's bets."""
+def measure(b: pd.DataFrame, pp_vol: pd.Series | None = None, ledger=None, rate: float | None = None,
+            design: dict | None = None) -> dict:
+    """Every registered measure of one rule's bets, for ``design`` (us-tom-earlyprice-1209's unless given) at its rate
+    unless ``rate`` is given."""
     from us import gate
+    d = design or DESIGNS[TAG]
+    rate = d["commission"] if rate is None else float(rate)
     out: dict = {"bets": int(len(b)), "races": int(b["market_id"].nunique()) if len(b) else 0}
     if b.empty:
         out.update(verdict_input=NONE, p_value=1.0)
@@ -383,6 +440,9 @@ def measure(b: pd.DataFrame, pp_vol: pd.Series | None = None, ledger=None, rate:
                         "roi": _r(s["net"] / s["stake"], 5), "roi_ci90": _ci(d_roi),
                         "p_one_sided": _r(_p_above_zero(d_roi), 5), "commission_rate": rate,
                         "charged_on": "market net (us/settle.py)", "win_rate": _r(b["won"].mean())}
+    if d["shown_rates"]:                                  # descriptive: the ROI at each rate shown, the working one too
+        out["pnl_taken"]["roi_at_rates_shown"] = {
+            str(c): _r(settle.summary(legs, c)["net"] / s["stake"], 5) for c in d["shown_rates"]}
     if "liability" in per:
         out["pnl_taken"]["liability"] = _r(per["liability"].sum(), 2)
         out["pnl_taken"]["roi_on_liability"] = _r(s["net"] / per["liability"].sum(), 5)
@@ -409,16 +469,16 @@ def measure(b: pd.DataFrame, pp_vol: pd.Series | None = None, ledger=None, rate:
                                for c in LIQUIDITY_GBP},
                             "median_market_pp_vol": _r(v.median(), 1)}
     days = settle.by_day(legs, rate)
-    g = gate.gate(days["net"], ledger=ledger, extra_trials=0 if _registered(ledger) else len(RULES))
+    g = gate.gate(days["net"], ledger=ledger, extra_trials=0 if _registered(ledger, d["tag"]) else len(d["rules"]))
     out["gate"] = {k: g[k] for k in ("passed", "days", "sharpe_daily", "sharpe_needed", "dsr", "dsr_pass", "n_trials",
                                      "reason")}
     out["p_value"] = max(out["clv"]["p_one_sided"], out["pnl_taken"]["p_one_sided"])
     return out
 
 
-def _registered(ledger) -> bool:
+def _registered(ledger, tag: str = TAG) -> bool:
     from us import gate
-    return TAG in gate.us_trials(ledger)["by_tag"]
+    return tag in gate.us_trials(ledger)["by_tag"]
 
 
 def holm(p: dict[str, float], alpha: float = HOLM_ALPHA) -> dict[str, bool]:
@@ -455,11 +515,11 @@ def top_rated(j: pd.DataFrame, ok: pd.Series, mark: str) -> pd.DataFrame:
     return select(j, ok & first, {"mark": mark, "threshold": -np.inf, "side": "back"})
 
 
-def mark_table(res: dict, base: dict) -> list[dict]:
-    """Every mark in one table, in order from T-60 to T-2: each rule's bets, CLV and ROI with their intervals, and
+def mark_table(res: dict, base: dict, marks=MARKS) -> list[dict]:
+    """Every mark in one table, in order from the earliest: each rule's bets, CLV and ROI with their intervals, and
     the top-rated baseline beside them."""
     rows = []
-    for m in MARKS:
+    for m in marks:
         for name, v in [(k, r) for k, r in res.items() if r["mark"] == m] + [(f"{m}_top_rated", base[m])]:
             rows.append({"mark": m, "minutes_before_off": MARK_MIN[m], "line": name,
                          "kind": "descriptive baseline" if name.endswith("top_rated") else "rule",
@@ -467,23 +527,28 @@ def mark_table(res: dict, base: dict) -> list[dict]:
                          "mean_clv": (v.get("clv") or {}).get("mean"), "clv_ci90": (v.get("clv") or {}).get("ci90"),
                          "net": (v.get("pnl_taken") or {}).get("net"), "roi": (v.get("pnl_taken") or {}).get("roi"),
                          "roi_ci90": (v.get("pnl_taken") or {}).get("roi_ci90")})
+            shown = (v.get("pnl_taken") or {}).get("roi_at_rates_shown")
+            if shown is not None:
+                rows[-1]["roi_at_rates_shown"] = shown
     return rows
 
 
-def run(j: pd.DataFrame, struck: dict, pp_vol: pd.Series | None = None, ledger=None) -> dict:
-    out: dict = {"takeable": {}, "rules": {}, "top_rated_descriptive": {}}
+def run(j: pd.DataFrame, struck: dict, pp_vol: pd.Series | None = None, ledger=None, design: dict | None = None) -> dict:
+    d = design or DESIGNS[TAG]
+    out: dict = {"design": d["tag"], "commission": d["commission"], "takeable": {}, "rules": {},
+                 "top_rated_descriptive": {}}
     oks = {}
-    for m in MARKS:
+    for m in d["marks"]:
         oks[m], out["takeable"][m] = takeable(j, m, struck.get(m))
-    for rule in RULES:
-        out["rules"][rule["rule"]] = dict(rule, **measure(select(j, oks[rule["mark"]], rule), pp_vol, ledger))
-    for m in MARKS:
-        v = measure(top_rated(j, oks[m], m), pp_vol, ledger)
+    for rule in d["rules"]:
+        out["rules"][rule["rule"]] = dict(rule, **measure(select(j, oks[rule["mark"]], rule), pp_vol, ledger, design=d))
+    for m in d["marks"]:
+        v = measure(top_rated(j, oks[m], m), pp_vol, ledger, design=d)
         v.pop("p_value", None)
         out["top_rated_descriptive"][m] = dict(v, note="descriptive baseline, not a rule: not in Holm, no verdict")
     out["verdicts"] = verdicts(out["rules"])
     out["passed"] = sorted(k for k, v in out["verdicts"].items() if v["verdict"].startswith("pass"))
-    out["by_mark"] = mark_table(out["rules"], out["top_rated_descriptive"])
+    out["by_mark"] = mark_table(out["rules"], out["top_rated_descriptive"], d["marks"])
     return out
 
 
@@ -520,7 +585,7 @@ def live_bets_check(j: pd.DataFrame, folder: Path = HERE / "review") -> dict:
 
 
 def markdown(rep: dict) -> str:
-    out = ["Tom US Model at the early price (us-tom-earlyprice-1209). Every mark in one table.", "",
+    out = [f"Tom US Model at the early price ({rep.get('tag', TAG)}). Every mark in one table.", "",
            "A last traded price is not proof a stake could have been matched: BASIC holds no volume.", "",
            "| mark | line | bets | races | mean CLV | CLV 90% | net GBP | ROI | ROI 90% |",
            "|---|---|---:|---:|---:|---|---:|---:|---|"]
@@ -534,9 +599,10 @@ def markdown(rep: dict) -> str:
 
 # ----------------------------------------------------------------------------------------------------------- the CLI
 
-def guard(tag: str, ledger) -> dict:
+def guard(tag: str, ledger) -> tuple[dict, dict]:
     """Before anything is loaded: on Actions only a first manual dispatch (us.benter.read_guard); the tag registered
-    with this module's spec; no result line yet. Returns the registration."""
+    with the spec of its design (DESIGNS; a tag not there must carry one design's spec exactly); no result line yet.
+    Returns the registration and the design."""
     from us import benter
     benter.read_guard()
     reg, results = benter.registration(tag, ledger)
@@ -550,9 +616,11 @@ def guard(tag: str, ledger) -> dict:
             d = json.loads(raw)
             if d.get("tag") == tag and d.get("kind") == "preregistration-amendment" and isinstance(d.get("spec"), dict):
                 spec = d["spec"]                          # the latest amendment before the read fixes the spec
-    if spec != json.loads(json.dumps(SPEC)):
-        raise SystemExit(f"{tag}: the registered spec is not the code's: {spec} against {SPEC}")
-    return {**reg, "spec": spec}
+    design = DESIGNS.get(tag) or next((d for d in DESIGNS.values() if spec == json.loads(json.dumps(d["spec"]))),
+                                      DESIGNS[TAG])
+    if spec != json.loads(json.dumps(design["spec"])):
+        raise SystemExit(f"{tag}: the registered spec is not the code's: {spec} against {design['spec']}")
+    return {**reg, "spec": spec}, design
 
 
 def load(store, bundle: str | None, tmp: str) -> tuple[pd.DataFrame, dict, pd.Series | None, dict]:
@@ -607,16 +675,16 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="out")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    reg = guard(a.tag, a.ledger)                          # before anything is loaded
+    reg, design = guard(a.tag, a.ledger)                  # before anything is loaded
     from sources.common import Store
     store = Store(a.store_root) if a.store_root else Store()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rep: dict = {"built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tag": a.tag,
-                 "registered_when": reg.get("when"), "spec": SPEC,
+                 "registered_when": reg.get("when"), "spec": design["spec"],
                  "caveat": "A last traded price is not proof a stake could have been matched: BASIC holds no volume."}
     j, rep["sources"], pp, struck = load(store, a.bundle, a.tmp)
-    rep["read"] = run(j, struck, pp, a.ledger)
+    rep["read"] = run(j, struck, pp, a.ledger, design)
     rep["live_bets_t_2"] = live_bets_check(j)
     text = json.dumps(rep, indent=1, default=str)
     (out / "us_tom_early.json").write_text(text)

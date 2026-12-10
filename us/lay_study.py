@@ -8,8 +8,8 @@ order at SP with a liability limit), so the only price is the BSP itself. Per ru
     backer's stake GBP1   +1 x (1 - c) when it loses, -(BSP - 1) when it wins
     liability GBP1        +1 / (BSP - 1) x (1 - c) when it loses, -1 when it wins
 
-with commission c on the winnings of each bet (us.config.COMMISSIONS_SHOWN: the earlier 2% and the working 5%, which
-is the rate a cell is judged at; Betfair charges on a market's net, us/settle.py, so this is a slight overstatement
+with commission c on the winnings of each bet (us.config.COMMISSIONS_SHOWN: the working 2%, confirmed 10 Dec 2026, and
+the earlier unconfirmed 5%, which is the rate the registered read us-lay-bsp-1204 judged a cell at and still does; Betfair charges on a market's net, us/settle.py, so this is a slight overstatement
 where bets net off). Cut by BSP band, by the runner's rank on the BSP within its race, by field size and
 by track. The cells are chosen on 2018-2024 (the design years) and read once on 2025-2026 (the hold-out): a cell is a
 candidate only if its liability ROI at 5% is above zero in the design years with the 90% race-bootstrap interval
@@ -43,7 +43,9 @@ BANDS = [1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 21.0, 34.0, 55.0, 1001.0]
 DESIGN = (2018, 2024)
 HOLDOUT = (2025, 2026)
 COMMISSIONS = config.COMMISSIONS_SHOWN
-JUDGED_AT = config.COMMISSION_US                # the rate a candidate cell is chosen and read at
+#: the rate a candidate cell is chosen and read at: the 5% us-lay-bsp-1204 registered and read ("a cell is a candidate
+#: if its 5%-commission ..."). Frozen there, not moved to the confirmed 2%: a registered read is not rewritten
+JUDGED_AT = config.COMMISSION_US_UNCONFIRMED
 OUT_KEY = "us/lay_study.json"                   # the registered read (us-lay-bsp-1204)
 OUT_KEY_TB = "us/lay_study_tb.json"             # --thoroughbred-only: never the registered read's file
 

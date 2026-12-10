@@ -88,9 +88,12 @@ repository variable `US_LIVE=yes`; otherwise every bet is logged and none is sen
 
 ## Commission and settlement (us/config.py, us/settle.py)
 
-`COMMISSION_US` is 5%. It is not confirmed: the account's rate on US markets is on the owner's statement, and every
-US result is re-signed when it is known. Until 4 Dec 2026 some US scripts charged 2% and others 5%; the 2% is kept
-as `COMMISSION_US_EARLIER` and is only ever shown beside the 5%. `tests/test_workflow_guards.py` fails if a literal
+`COMMISSION_US` is 2%, the account's rate on US markets, confirmed on 10 Dec 2026 from its settled bets
+(us-execution-check.yml run 48525682868, `us/commission_check_us.py`: 461 bets on 308 markets, 104 charged, every
+charged market's interval meets in [0.02, 0.02006]; ledger `us-commission-1203`). From 4 to 10 Dec 2026 the working
+figure was an unconfirmed 5%: it is kept as `COMMISSION_US_UNCONFIRMED`, shown beside the 2%
+(`COMMISSIONS_SHOWN`), and still used by the two reads registered and read at it (`us-tom-earlyprice-1209`,
+`us-lay-bsp-1204`), whose figures stand. `COMMISSION_US_EARLIER` is the 2% of the first reads. `tests/test_workflow_guards.py` fails if a literal
 rate appears in any other `us/*.py` file.
 
 Betfair charges commission on a market's net winnings, not on each winning bet. `us/settle.py` settles a set of bets
