@@ -121,3 +121,23 @@ def test_the_night_before_run_never_writes_the_trader_s_file(monkeypatch):
     assert 'TZ=Europe/London date +%H' in gate and '"$H" = 00' in gate
     assert wf["jobs"]["predict-evening"]["if"] == "needs.when.outputs.go == 'true'"
     assert "sync_dashboard" not in str(wf)
+
+
+@pytest.mark.parametrize("info, dist, furlongs", [
+    ("Class 4, 7½f , Standard, 3yo+, Win: £4972", "7½f", 7.5),     # Chelmsford City's 7½f: 10 Dec 7:30, 8:00, 8:30
+    ("Class 5, 5½f , Standard, 3yo+, Win: £3140", "5½f", 5.5),
+    ("Class 6, 7f , Standard, 3yo+, Win: £3140", "7f", 7.0),
+    ("Class 4, 2m½f , Good To Soft, 4yo+, Win: £5281", "2m½f", 16.5),
+    ("1m , Standard, 3yo+, Win: £5310", "1m", 8.0),
+])
+def test_a_trip_in_furlongs_with_a_fraction_is_read_from_the_card(info, dist, furlongs):
+    # 3 and 10 Dec 2026: the morning card read no distance for Chelmsford City's 7½f races (the pattern wanted a digit
+    # right before the f), so 31 runners on 10 Dec were priced with the trip and its 7 trip features as 0
+    from model.card_enrich import parse_distance_furlongs
+    card = dp.scrape_racecard_html(type("S", (), {"get": lambda self, u: _Resp(
+        f"<span>7.30 Chelmsford City(1 runners)</span><span>{info}</span>"
+        "<table><tr>" + "".join(f"<td>{h}</td>" for h in dp._ONE_DAY_HEAD) + "</tr><tr><td>1</td><td>1</td>"
+        "<td>3</td><td>X</td><td>3</td><td>9-1</td><td></td><td>J, A</td><td>T, B</td><td>1</td><td>1</td>"
+        "<td>50</td><td>4/1</td><td>1</td><td></td><td>1</td></tr></table>")})(), date(2026, 12, 10))
+    assert card.race_distance.iloc[0].strip() == dist
+    assert parse_distance_furlongs(card.race_distance.iloc[0]) == pytest.approx(furlongs)

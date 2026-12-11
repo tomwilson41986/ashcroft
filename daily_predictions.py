@@ -283,7 +283,7 @@ def scrape_racecard_html(
                 going = going_match.group(1)
 
             dist_match = re.search(
-                r"(\d+m\S*f?\s*\S*|\d+f\S*)", span_text
+                r"(\d+m\S*f?\s*\S*|\d+[½¼¾]?f\S*)", span_text   # '7½f': Chelmsford City, 3 and 10 Dec 2026
             )
             if dist_match:
                 race_distance = dist_match.group(1).strip().rstrip(",")
