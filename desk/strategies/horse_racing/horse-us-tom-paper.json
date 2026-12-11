@@ -1,0 +1,60 @@
+{
+  "id": "horse-us-tom-paper",
+  "sport": "horse_racing",
+  "name": "US Tom model T-60 lay where the last traded price is under 0.7 x the BSP forecast, paper",
+  "stage": "paper",
+  "hypothesis": "The one rule of us-tom-earlyprice-1209 that passed (t_60_lay_t30): laying US thoroughbred WIN runners 60 minutes before the scheduled off where the last traded price is below 0.7 x the Tom model's BSP forecast (1 / p_tom_blind) beats the BSP and makes money after commission, at the prices actually on offer.",
+  "mechanism": "The Tom model's market-blind BSP forecast (us-tom-model-1209) is a better forecast of the BSP than M0; an early price well under it tends to drift to the BSP. Backtest on last traded prices with no volume, Jul 2024 - Oct 2026: 2,356 bets, CLV +18.0% (90% CI 16.6% to 19.4%), ROI +16.4% on stake after 5% commission.",
+  "markets": [
+    "US thoroughbred WIN"
+  ],
+  "entry_point": "python -m us.tom_paper --watch (paper only: no order route)",
+  "workflow": "us-tom-paper.yml",
+  "live_switch": null,
+  "order_ref_prefix": "utp-",
+  "bucket": "capture",
+  "stop_keys": [
+    "us/STOP",
+    "trading/STOP"
+  ],
+  "kill_switch_fails": "safe",
+  "dashboard_ids": [],
+  "evidence": [
+    {
+      "claim": "t_60_lay_t30 passed us-tom-earlyprice-1209: 2,356 bets, CLV +17.98% (90% CI 16.63% to 19.39%), ROI +16.42% on stake after 5% commission (90% CI 11.05% to 22.09%), ROI on liability +3.89%, DSR 0.954 against 0.95 with 391 trials; last traded prices with no volume",
+      "source": "reports/research_ledger.jsonl us-tom-earlyprice-1209 result line (run 48509827251)"
+    },
+    {
+      "claim": "no order route: the module imports no order-placing code and reads Betfair only through trading.exchange.BetfairData, whose reader refuses every method but the catalogue, the book and the settled record",
+      "source": "us/tom_paper.py; tests/test_us_tom_paper.py; trading/exchange.py BetfairData._read"
+    }
+  ],
+  "limits": {
+    "max_order": 1.0,
+    "max_day_turnover": 1000000.0,
+    "max_day_loss": 1000000.0,
+    "max_market_exposure": 1000000.0,
+    "max_orders_per_minute": 600,
+    "price_collar": 0.2,
+    "max_book_age_s": 120,
+    "min_stake": 1.0,
+    "note": "paper only, for reporting: max_order and min_stake are the GBP1 backer stake; the day loss, turnover and market exposure do not bind (1e6): the owner set no money cap for a paper test, and the paper caps (liability over GBP20 flagged, the night's liability totalled) are reported, not enforced; the rate, collar and book age are the desk's choices, not from a test"
+  },
+  "ledger_tag": "us-tom-paper-1210",
+  "gate": {
+    "metric": "paper lays at the best available lay offer at T-60: CLV against the BSP and ROI after us.config.COMMISSION_US on each market's net, 90% whole-market bootstrap (1,000, seed 7); fill feasibility (best lay offer size at least GBP2 on 80% or more of lays)",
+    "min_days": 30,
+    "min_bets": 1,
+    "interval": 0.9,
+    "dsr": 0.95,
+    "read": "forward",
+    "read_at": "once, at 300 paper lays or 60 racing days, whichever comes first (ledger us-tom-paper-1210)"
+  },
+  "gate_sha256": "563eb548f70da3d55c0c5cebed8b33b53a205ef250239734bae19a95acd0fcb4",
+  "approved": {
+    "by": "owner",
+    "on": "2026-12-10",
+    "stage": "paper",
+    "source": "the owner, 10 Dec 2026: \"build the paper trade\"; ledger us-tom-paper-1210"
+  }
+}
