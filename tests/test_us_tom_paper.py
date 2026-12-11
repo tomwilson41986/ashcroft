@@ -333,7 +333,9 @@ def _ledger_line(kind="preregistration"):
     return None
 
 
-def test_the_paper_read_is_registered_with_the_code_s_spec():
+def test_the_paper_read_is_registered_with_the_code_s_spec(monkeypatch):
+    # the read guard only acts on GitHub Actions; take it off so the scheduled forecast job's tests pass too
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     d = _ledger_line()
     _, spec, results = P.registered_spec(P.TAG, ROOT / "reports/research_ledger.jsonl")
     assert d and spec == json.loads(json.dumps(P.SPEC)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
@@ -703,7 +705,9 @@ def _line(tag, kind):
             if tag in x and json.loads(x).get("tag") == tag and json.loads(x).get("kind") == kind]
 
 
-def test_the_back_read_is_registered_with_the_code_s_spec_and_says_it_failed_its_backtest():
+def test_the_back_read_is_registered_with_the_code_s_spec_and_says_it_failed_its_backtest(monkeypatch):
+    # the read guard only acts on GitHub Actions; take it off so the scheduled forecast job's tests pass too
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     (d,) = _line(P.TAG2, "preregistration")
     assert d["spec"] == json.loads(json.dumps(P.SPEC2)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
     assert not _line(P.TAG2, "result")
