@@ -416,11 +416,13 @@ def test_the_read_guard_for_the_follow_up_tag(tmp_path, monkeypatch):
         te.guard(te.TAG2, _ledger(tmp_path, dict(REG2, spec=json.loads(json.dumps(te.SPEC)))))
     with pytest.raises(SystemExit, match="not registered"):
         te.guard(te.TAG2, _ledger(tmp_path, {"kind": "x", "tag": "y"}))
-    # the real ledger: the follow-up is registered with this spec and unread; the earlier tag is read and refused
-    reg, d = te.guard(te.TAG2, _ledger_path())
-    assert d["tag"] == te.TAG2 and reg["n_rules"] == 24 and "not a fresh test" in reg["design"].lower()
-    with pytest.raises(SystemExit, match="read once"):
-        te.guard(te.TAG, _ledger_path())
+    # the real ledger: both tags are registered and both are read (us-tom-earlyprice-2-1210's result line, run
+    # 48534386307), so the guard refuses each a second read
+    reg2, _ = benter.registration(te.TAG2, _ledger_path())
+    assert reg2["n_rules"] == 24 and "not a fresh test" in reg2["design"].lower()
+    for tag in (te.TAG, te.TAG2):
+        with pytest.raises(SystemExit, match="read once"):
+            te.guard(tag, _ledger_path())
 
 
 def test_the_follow_up_read_runs_end_to_end_at_2pct_with_5pct_beside(tmp_path, monkeypatch):
