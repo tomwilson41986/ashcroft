@@ -20,8 +20,10 @@ the day's ceiling is two bets a matched pick); no early back at a price over MAX
 Every order carries its own reference (``usp-w-`` for the WIN bet, ``usp-p-`` for the PLACE bet, then the day as
 MMDD and the selection: refs()), and Betfair's record of
 orders under that reference is read before placing, so a pick is never bet twice, by a restart or a lost reply.
-An order whose state cannot be learned stops new bets for the day. The S3 objects us/STOP and trading/STOP stop new
-bets. Real orders only with ``--live`` and US_LIVE=yes (us-bets.yml); otherwise every bet is logged, never sent.
+An order whose reply is lost is looked up under its reference (us/reconcile.py: current, then cleared orders, three
+tries over 35 s): found, it is logged as Betfair holds it; absent, it is logged NOT PLACED and never sent again; either
+way the night goes on. Only an order whose state the lookup cannot learn stops new bets for the day. The S3 objects
+us/STOP and trading/STOP stop new bets. Real orders only with ``--live`` and US_LIVE=yes (us-bets.yml); otherwise every bet is logged, never sent.
 
 Two switches, both off for live orders unless set (us/config.py; US review, 4 Dec 2026):
   US_ORDER_MODE=sp       the whole stake at the BSP (one MARKET_ON_CLOSE back 2 minutes out) in place of the taken
@@ -41,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from dataclasses import replace
 import json
 import logging
 import math
@@ -54,6 +57,7 @@ from pathlib import Path
 import pandas as pd
 
 from us import config
+from us.reconcile import WAITS as RECONCILE_WAITS, reconcile
 
 log = logging.getLogger(__name__)
 
@@ -300,7 +304,7 @@ def decided_status(status) -> str:
     s = str(status or "")
     if s.startswith(("SUCCESS", "PAPER", "UNKNOWN")):
         return "placed"
-    return "closed" if s.startswith(("SKIPPED", "FAILURE")) else ""
+    return "closed" if s.startswith(("SKIPPED", "FAILURE", "NOT PLACED")) else ""
 
 
 class Bettor:
@@ -309,6 +313,10 @@ class Bettor:
     #: the store's get: each order's ledger line read back after it is written (main sets it)
     ledger_get = None
     ledger_breaks = 0
+    #: the waits before each reconcile try of an order whose state placeOrders left unknown (us/reconcile.py)
+    reconcile_waits = RECONCILE_WAITS
+    #: the reconcile's sleep (None: time.sleep; tests set their own)
+    sleep = None
 
     def __init__(self, ex, day: date, live: bool, put=None, stopped=lambda: False, max_stake: float | None = None,
                  mode: str | None = None, harden: bool = False, sp_reader=None):
@@ -371,6 +379,8 @@ class Bettor:
                 # hardened: every decision of an earlier run stands (a skipped or refused bet is not asked again, a
                 # paper bet is not logged twice). Without it, as before: only Betfair's record is restored (sync)
                 what = decided_status(rec.get("status")) if self.harden and ref else ""
+                if ref and str(rec.get("status") or "").startswith("NOT PLACED"):
+                    what = "closed"                 # reconciled absent: never sent again, hardened or not
                 if what and ref not in self.placed:
                     self.placed[ref] = rec
                     if what == "placed":
@@ -405,12 +415,23 @@ class Bettor:
         else:
             reply = self.ex._place(mid, instruction, ref)
             if reply is None or reply.get("status") not in ("SUCCESS", "FAILURE"):
-                got = self.ex.orders([mid], [ref])          # placed or not: Betfair's record decides
-                if got:
-                    rec.update(status="SUCCESS (confirmed from Betfair's record)", bet_id=got[0].get("betId"))
+                # placed or not: Betfair's record under the reference decides (us/reconcile.py; 10 Dec 2026's
+                # 500 ANGX-0006 halted the night on one lost reply). Never sent again under any result
+                rc = reconcile(self.ex, mid, ref, waits=self.reconcile_waits, sleep=self.sleep or time.sleep)
+                rec["reconcile"] = rc
+                if rc["result"] == "found":
+                    rec.update(status=f"SUCCESS (reconciled from Betfair's record: {rc['state']})",
+                               bet_id=rc.get("bet_id"), matched=rc.get("size_matched"), avg_price=rc.get("avg_price"),
+                               stake=rc.get("size") or STAKE)
+                elif rc["result"] == "absent":
+                    rec["status"] = (f"NOT PLACED (reconciled: absent from Betfair's current and cleared orders "
+                                     f"after {rc['tries']} tries)")
                 else:
-                    rec["status"] = "UNKNOWN"
-                    self.halted = f"order state unknown ({ref}): no new bets today"
+                    rec["status"] = f"UNKNOWN (reconcile failed: {rc.get('why')})"
+                    self.halted = f"order state unknown ({ref}): no new bets today (reconcile: {rc.get('why')})"
+                (log.error if rc["result"] == "failed" else log.warning)(
+                    "reconcile %s %s: %s after %d tries, %.0f s (%s)", mid, ref, rc["result"], rc["tries"],
+                    rc["waited_s"], rc.get("state") or rc.get("why") or "no order under the reference")
             else:
                 rep = (reply.get("instructionReports") or [{}])[0] or {}
                 rec.update(status=reply.get("status"), bet_id=rep.get("betId"),
@@ -420,10 +441,14 @@ class Bettor:
                     self._record(rec)
                     self.placed[ref] = rec                              # a refused bet is not retried
                     return
+        # counted at its worst case whatever Betfair's record says: a bet found counts at the larger of the stake sent
+        # and the size Betfair holds; one reconciled absent, or unknown, at the stake sent (so the day's exposure is
+        # never under what may be on)
+        counted = max(STAKE, _finite(rec.get("stake")) or 0.0)
         if it is not None:
-            self.guard.sent(it)
+            self.guard.sent(replace(it, size=counted) if counted > it.size else it)
         self.placed[ref] = rec
-        self.staked += STAKE
+        self.staked += counted
         self._record(rec)
         self._read_back(rec)
         log.info("%s %s %s R%s #%s %s at %s: %s", "LIVE" if self.live else "PAPER", kind, pick["track"], pick["race"],

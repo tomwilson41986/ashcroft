@@ -132,7 +132,10 @@ class Guard:
             except ValueError:
                 continue
             ref, st = rec.get("ref"), str(rec.get("status") or "")
-            if (not st.startswith(("SUCCESS", "PAPER", "UNKNOWN")) or not rec.get("market_id") or ref in seen):
+            # NOT PLACED (a lost reply reconciled absent, us/reconcile.py) counts too: absence is Betfair's word a
+            # few seconds on, so it is held at its worst case like an unknown order, never undercounted
+            if (not st.startswith(("SUCCESS", "PAPER", "UNKNOWN", "NOT PLACED")) or not rec.get("market_id")
+                    or ref in seen):
                 continue
             seen.add(ref)
             it = replace(self.intent(rec["market_id"], int(rec.get("selection_id") or 0), rec.get("price"), 0.0),
