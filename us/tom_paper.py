@@ -52,6 +52,12 @@ FOUR STEPS, one CLI each:
   --read       the registered read of one tag, once (us.benter.read_guard; the ledger's spec, as last amended before
                any bet, must equal the code's): due at the first night on which the rule's paper-bet bar or
                READ_DAYS racing days are reached.
+  --replay     a past day (the owner, 11 Dec 2026: "merge 642 and replay 10 Dec"; us/tom_paper_replay.py): the
+               forecasts rebuilt by --forecast's code with every source cut before the day, both rules applied to the
+               night's RECORDED book (the stream review's runner table), settled at the BSP and result. A replay uses
+               the recorded book, not a live decision, so it cannot be a paper bet: every record is marked
+               replay: true, it is written under s3 sources/us/tom_paper/replay/ only, adds no ledger line and no
+               trial, and the registered reads ignore it. No Betfair at all.
 
 A pass promotes a rule only to GBP2 live tracking, behind the owner's ask and desk/risk limits. Nothing here does.
 
@@ -59,6 +65,7 @@ A pass promotes a rule only to GBP2 live tracking, behind the owner's ask and de
     python -m us.tom_paper --watch --date 2026-12-11 --until 04:45 --out out/
     python -m us.tom_paper --settle --date 2026-12-11 --out out/
     python -m us.tom_paper --read --tag us-tom-paper-2-1210 --out out/
+    python -m us.tom_paper --replay --date 2026-12-10 --catalogue s3 --tape s3 --out out/
 """
 
 from __future__ import annotations
@@ -328,8 +335,11 @@ def read_catalogue_betfair(day: str) -> list[dict]:
     return catalogue_record(read_catalogue(data, start, end, ("WIN",), COUNTRIES, event_type=HORSE_RACING))
 
 
-def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str, str], drf: str | None) -> tuple[
-        pd.DataFrame, dict]:
+def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str, str], drf: str | None,
+                 cut_before_day: bool = False) -> tuple[pd.DataFrame, dict]:
+    """The day's forecasts. ``cut_before_day`` (--replay of a past day): every source is first cut to what the
+    forecast job would have held before racing (us/tom_paper_replay.py: the targets, US_Data, each block source and
+    the HRN database), and a row dated on or after the day that survives stops the run (leak_guard)."""
     from us import feature_cache as FC
     from us import starters as S
     from us import tom_model as T
@@ -348,9 +358,17 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
     hrn = None
     if raw_hrn:
         Path(hrn_path).write_bytes(raw_hrn)
+        if cut_before_day:
+            from us import tom_paper_replay as R
+            whole = str(tmp / "hrn_whole.sqlite")
+            Path(hrn_path).replace(whole)
+            rep["hrn_cut"] = R.cut_hrn_db(whole, hrn_path, day)
         hrn = S.read_hrn(hrn_path)
     rep["hrn_db"] = store.where(HRN_KEY) if raw_hrn else f"{NONE}: {store.where(HRN_KEY)}"
     clean = store.get_parquet(CLEAN_KEY)
+    if cut_before_day:
+        from us import tom_paper_replay as R
+        clean = R.cut_frame(clean, "date", day)
     st, srep = S.build(both, hrn, clean, S.read_drf(drf) if drf and Path(drf).exists() else None)
     rep["starters"] = {"sources": {k: (v if isinstance(v, str) else "joined") for k, v in srep["sources"].items()},
                        "rows": int(len(st)), "tonight_rows": int((st["meeting_date"] == day).sum()),
@@ -361,6 +379,14 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
     srcs = {}
     for name, arg in sources.items():
         srcs[name] = FC.SOURCES[name]["load"](hrn_path if (arg == "s3" and name == "hrn_history") else arg)
+    if cut_before_day:
+        from us import tom_paper_replay as R
+        srcs = {n: R.cut_frame(v, FC.SOURCES[n]["date_col"], day) for n, v in srcs.items()}
+        hist = both[both["meeting_date"].astype(str).str[:10] < day]
+        rep["leak_guard"] = R.leak_guard(day, {
+            "targets_history": (hist, "meeting_date"), "us_data_clean": (clean, "date"),
+            "starters_history": (st[st["meeting_date"].astype(str).str[:10] != day], "meeting_date"),
+            **{f"source_{n}": (v, FC.SOURCES[n]["date_col"]) for n, v in srcs.items()}})
     pred = T.predict(day, st, model, srcs)
     p = forecast_frame(pred, cat)
     rep["forecast"] = {"runners": int(len(p)), "races": int(p["market_id"].nunique()),
@@ -800,8 +826,10 @@ def progress(nights: list[dict], settled: pd.DataFrame, rule: dict | None = None
 
 def _settled_and_nights(store, rule: dict) -> tuple[pd.DataFrame, list[dict], int]:
     keys = sorted(store.listing(f"{rule['prefix']}/settled/"))
-    rows = [x for k in keys for x in _jsonl(store.get(k))]
-    nights = [json.loads(store.get(k)) for k in sorted(store.listing(f"{rule['prefix']}/nights/"))]
+    # a replay (us/tom_paper_replay.py) is the recorded book, not a paper bet: never read, wherever it lies
+    rows = [x for k in keys for x in _jsonl(store.get(k)) if x.get("replay") is not True]
+    nights = [n for n in (json.loads(store.get(k)) for k in sorted(store.listing(f"{rule['prefix']}/nights/")))
+              if n.get("replay") is not True]
     s = pd.DataFrame(rows) if rows else pd.DataFrame(columns=["day", "market_id", "void", "won"])
     return s, nights, len(keys)
 
@@ -880,12 +908,14 @@ def main(argv=None) -> int:
     g.add_argument("--settle", action="store_true")
     g.add_argument("--summary", action="store_true")
     g.add_argument("--read", action="store_true")
+    g.add_argument("--replay", action="store_true", help="a past day on its recorded book: never a paper bet")
     ap.add_argument("--date", default=None, help="the US racing day, YYYY-MM-DD (default today, UK)")
     ap.add_argument("--catalogue", default="s3", help="'s3' (the us-stream recorder's), 'betfair', or a local json")
     ap.add_argument("--catalogue-wait-min", type=float, default=0.0)
     ap.add_argument("--source", action="append", default=[], help="name=s3|path: a block source (us/feature_cache.py)")
     ap.add_argument("--drf-db", default="", help="a local drf_results.sqlite for the starter history")
     ap.add_argument("--until", default="04:45", help="UK time the watch stops (before 12:00: the next morning)")
+    ap.add_argument("--tape", default="s3", help="--replay only: 's3' (the us-stream tape), a local folder, or 'none'")
     ap.add_argument("--tag", default=TAG, help=f"--read only: the registered read, one of {sorted(SPECS)}")
     ap.add_argument("--ledger", default=str(E.LEDGER))
     ap.add_argument("--store-root", default="", help="a local folder in place of S3 (tests)")
@@ -903,6 +933,23 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(a.tmp)
     tmp.mkdir(parents=True, exist_ok=True)
+
+    if a.replay:
+        from us import tom_paper_replay as R
+        if not a.date:
+            raise SystemExit("--replay needs --date (a past US racing day)")
+        if a.catalogue == "betfair":
+            raise SystemExit("--replay never reads Betfair: --catalogue s3 or a local json")
+        if day >= str(uk_today()):
+            raise SystemExit(f"--replay is for a past day: {day} is not before today (UK)")
+        cat = read_catalogue_s3(day) if a.catalogue == "s3" else json.loads(Path(a.catalogue).read_text())
+        if not cat:
+            raise SystemExit(f"{NONE}: no catalogue for {day} ({a.catalogue})")
+        sources = dict(x.partition("=")[::2] for x in a.source)
+        rep = R.run(day, cat, store, tmp, out, sources, a.drf_db or None, tape=a.tape)
+        rep["catalogue"] = a.catalogue
+        print(json.dumps(R.brief(rep), indent=1, default=str))
+        return 0
 
     if a.forecast:
         if a.catalogue == "s3":

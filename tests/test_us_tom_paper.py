@@ -751,5 +751,5 @@ def test_the_read_refuses_the_lay_spec_without_its_amendment_and_an_unknown_tag(
 
 def test_the_workflow_reads_each_registration_by_its_own_input():
     text = WORKFLOW.read_text()
-    assert "--read --tag us-tom-paper-2-1210" in text and "options: [night, settle, read, read_back]" in text
+    assert "--read --tag us-tom-paper-2-1210" in text and "options: [night, settle, read, read_back, replay]" in text
     assert "paper-back at T-15" in text

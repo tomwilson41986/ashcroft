@@ -14,6 +14,10 @@ name: US Tom model T-60 lay and T-15 back, paper
 #   its T-15 mark, each rule applied at its mark, each paper lay written to s3 sources/us/tom_paper/<day>.jsonl and
 #   each paper back to s3 sources/us/tom_paper/t_15_back_t50/<day>.jsonl, to 04:45 UK;
 # - read (manual dispatch, once, first attempt): a registered read, when it is due (read: the lay; read_back: the back).
+# - replay (manual dispatch, the owner, 11 Dec 2026: "merge 642 and replay 10 Dec"): a past day's forecasts rebuilt with
+#   every source cut before the day, both rules applied to the night's recorded book (s3 sources/us/review/<day>_runners
+#   .parquet) and settled at the BSP; written to s3 sources/us/tom_paper/replay/. GitHub's runner, S3 only, no Betfair
+#   login. A replay uses the recorded book, not a live decision: never a paper bet, no ledger line, no trial.
 # It runs only from the default branch: until this file is merged nothing here runs (the owner decides).
 
 on:
@@ -22,12 +26,12 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'night (settle yesterday, forecast and watch tonight), settle (one day), read (the lay''s registered read, once) or read_back (the T-15 back''s, once)'
+        description: 'night (settle yesterday, forecast and watch tonight), settle (one day), read (the lay''s registered read, once), read_back (the T-15 back''s, once) or replay (a past day on its recorded book, never a paper bet)'
         type: choice
-        options: [night, settle, read, read_back]
+        options: [night, settle, read, read_back, replay]
         default: night
       date:
-        description: 'settle only: the US racing day to settle (YYYY-MM-DD; blank = yesterday UTC)'
+        description: 'settle or replay: the US racing day (YYYY-MM-DD; blank = yesterday UTC)'
         required: false
         default: ''
 
@@ -40,7 +44,7 @@ concurrency:
 
 jobs:
   forecast:
-    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || inputs.task != 'read' && inputs.task != 'read_back')
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || inputs.task != 'read' && inputs.task != 'read_back' && inputs.task != 'replay')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -226,5 +230,63 @@ jobs:
         if: always()
         with:
           name: us-tom-paper-read
+          path: out/
+          if-no-files-found: ignore
+
+  replay:
+    if: github.ref_name == github.event.repository.default_branch && github.event_name == 'workflow_dispatch' && inputs.task == 'replay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: DRF results database (read-only checkout, the starter history's DRF columns, as the forecast job)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_paper.py tests/test_us_tom_paper_replay.py
+      - name: Replay a past day on its recorded book (S3 only, no Betfair; never a paper bet)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          DAY_IN: ${{ inputs.date }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          if [ -n "$DAY_IN" ] && ! [[ "$DAY_IN" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date: YYYY-MM-DD"; exit 1; fi
+          D="${DAY_IN:-$(date -u -d yesterday +%F)}"
+          SRC=(--source usdata=s3 --source hrn_history=s3 --source hrn_lastfig=s3 --source cramer=s3)
+          DRF=""
+          [ -f drfdb/data/drf_results.sqlite ] && DRF=drfdb/data/drf_results.sqlite
+          python -m us.tom_paper --replay --date "$D" --catalogue s3 --tape s3 "${SRC[@]}" \
+            ${DRF:+--drf-db "$DRF"} --tmp "$RUNNER_TEMP/tom_paper" --out out/ | tee out/replay_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}" > out/run.txt 2>/dev/null || true
+          [ -f out/replay_stdout.json ] && { echo '```'; head -c 30000 out/replay_stdout.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-paper-replay-${{ github.run_id }}
           path: out/
           if-no-files-found: ignore
