@@ -582,3 +582,31 @@ def test_step_has_one_return_and_the_refs_docstring_names_the_real_prefixes():
     assert "usp-w-" in b.refs.__doc__ and "usp-p-" in b.refs.__doc__ and "BSP and PLACE at the BSP" not in b.refs.__doc__
     assert "usp-e-" not in b.__doc__ and "usp-s-" not in b.__doc__
     assert b.refs(DAY, 7) == {"win": "usp-w-1202-7", "place": "usp-p-1202-7"}
+
+
+def test_the_orders_read_is_tried_again_after_a_betfair_500():
+    """12 Dec 2026: one 500 ANGX-0006 on listCurrentOrders at start-up stopped the bettor for the night."""
+    class Flaky(FakeEx):
+        def __init__(self, fails):
+            super().__init__()
+            self.fails, self.calls = fails, 0
+
+        def orders(self, mids, refs):
+            self.calls += 1
+            if self.calls <= self.fails:
+                raise RuntimeError("500 Server Error: ANGX-0006")
+            return []
+
+    waits = []
+    ex = Flaky(2)
+    bt = b.Bettor(ex, DAY, live=True)
+    bt.sleep = waits.append
+    bt.sync([{"market_id": "1.5", "selection_id": 11}])
+    assert ex.calls == 3 and waits == list(b.SYNC_WAITS[:2]) and not bt.placed
+
+    ex = Flaky(len(b.SYNC_WAITS) + 1)                       # Betfair down on every try: raised, nothing bet
+    bt = b.Bettor(ex, DAY, live=True)
+    bt.sleep = lambda s: None
+    with pytest.raises(RuntimeError):
+        bt.sync([{"market_id": "1.5", "selection_id": 11}])
+    assert ex.calls == len(b.SYNC_WAITS) + 1 and not bt.placed
