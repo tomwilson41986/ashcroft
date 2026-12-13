@@ -2230,6 +2230,23 @@ with the all-weather correction.
   outside the vocabulary. The morning-models runner still takes no job.
 - **The record (the horse trader):** 63 days, +GBP8,997.75, 50 up.
 
+**The seventy-third full day** (12 Dec, a Saturday; ledger `live-day-1212`), the twenty-first priced by gate_stn, the
+fifth with the all-weather correction.
+- **+GBP107.96 after commission** on 459 fills, GBP3,403.23 matched, 38 markets (37 settled at the settle run), CLV
+  +3.71% at the settled price (first backs +5.6%, top-ups +2.7%; 06:15-07:59 +4.6%, 08:00-09:59 +0.8%); 1 back refused
+  (EXPIRED). The ladder took 41% of the money.
+- **The all-weather correction's fifth day** (ledger `aw-served-1212`): 154 of 462 runners corrected (Newcastle 84,
+  Wolverhampton 70), factor median 1.065; the all-weather backs 153 horses, GBP1,571.22, CLV +3.36%.
+- **Doncaster** (ledger `donc-card-1212`): the trader priced and traded its 7 races, but no result, BSP or Tote dividend
+  came for any of them; the meeting looks not to have run after the morning (not confirmed from a racing source), its
+  bets void. No change to the trader.
+- **The account.** Overnight GBP6,058.50 -> GBP6,067.20 (+GBP8.70 of the 11 Dec gap); session start GBP6,067.20 ->
+  GBP6,252.99 (+GBP185.79): the horse trader +GBP107.96 and the greyhound lay at the SP +GBP71.23, +GBP6.60 apart,
+  no exposure open (ledger `account-day-1212`). The settle email failed a thirteenth night.
+- **Data.** The serving checks flagged hca_penalty_edge_lbs and track_draw_bias empty for every runner and 30 runners'
+  headgear outside the vocabulary; no runner without a trip. The morning-models runner still takes no job.
+- **The record (the horse trader):** 64 days, +GBP9,105.71, 51 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
