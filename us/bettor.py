@@ -59,6 +59,8 @@ import pandas as pd
 from us import config
 from us.reconcile import WAITS as RECONCILE_WAITS, reconcile
 
+SYNC_WAITS = (5.0, 15.0, 35.0)   # seconds before each retry of the orders read: 4 tries, 55 s in all
+
 log = logging.getLogger(__name__)
 
 STAKE = 2.0                       # GBP a bet (the owner, 5 Dec 2026: "Change stake to £2"; GBP5 3-4 Dec, GBP2 from 2 Dec)
@@ -352,7 +354,7 @@ class Bettor:
             return
         mids = sorted({p["market_id"] for p in picks} | {p["place_market_id"] for p in picks if p.get("place_market_id")})
         want = [r for p in picks for r in refs(self.day, p["selection_id"]).values()]
-        for o in self.ex.orders(mids, want):
+        for o in self._orders_with_retry(mids, want):
             ref = o.get("customerOrderRef")
             if ref and ref not in self.placed:
                 size = order_size(o)
@@ -364,6 +366,24 @@ class Bettor:
                                   "price": None if o.get("orderType") == "MARKET_ON_CLOSE" else (o.get("priceSize") or {}).get("price"),
                                   "market_id": o.get("marketId"), "selection_id": o.get("selectionId"),
                                   "status": "SUCCESS (from Betfair's record)", "bet_id": o.get("betId")})
+
+    def _orders_with_retry(self, mids: list, want: list) -> list:
+        """listCurrentOrders, tried again after SYNC_WAITS on any error (12 Dec 2026: one 500 ANGX-0006 on the
+        start-up read stopped the bettor for the night with 164 picks matched and none bet). The read changes
+        nothing on Betfair, so a retry is safe; if every try fails the error is raised as before, since no bet may go
+        on before Betfair's record of what is already bet has been read."""
+        sleep = self.sleep or time.sleep
+        for i, wait in enumerate((0.0, *SYNC_WAITS)):
+            if wait:
+                sleep(wait)
+            try:
+                return self.ex.orders(mids, want)
+            except Exception as exc:
+                if i == len(SYNC_WAITS):
+                    raise
+                log.warning("listCurrentOrders failed (try %d of %d): %s; trying again in %.0f s",
+                            i + 1, len(SYNC_WAITS) + 1, str(exc)[:200], SYNC_WAITS[i])
+        return []
 
     def load(self, raw: bytes | None) -> None:
         """The day's ledger so far (an earlier run's): kept, never overwritten."""
