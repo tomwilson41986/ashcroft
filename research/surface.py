@@ -15,7 +15,7 @@ Anything else is 'unknown', never guessed from the course alone.
 
 For the live trader's ledger, which carries only the venue and the off: the race is joined to race_results by day,
 course and UK time (`ledger_surface`); a race not yet in race_results falls back to the day's predictions file, whose
-aw_factor (from 8 Dec 2026) is not 1 exactly where the served model read the race as all-weather (model/aw_member).
+aw_factor (from 8 Dec 2026), joined by course and time (the file's market ids can be empty), is not 1 exactly where the served model read the race as all-weather (model/aw_member).
 Research only: nothing in the live trader or the served model imports this.
 """
 from __future__ import annotations
@@ -87,16 +87,17 @@ def ledger_surface(ledger: pd.DataFrame, races: pd.DataFrame, predictions: pd.Da
     """The surface of each ledger row (venue, off in UTC): from `races` (race_table) by day, course and UK time;
     for a race not found there, 'aw' where the day's predictions carry an aw_factor other than 1 for its market
     (the served model's reading), 'not_aw' where they carry 1, else 'unknown'."""
-    off = pd.to_datetime(ledger["off"], utc=True, errors="coerce").dt.tz_convert("Europe/London")
+    off = pd.to_datetime(ledger["off"], utc=True, errors="coerce", format="mixed").dt.tz_convert("Europe/London")
     k = pd.DataFrame({"day": day if day is not None else off.dt.strftime("%Y-%m-%d"),
                       "k_trk": norm_track(ledger["venue"]), "k_time": off.dt.strftime("%H:%M").map(hhmm)},
                      index=ledger.index)
     out = k.merge(races, on=["day", "k_trk", "k_time"], how="left")["surface"].to_numpy(dtype=object)
-    if predictions is not None and "aw_factor" in predictions.columns and "market_id" in ledger.columns:
-        p = predictions.assign(market_id=predictions["market_id"].astype(str),
-                               f=pd.to_numeric(predictions["aw_factor"], errors="coerce"))
-        by_mkt = p.dropna(subset=["f"]).groupby("market_id")["f"].apply(lambda s: AW if (s != 1.0).any() else "not_aw")
-        fb = ledger["market_id"].astype(str).map(by_mkt).to_numpy(dtype=object)
+    if predictions is not None and "aw_factor" in predictions.columns and {"venue", "race_time"} <= set(predictions):
+        p = pd.DataFrame({"k_trk": norm_track(predictions["venue"]), "k_time": predictions["race_time"].map(hhmm),
+                          "f": pd.to_numeric(predictions["aw_factor"], errors="coerce")}).dropna(subset=["f"])
+        p["fb"] = np.where(p["f"] != 1.0, AW, "not_aw")
+        p = p.sort_values("fb").drop_duplicates(["k_trk", "k_time"])            # 'aw' sorts first: any runner corrected
+        fb = k.merge(p[["k_trk", "k_time", "fb"]], on=["k_trk", "k_time"], how="left")["fb"].to_numpy(dtype=object)
         miss = pd.isna(out) | (out == UNKNOWN)
         out = np.where(miss & pd.notna(fb), fb, out)
     return pd.Series(np.where(pd.isna(out), UNKNOWN, out), index=ledger.index)

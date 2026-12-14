@@ -26,7 +26,8 @@ def test_ledger_join_and_fallback():
                            "off": ["2026-12-13T11:55:00Z", "2026-12-13T12:25:00Z", "2026-12-14T17:30:00Z",
                                    "2026-12-14T13:00:00Z"],
                            "market_id": ["1.1", "1.2", "1.3", "1.4"]})
-    preds = pd.DataFrame({"market_id": ["1.3", "1.3", "1.4"], "aw_factor": [1.07, 0.98, 1.0]})
+    preds = pd.DataFrame({"venue": ["Kempton", "Kempton", "Wincanton"], "race_time": ["5:30", "5:30", "1:00"],
+                          "aw_factor": [1.07, 0.98, 1.0]})
     assert sf.ledger_surface(ledger, races, preds).tolist() == ["jumps", "jumps", "aw", "not_aw"]
     assert sf.ledger_surface(ledger, races).tolist() == ["jumps", "jumps", "unknown", "unknown"]
 

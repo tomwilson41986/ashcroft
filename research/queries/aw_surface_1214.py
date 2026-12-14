@@ -81,7 +81,7 @@ print(diff.groupby(["day", "venue", "new"]).agg(races=("market_id", "nunique"), 
 
 
 def clv(g):
-    return pd.Series({"horses": g.groupby(["day"] + K).ngroups, "staked": g.matched.sum(),
+    return pd.Series({"horses": len(g.drop_duplicates(K)), "staked": g.matched.sum(),
                       "clv": (g.matched * g.clv).sum() / g.matched.sum() if len(g) else np.nan})
 
 
