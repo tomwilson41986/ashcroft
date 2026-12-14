@@ -34,3 +34,16 @@ def test_ledger_join_and_fallback():
 
 def test_hhmm():
     assert [sf.hhmm(v) for v in ("1:35", "13:35", "13:35:00", "2026-12-01 13:35:00", "1.35")] == ["1:35"] * 5
+
+
+def test_frame_surface_reads_the_db(tmp_path):
+    import sqlite3
+    db = tmp_path / "r.db"
+    con = sqlite3.connect(db)
+    pd.DataFrame({"race_date": ["2026-12-13", "2026-12-14"], "track": ["Southwell", "Southwell"],
+                  "race_time": ["12:25", "1:00"], "race_type": ["Handicap Hurdle", "Handicap"],
+                  "surface_type": ["", ""], "going_description": ["Soft", "Standard"]}).to_sql("race_results", con)
+    con.close()
+    f = pd.DataFrame({"day": ["2026-12-13", "2026-12-14", "2026-12-14"], "venue": ["Southwell"] * 3,
+                      "off": ["2026-12-13T12:25:00Z", "2026-12-14T13:00:00Z", "2026-12-14T15:00:00Z"]})
+    assert sf.frame_surface(f, db=str(db)).tolist() == ["jumps", "aw", "unknown"]
