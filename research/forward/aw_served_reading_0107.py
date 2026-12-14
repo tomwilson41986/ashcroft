@@ -17,20 +17,36 @@ Reading (registered): PASS if the stake-weighted CLV of the all-weather backs ha
 by venue, first backs and top-ups, the settled P&L of the all-weather races, and the same for turf and jumps. Void for
 the days after the correction is switched off or refitted, or the live rule's bar, guard, top-up cap or staking
 changes inside the window (dropped, and the reading says so).
+
+Amended 14 Dec 2026 (ledger aw-served-reading-1209-amend-1214), before the reading: the all-weather backs are those in
+races run on the all-weather (research/surface.py: race type, recorded surface, track text, going, from race_results;
+the day's predictions aw_factor for a race not loaded), not every back at the seven courses. The course list counted
+jumps races at Newcastle (10 Dec), Lingfield (12 Dec) and Southwell (13 Dec) as all-weather (aw-surface-1214). A back
+whose race cannot be classified is left out and counted. The test, the window and the pass rule are unchanged.
 """
 import io
 import os
+import sqlite3
+import sys
 
 import boto3
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, os.getcwd())
+from research import surface as sf  # noqa: E402
+
 bucket = os.environ.get("PRED_BUCKET") or "ashcroft"
 s3 = boto3.client("s3", region_name=os.environ.get("PRED_REGION") or "eu-west-2")
 K = ["market_id", "selection_id"]
-AW = ("chelmsford", "kempton", "wolverhampton", "southwell", "lingfield", "newcastle", "dundalk")
 DAYS = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-12-08", "2027-01-06")]
 pd.set_option("display.width", 250)
+con = sqlite3.connect("file:horse_racing.db?mode=ro", uri=True)
+_cols = {r[1] for r in con.execute("PRAGMA table_info(race_results)")}
+_use = [c for c in ("race_date", "track", "race_time", "race_type", "race_name", "surface_type", "going_description")
+        if c in _cols]
+RACES = sf.race_table(pd.read_sql_query(f"SELECT DISTINCT {', '.join(_use)} FROM race_results WHERE race_date >= ? "
+                                        "AND race_date <= ?", con, params=(DAYS[0], DAYS[-1])))
 
 
 def get(key):
@@ -49,7 +65,10 @@ for day in DAYS:
     d = pd.read_csv(io.BytesIO(raw), low_memory=False, dtype={"market_id": str})
     for c in ["matched", "avg_price", "bsp", "selection_id", "pnl"]:
         d[c] = pd.to_numeric(d.get(c), errors="coerce")
-    d["aw"] = d["venue"].astype(str).str.lower().str.startswith(AW)
+    praw = get(f"predictions/{day}.csv")
+    preds = pd.read_csv(io.BytesIO(praw), low_memory=False) if praw else None
+    d["surface"] = sf.ledger_surface(d, RACES, preds, day=day).to_numpy()
+    d["aw"] = d["surface"] == "aw"
     b = d[(d.event == "back") & (d.matched > 0)].sort_values("ts").copy()
     b["sxp"] = b.matched * b.avg_price
     hm = b.groupby(K).agg(m=("matched", "sum"), sxp=("sxp", "sum")).reset_index()
@@ -63,7 +82,7 @@ for day in DAYS:
     b["locked"] = b.matched * b.clv
     b["kind"] = np.where(~b.duplicated(K), "first back", "top-up")
     b["day"] = day
-    parts.append(b[["day", "venue", "aw", "kind", "market_id", "selection_id", "matched", "locked", "horse_pnl"]])
+    parts.append(b[["day", "venue", "surface", "aw", "kind", "market_id", "selection_id", "matched", "locked", "horse_pnl"]])
 if not parts:
     print("no data found: no ledger in the window")
     raise SystemExit(0)
@@ -84,6 +103,8 @@ for col in ("venue", "kind"):
     g = a.groupby(col)[["matched", "locked"]].sum()
     g["clv"] = g.locked / g.matched
     print(g.round(4).to_string())
-t = f[~f.aw]
+u = f[f.surface == "unknown"]
+print(f"backs whose race could not be classified, left out: {len(u)}, GBP{u.matched.sum():,.2f}")
+t = f[~f.aw & (f.surface != "unknown")]
 print(f"turf and jumps beside: GBP{t.matched.sum():,.2f} staked, CLV {t.locked.sum() / max(t.matched.sum(), 1e-9):+.4f}")
 print(by_day.assign(clv=by_day.locked / by_day.matched).round(4).to_string())
