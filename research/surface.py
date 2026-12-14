@@ -101,3 +101,29 @@ def ledger_surface(ledger: pd.DataFrame, races: pd.DataFrame, predictions: pd.Da
         miss = pd.isna(out) | (out == UNKNOWN)
         out = np.where(miss & pd.notna(fb), fb, out)
     return pd.Series(np.where(pd.isna(out), UNKNOWN, out), index=ledger.index)
+
+
+def frame_surface(f: pd.DataFrame, db: str = "horse_racing.db", predictions_for=None) -> pd.Series:
+    """The surface of every row of a multi-day frame of ledger rows (columns day, venue, off): race_results read once
+    from `db` for the frame's days, then `ledger_surface` day by day; `predictions_for(day)` returns that day's
+    predictions frame (or None) for the races race_results does not hold yet."""
+    import os
+    import sqlite3
+    days = sorted(f["day"].astype(str).unique())
+    races = pd.DataFrame(columns=["day", "k_trk", "k_time", "surface"])
+    if days and os.path.exists(db):
+        con = sqlite3.connect(f"file:{os.path.abspath(db)}?mode=ro", uri=True)
+        try:
+            cols = {r[1] for r in con.execute("PRAGMA table_info(race_results)")}
+            use = [c for c in ("race_date", "track", "race_time", "race_type", "race_name", "surface_type",
+                               "going_description") if c in cols]
+            res = pd.read_sql_query(f"SELECT DISTINCT {', '.join(use)} FROM race_results WHERE race_date >= ? "
+                                    "AND race_date <= ?", con, params=(days[0], days[-1]))
+        finally:
+            con.close()
+        races = race_table(res)
+    out = pd.Series(UNKNOWN, index=f.index, dtype=object)
+    for day, g in f.groupby(f["day"].astype(str)):
+        preds = predictions_for(day) if predictions_for is not None else None
+        out.loc[g.index] = ledger_surface(g, races, preds, day=day).to_numpy()
+    return out
