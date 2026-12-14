@@ -18,7 +18,6 @@ from model.form_windows import run_measures
 HOLDOUT_FROM = "2026-03-28"
 HIST_FROM = "2018-01-01"
 KEY = ["race_date", "track", "race_time", "horse_name"]
-AW_VENUES = ("southwell", "wolverhampton", "kempton", "lingfield", "newcastle", "chelmsford", "dundalk")
 WANT = ["race_date", "race_time", "track", "horse_name", "trainer", "jockey_name", "race_type", "race_name",
         "race_class", "surface_type", "number_of_runners", "placing_numerical", "total_dst_bt", "dist_furlongs",
         "comment", "stall", "official_rating", "bfsp", "headgear", "horse_sex", "jockeys_claim", "career_runs",
