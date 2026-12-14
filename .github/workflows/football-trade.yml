@@ -50,7 +50,12 @@ jobs:
           FOOTBALL_RUNNER_LABEL: ${{ vars.FOOTBALL_RUNNER || 'football' }}
           LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
           PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+          MORNING_RUNNER_LABEL: ${{ vars.MORNING_RUNNER || 'football' }}
         run: |
+          if [ "$FOOTBALL_RUNNER_LABEL" = "$MORNING_RUNNER_LABEL" ]; then
+            echo "FOOTBALL_RUNNER is the morning models' runner ($MORNING_RUNNER_LABEL, from 14 Dec 2026): move one of them first"
+            exit 1
+          fi
           if [ -n "$LIVE_RUNNER_LABEL" ] && [ "$FOOTBALL_RUNNER_LABEL" = "$LIVE_RUNNER_LABEL" ]; then
             echo "FOOTBALL_RUNNER is the live horse trader's runner ($LIVE_RUNNER_LABEL): football does not run there"
             exit 1

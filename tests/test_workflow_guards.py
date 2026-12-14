@@ -321,6 +321,8 @@ def test_the_football_trader_bets_small_and_only_when_switched_on():
     assert "BETFAIR_RUNNER" not in str(job["runs-on"]) and "PAPER_MODELS_RUNNER" not in str(job["runs-on"])
     guard = next(s for s in job["steps"] if s.get("name") == "Not on another job's runner")["run"]
     assert '"$FOOTBALL_RUNNER_LABEL" = "$LIVE_RUNNER_LABEL"' in guard and '"$FOOTBALL_RUNNER_LABEL" = "$PAPER_RUNNER_LABEL"' in guard
+    # 14 Dec 2026: the morning models took the idle football runner; football refuses to start there
+    assert '"$FOOTBALL_RUNNER_LABEL" = "$MORNING_RUNNER_LABEL"' in guard
     step = next(s for s in job["steps"] if s.get("name", "").startswith("Football (the trader"))
     assert step["env"]["FOOTBALL_LIVE"] == "${{ vars.FOOTBALL_LIVE || 'no' }}"
     assert step["env"]["BETFAIR_APP_KEY"] == "${{ secrets.BETFAIR_APP_KEY }}"
@@ -371,7 +373,7 @@ def test_the_runner_setup_registers_only_its_own_label():
     assert "football|paper-models|data|morning|streams|us) ;;" in text
     assert "sha256sum -c -" in text and 'read -r -s -p "Registration token' in text
     for name, label in (("football-trade.yml", "'football'"), ("paper-models.yml", "'paper-models'"),
-                        ("other-data.yml", "'data'"), ("morning-models.yml", "'morning'"),
+                        ("other-data.yml", "'data'"), ("morning-models.yml", "'football'"),
                         ("sports-stream.yml", "'streams'"), ("us-stream.yml", "'us'")):
         assert label in (WORKFLOWS / name).read_text()
 
@@ -447,16 +449,18 @@ def test_netlify_builds_nothing():
 def test_the_morning_models_bet_only_when_switched_on_and_never_beside_the_live_trader():
     """The owner, 4 Nov 2026: the steamer and quick-return models live, WIN at 10:00 UK, half stakes. The live key and
     --live only with MORNING_LIVE=yes, to morning.live alone; the trade on its own runner, never the live horse
-    trader's, the paper models' or football's; the selection on GitHub's runner with no Betfair key at all."""
+    trader's or the paper models' (from 14 Dec 2026 the football runner, idle since football-trade.yml was disabled on
+    4 Dec, which then refuses to start there); the selection on GitHub's runner with no Betfair key at all."""
     import yaml as _yaml
     text = (WORKFLOWS / "morning-models.yml").read_text()
     wf = _yaml.safe_load(text)
     sel, trade = wf["jobs"]["select"], wf["jobs"]["trade"]
     assert sel["runs-on"] == "ubuntu-latest" and "BETFAIR" not in str(sel["steps"])
-    assert trade["runs-on"] == "${{ vars.MORNING_RUNNER || 'morning' }}"
+    assert trade["runs-on"] == "${{ vars.MORNING_RUNNER || 'football' }}"
     guard = next(s for s in trade["steps"] if s.get("name") == "Not on another job's runner")["run"]
-    for lab in ("$LIVE_RUNNER_LABEL", "$PAPER_RUNNER_LABEL", "$FOOTBALL_RUNNER_LABEL"):
+    for lab in ("$LIVE_RUNNER_LABEL", "$PAPER_RUNNER_LABEL"):
         assert f'"$MORNING_RUNNER_LABEL" = "{lab}"' in guard
+    assert "exit 1" not in guard.split('"$MORNING_RUNNER_LABEL" = "$FOOTBALL_RUNNER_LABEL"')[1]
     step = next(s for s in trade["steps"] if s.get("name", "").startswith("Trade or settle"))
     assert step["env"]["MORNING_LIVE"] == "${{ vars.MORNING_LIVE || 'no' }}"
     lines = [ln.strip() for ln in step["run"].splitlines() if ln.strip() and not ln.strip().startswith("#")]

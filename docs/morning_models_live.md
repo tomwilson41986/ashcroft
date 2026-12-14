@@ -37,7 +37,7 @@ morning WAP. On 33 days its win A/E figures are not significant (chi-square p 0.
 | Steamer model | The frozen CLEAN LightGBM (fitted 2018 to 31 Oct 2026), threshold 0.0559 (training top 5%) | `s3://$BUCKET/paper/morning_edges/model/` |
 | Quick return | `days_since_lr` 1-4, flat / AW / hurdle / chase, 5+ runners | `research/paper/morning_features.py rule_qr` |
 | Selection job | 06:45 UTC, GitHub's runner, no Betfair key; writes `s3://$BUCKET/morning/selections/<day>.csv` | `.github/workflows/morning-models.yml` (select) |
-| Trade job | 08:05 UTC on the morning runner; waits for 10:00 UK | same (trade) |
+| Trade job | 08:05 UTC on the football runner (from 14 Dec 2026); waits for 10:00 UK | same (trade) |
 | Order | One limit back a selection, FILL_OR_KILL, at the Betfair tick at or above 95% of the best back, so it takes the best price and walks the ladder down to 95% of it; anything not matched at once is cancelled | `morning/live.py` |
 | Stake | GBP50 / (price - 1), at most GBP100; under GBP1 not placed (`below_min`) | |
 | Day limit | GBP2,000 matched a day per model (`day_limit`) | |
@@ -74,7 +74,9 @@ lay at the SP is sized by liability, which keeps the expected value and moves th
 ## Before the first live morning (the owner)
 
 1. Merge the PR: schedules run from the default branch only.
-2. Register the runner on the UK server (one command, as the live runner's user):
+2. (14 Dec 2026: no `morning` runner was ever registered, so every trade and settle run from 4 Nov to 14 Dec stayed
+   queued. The owner chose to reuse the idle football runner: `runs-on: vars.MORNING_RUNNER || 'football'`.) To give
+   the models a runner of their own later, register one on the UK server (one command, as the live runner's user):
    `bash scripts/setup_runner.sh morning`. The data and football runners' jobs have been queued since 3 and 4 Nov,
    so they are not registered either and cannot stand in.
 3. Set the repository variable `MORNING_LIVE=yes`. Without it the same job runs on paper against the live books,

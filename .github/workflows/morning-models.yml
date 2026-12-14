@@ -80,12 +80,14 @@ jobs:
 
   trade:
     if: ${{ github.event.schedule == '5 8 * * *' || github.event.schedule == '50 22 * * *' || inputs.step == 'trade' || inputs.step == 'settle' }}
-    runs-on: ${{ vars.MORNING_RUNNER || 'morning' }}
+    # the football runner from 14 Dec 2026 (no 'morning' runner was ever registered: every trade and settle run from
+    # 4 Nov to 14 Dec stayed queued); a runner of its own once registered: set MORNING_RUNNER to its label
+    runs-on: ${{ vars.MORNING_RUNNER || 'football' }}
     timeout-minutes: 200
     steps:
       - name: Not on another job's runner
         env:
-          MORNING_RUNNER_LABEL: ${{ vars.MORNING_RUNNER || 'morning' }}
+          MORNING_RUNNER_LABEL: ${{ vars.MORNING_RUNNER || 'football' }}
           LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
           PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
           FOOTBALL_RUNNER_LABEL: ${{ vars.FOOTBALL_RUNNER || 'football' }}
@@ -94,9 +96,14 @@ jobs:
             echo "MORNING_RUNNER is the live horse trader's runner ($LIVE_RUNNER_LABEL): the morning models do not run there"
             exit 1
           fi
-          if [ "$MORNING_RUNNER_LABEL" = "$PAPER_RUNNER_LABEL" ] || [ "$MORNING_RUNNER_LABEL" = "$FOOTBALL_RUNNER_LABEL" ]; then
-            echo "MORNING_RUNNER is another job's runner ($MORNING_RUNNER_LABEL): give the morning models their own"
+          if [ "$MORNING_RUNNER_LABEL" = "$PAPER_RUNNER_LABEL" ]; then
+            echo "MORNING_RUNNER is the paper models' runner ($MORNING_RUNNER_LABEL): give the morning models their own"
             exit 1
+          fi
+          # 14 Dec 2026 (the owner: "Reuse the football runner"): the morning models run on the football runner, idle
+          # since football-trade.yml was disabled on 4 Dec; football-trade.yml refuses to start on this runner.
+          if [ "$MORNING_RUNNER_LABEL" = "$FOOTBALL_RUNNER_LABEL" ]; then
+            echo "On the football runner ($FOOTBALL_RUNNER_LABEL), shared with football-trade.yml (disabled; it will not start here)"
           fi
       - uses: actions/checkout@v4
       - name: Python (its own environment)
