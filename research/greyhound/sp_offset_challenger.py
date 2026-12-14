@@ -14,7 +14,11 @@ model's, the frozen model has decayed.
   is written to S3). Stored once a month under ``challenger/<YYYY-MM>/``; never fitted again.
 - ``--serve``: the frozen serve itself (``sp_offset_forward.serve``) run through a store that reads the challenger's
   fits and writes ``challenger/served/<day>.csv``: the same card, the same centring, the same first-serve-wins rule.
-  A day's model is fixed at its first serve (``challenger/served/<day>.json``, with the cuts).
+  A day's model is fixed at its first serve (``challenger/served/<day>.json``, with the cuts). A GBGB outage does
+  not stop it (the owner, 14 Dec 2026: "Make the serve survive a GBGB outage"; GBGB's 503s cost the live lay its
+  morning that day): a day's results GBGB will not serve are read from the store's copy when it holds one, else left
+  out of the history (``gbgb_outage_tolerant``); the serve says which days in ``gbgb_unavailable`` and the pin keeps
+  it. Nothing of GBGB's is written for such a day, so a later run fetches it afresh. The frozen serve is unchanged.
 - ``--settle``: a completed day's challenger picks with the forward test's settlement (``settle_day``), alone, and
   paired with the frozen model's picks on the races both served and both had wholly priced, written to
   ``challenger/paired/<day>.csv``. ``--read``: each rule for both models on the paired races, and the daily
@@ -34,6 +38,7 @@ import io
 import json
 import logging
 import time
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -176,6 +181,62 @@ class Overlay(_Parquet):
         return out
 
 
+class _KeepGbgbRaw(_Parquet):
+    """Passes everything through to ``base`` except a write of a GBGB day file for a day in ``held``: the day files
+    ``gbgb_outage_tolerant`` stood in for (a stored copy, or no runs at all) never overwrite the store."""
+
+    def __init__(self, base, held: set):
+        self.base, self.held = base, held
+
+    def get(self, k: str):
+        return self.base.get(k)
+
+    def put(self, k: str, data: bytes) -> None:
+        from sources import gbgb
+        if any(k == gbgb.raw_key(d) for d in self.held):
+            log.warning("GBGB day file %s not written: GBGB did not serve that day", k)
+            return
+        self.base.put(k, data)
+
+    def listing(self, prefix: str) -> dict[str, int]:
+        return self.base.listing(prefix)
+
+
+@contextmanager
+def gbgb_outage_tolerant(store):
+    """Inside it, a GBGB day GBGB will not serve (a 5xx after ``sources.common.get``'s retries, a time-out, a dropped
+    connection) is read from ``store``'s copy of that day when it holds one, else taken as no runs. Yields
+    ``(store to use, missed)``: write through the store yielded so neither stands-in reaches the store; ``missed``
+    lists each day stood in for and how. ``greyhound/track.py`` and ``sources/gbgb.py`` are not changed (they are in
+    the frozen code hash, ``greyhound/fastloop.py CODE_FILES``): ``sources.gbgb.fetch_day`` is wrapped for the
+    duration and restored after."""
+    import requests
+    from sources import gbgb
+    real = gbgb.fetch_day
+    missed: list[dict] = []
+    held: set = set()
+
+    def fetch_day(s, d: date, *args, **kwargs):
+        try:
+            return real(s, d, *args, **kwargs)
+        except requests.RequestException as exc:
+            raw = store.get(gbgb.raw_key(d))
+            how = "the stored copy" if raw is not None else "no copy held: the day's runs left out"
+            log.warning("GBGB did not serve %s (%s): %s", d, str(exc)[:200], how)
+            missed.append({"day": f"{d:%Y-%m-%d}", "used": "stored copy" if raw is not None else "left out",
+                           "error": str(exc)[:200]})
+            held.add(d)
+            if raw is not None:
+                return json.loads(gbgb.gunzip(raw))
+            return {"date": f"{d:%Y-%m-%d}", "count": 0, "capped": False, "meetings": []}
+
+    gbgb.fetch_day = fetch_day
+    try:
+        yield _KeepGbgbRaw(store, held), missed
+    finally:
+        gbgb.fetch_day = real
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Refit
 # --------------------------------------------------------------------------------------------------------------------
@@ -267,13 +328,17 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False) -> d
         month = choose_month(metas, day)
     if month is None:
         return {"day": ds, "note": "no challenger refit ends before this day: not served (run --refit)"}
-    res = fw.serve(Redirect(store, month), day, now=now, dry=dry)
+    with gbgb_outage_tolerant(store) as (guarded, missed):
+        res = fw.serve(Redirect(guarded, month), day, now=now, dry=dry)
+    if missed:
+        res = {**res, "gbgb_unavailable": missed}
     if not pin and "note" not in res:
         meta = json.loads(store.get(meta_key(month)))
-        store.put(pin_key(ds, dry), json.dumps({"day": ds, "month": month, "fit_to": meta.get("fit_to"),
-                                                "cuts": meta["cuts"], "first_serve_utc":
-                                                    (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")},
-                                               indent=1).encode())
+        doc = {"day": ds, "month": month, "fit_to": meta.get("fit_to"), "cuts": meta["cuts"],
+               "first_serve_utc": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        if missed:
+            doc["gbgb_unavailable"] = missed
+        store.put(pin_key(ds, dry), json.dumps(doc, indent=1).encode())
     return {**res, "model_month": month, "served_key": served_key(ds, dry)}
 
 

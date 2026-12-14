@@ -178,6 +178,67 @@ def test_the_challenger_serve_is_the_frozen_serve_on_its_own_fits_and_paths(tmp_
     assert not (tmp_path / fw.PREFIX / "served_dry").exists()
 
 
+def _gbgb_down(monkeypatch):
+    """GBGB answering every day with a 503, as on 12-14 Dec 2026."""
+    import requests
+    from sources import gbgb
+
+    def down(s, d, *a, **k):
+        raise requests.HTTPError("503 Server Error: Service Unavailable: Back-end server is at capacity")
+    monkeypatch.setattr(gbgb, "fetch_day", down)
+    return gbgb
+
+
+def test_an_outage_reads_the_stored_day_else_leaves_it_out_and_writes_nothing_of_gbgbs(tmp_path, monkeypatch):
+    gbgb = _gbgb_down(monkeypatch)
+    store = Store(root=tmp_path)
+    held = {"date": "2026-12-12", "count": 1, "capped": False, "meetings": [{"meetingId": 7}]}
+    store.put(gbgb.raw_key(date(2026, 12, 12)), gbgb.gz(json.dumps(held).encode()))
+    with ch.gbgb_outage_tolerant(store) as (guarded, missed):
+        assert gbgb.fetch_day(None, date(2026, 12, 12)) == held                       # the stored copy
+        got = gbgb.fetch_day(None, date(2026, 12, 13))                                # none held: no runs
+        assert got["meetings"] == [] and got["date"] == "2026-12-13"
+        guarded.put(gbgb.raw_key(date(2026, 12, 13)), b"stand-in")                    # runs_through's write
+        guarded.put(gbgb.raw_key(date(2026, 12, 12)), b"stand-in")
+        guarded.put("gbgb/raw/2026/2026-12-11.json.gz", b"a day GBGB served")         # other writes pass
+    assert [(m["day"], m["used"]) for m in missed] == [("2026-12-12", "stored copy"), ("2026-12-13", "left out")]
+    assert store.get(gbgb.raw_key(date(2026, 12, 13))) is None                        # fetched afresh next time
+    assert json.loads(gbgb.gunzip(store.get(gbgb.raw_key(date(2026, 12, 12))))) == held
+    assert store.get("gbgb/raw/2026/2026-12-11.json.gz") == b"a day GBGB served"
+    import requests
+    with pytest.raises(requests.HTTPError):                                           # restored after
+        gbgb.fetch_day(None, date(2026, 12, 13))
+
+
+def test_the_serve_survives_a_gbgb_outage_and_its_pin_says_so(tmp_path, monkeypatch):
+    gbgb = _gbgb_down(monkeypatch)
+    store = Store(root=tmp_path)
+    d = _frame(0.5, races=1500)
+    _small_month(store, "2026-12", d, ["x", "noise"])
+    card = pd.DataFrame({"race_id": ["r1"] * 4, "trap": [1, 2, 3, 4], "market_id": ["1.1"] * 4,
+                         "selection_id": range(1, 5), "dog_id": range(1, 5), "dog_name": list("abcd"),
+                         "track": "Romford", "race_date": "2026-12-14", "race_time": ["18:00"] * 4, "field": 4,
+                         "x": [1.0, 0.0, -1.0, 0.5], "noise": 0.0})
+
+    def card_frame(store, day, s3=None):                  # the history step as greyhound/track.py runs_through does
+        got = gbgb.fetch_day(None, day - pd.Timedelta(days=1))
+        store.put(gbgb.raw_key(day - pd.Timedelta(days=1)), gbgb.gz(json.dumps(got).encode()))
+        return card
+    monkeypatch.setattr(fw, "card_frame", card_frame)
+    res = ch.serve(store, date(2026, 12, 14), now=datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc))
+    assert res["races_served"] == 1 and [m["day"] for m in res["gbgb_unavailable"]] == ["2026-12-13"]
+    pin = json.loads(store.get(ch.pin_key("2026-12-14")))
+    assert pin["month"] == "2026-12" and pin["gbgb_unavailable"][0]["used"] == "left out"
+    assert store.get(gbgb.raw_key(date(2026, 12, 13))) is None
+    assert set(pd.read_csv(tmp_path / ch.served_key("2026-12-14")).race_id) == {"r1"}
+
+
+def test_the_frozen_code_hash_files_are_untouched_by_the_outage_fallback():
+    from greyhound import fastloop as fl
+    assert "greyhound/track.py" in fl.CODE_FILES and "sources/gbgb.py" in fl.CODE_FILES
+    assert "research/greyhound/sp_offset_challenger.py" not in fl.CODE_FILES
+
+
 def test_a_day_settles_alone_and_paired_and_writes_no_frozen_key(tmp_path, monkeypatch):
     from greyhound import fav_back
     store = Store(root=tmp_path)
