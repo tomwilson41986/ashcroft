@@ -488,6 +488,34 @@ def match_to_results(db_path: str = DEFAULT_DB, date_from: str | None = None, da
     return stats
 
 
+def fill_results_bsp(db_path: str = DEFAULT_DB, date_from: str | None = None, date_to: str | None = None) -> dict:
+    """race_results.BFSP from Betfair's own price files where the results lack it (NULL, 0 or 1 and below): the WIN
+    market's BSP of each matched row (match_to_results first). A value already there is never overwritten: the models
+    were trained on the results' BFSP as loaded; where the two differ by more than 2% it is counted, not changed.
+    Replaces the nightly login to Betfair from GitHub's runners (betfair_sync.py --bsp), which Betfair refuses (403)."""
+    conn = sqlite3.connect(db_path)
+    ensure_table(conn)
+    where, params = ["p.market_type = 'win'", "p.bsp > 1", "p.race_results_id IS NOT NULL"], []
+    if date_from:
+        where.append("p.race_date >= ?"); params.append(date_from)
+    if date_to:
+        where.append("p.race_date <= ?"); params.append(date_to)
+    q = (f"SELECT r.id AS id, r.BFSP AS have, p.bsp AS bsp FROM betfair_prices p JOIN race_results r "
+         f"ON r.id = p.race_results_id WHERE {' AND '.join(where)}")
+    df = pd.read_sql_query(q, conn, params=params).drop_duplicates("id")
+    have = pd.to_numeric(df["have"], errors="coerce")
+    missing = have.isna() | (have <= 1)
+    both = ~missing
+    differ = both & ((have[both] / df.loc[both, "bsp"] - 1).abs() > 0.02).reindex(df.index, fill_value=False)
+    conn.executemany("UPDATE race_results SET BFSP = ? WHERE id = ?",
+                     [(float(b), int(i)) for b, i in zip(df.loc[missing, "bsp"], df.loc[missing, "id"])])
+    conn.commit(); conn.close()
+    stats = {"matched_win_rows": int(len(df)), "filled": int(missing.sum()), "already_had": int(both.sum()),
+             "differ_over_2pc": int(differ.sum())}
+    log.info("results BSP from the price files %s..%s: %s", date_from, date_to, stats)
+    return stats
+
+
 def coverage_report(db_path: str = DEFAULT_DB) -> pd.DataFrame:
     conn = sqlite3.connect(db_path)
     ensure_table(conn)
@@ -825,6 +853,8 @@ def main(argv=None):
     ap.add_argument("--load", action="store_true", help="parse + upsert files in --dir into betfair_prices")
     ap.add_argument("--match", action="store_true", help="link betfair_prices rows to race_results")
     ap.add_argument("--report", action="store_true", help="print monthly coverage")
+    ap.add_argument("--fill-bsp", action="store_true",
+                    help="race_results.BFSP from the matched WIN rows where the results lack it (never overwrites)")
     ap.add_argument("--from", dest="date_from", default=None)
     ap.add_argument("--to", dest="date_to", default=None)
     ap.add_argument("--days", type=int, default=None, help="last N days (alternative to --from/--to)")
@@ -922,11 +952,15 @@ def main(argv=None):
             if stats["unmatched_hints"]:
                 print("unmatched course hints (add to BF_COURSE_MAP):", stats["unmatched_hints"])
 
+    if args.fill_bsp:
+        print("results BSP filled:", fill_results_bsp(args.db, d_from.isoformat() if d_from else None,
+                                                      d_to.isoformat() if d_to else None))
+
     if args.report:
         print(coverage_report(args.db).to_string(index=False))
 
     if not any([args.fetch, args.load, args.match, args.report, args.combined, args.push_s3, args.pull_s3,
-                args.archive]):
+                args.archive, args.fill_bsp]):
         ap.print_help()
         return 1
     return 0

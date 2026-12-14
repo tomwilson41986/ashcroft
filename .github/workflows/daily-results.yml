@@ -79,16 +79,6 @@ jobs:
             --to "${{ steps.date.outputs.target }}" \
             --no-backup
 
-      - name: Sync BSPs from Betfair
-        env:
-          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
-          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
-          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
-        run: |
-          python betfair_sync.py \
-            --bsp \
-            --date "${{ steps.date.outputs.target }}" || echo "BSP sync failed (non-fatal)"
-
       - name: Settle predictions and calculate P&L
         run: |
           python edge_scanner.py \
@@ -110,6 +100,13 @@ jobs:
         run: >-
           timeout 900 python betfair_prices.py --pull-s3 --load --match --dir data/betfair_raw
           --load-from 2018-01-01 --max-files 2500
+
+      # The results' missing BSPs from those files (14 Dec 2026, the owner: "fix the Betfair 403 on the results load").
+      # This replaced a login to Betfair from this GitHub runner (betfair_sync.py --bsp), which Betfair refused with a
+      # 403 every night from at least October. Fills only where the results lack a BSP; never overwrites one.
+      - name: Fill the results' missing BSPs from Betfair's price files
+        continue-on-error: true
+        run: timeout 300 python betfair_prices.py --fill-bsp --days 14
 
       - name: Load the live Betfair record (books at each mark, catalogue, live orders)
         continue-on-error: true
