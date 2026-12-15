@@ -29,6 +29,16 @@ jobs:
     runs-on: ${{ vars.BETFAIR_RUNNER }}
     timeout-minutes: 130
     steps:
+      - name: On the UK server only
+        # 15 Dec 2026: the live job's label is the generic 'self-hosted', and a restart ran on the US server
+        # (vultr-us-paper, registered with the default labels); the owner: "cancel. Fix". Nothing runs elsewhere.
+        env:
+          UK_RUNNER: ${{ vars.BETFAIR_RUNNER_NAME || 'ashcroft' }}
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != github-hosted ] && [ "$RUNNER_NAME" != "$UK_RUNNER" ]; then
+            echo "::error::runner $RUNNER_NAME is not the UK server ($UK_RUNNER): stopping before anything runs"
+            exit 1
+          fi
       - name: At night only
         id: night
         run: |
