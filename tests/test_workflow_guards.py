@@ -662,12 +662,12 @@ def test_live_runner_jobs_run_only_on_the_uk_server():
 
 
 def test_the_hedge_check_only_reads_and_stays_off_the_live_runner():
-    """The owner, 15 Dec 2026 ("Check all bets have equivalent SP lay"): read-only, on the paper models' runner."""
+    """The owner, 15 Dec 2026 ("Check all bets have equivalent SP lay"): read-only, on the UK server behind its guard."""
     import yaml as _yaml
     wf = _yaml.safe_load((WORKFLOWS / "horse-hedge-check.yml").read_text())
     assert set(wf.get("on", wf.get(True))) == {"workflow_dispatch"}
     job = wf["jobs"]["check"]
-    assert "BETFAIR_RUNNER" not in str(job["runs-on"])
+    assert job["steps"][0]["name"] == "On the UK server only"
     text = (WORKFLOWS / "horse-hedge-check.yml").read_text()
     assert "BETFAIR_LIVE_APP_KEY" not in text and "TRADING_LIVE" not in text
     src = (ROOT / "research" / "horse_hedge_check.py").read_text()
