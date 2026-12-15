@@ -2261,6 +2261,25 @@ sixth with the all-weather correction.
   headgear outside the vocabulary; no runner without a trip. The morning-models trade job queued and never ran.
 - **The record (the horse trader):** 65 days, +GBP9,137.48, 52 up.
 
+**The seventy-fifth full day** (14 Dec, a Monday; ledger `live-day-1214`), the twenty-third priced by gate_stn, the
+seventh with the all-weather correction.
+- **+GBP311.69 after commission** on 405 fills, GBP2,530.41 matched, 33 markets (all settled), CLV +9.98% at the
+  settled price (first backs +9.7%, top-ups +10.4%; to 07:59 UK +12.0%, 08:00-09:59 -2.9%); 8 backs refused
+  (EXPIRED). The ladder took 36% of the money at CLV +31% (ledger `changes-1214`).
+- **The all-weather correction's seventh day** (ledger `aw-served-1214`): 151 of 343 runners corrected (median 1.089);
+  all-weather backs CLV +18.21% on GBP1,198.35, turf/jumps about +2%. From 14 Dec the all-weather split reads each
+  race's own surface (`research/surface.py`), not the course list, which had counted jumps races at Southwell and
+  the other mixed courses as all-weather (ledger `aw-surface-1214`).
+- **The account.** 13 Dec settle GBP6,959.94 -> 14 Dec start GBP6,963.95 -> settle GBP5,300.30 (-GBP1,663.65),
+  exposure 0: the horse trader +GBP311.69 and the greyhound lay at the SP -GBP29.09; GBP1,946.25 is not in any
+  trader's record (no US bettor record for the day; a withdrawal is the likeliest reading, unverified; ledger
+  `account-day-1214`).
+- **The settle email** failed again, now at login on both ports (STARTTLS and SSL 465): the server closes the
+  connection at the login, so the app password needs renewing (ledger `settle-email-result-1214`).
+- **Fixed on the day:** the results load's BSPs from the archived price files, not a Betfair login from GitHub's runner
+  (PR 669); the morning models' trade and settle jobs on the football runner (PR 671).
+- **The record (the horse trader):** 66 days, +GBP9,449.17, 53 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
