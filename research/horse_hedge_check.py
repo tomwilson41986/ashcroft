@@ -29,6 +29,12 @@ log = logging.getLogger(__name__)
 TOL = 0.05  # GBP: Betfair rounds stakes and liabilities to the penny
 
 
+def _is_sp(o: dict) -> bool:
+    """An order at the Betfair SP: Betfair marks it by its order type (MARKET_ON_CLOSE, LIMIT_ON_CLOSE)."""
+    sp = ("MARKET_ON_CLOSE", "LIMIT_ON_CLOSE")
+    return o.get("orderType") in sp or o.get("persistenceType") in sp
+
+
 def runner_rows(book: dict, names: dict) -> list[dict]:
     """One row a runner with any order of ours on an open market's book."""
     out = []
@@ -40,14 +46,15 @@ def runner_rows(book: dict, names: dict) -> list[dict]:
         back_m = back_sxp = back_open = lay_liab = lay_open_limit = 0.0
         n_back = n_lay = 0
         for o in orders:
-            side, pers = o.get("side"), o.get("persistenceType")
+            side = o.get("side")
+            sp = _is_sp(o)
             if side == "BACK":
                 n_back += 1
                 sm = float(o.get("sizeMatched") or 0)
                 back_m += sm
                 back_sxp += sm * float(o.get("avgPriceMatched") or 0)
                 back_open += float(o.get("sizeRemaining") or 0)
-            elif side == "LAY" and pers in ("MARKET_ON_CLOSE", "LIMIT_ON_CLOSE"):
+            elif side == "LAY" and sp:
                 n_lay += 1
                 lay_liab += float(o.get("bspLiability") or 0) or float(o.get("size") or 0) * \
                     max(float(o.get("price") or 1) - 1, 0)
@@ -66,8 +73,7 @@ def cleared_rows(market_id: str, cleared: list[dict], names: dict) -> list[dict]
     out = []
     for sid, os_ in by.items():
         backs = [o for o in os_ if o.get("side") == "BACK"]
-        lays = [o for o in os_ if o.get("side") == "LAY" and o.get("persistenceType") in
-                ("MARKET_ON_CLOSE", "LIMIT_ON_CLOSE")]
+        lays = [o for o in os_ if o.get("side") == "LAY" and _is_sp(o)]
         bm = sum(float(o.get("sizeSettled") or 0) for o in backs)
         bsxp = sum(float(o.get("sizeSettled") or 0) * float(o.get("priceMatched") or 0) for o in backs)
         ll = sum(float(o.get("sizeSettled") or 0) * max(float(o.get("priceMatched") or 1) - 1, 0) for o in lays)
@@ -92,7 +98,7 @@ def check(data, day: date) -> dict:
     names = {m.market_id: m.runners for m in markets}
     meta = {m.market_id: (m.venue, m.start) for m in markets}
     mids = list(meta)
-    rows, errors, open_ids = [], {}, set()
+    rows, errors, open_ids, census = [], {}, set(), {}
     for i in range(0, len(mids), 10):
         try:
             raw = data._read("listMarketBook", {"marketIds": mids[i:i + 10], "orderProjection": "ALL",
@@ -102,6 +108,10 @@ def check(data, day: date) -> dict:
             continue
         for b in raw:
             mid = str(b.get("marketId"))
+            for r in b.get("runners", []) or []:
+                for o in r.get("orders") or []:
+                    k = f"{o.get('side')} {o.get('orderType')} {o.get('persistenceType')} {o.get('status')}"
+                    census[k] = census.get(k, 0) + 1
             if b.get("status") != "CLOSED":
                 open_ids.add(mid)
                 rows += runner_rows(b, names.get(mid, {}))
@@ -137,6 +147,7 @@ def check(data, day: date) -> dict:
         "shortfall": round(float(with_back.shortfall.sum()), 2) if len(with_back) else 0.0,
         "backs_unmatched": round(float(df.back_unmatched.sum()), 2) if not df.empty else 0.0,
         "sp_lays_without_back": int(((df.back_matched == 0) & (df.sp_lays > 0)).sum()) if not df.empty else 0,
+        "orders_by_type": census,
         "errors": errors,
     }
     return {"summary": summary, "rows": df}
@@ -150,6 +161,7 @@ def report(res: dict) -> str:
              f"- liability a full lay at SP needs GBP{s['liability_needed']:,.2f}; laid at SP GBP{s['sp_lay_liability']:,.2f}",
              f"- **runners short of a full lay: {s['runners_short']}, shortfall GBP{s['shortfall']:,.2f}**",
              f"- backs still unmatched GBP{s['backs_unmatched']:,.2f}; lays at SP with no back {s['sp_lays_without_back']}"]
+    lines.append(f"- orders on the open markets by side, type, persistence, status: {s['orders_by_type']}")
     if s["errors"]:
         lines.append(f"- errors: {s['errors']}")
     if not df.empty:
