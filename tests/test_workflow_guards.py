@@ -424,7 +424,7 @@ def test_the_runner_fix_keeps_upgrades_off_the_trader_and_is_dispatched_by_hand(
     assert set(wf.get("on", wf.get(True))) == {"workflow_dispatch"}
     job = wf["jobs"]["fix"]
     assert job["runs-on"] == "${{ vars.BETFAIR_RUNNER }}"
-    run = job["steps"][0]["run"]
+    run = job["steps"][1]["run"]
     assert "sudo -n true" in run and run.index("sudo -n true") < run.index("sudo tee")
     assert "$nrconf{override_rc}{qr(^actions\\.runner\\.)} = 0;" in run
     assert "OnCalendar=*-*-* 21:45" in run and "OnCalendar=\\n" in run
@@ -640,3 +640,37 @@ def test_the_us_lay_study_is_not_read_again_by_a_push():
     wf = yaml.safe_load((WORKFLOWS / "us-lay-study.yml").read_text())
     step = next(s for s in wf["jobs"]["study"]["steps"] if s.get("name") == "Study")
     assert "github.event_name != 'push'" in step["if"] and "[us-lay-run]" in step["if"]
+
+
+def test_live_runner_jobs_run_only_on_the_uk_server():
+    """The owner, 15 Dec 2026 ("cancel. Fix"): the live runner's label was the generic 'self-hosted' and a restart of
+    the live trader ran on the US server. Every job on vars.BETFAIR_RUNNER first stops unless the runner is the UK
+    server by name."""
+    import yaml as _yaml
+    seen = 0
+    for p in sorted(WORKFLOWS.glob("*.yml")):
+        wf = _yaml.safe_load(p.read_text())
+        for name, job in (wf.get("jobs") or {}).items():
+            if not str(job.get("runs-on", "")).startswith("${{ vars.BETFAIR_RUNNER"):
+                continue
+            seen += 1
+            first = job["steps"][0]
+            assert first["name"] == "On the UK server only", (p.name, name)
+            assert first["env"]["UK_RUNNER"] == "${{ vars.BETFAIR_RUNNER_NAME || 'ashcroft' }}", (p.name, name)
+            assert '[ "$RUNNER_NAME" != "$UK_RUNNER" ]' in first["run"] and "exit 1" in first["run"], (p.name, name)
+    assert seen >= 8
+
+
+def test_the_hedge_check_only_reads_and_stays_off_the_live_runner():
+    """The owner, 15 Dec 2026 ("Check all bets have equivalent SP lay"): read-only, on the paper models' runner."""
+    import yaml as _yaml
+    wf = _yaml.safe_load((WORKFLOWS / "horse-hedge-check.yml").read_text())
+    assert set(wf.get("on", wf.get(True))) == {"workflow_dispatch"}
+    job = wf["jobs"]["check"]
+    assert "BETFAIR_RUNNER" not in str(job["runs-on"])
+    text = (WORKFLOWS / "horse-hedge-check.yml").read_text()
+    assert "BETFAIR_LIVE_APP_KEY" not in text and "TRADING_LIVE" not in text
+    src = (ROOT / "research" / "horse_hedge_check.py").read_text()
+    for call in ("placeOrders", "cancelOrders", "replaceOrders", "updateOrders"):
+        assert call not in src
+    assert "BetfairData" in src

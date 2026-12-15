@@ -1,0 +1,84 @@
+name: Horse backs and their lays at the SP (read-only)
+
+# The owner, 15 Dec 2026 ("Check all bets have equivalent SP lay"): every matched back on the day's GB/IE horse WIN
+# markets against its lay at the Betfair SP, read from Betfair (research/horse_hedge_check.py; reads only, no order).
+# On the paper models' runner, never the live trader's.
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'UK racing day, YYYY-MM-DD (empty: today)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horse-hedge-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+    timeout-minutes: 15
+    steps:
+      - name: Not on the live trader's runner
+        id: runner_guard
+        env:
+          PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+          LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
+        run: |
+          if [ -n "$LIVE_RUNNER_LABEL" ] && [ "$PAPER_RUNNER_LABEL" = "$LIVE_RUNNER_LABEL" ]; then
+            echo "PAPER_MODELS_RUNNER is the live trader's runner ($LIVE_RUNNER_LABEL): the paper models do not run there"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Python (its own environment)
+        run: |
+          VENV="$HOME/.venvs/ashcroft-paper"
+          if ! "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+            UV="$HOME/.venvs/uv-paper"
+            [ -x "$UV/bin/uv" ] || { python3 -m venv "$UV" && "$UV/bin/pip" install -q uv==0.8.17; }
+            rm -rf "$VENV"
+            "$UV/bin/uv" venv --seed --python 3.12 "$VENV"
+          fi
+          echo "$VENV/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: pip install -q -e ".[pipeline]" && pip install -q -r requirements.txt
+      - name: Write the Betfair certificate (its own folder)
+        env:
+          BETFAIR_CERT: ${{ secrets.BETFAIR_CERT }}
+          BETFAIR_KEY: ${{ secrets.BETFAIR_KEY }}
+        run: |
+          if [ -n "$BETFAIR_CERT" ] && [ -n "$BETFAIR_KEY" ]; then
+            D="$HOME/.betfair/certs-hedge-check"
+            mkdir -p "$D"
+            printf '%s\n' "$BETFAIR_CERT" > "$D/betfair.crt"
+            printf '%s\n' "$BETFAIR_KEY" > "$D/betfair.key"
+            chmod 600 "$D/betfair.key"
+            echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
+            echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
+          fi
+      - name: Read the backs and the lays
+        env:
+          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
+          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
+          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          DAY: ${{ inputs.day }}
+        run: |
+          ARGS=(--out out/hedge_check)
+          if [ -n "$DAY" ]; then
+            [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "day must be YYYY-MM-DD"; exit 1; }
+            ARGS+=(--day "$DAY")
+          fi
+          python -m research.horse_hedge_check "${ARGS[@]}"
+          cat out/hedge_check/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: horse-hedge-check-${{ github.run_number }}
+          path: out/hedge_check/
+          if-no-files-found: ignore
+          retention-days: 30
