@@ -52,6 +52,22 @@ def place_prices(prices: pd.DataFrame) -> pd.DataFrame:
     return p[KEY + list(cols)].rename(columns=cols)
 
 
+def coverage(prices: pd.DataFrame) -> list[dict]:
+    """The GB price files' pre-off columns, by market and year: rows and the share with each price or volume."""
+    if not len(prices):
+        return []
+    y = pd.to_datetime(prices.race_date.astype(str), errors="coerce").dt.year
+    out = []
+    for (m, yr), g in prices.assign(_y=y).groupby(["market", "_y"]):
+        row = {"market": m, "year": int(yr), "rows": int(len(g))}
+        for c in ("bsp", "ppwap", "morningwap"):
+            row[f"{c}>1"] = round(float((pd.to_numeric(g[c], errors="coerce") > 1).mean()), 4) if c in g else None
+        for c in ("pp_vol", "morning_vol"):
+            row[f"{c}>0"] = round(float((pd.to_numeric(g[c], errors="coerce") > 0).mean()), 4) if c in g else None
+        out.append(row)
+    return out
+
+
 def attach(picks: pd.DataFrame, pp: pd.DataFrame) -> pd.DataFrame:
     out = picks.assign(race_date=picks.race_date.astype(str).str[:10], race_time=picks.race_time.astype(str).str[:5],
                        track=picks.track.astype(str).str.strip(), trap=pd.to_numeric(picks.trap).astype("int64"))
@@ -133,7 +149,8 @@ def study(picks: pd.DataFrame, prices: pd.DataFrame, n_trials: int, comm: float 
         "rule_gain": dsr,
         "place_lay_all": {**boot(every), "folds": by_fold(every)},
         "place_lay_with_rule": {**boot(keep), "folds": by_fold(keep)},
-        "checks": checks, "verdict": verdict,
+        "checks": checks, "verdict": verdict if len(sk) else "no reading: no pick has a place PPWAP (no data found)",
+        "price_file_coverage": coverage(prices),
         "descriptive": {"by_place_ppwap": split(p, "place_ppwap", comm),
                         "by_place_morningwap": split(p, "place_morningwap", comm),
                         "morningwap_skip_set": boot(settle(p[m_skip], comm))},
@@ -154,7 +171,10 @@ def markdown(r: dict) -> str:
               f"t {g.get('t')}, DSR {g.get('dsr')} (pass {g.get('dsr_passed')})", "",
           f"Checks: upper bound below zero {c['upper_below_zero']}; folds below zero {c['folds_below_zero']} of 3; "
           f"DSR >= 0.95 {c['dsr_ok']}", "", f"**Verdict: {r['verdict']}**", "",
-          "Descriptive, place PPWAP bands:", ""]
+          "Price files, pre-off coverage by market and year:", ""]
+    for c in r.get("price_file_coverage", []):
+        L.append(f"- {json.dumps(c)}")
+    L += ["", "Descriptive, place PPWAP bands:", ""]
     for b in r["descriptive"]["by_place_ppwap"]:
         L.append(f"- {b['band']}: {b.get('lays')} lays, {b.get('roi_%')}% {b.get('roi_90%')}")
     L += ["", "Descriptive, place MORNINGWAP bands:", ""]
