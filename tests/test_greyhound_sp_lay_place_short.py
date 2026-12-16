@@ -46,3 +46,12 @@ def test_boot_is_seeded():
     a, b = ps.boot(pr, draws=500), ps.boot(pr, draws=500)
     assert a == b and a["lays"] == 3
     assert a["roi_90%"][0] <= a["roi_%"] <= a["roi_90%"][1]
+
+
+def test_no_place_ppwap_is_no_reading():
+    pr = _prices()
+    pr.loc[pr.market == "place", "ppwap"] = np.nan
+    r = ps.study(_picks(), pr, 10)
+    assert r["verdict"].startswith("no reading")
+    cov = {(c["market"], c["year"]): c for c in r["price_file_coverage"]}
+    assert cov[("place", 2024)]["ppwap>1"] == 0.0 and cov[("win", 2024)]["ppwap>1"] == 1.0
