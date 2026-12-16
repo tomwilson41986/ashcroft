@@ -9,10 +9,14 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate or sp-lay-place-short'
+        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks or sp-lay-place-short-stream'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream]
         default: sectional-check
+      artifacts:
+        description: 'sp-lay-place-short-stream: the artifact ids to read (picks and stream marks), space-separated'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -51,6 +55,7 @@ jobs:
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           TASK: ${{ inputs.task }}
           GH_TOKEN: ${{ github.token }}
+          ARTIFACTS: ${{ inputs.artifacts }}
         run: |
           mkdir -p out
           case "$TASK" in
@@ -88,6 +93,19 @@ jobs:
               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15374610535/zip" > picks.zip
               mkdir -p picks && unzip -o -q picks.zip -d picks
               python -m research.greyhound.sp_lay_place_short --picks picks/study/lay_picks.parquet --out out/study ;;
+            # the place-short skip on the stream's place price at 10 minutes out (ledger
+            # greyhound-sp-lay-place-short-stream-1216): the review's picks for Jun-Sep 2026 (a fold fitted before June),
+            # the GB place markets' prices from the owner's BASIC stream files (Jan-Sep 2026), then the reading once
+            sp-lay-review-jun-sep) python -m research.greyhound.sp_lay_review --folds 2026-06-01:2026-09-30 --out out/study ;;
+            stream-place-marks) python -m research.greyhound.stream_place_marks --years 2026 --workers 8 --out out/study ;;
+            sp-lay-place-short-stream)
+              case "$ARTIFACTS" in *[!0-9\ ]*|"") echo "artifacts: ids, space-separated"; exit 1 ;; esac
+              for id in $ARTIFACTS; do
+                gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "a_$id.zip"
+                mkdir -p "art/$id" && unzip -o -q "a_$id.zip" -d "art/$id"
+              done
+              python -m research.greyhound.sp_lay_place_short --picks art/*/study/lay_picks.parquet \
+                --stream art/*/study/place_marks.parquet --out out/study ;;
             *) echo "unknown task"; exit 1 ;;
           esac
       - name: Summary

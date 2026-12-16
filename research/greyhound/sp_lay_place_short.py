@@ -157,9 +157,74 @@ def study(picks: pd.DataFrame, prices: pd.DataFrame, n_trials: int, comm: float 
     }
 
 
+STREAM_TAG = "greyhound-sp-lay-place-short-stream-1216"
+STREAM_PRE = "ltp_t_10"
+STREAM_MARKS = ("ltp_t_15", "ltp_t_10", "ltp_t_5", "ltp_t_1")
+
+
+def stream_prices(marks: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """The stream marks (research/greyhound/stream_place_marks.py) one row a runner: 2-winner place markets, a race
+    key held by one market only (a key two markets share is dropped, not guessed)."""
+    m = marks[pd.to_numeric(marks.number_of_winners, errors="coerce") == 2].dropna(subset=["trap"])
+    m = m.assign(trap=m.trap.astype("int64"))
+    per_key = m.groupby(["race_date", "race_time", "track"]).market_id.transform("nunique")
+    notes = {"stream_rows": int(len(marks)), "two_winner_rows": int(len(m)),
+             "rows_dropped_shared_key": int((per_key > 1).sum())}
+    m = m[per_key == 1].drop_duplicates(KEY, keep="last")
+    cols = {c: f"place_{c}" for c in STREAM_MARKS}
+    for c in cols:
+        m[c] = pd.to_numeric(m[c], errors="coerce")
+    return m[KEY + list(cols)].rename(columns=cols), notes
+
+
+def quarter(day) -> np.ndarray:
+    d = pd.to_datetime(pd.Series(np.asarray(day)).astype(str))
+    return (d.dt.year.astype(str) + "-Q" + d.dt.quarter.astype(str)).to_numpy()
+
+
+def study_stream(picks: pd.DataFrame, marks: pd.DataFrame, n_trials: int, comm: float = COMMISSION,
+                 house_comm: float | None = None, lo: str = "2026-01-01", hi: str = "2026-09-30") -> dict:
+    """The rule on the stream's place price at 10 minutes out (``STREAM_PRE``), the picks of ``lo``..``hi``, folds
+    by quarter."""
+    pp, notes = stream_prices(marks)
+    picks = picks[(picks.day.astype(str) >= lo) & (picks.day.astype(str) <= hi)]
+    picks = picks.drop_duplicates(["race_id", "trap"], keep="last")
+    p = rows(picks).copy()
+    p = p.assign(race_date=p.race_date.astype(str).str[:10], race_time=p.race_time.astype(str).str[:5],
+                 track=p.track.astype(str).str.strip(), trap=pd.to_numeric(p.trap).astype("int64"))
+    p = p.merge(pp, on=KEY, how="left", validate="many_to_one")
+    p["fold"] = quarter(p.day)
+    pre = f"place_{STREAM_PRE}"
+    has = p[pre] > 1
+    skip = has & (p[pre] < CUT)
+    sk, keep, every = settle(p[skip], comm), settle(p[~skip], comm), settle(p, comm)
+    whole, folds, dsr = boot(sk), by_fold(sk), gain_dsr(sk, n_trials)
+    neg = sum(1 for f in folds if (f.get("roi_%") or 0) < 0)
+    upper = (whole.get("roi_90%") or [None, None])[1]
+    checks = {"upper_below_zero": upper is not None and upper < 0, "folds_below_zero": neg,
+              "folds_ok": neg >= 2, "dsr_ok": bool(dsr.get("dsr_passed"))}
+    verdict = "pass" if checks["upper_below_zero"] and checks["folds_ok"] and checks["dsr_ok"] else "fail"
+    return {
+        "tag": STREAM_TAG, "rule": f"skip the place lay when the place market's last traded price 10 minutes before "
+                                   f"the off is under {CUT}", "commission": comm, "house_commission": house_comm,
+        "n_trials": int(n_trials), "stream": notes,
+        "rows": {"picks_in_window": int(len(picks)), "two_place_settleable": int(len(p)),
+                 "with_stream_price": int(has.sum()), "without_stream_price_kept": int((~has).sum()),
+                 "skipped": int(skip.sum()), "skipped_by_fold": p[skip].fold.value_counts().sort_index().to_dict(),
+                 "settleable_by_fold": p.fold.value_counts().sort_index().to_dict(),
+                 "date_range": [str(p.day.min()), str(p.day.max())] if len(p) else None},
+        "skipped": {**whole, "folds": folds}, "rule_gain": dsr,
+        "place_lay_all": {**boot(every), "folds": by_fold(every)},
+        "place_lay_with_rule": {**boot(keep), "folds": by_fold(keep)},
+        "checks": checks, "verdict": verdict if len(sk) else "no reading: nothing skipped (no data found)",
+        "descriptive": {f"stream_{c}": split(p, f"place_{c}", comm) for c in STREAM_MARKS},
+    }
+
+
 def markdown(r: dict) -> str:
     s, g, c = r["skipped"], r["rule_gain"], r["checks"]
     L = [f"# {r['tag']} - Part A (history)", "",
+         *([f"Stream marks: {json.dumps(r['stream'])}", ""] if r.get("stream") else []),
          f"Rule: {r['rule']}. Commission {r['commission']}. Trials counted: {r['n_trials']}.", "",
          f"Rows: {json.dumps(r['rows'])}", "",
          "| set | lays | days | return % | 90% (day bootstrap) |", "|---|---|---|---|---|"]
@@ -175,11 +240,15 @@ def markdown(r: dict) -> str:
     for c in r.get("price_file_coverage", []):
         L.append(f"- {json.dumps(c)}")
     L += ["", "Descriptive, place PPWAP bands:", ""]
-    for b in r["descriptive"]["by_place_ppwap"]:
+    for b in r["descriptive"].get("by_place_ppwap", []):
         L.append(f"- {b['band']}: {b.get('lays')} lays, {b.get('roi_%')}% {b.get('roi_90%')}")
     L += ["", "Descriptive, place MORNINGWAP bands:", ""]
-    for b in r["descriptive"]["by_place_morningwap"]:
+    for b in r["descriptive"].get("by_place_morningwap", []):
         L.append(f"- {b['band']}: {b.get('lays')} lays, {b.get('roi_%')}% {b.get('roi_90%')}")
+    for name, bands in r["descriptive"].items():
+        if name.startswith("stream_"):
+            L += ["", f"Descriptive, {name}:", ""] + [f"- {b['band']}: {b.get('lays')} lays, {b.get('roi_%')}% "
+                                                      f"{b.get('roi_90%')}" for b in bands]
     return "\n".join(L) + "\n"
 
 
@@ -190,12 +259,19 @@ def main(argv=None) -> int:
     from sources.common import Store
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--picks", required=True, help="sp_lay_review's lay_picks.parquet (run 46388754526)")
+    ap.add_argument("--picks", required=True, nargs="+", help="sp_lay_review's lay_picks.parquet file(s)")
+    ap.add_argument("--stream", default="", help="stream_place_marks.py's place_marks.parquet: the stream reading")
     ap.add_argument("--out", default="out/sp_lay_place_short")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    picks = pd.read_parquet(a.picks)
+    picks = pd.concat([pd.read_parquet(x) for x in a.picks], ignore_index=True)
+    if a.stream:
+        res = study_stream(picks, pd.read_parquet(a.stream), greyhound_trials(), COMMISSION, commission())
+        (out / "report.json").write_text(json.dumps(res, indent=1, default=str))
+        (out / "report.md").write_text(markdown(res))
+        print(markdown(res))
+        return 0
     prices = load_prices(Store(), "2024-2026")
     log.info("picks %d, price rows %d (%s)", len(picks), len(prices),
              prices.market.value_counts().to_dict() if len(prices) else {})

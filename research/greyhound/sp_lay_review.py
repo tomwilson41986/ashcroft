@@ -625,7 +625,10 @@ def main(argv=None) -> int:
     ap.add_argument("--seeds", type=int, default=len(SEEDS))
     ap.add_argument("--drop-match", default="",
                     help="words, comma-separated: every feature whose name contains one is withheld (the trainer drop test)")
+    ap.add_argument("--folds", default="",
+                    help="test folds as lo:hi, comma-separated (YYYY-MM-DD); default sp_offset.FOLDS")
     a = ap.parse_args(argv)
+    folds_r = tuple(tuple(x.split(":")) for x in a.folds.split(",") if x.strip()) or tuple(so.FOLDS)
     store = Store()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -641,7 +644,7 @@ def main(argv=None) -> int:
     keep, dropped = so.study_rows(df, True)
     # every cache race of the folds, kept or not, for the withdrawal census
     test = np.zeros(len(df), bool)
-    for lo, hi in so.FOLDS:
+    for lo, hi in folds_r:
         test |= ((df.day >= lo) & (df.day <= hi)).to_numpy()
     pre = df.loc[test, ["race_id"] + KEY].assign(kept=keep[test], priced=df.bsp_p_norm.notna().to_numpy()[test])
     pre = pre.groupby("race_id", as_index=False).agg(race_date=("race_date", "first"), race_time=("race_time", "first"),
@@ -651,7 +654,7 @@ def main(argv=None) -> int:
     seeds = tuple(range(1, a.seeds + 1))
     log.info("%d rows, %d touched races out, %d features, seeds %s", len(d), dropped, len(feats), seeds)
     folds, per_race = [], []
-    for lo, hi in so.FOLDS:
+    for lo, hi in folds_r:
         f = so.run_fold(d, feats, lo, hi, seeds=seeds)
         pr = f.pop("_per_race", None)
         if pr is not None:
@@ -661,8 +664,9 @@ def main(argv=None) -> int:
     del d
     prices = load_prices(store, "2024-2026")
     log.info("prices: %d rows (%s)", len(prices), prices.market.value_counts().to_dict() if len(prices) else {})
-    res, p = assemble(store, folds, pre, prices, commission(), greyhound_trials(), list(so.FOLDS))
+    res, p = assemble(store, folds, pre, prices, commission(), greyhound_trials(), list(folds_r))
     res["seeds"] = len(seeds)
+    res["folds"] = [list(x) for x in folds_r]
     res["features"] = {"read": len(feats), "drop_match": words, "withheld": withheld,
                        "cache": {k: meta.get(k) for k in ("hash", "last_day")}}
     if per_race:
