@@ -2280,6 +2280,23 @@ seventh with the all-weather correction.
   (PR 669); the morning models' trade and settle jobs on the football runner (PR 671).
 - **The record (the horse trader):** 66 days, +GBP9,449.17, 53 up.
 
+**The seventy-sixth full day** (15 Dec, a Tuesday; ledger `live-day-1215`), the twenty-fourth priced by gate_stn, the
+eighth with the all-weather correction, the first with the morning models live.
+- **+GBP96.24 after commission** on 89 fills, GBP641.82 matched, 9 markets (8 settled), CLV +11.13% at the settled
+  price (first backs +12.0%, top-ups +10.8%; 06:15-07:59 UK +12.2%, 08:00-09:59 +9.2%). Wolverhampton only.
+- **The session.** The 05:22 run died at 06:55 on a runner shutdown; the 07:01 restart landed on the US server and
+  was cancelled at 09:20. Every live-runner job now stops unless it is on the UK server (PR 678); the restart at 09:43
+  ran on ashcroft to 21:30. Every back was laid at the SP (hedge check, no shortfall; ledger `runner-guard-1215`).
+- **The all-weather correction's eighth day** (ledger `aw-served-1215`): 94 of 94 runners corrected (median 1.077);
+  all-weather backs CLV +11.18% on GBP587.28.
+- **The morning models' first live day** (ledger `morning-live-1215`): one real back, the steamer's GBP8.62, laid at
+  the SP, -GBP1.27; two selections left to the live trader.
+- **The account.** Start GBP5,300.30 -> settle GBP4,932.88 (-GBP367.42), exposure 0: the horse trader +GBP96.24, the
+  greyhound lay at the SP -GBP473.42, the morning steamer -GBP1.27; +GBP11.03 in no trader's record (ledger
+  `account-day-1215`).
+- **The results load failed** (the HRB login; ledger `results-load-hrb-login-1215`); the settle email failed at login.
+- **The record (the horse trader):** 67 days, +GBP9,545.41, 54 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
