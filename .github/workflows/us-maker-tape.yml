@@ -1,0 +1,109 @@
+name: US maker test on the recorded tape
+
+# US review, 17 Dec 2026, action 8 (the owner, 17 Dec 2026: "work all improvements"): a GBP2 back resting at the
+# best lay from 5 minutes before the scheduled off to the turn, replayed on the recorded stream tape
+# (us/maker_tape.py; ledger us-maker-tape-1217). No money and no Betfair login: S3 in, S3 and an artifact out, GitHub's
+# own runner. Manual dispatch only, from the default branch:
+# - day:   one day BEFORE the forward window (before 2026-12-18), simulated and printed. Descriptive: no ledger
+#          line, no trial. A day inside the window is refused until the registered read has its result.
+# - store: the forward days from 2026-12-18 simulated and kept in s3 sources/us/maker_tape/quotes/, each once its
+#          tape is closed (07:00 UTC the next morning: the recorder writes until 06:00 UK). Counts only are
+#          printed (no fill, no price), so the forward sample stays unseen. Safe to run again: a day held is skipped.
+# - read:  the registered read, once, when 30 racing days are held (first attempt, the ledger at the branch tip).
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'day (one past day, descriptive), store (keep the forward days, counts only) or read (the registered read, once)'
+        type: choice
+        options: [day, store, read]
+        default: store
+      date:
+        description: 'day: the US racing day (YYYY-MM-DD, before 2026-12-18). store: the last day to keep (blank = yesterday UTC)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-maker-tape-${{ inputs.task }}
+  cancel-in-progress: false
+
+jobs:
+  tape:
+    if: github.ref_name == github.event.repository.default_branch && inputs.task != 'read'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_maker_tape.py tests/test_horse_maker.py tests/test_us_settle.py
+      - name: Replay the tape (read-only, S3)
+        env:
+          TASK: ${{ inputs.task }}
+          DAY: ${{ inputs.date }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -eo pipefail
+          mkdir -p out
+          if [ "$TASK" = "day" ]; then
+            [ -n "$DAY" ] || { echo "day needs a date"; exit 1; }
+            python -m us.maker_tape --day "$DAY" --tape s3 --out out/ | tee out/day_stdout.json
+          else
+            if [ -n "$DAY" ]; then
+              python -m us.maker_tape --store --to "$DAY" --tape s3 --out out/ | tee out/store_stdout.json
+            else
+              python -m us.maker_tape --store --tape s3 --out out/ | tee out/store_stdout.json
+            fi
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-maker-tape-${{ inputs.task }}
+          path: out/
+          if-no-files-found: ignore
+
+  read:
+    if: github.ref_name == github.event.repository.default_branch && github.event_name == 'workflow_dispatch' && inputs.task == 'read'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_maker_tape.py tests/test_us_gate.py tests/test_us_settle.py
+      - name: The registered read (us-maker-tape-1217, once)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -eo pipefail
+          mkdir -p out
+          # the ledger at the branch tip, not the one in this checkout: an old commit's ledger has no result line
+          git fetch --depth=1 origin "refs/heads/$GITHUB_REF_NAME"
+          git show FETCH_HEAD:reports/research_ledger.jsonl > "$RUNNER_TEMP/ledger_tip.jsonl"
+          python -m us.maker_tape --read --ledger "$RUNNER_TEMP/ledger_tip.jsonl" --out out/ | tee out/read_stdout.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-maker-tape-read
+          path: out/
+          if-no-files-found: ignore

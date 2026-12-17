@@ -49,6 +49,8 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 - `bettor.py`: the picks on Betfair (below).
 - `backtest_picks.py`, `review_day.py`, `lay_study.py`: the picks at the BSP, a stream day read back, and laying at
   the BSP on Betfair's history (`us-picks-backtest.yml`, `us-review.yml`, `us-lay-study.yml`).
+- `maker_tape.py`: a GBP2 back resting at the best lay from 5 minutes out to the turn, replayed on the stream tape
+  with a queue-aware fill (`us-maker-tape.yml`, manual dispatch; ledger us-maker-tape-1217). No order route.
 - `review_diag.py`: the read-only diagnostics of the US review of 17 Dec 2026 (`us-review-diag.yml`, manual dispatch;
   ledger `us-review-diag-1217`): the Tom model by fold, name clashes, picks against bets, the market census, the
   forecast against its replay. S3 read, never written; no Betfair.
