@@ -1624,3 +1624,13 @@ results-load-1216,2026-12-17T01:13Z,result,horse_racing,,,,,,1622
 settle-email-result-1216,2026-12-17T01:13Z,result,horse_racing,,,,,,1623
 runner-guard-1216,2026-12-17T01:13Z,result,horse_racing,,,,,,1624
 model-review-1217,2026-12-17T09:54Z,diagnostic,horse_racing,,,,,,1625
+hedge-trueup-1217,2026-12-17T10:00Z,query,horse_racing,,,,,,1626
+clock-time-to-off-1217,2026-12-17T10:00Z,query,horse_racing,,,,,,1627
+account-risk-1217,2026-12-17T10:00Z,query,horse_racing,,,,,,1628
+variance-cuts-1217,2026-12-17T10:00Z,query,horse_racing,,,,,,1629
+lay-book-corr-1217,2026-12-17T10:00Z,query,horse_racing,,,,,,1630
+lay-book-corr-1217,2026-12-17T11:02Z,defect,horse_racing,,,,,,1631
+hedge-trueup-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1632
+clock-time-to-off-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1633
+account-risk-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1634
+variance-cuts-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1635
