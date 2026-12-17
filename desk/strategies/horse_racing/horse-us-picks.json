@@ -56,10 +56,10 @@
     "note": "The owner's to set (reports/us_model_review_1207.md sections 5 and 9, decision 5). Unset (null): no programme stage is chosen, and the bettor runs as its legacy registration says."
   },
   "owner_limits": {
-    "max_market_worst_case": null,
-    "max_day_loss": null,
+    "max_market_worst_case": 4.0,
+    "max_day_loss": 120.0,
     "funds_floor": null,
-    "max_book_age_s": null,
-    "note": "GBP, GBP, GBP and seconds; the owner's to set before any dry run (reports/us_model_review_1207.md section 9, decision 3). A null value is unset and binds nothing: the bettor sends as it did before (us/guard.py maps it to no limit in desk/risk.RiskKernel). max_market_worst_case: the worst case of the bettor's bets on one market together; max_day_loss: the day's loss, every bet sent today counted at its worst case (a back loses its stake) until --settle; funds_floor: no bet that would take the account's available funds under it (getAccountFunds, read only when set); max_book_age_s: no bet on a book read longer ago than this."
+    "max_book_age_s": 30,
+    "note": "Set by the owner, 17 Dec 2026: \"Use suggested limits\" (GBP4 a market, GBP120 a day, 30 seconds book age; reports/us_racing_review_1217.md section 3 action 2). funds_floor stays unset: it is the bank less a GBP300 research budget and the bank is not given. GBP, GBP, GBP and seconds; the owner's to set before any dry run (reports/us_model_review_1207.md section 9, decision 3). A null value is unset and binds nothing: the bettor sends as it did before (us/guard.py maps it to no limit in desk/risk.RiskKernel). max_market_worst_case: the worst case of the bettor's bets on one market together; max_day_loss: the day's loss, every bet sent today counted at its worst case (a back loses its stake) until --settle; funds_floor: no bet that would take the account's available funds under it (getAccountFunds, read only when set); max_book_age_s: no bet on a book read longer ago than this."
   }
 }
