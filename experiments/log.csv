@@ -1634,3 +1634,4 @@ hedge-trueup-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1632
 clock-time-to-off-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1633
 account-risk-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1634
 variance-cuts-1217,2026-12-17T11:08Z,result,horse_racing,,,,,,1635
+review-changes-1217,2026-12-17T13:30Z,decision,horse_racing,,,,,"four defect fixes from the model review (reports/model_review_1217.md), served from the predictions of 18 Dec 2026 (the night-before run of 17 Dec onward); no trading rule changed",1636

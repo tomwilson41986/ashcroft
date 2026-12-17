@@ -54,6 +54,11 @@ on:
         required: false
         type: string
         default: ''
+      attempt:
+        description: 'set by the retry job: how many times this session has been started again off the wrong runner'
+        required: false
+        type: string
+        default: '0'
 
 permissions:
   contents: read
@@ -67,8 +72,11 @@ jobs:
     if: vars.BETFAIR_RUNNER != ''
     runs-on: ${{ vars.BETFAIR_RUNNER }}
     timeout-minutes: 1020                # a trading day runs from 05:15 UTC until the last race, 21:30 UK at the latest
+    outputs:
+      wrong_runner: ${{ steps.uk.outputs.wrong_runner }}
     steps:
       - name: On the UK server only
+        id: uk
         # 15 Dec 2026: the live job's label is the generic 'self-hosted', and a restart ran on the US server
         # (vultr-us-paper, registered with the default labels); the owner: "cancel. Fix". Nothing runs elsewhere.
         env:
@@ -76,6 +84,7 @@ jobs:
         run: |
           if [ "$RUNNER_ENVIRONMENT" != github-hosted ] && [ "$RUNNER_NAME" != "$UK_RUNNER" ]; then
             echo "::error::runner $RUNNER_NAME is not the UK server ($UK_RUNNER): stopping before anything runs"
+            echo "wrong_runner=true" >> "$GITHUB_OUTPUT"
             exit 1
           fi
       - name: Choose the session
@@ -273,3 +282,49 @@ jobs:
           path: out/trading/
           if-no-files-found: ignore
           retention-days: 90
+
+  # The session started again when it landed on another server (the owner, 17 Dec 2026, the review's first-hour-uptime:
+  # the 05:15 schedule went to the US server on 16 and 17 Dec and the guard stopped it; each lost first hour is the
+  # day's best money). GitHub picks the runner, so the same session is asked for again, at most 8 times a session, a
+  # minute apart. It starts nothing itself: the new run passes the same guard, on the UK server or not at all.
+  retry:
+    needs: live
+    if: always() && needs.live.outputs.wrong_runner == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the session again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          DAY: ${{ inputs.date }}
+          TRADE_UNTIL: ${{ inputs.trade_until }}
+          ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          ATTEMPT=${ATTEMPT:-0}
+          if ! [[ "$ATTEMPT" =~ ^[0-9]+$ ]]; then echo "attempt must be a number"; exit 1; fi
+          if [ "$ATTEMPT" -ge 8 ]; then
+            echo "::error::the session landed off the UK server 9 times running: not started again"
+            exit 1
+          fi
+          if [ "$EVENT" = schedule ]; then
+            DAY=""; TRADE_UNTIL=""
+            if [ "$SCHEDULE" = '25 22 * * *' ]; then
+              MODE=settle
+              DAY=$(TZ=Europe/London date -d "@$(( $(date +%s) - 8 * 3600 ))" +%F)   # as 'Choose the session' reads it
+            else
+              MODE=trade
+            fi
+          fi
+          case "$MODE" in trade|settle) ;; *) echo "mode must be trade or settle"; exit 1 ;; esac
+          sleep 60
+          gh api -X POST "repos/$REPO/actions/workflows/live-trade.yml/dispatches" -f ref="$REF" \
+            -f "inputs[mode]=$MODE" -f "inputs[date]=$DAY" -f "inputs[trade_until]=$TRADE_UNTIL" \
+            -f "inputs[attempt]=$(( ATTEMPT + 1 ))"
+          echo "asked for the $MODE session again (attempt $(( ATTEMPT + 1 )) of 8)"

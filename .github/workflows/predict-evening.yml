@@ -117,6 +117,9 @@ jobs:
           BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
           ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           PREDICTIONS_PREFIX: predictions_evening
+          # the jumps stall as the results table records it, as the morning run reads it (predict.yml; the owner,
+          # 17 Dec 2026, the review's evening-stall-env: without it the two runs' draw features differed)
+          CARD_AS_TABLE: stall
           # with no card from horseracebase.com (its bot check failed this run on 15 and 17 Nov), the card from the
           # recorded Betfair catalogue (card_betfair.py; price check passed 18 Nov, run 44310518854)
           CARD_FALLBACK: 'on'
