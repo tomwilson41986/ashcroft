@@ -4,9 +4,19 @@ name: Greyhound refit cadence (read-only)
 # refit_cadence.py; ledger greyhound-refit-cadence-1207). The residual on the BSP fitted once before 2024 against the
 # same recipe fitted again each month, January 2024 to November 2026, every race scored by both; one job a year, then
 # the pooled reading. S3 reads only (the fast-loop feature cache); holds no Betfair key: nothing reaches Betfair.
+# task 'recipe' (the owner, 17 Dec 2026: "make all changes"; research/greyhound/refit_recipe.py, ledger
+# greyhound-refit-recipe-1217): the monthly refit as it runs against the same early stop's rounds x 1.1 refitted on
+# every fit day, its lay cut from the previous month's scores; one job a half year (each about twice a cadence month a
+# month), then the pooled reading. The default, 'cadence', runs the study above as before.
 
 on:
   workflow_dispatch:
+    inputs:
+      task:
+        description: "cadence (the single fit against monthly refits) or recipe (the current refit recipe against the full one)"
+        type: choice
+        options: [cadence, recipe]
+        default: cadence
 
 permissions:
   contents: read
@@ -17,6 +27,7 @@ concurrency:
 
 jobs:
   year:
+    if: ${{ inputs.task != 'recipe' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
@@ -58,7 +69,7 @@ jobs:
 
   collect:
     needs: year
-    if: always()
+    if: ${{ always() && inputs.task != 'recipe' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -81,6 +92,78 @@ jobs:
         if: always()
         with:
           name: cadence-report
+          path: out/report/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  recipe_part:
+    if: ${{ inputs.task == 'recipe' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        year: [2024, 2025, 2026]
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The half year
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          YEAR: ${{ matrix.year }}
+          HALF: ${{ matrix.half }}
+        run: python -m research.greyhound.refit_recipe --year "$YEAR" --half "$HALF" --out out/recipe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recipe-${{ matrix.year }}-${{ matrix.half }}
+          path: out/recipe/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  recipe_collect:
+    needs: recipe_part
+    if: ${{ always() && inputs.task == 'recipe' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: recipe-*
+          path: out/parts
+      - name: The reading
+        run: |
+          python -m research.greyhound.refit_recipe --collect out/parts --out out/report
+          cat out/report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recipe-report
           path: out/report/
           if-no-files-found: ignore
           retention-days: 90

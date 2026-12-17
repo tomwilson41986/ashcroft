@@ -276,7 +276,8 @@ def test_the_paper_models_run_apart_from_the_live_trader_and_cannot_bet():
         assert t not in code, f"paper-models.yml still runs {t!r}"
     assert not any("football" in s.get("name", "").lower() for s in steps)
     # paper unless switched on, and live only with a daily loss limit (the owner, 5 Nov 2026, the audit)
-    assert env["GREYHOUND_EARLY_LAY"] == "${{ inputs.early_lay || vars.GREYHOUND_EARLY_LAY || 'paper' }}"
+    # from 17 Dec 2026 the repository variable is not read: live only by a dispatch input (the greyhound review)
+    assert env["GREYHOUND_EARLY_LAY"] == "${{ inputs.early_lay || 'paper' }}"
     assert wf[True]["workflow_dispatch"]["inputs"]["early_lay"]["default"] == "paper"
     assert env["GREYHOUND_EARLY_LAY_DAILY_LOSS"] == "${{ vars.GREYHOUND_EARLY_LAY_DAILY_LOSS }}"
     # on paper unless switched on (4 Nov 2026: losing on the corrected simulator)
@@ -674,3 +675,21 @@ def test_the_hedge_check_only_reads_and_stays_off_the_live_runner():
     for call in ("placeOrders", "cancelOrders", "replaceOrders", "updateOrders"):
         assert call not in src
     assert "BetfairData" in src
+
+
+def test_a_session_on_the_wrong_runner_is_asked_for_again_and_nothing_else():
+    """The owner, 17 Dec 2026 (the review's first-hour-uptime): the 05:15 schedule landed on the US server on 16 and
+    17 Dec. The retry job only dispatches the same workflow again, capped, and only after the guard stopped the job."""
+    import yaml as _yaml
+    wf = _yaml.safe_load((WORKFLOWS / "live-trade.yml").read_text())
+    live, retry = wf["jobs"]["live"], wf["jobs"]["retry"]
+    assert live["outputs"]["wrong_runner"] == "${{ steps.uk.outputs.wrong_runner }}"
+    assert live["steps"][0]["id"] == "uk" and 'wrong_runner=true' in live["steps"][0]["run"]
+    assert retry["needs"] == "live" and retry["if"] == "always() && needs.live.outputs.wrong_runner == 'true'"
+    assert retry["runs-on"] == "ubuntu-latest" and retry["permissions"] == {"actions": "write"}
+    assert len(retry["steps"]) == 1
+    run = retry["steps"][0]["run"]
+    assert '"$ATTEMPT" -ge 8' in run and "actions/workflows/live-trade.yml/dispatches" in run
+    env = retry["steps"][0]["env"]
+    assert not any("secrets." in str(v) for v in env.values())          # no key reaches GitHub's runner
+    assert "auto_trade" not in run and "TRADING_LIVE" not in run

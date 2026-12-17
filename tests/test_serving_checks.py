@@ -87,3 +87,40 @@ def test_the_gap_message_names_the_short_calendar_windows(caplog):
     with caplog.at_level(logging.INFO, logger=P.log.name):
         P.results_freshness(hist, pd.Timestamp("2026-11-24").date())
     assert any("14 and 30-day window" in r.message for r in caplog.records if r.levelno == logging.WARNING)
+
+
+# --- the review's serving fixes (the owner, 17 Dec 2026) -------------------------------------------------------------
+
+def test_a_nan_the_trees_would_read_as_a_value_never_seen_takes_its_races_median(tmp_path):
+    b = _toy_booster(tmp_path)                                       # w: never missing, range 105-170 (0.0 outside)
+    card = pd.DataFrame({"raceid": [1, 1, 1, 2, 2], "w": [120.0, np.nan, 130.0, np.nan, np.nan],
+                         "m": [1.0, np.nan, 2.0, 3.0, np.nan]})
+    before = card.copy()
+    out, filled = P.fill_never_missing(card, b)
+    pd.testing.assert_frame_equal(card, before)                      # the caller's frame is not changed
+    assert filled == {"w": 3}
+    assert out["w"].tolist() == [120.0, 125.0, 130.0, 125.0, 125.0]  # the race's median, else the card's
+    assert out["m"].isna().sum() == 2                                # m holds a missing direction: left alone
+    clean, none = P.fill_never_missing(before.dropna(subset=["w"]), b)
+    assert none == {} and clean["w"].notna().all()
+
+
+def test_a_nan_is_left_where_zero_is_a_value_the_trees_know(tmp_path):
+    b = _toy_booster(tmp_path)
+    b.serving_profile = {"never_missing": ["w"], "ranges": {"w": (0.0, 170.0)}}
+    card = pd.DataFrame({"raceid": [1, 1], "w": [120.0, np.nan]})
+    out, filled = P.fill_never_missing(card, b)
+    assert filled == {} and out is card
+
+
+def test_the_cards_headgear_is_written_as_the_results_table_writes_it():
+    from model.card_enrich import HEADGEAR_LEVELS, normalise_headgear
+    meta = json.load(open("data/models/bfsp_model_meta.json"))
+    assert tuple(meta["categorical_vocab"]["headgear"]) == HEADGEAR_LEVELS      # the default is the served vocabulary
+    raw = pd.Series(["CkPcTT", "H+BTT", "BlnkEyeTT", "hood tt", "Blnk", "", None, "CkPc TT", "Unknown", "CkPcXX"])
+    out = normalise_headgear(raw)
+    assert out.tolist()[:6] == ["CkPc TT", "H+B TT", "Blnk Eye TT", "Hood TT", "Blnk", ""]
+    assert pd.isna(out[6]) and out[7] == "CkPc TT"
+    assert out[8] == "Unknown" and out[9] == "CkPcXX"                # not all known words: left as it came
+    assert set(normalise_headgear(pd.Series(HEADGEAR_LEVELS))) == set(HEADGEAR_LEVELS)   # the table's own: unchanged
+    assert normalise_headgear(pd.Series(["CkPcTT"]), ["", "CkPc"]).tolist() == ["CkPcTT"]  # no such level: left

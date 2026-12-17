@@ -329,3 +329,96 @@ def test_the_frozen_model_is_the_off_switch(tmp_path):
     t = trader(st, x, cfg={"place": False, "model": "frozen"})
     assert t.model == "frozen" and t.step() == 2
 
+
+
+# The greyhound review, 17 Dec 2026 (the owner: "make all changes"): a serve on a broken GBGB history lays nothing
+# more that day; a stale model month is flagged and laid; a voided, lapsed or cancelled lay frees its liability.
+
+def _health(store, complete, why=()):
+    store.put(f"greyhound/sp_offset/challenger/served/{DAY}.health.json",
+              json.dumps({"day": f"{DAY}", "complete": complete, "why": list(why)}).encode())
+
+
+def test_a_serve_on_a_broken_history_lays_nothing_and_says_why_once(store):
+    _health(store, False, ["GBGB 2026-11-20: runs left out of the history"])
+    x = FakeX()
+    t = trader(store, x, cfg={"place": False})
+    assert t.blocked and t.step() == 0 and not x.sent
+    t.load()
+    t.step()
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")))
+    assert (led.action == "block").sum() == 1 and "left out" in led.note[led.action == "block"].iloc[0]
+
+
+def test_a_whole_history_or_no_health_file_lays_as_before(store):
+    x = FakeX()
+    assert trader(store, x, cfg={"place": False}).step() == 2      # no health file: a serve from before the change
+    _health(store, True)
+    x2 = FakeX()
+    t = trader(store, x2, cfg={"place": False})
+    assert not t.blocked and not t.stale_model and t.step() == 2
+
+
+def test_a_block_found_mid_day_stops_the_rest(store):
+    clock = {"now": T0}
+    x = FakeX()
+    t = trader(store, x, clock=lambda: clock["now"], cfg={"place": False})
+    assert t.step() == 2                                            # the first two races, before the health is read
+    _health(store, False, ["GBGB 2026-11-20: stored copy holds 10 races against 60 usual (under 80%)"])
+    t.load()
+    clock["now"] = T0 + timedelta(minutes=10)
+    assert t.step() == 0 and len(x.sent) == 2
+
+
+def test_a_stale_model_month_is_flagged_and_still_laid(store):
+    store.put(f"greyhound/sp_offset/challenger/served/{DAY}.json",
+              json.dumps({"day": f"{DAY}", "month": "2026-10", "cuts": {"lay_bottom10": CUT}}).encode())
+    x = FakeX()
+    t = trader(store, x, cfg={"place": False})
+    assert t.stale_model and not t.blocked and t.step() == 2
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")))
+    assert (led.action == "alert").sum() == 1
+    assert sl.health_verdict(None, "2026-11", DAY) == ("", False)
+    assert sl.health_verdict({"complete": False, "why": []}, "2026-10", DAY)[1] is True
+
+
+class VoidX(FakeX):
+    """Betfair's cleared orders by status: the first lay voided, nothing settled."""
+
+    def _call(self, method, params):
+        if method == "listClearedOrders":
+            if params["betStatus"] == "VOIDED":
+                m, s, liab, ref = self.sent[0]
+                rows = [{"marketId": m, "betId": "b1", "customerOrderRef": ref},
+                        {"marketId": m, "betId": "other", "customerOrderRef": "ash-1121-x"}]   # not ours
+                return {"clearedOrders": [r for r in rows if r["marketId"] in params["marketIds"]]}
+            return {"clearedOrders": []}
+        return super()._call(method, params)
+
+
+def test_a_voided_lay_frees_its_liability_and_only_ours_count(store):
+    x = VoidX()
+    t = trader(store, x, cfg={"place_from_seconds": 3600, "daily_loss_limit": 300.0, "place": False})
+    t.step()
+    assert len(x.sent) == 6 and t.open_liability() == 300.0
+    t.refresh_settled(force=True)
+    assert t.freed == {"b1"} and t.open_liability() == 250.0
+    t.step()
+    assert len(x.sent) == 7                                         # the room the void freed is used
+
+
+def test_freed_bets_reads_each_status_and_survives_a_failed_read():
+    calls = []
+
+    def call(method, params):
+        calls.append(params["betStatus"])
+        if params["betStatus"] == "LAPSED":
+            raise RuntimeError("timeout")
+        return {"clearedOrders": [{"betId": "9", "customerOrderRef": f"spl-p{DAY:%m%d}-2.1-101"}]}
+    assert sl.freed_bets(call, ["2.1"], DAY) == {"9"}
+    assert calls == ["VOIDED", "LAPSED", "CANCELLED"]
+
+
+def test_the_review_settings_block_a_broken_history_by_default():
+    assert sl.CONFIG["lay_on_incomplete_history"] is False
+    assert sl.FREED_STATUSES == ("VOIDED", "LAPSED", "CANCELLED")

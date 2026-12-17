@@ -2,7 +2,7 @@
 the frozen model without touching a key of it, compared on the same races."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -305,3 +305,47 @@ def test_a_refit_reads_to_the_month_before_stores_once_and_refuses_a_month_not_s
 def test_the_feature_code_hash_does_not_read_the_challenger():
     from greyhound import fastloop as fl
     assert not any("sp_offset" in f or "research/" in f for f in fl.CODE_FILES)
+
+
+# The greyhound review, 17 Dec 2026: each serve writes the day's health beside its pin.
+
+def test_serve_health_flags_a_left_out_day_a_thin_copy_and_a_stale_month():
+    d = date(2026, 12, 14)
+    ok = ch.serve_health([], "2026-12", d)
+    assert ok["complete"] and not ok["stale_model"] and ok["why"] == []
+    left = ch.serve_health([{"day": "2026-12-13", "used": "left out"}], "2026-12", d)
+    assert not left["complete"] and "left out" in left["why"][0]
+    thin = ch.serve_health([{"day": "2026-12-13", "used": "stored copy", "races": 40, "usual_races": 60.0}], "2026-12", d)
+    assert not thin["complete"] and "40 races" in thin["why"][0]
+    full = ch.serve_health([{"day": "2026-12-13", "used": "stored copy", "races": 55, "usual_races": 60.0}], "2026-12", d)
+    assert full["complete"]
+    unknown = ch.serve_health([{"day": "2026-12-13", "used": "stored copy", "races": 55, "usual_races": None}], "2026-12", d)
+    assert not unknown["complete"]
+    assert ch.serve_health([], "2026-11", d)["stale_model"]
+
+
+def test_the_health_stays_broken_for_the_day_once_a_serve_was(tmp_path):
+    store = Store(root=tmp_path)
+    now = datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc)
+    bad = ch.serve_health([{"day": "2026-12-13", "used": "left out"}], "2026-12", date(2026, 12, 14))
+    ch.write_health(store, "2026-12-14", bad, now)
+    later = ch.write_health(store, "2026-12-14", ch.serve_health([], "2026-12", date(2026, 12, 14)), now)
+    assert later["complete"] is False and later["why"] == bad["why"]
+    assert json.loads(store.get(ch.health_key("2026-12-14")))["complete"] is False
+
+
+def test_a_stored_copy_is_measured_against_its_weekdays_usual_races(tmp_path, monkeypatch):
+    gbgb = _gbgb_down(monkeypatch)
+    store = Store(root=tmp_path)
+
+    def day_file(d, races):
+        doc = {"date": f"{d}", "count": 1, "capped": False, "meetings": [{"meetingId": 1, "races": [{}] * races}]}
+        store.put(gbgb.raw_key(d), gbgb.gz(json.dumps(doc).encode()))
+    day = date(2026, 12, 12)
+    for k, n in ((1, 60), (2, 62), (3, 58), (4, 61)):
+        day_file(day - timedelta(days=7 * k), n)
+    day_file(day, 12)
+    with ch.gbgb_outage_tolerant(store) as (guarded, missed):
+        gbgb.fetch_day(None, day)
+    assert missed[0]["races"] == 12 and missed[0]["usual_races"] == 60.5
+    assert not ch.serve_health(missed, "2026-12", date(2026, 12, 13))["complete"]

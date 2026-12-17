@@ -2458,7 +2458,7 @@ being recorded instead, read-only: tomorrow's win markets after the last race fr
 from 5 Oct (table below). What argues for it: the live rule's earliest backs closed best (08:00 UK fills +11.4%
 CLV, 09:00 +7.7%, 10:00 +4.8%, 1-3 Oct). What argues against: the books are thinner the earlier the hour (the best
 back held a median of about GBP13 at 08:00), every non-runner taken out overnight cuts a back matched before it by
-its reduction factor while the lay at SP is not cut, and the model would price the evening's card, before the
+its reduction factor (the lay at SP is cut with it, not left whole as this line said until 17 Dec: on 263 reduced winners the lay's loss was 0.991 of matched x (settled price - 1), ledger `hedge-trueup-1217`), and the model would price the evening's card, before the
 morning's non-runners and going. The non-runners' cost is measured (1-3 Oct, 135 races, `nonrunner_timing.py`):
 most are taken out between 08:00 and 12:00 on the day, so a back already carries it in the morning (a mean cut of
 4.0% of the price matched at 08:00, 2.2% at 11:00); one matched at 19:00 the evening before carries 4.75%, 0.8%
