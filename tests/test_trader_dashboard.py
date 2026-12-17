@@ -550,10 +550,10 @@ def test_the_switch_reaches_the_page_and_the_job_reads_the_variables_as_paper_mo
     assert "function switchLine" in html and "switchLine(t) + edgeLine(t)" in html
     wf = (Path(__file__).resolve().parents[1] / ".github/workflows/trader-dashboard.yml").read_text()
     pm = (Path(__file__).resolve().parents[1] / ".github/workflows/paper-models.yml").read_text()
-    for ln in ("GREYHOUND_EARLY_LAY: ${{ vars.GREYHOUND_EARLY_LAY || 'paper' }}",
+    for ln in ("GREYHOUND_EARLY_LAY: 'paper'",
                "GREYHOUND_EARLY_LAY_DAILY_LOSS: ${{ vars.GREYHOUND_EARLY_LAY_DAILY_LOSS }}"):
         assert ln in wf
-    assert "vars.GREYHOUND_EARLY_LAY || 'paper'" in pm                   # the same default as the trader's job
+    assert "inputs.early_lay || 'paper'" in pm and "vars.GREYHOUND_EARLY_LAY ||" not in pm   # scheduled runs: paper
     assert "BETFAIR" not in wf and "--live" not in wf                   # the dashboard never trades
 
 

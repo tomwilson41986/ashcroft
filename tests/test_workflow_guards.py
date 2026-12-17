@@ -276,7 +276,8 @@ def test_the_paper_models_run_apart_from_the_live_trader_and_cannot_bet():
         assert t not in code, f"paper-models.yml still runs {t!r}"
     assert not any("football" in s.get("name", "").lower() for s in steps)
     # paper unless switched on, and live only with a daily loss limit (the owner, 5 Nov 2026, the audit)
-    assert env["GREYHOUND_EARLY_LAY"] == "${{ inputs.early_lay || vars.GREYHOUND_EARLY_LAY || 'paper' }}"
+    # from 17 Dec 2026 the repository variable is not read: live only by a dispatch input (the greyhound review)
+    assert env["GREYHOUND_EARLY_LAY"] == "${{ inputs.early_lay || 'paper' }}"
     assert wf[True]["workflow_dispatch"]["inputs"]["early_lay"]["default"] == "paper"
     assert env["GREYHOUND_EARLY_LAY_DAILY_LOSS"] == "${{ vars.GREYHOUND_EARLY_LAY_DAILY_LOSS }}"
     # on paper unless switched on (4 Nov 2026: losing on the corrected simulator)

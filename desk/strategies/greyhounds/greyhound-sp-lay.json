@@ -42,11 +42,35 @@
     {
       "claim": "the monthly refit against a fit left alone, Jan 2024 to Nov 2026: +0.00041 a race in the winner's log-loss (90% 0.00029 to 0.00053), refit_beats_single passed; the live lay reads the monthly refit from 8 Dec 2026",
       "source": "reports/research_ledger.jsonl greyhound-refit-cadence-1207 (run 47798563984); greyhound/sp_lay.py CONFIG model"
+    },
+    {
+      "claim": "from 17 Dec 2026 the live lay lays nothing more on a day whose monthly serve had a broken GBGB history (a day left out, or a stored copy under 80% of its weekday's usual races), flags a stale model month, and frees the liability of voided, lapsed or cancelled lays",
+      "source": "greyhound/sp_lay.py check_health, freed_bets; research/greyhound/sp_offset_challenger.py serve_health"
     }
   ],
   "approved": {
     "by": "owner",
     "on": "2026-11-21",
     "source": "the owner, 21 Nov 2026: \"Put any possible profitable strategies live\"; asked, chose the bottom-10% SP lay only, GBP50 a lay, GBP300 daily loss limit, live today, restarting today's paper-models run; later that day: \"yes add the place lay live, same limit\", \"GBP500 daily loss limit\", then \"daily loss limit GBP1000\"; the owner, 7 Dec 2026: \"move the frozen model to monthly refits\""
+  },
+  "stop_rule": {
+    "note": "registered 17 Dec 2026 (the greyhound review; the owner: 'make all changes'): any stop or revert is the owner's decision",
+    "readings": [
+      {
+        "tag": "greyhound-challenger-switch-1207",
+        "on": "2027-01-08",
+        "rule": "revert branch (amendment 17 Dec 2026): if the paired difference (monthly less frozen, winner's log-loss gain a race over the BSP, 8 Dec 2026 - 6 Jan 2027) has its 90% upper bound below zero, recommend the frozen model"
+      },
+      {
+        "tag": "greyhound-sp-lay-monthly-forward-1217",
+        "on": "2027-01-22",
+        "rule": "futile if the live win lay's net over liability (8 Dec 2026 - 21 Jan 2027) is below 0 with its 90% upper bound below +1.0%: recommend the frozen model or a stop"
+      },
+      {
+        "tag": "greyhound-sp-lay-place-forward-1207",
+        "on": "2027-01-23",
+        "rule": "the place leg's own registered reading"
+      }
+    ]
   }
 }

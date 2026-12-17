@@ -9,12 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream or mem-trace'
+        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk or mem-trace'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, mem-trace]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace]
         default: sectional-check
       artifacts:
-        description: 'sp-lay-place-short-stream: the artifact ids to read (picks and stream marks), space-separated'
+        description: 'sp-lay-place-short-stream, sp-lay-equal-risk: the artifact ids to read (picks and stream marks), space-separated'
         type: string
         default: ''
       run_ref:
@@ -111,6 +111,19 @@ jobs:
               done
               python -m research.greyhound.sp_lay_place_short --picks art/*/study/lay_picks.parquet \
                 --stream art/*/study/place_marks.parquet --out out/study ;;
+            # equal-risk sizing of the SP lay on a price known at the lay (ledger greyhound-sp-lay-equal-risk-1217, read
+            # once): the GB WIN markets' prices 10 minutes out from the owner's BASIC stream files (Jan-Sep 2026), then
+            # the reading on the review's picks (artifacts 15374610535 and 17055019126) and those WIN marks
+            stream-win-marks) python -m research.greyhound.stream_place_marks --years 2026 --workers 8 --market-type WIN --out out/study ;;
+            sp-lay-equal-risk)
+              case "$ARTIFACTS" in *[!0-9\ ]*|"") echo "artifacts: ids, space-separated"; exit 1 ;; esac
+              for id in $ARTIFACTS; do
+                gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "a_$id.zip"
+                mkdir -p "art/$id" && unzip -o -q "a_$id.zip" -d "art/$id"
+              done
+              ls art/*/study/win_marks.parquet >/dev/null || { echo "no win_marks.parquet among the artifacts"; exit 1; }
+              python -m research.greyhound.sp_lay_equal_risk --picks art/*/study/lay_picks.parquet \
+                --win-marks art/*/study/win_marks.parquet --out out/study ;;
             # a greyhound-live.yml run's memory trace (copied to S3 every 2 minutes and at the end; 9 Dec 2026), read
             # only: for a run that lost its runner, whose own log is gone
             mem-trace)
