@@ -10,6 +10,9 @@ the close (the last before in play), the BSP and the result.
 
 Output: one row a runner a market, with the race's UK date, off time (Europe/London), canonical track and trap, the
 key research/greyhound/sp_lay_place_short.py joins on. Nothing reaches Betfair.
+
+``--market-type WIN`` reads the GB WIN markets the same way (win_marks.parquet): the sizing price of the equal-risk
+test, research/greyhound/sp_lay_equal_risk.py (ledger greyhound-sp-lay-equal-risk-1217). PLACE is the default.
 """
 from __future__ import annotations
 
@@ -115,21 +118,27 @@ def _one(key: str) -> list[dict] | None:
         return None
 
 
-def place_markets(store, year: int = 2026) -> set[str]:
-    """The GB PLACE market ids betfair_historic.py's table lists for ``year``."""
+MARKET_TYPES = ("PLACE", "WIN")
+
+
+def place_markets(store, year: int = 2026, market_type: str = "PLACE") -> set[str]:
+    """The GB market ids of ``market_type`` (PLACE or WIN) betfair_historic.py's table lists for ``year``."""
     t = store.get_parquet(f"betfair_historic/markets_greyhound_racing_{year}.parquet")
     if t is None or not len(t):
         return set()
-    t = t[(t.country == "GB") & (t.market_type == "PLACE")]
+    t = t[(t.country == "GB") & (t.market_type == market_type)]
     return set(t.market_id.astype(str).unique())
 
 
-def run(store, years=(2026,), workers: int = 8) -> tuple[pd.DataFrame, dict]:
+def run(store, years=(2026,), workers: int = 8, market_type: str = "PLACE") -> tuple[pd.DataFrame, dict]:
+    if market_type not in MARKET_TYPES:
+        raise ValueError(f"market_type {market_type!r}: one of {MARKET_TYPES}")
     ids = set()
     for y in years:
-        ids |= place_markets(store, y)
+        ids |= place_markets(store, y, market_type)
     keys = [k for k in store.listing(RAW) if (m := MARKET_FILE.search(k)) and m.group(1) in ids]
-    notes = {"gb_place_markets_in_table": len(ids), "raw_files_matched": len(keys)}
+    notes = {"market_type": market_type, f"gb_{market_type.lower()}_markets_in_table": len(ids),
+             "raw_files_matched": len(keys)}
     log.info("%s", notes)
     rows, bad = [], 0
     with ProcessPoolExecutor(workers) as ex:
@@ -137,7 +146,7 @@ def run(store, years=(2026,), workers: int = 8) -> tuple[pd.DataFrame, dict]:
             if got is None:
                 bad += 1
             else:
-                rows += [r for r in got if r["market_type"] == "PLACE" and r["country"] == "GB"]
+                rows += [r for r in got if r["market_type"] == market_type and r["country"] == "GB"]
     df = keyed(pd.DataFrame(rows)) if rows else pd.DataFrame()
     notes.update({"unreadable": bad, "runner_rows": int(len(df))})
     if len(df):
@@ -155,13 +164,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--years", default="2026")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--market-type", default="PLACE", choices=MARKET_TYPES,
+                    help="PLACE (place_marks.parquet, the default) or WIN (win_marks.parquet)")
     ap.add_argument("--out", default="out/stream_place_marks")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    df, notes = run(Store(), tuple(int(y) for y in a.years.split(",")), a.workers)
-    df.to_parquet(out / "place_marks.parquet", index=False)
-    (out / "place_marks.json").write_text(json.dumps(notes, indent=1))
+    df, notes = run(Store(), tuple(int(y) for y in a.years.split(",")), a.workers, a.market_type)
+    name = a.market_type.lower()
+    df.to_parquet(out / f"{name}_marks.parquet", index=False)
+    (out / f"{name}_marks.json").write_text(json.dumps(notes, indent=1))
     print(json.dumps(notes, indent=1))
     return 0
 

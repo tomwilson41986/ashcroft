@@ -36,6 +36,16 @@ nothing else of the model: it never prices a race itself.
   settled net after commission, less every placed lay not yet settled at its full liability, less this lay's) would
   take the day past minus the limit; none at all once the settled net reaches minus the limit. A dog laid both to win
   and to be placed counts at both liabilities. So the day can never lose more than the limit.
+- **A serve on a broken history lays nothing** (the greyhound review, 17 Dec 2026; the owner: "make all changes"):
+  the monthly serve writes ``challenger/served/<day>.health.json`` (research/greyhound/sp_offset_challenger.py
+  ``serve_health``). A day whose GBGB history had a day left out, or stood in by a stored copy under 80% of that
+  weekday's usual races, is not complete: from the poll that reads it, nothing more is laid that day (a ``block``
+  row in the ledger, the reason in the status). A day whose model month is not the day's month (a refit that failed
+  on the 1st) is flagged (an ``alert`` row, ``stale_model`` in the status) and laid as before. A day with no health
+  file (a serve from before this change) is laid as before.
+- **Liability freed by a void** (the same review): a lay Betfair voided, lapsed or cancelled (listClearedOrders with
+  those statuses, our ``spl-`` references only) no longer counts against the limit; before, only a SETTLED market
+  freed it, so such a lay was held at its full liability all day (never a breach, only room lost).
 - **Stop**: the S3 objects ``greyhound/sp_lay/STOP`` and ``trading/STOP`` (greyhound-stop.yml trader sp_lay) stop new
   lays within a poll and cancel the SP lays not yet matched (markets not yet off). An unreadable switch counts as
   STOP. ``greyhound/STOP`` (the early lay's) does not stop this trader.
@@ -79,7 +89,9 @@ CONFIG = {
     "poll_seconds": 15.0,
     "reload_seconds": 120.0,           # the served file and the catalogue: later serves add the races listed late
     "settled_every_seconds": 120.0,    # the day's settled net from Betfair's cleared orders
+    "lay_on_incomplete_history": False,  # the greyhound review, 17 Dec 2026: no lays on a serve whose history broke
 }
+FREED_STATUSES = ("VOIDED", "LAPSED", "CANCELLED")   # a lay in one of these frees its liability
 LEDGER_FIELDS = ["time_utc", "mode", "kind", "action", "market_id", "selection_id", "race_id", "track", "race_time",
                  "trap", "dog", "s", "off_utc", "seconds_to_off", "liability", "bet_id", "status", "error",
                  "settled_net", "open_liability", "note", "model"]
@@ -206,6 +218,39 @@ def net_after_commission(profit_by_market: dict, comm: float) -> float:
     return float(sum(v - comm * max(v, 0.0) for v in profit_by_market.values()))
 
 
+def freed_bets(call, market_ids, day: date) -> set:
+    """Our lays (``spl-`` references of ``day``) Betfair voided, lapsed or cancelled on these markets: bet ids.
+    ``call``: an API call (``LiveExchange._call``). A status not read is left out (its lays stay counted)."""
+    out: set = set()
+    mids = sorted({str(m) for m in market_ids})
+    for st in FREED_STATUSES:
+        for i in range(0, len(mids), 50):
+            start = 0
+            while True:
+                try:
+                    reply = call("listClearedOrders", {"betStatus": st, "marketIds": mids[i:i + 50],
+                                                       "fromRecord": start, "recordCount": 1000}) or {}
+                except Exception as exc:
+                    log.warning("%s orders not read (%s): those lays stay counted", st, exc)
+                    break
+                got = reply.get("clearedOrders", []) or []
+                out |= {str(c.get("betId")) for c in got if is_ours(c.get("customerOrderRef"), day) and c.get("betId")}
+                if not reply.get("moreAvailable") or not got:
+                    break
+                start += len(got)
+    return out
+
+
+def health_verdict(health: dict | None, pin_month: str | None, day: date) -> tuple[str, bool]:
+    """From the serve's health file and the pin: the reason to lay nothing today (empty if none) and whether the
+    model month served is stale (not the day's month)."""
+    block = ""
+    if health and not health.get("complete", True):
+        block = "; ".join(health.get("why") or []) or "the serve's history was not whole"
+    stale = bool(pin_month) and str(pin_month) != f"{day:%Y-%m}"
+    return block, stale
+
+
 def _catalogue(day: date):
     from betfair_recorder import _read_day_csv
     return _read_day_csv(day, "markets_greyhound.csv")
@@ -232,6 +277,9 @@ class SpLay:
         self.cut: float | None = None
         self.model = ""                             # the model the day's picks come from: "monthly YYYY-MM" or "frozen"
         self.settled = {"net": 0.0, "markets": set(), "at": None}
+        self.freed: set = set()                     # bet ids Betfair voided, lapsed or cancelled: no liability
+        self.blocked = ""                           # why nothing more is laid today (a serve on a broken history)
+        self.stale_model = False                    # the model month served is not the day's month
         self.stopped_cancelled = False
 
     # the record ------------------------------------------------------------------------------------------------
@@ -262,6 +310,7 @@ class SpLay:
                 "place_on": bool(self.cfg.get("place")), "place_races_mapped": int(len(self.pairs)),
                 "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2),
                 "model": self.model or "no served model yet", "cut": self.cut,
+                "blocked": self.blocked or None, "stale_model": self.stale_model, "freed_lays": len(self.freed),
                 **extra}, default=str).encode())
         except Exception as exc:
             log.warning("status not written: %s", exc)
@@ -301,6 +350,8 @@ class SpLay:
                     self.cut, self.model = float(pin["cuts"][RULE]), f"monthly {pin.get('month')}"
                     log.info("the monthly refit %s serves %s: lay_bottom10 cut %.5f", pin.get("month"), ds, self.cut)
             served_key = ch.served_key(ds)
+            if self.cut is not None:
+                self.check_health(ds)
         else:
             if self.cut is None:
                 raw = self.store.get(fw.META_KEY)
@@ -316,12 +367,34 @@ class SpLay:
             except Exception as exc:                # no catalogue: the win lays go on, the place lays wait
                 log.warning("the catalogue was not read (%s): no place lays this poll", exc)
 
+    def check_health(self, ds: str) -> None:
+        """The monthly serve's health (``sp_offset_challenger.health_key``) and the pin's month: block the day's
+        further lays on a broken history; flag a stale model month. Each written to the ledger once."""
+        from research.greyhound import sp_offset_challenger as ch
+        try:
+            hraw = self.store.get(ch.health_key(ds))
+            health = json.loads(hraw) if hraw else None
+        except Exception as exc:                    # not read: as a day with no health file (as before)
+            log.warning("serve health not read (%s)", exc)
+            health = None
+        month = self.model.split(" ", 1)[1] if self.model.startswith("monthly ") else None
+        block, stale = health_verdict(health, month, self.day)
+        if block and not self.blocked and not self.cfg.get("lay_on_incomplete_history"):
+            self.blocked = block
+            self._write({"action": "block", "note": f"no more lays today: {block}"})
+            log.warning("no more lays today: %s", block)
+        if stale and not self.stale_model:
+            self.stale_model = True
+            self._write({"action": "alert", "note": f"stale model: month {month} serves {self.day:%Y-%m}"})
+            log.warning("stale model: the monthly refit %s serves %s (the refit on the 1st failed?)", month, ds)
+
     # the day's money -------------------------------------------------------------------------------------------
     def open_liability(self) -> float:
         """Every lay sent and not yet settled, at its full liability. Live: settled once Betfair's cleared orders hold
         its market. Paper (no settlement to read): open until 10 minutes after its off."""
         if self.live:
-            return float(sum(v["liability"] for (m, _), v in self.placed.items() if m not in self.settled["markets"]))
+            return float(sum(v["liability"] for (m, _), v in self.placed.items()
+                             if m not in self.settled["markets"] and str(v.get("bet") or "") not in self.freed))
         cutoff = pd.Timestamp(self.clock()) - pd.Timedelta(minutes=10)
         return float(sum(v["liability"] for v in self.placed.values()
                          if pd.isna(pd.to_datetime(v["off"], utc=True, errors="coerce"))
@@ -345,6 +418,9 @@ class SpLay:
             paid[str(c.get("marketId"))] = paid.get(str(c.get("marketId")), 0.0) + float(c.get("profit") or 0)
         self.settled["net"] = net_after_commission(paid, self.comm)
         self.settled["markets"] = set(paid)
+        open_mids = sorted({m for (m, _), v in self.placed.items() if m not in paid and v.get("bet")})
+        if open_mids:
+            self.freed = freed_bets(self.x._call, open_mids, self.day)
 
     # one poll --------------------------------------------------------------------------------------------------
     def _lay(self, kind: str, mid: str, sid: int, sids, books: dict, base: dict) -> int:
@@ -428,7 +504,7 @@ class SpLay:
                 self.stopped_cancelled = True
             return 0
         self.stopped_cancelled = False
-        if self.cut is None or not len(self.served):
+        if self.cut is None or not len(self.served) or self.blocked:
             return 0
         now = self.clock()
         p = with_place(picks(self.served, self.cut), self.pairs if self.cfg.get("place") else place_pairs(None))

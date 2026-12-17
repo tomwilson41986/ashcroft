@@ -19,6 +19,12 @@ model's, the frozen model has decayed.
   morning that day): a day's results GBGB will not serve are read from the store's copy when it holds one, else left
   out of the history (``gbgb_outage_tolerant``); the serve says which days in ``gbgb_unavailable`` and the pin keeps
   it. Nothing of GBGB's is written for such a day, so a later run fetches it afresh. The frozen serve is unchanged.
+  Each serve also writes ``challenger/served/<day>.health.json`` (the greyhound review, 17 Dec 2026): ``complete``
+  is false, for the whole day once any serve that day was not, when a day's runs were left out of the history or
+  the stored copy stood in holds fewer than ``RACE_SHARE`` of the races that weekday usually holds (the median of
+  the same weekday's stored copies 1 to 4 weeks before), since first serve wins and a race served on a thin history
+  keeps that score; ``stale_model`` is true when the model month served is not the day's month (a refit that failed
+  on the 1st). The live SP lay (greyhound/sp_lay.py) lays nothing on a day that is not complete and flags a stale one.
 - ``--settle``: a completed day's challenger picks with the forward test's settlement (``settle_day``), alone, and
   paired with the frozen model's picks on the races both served and both had wholly priced, written to
   ``challenger/paired/<day>.csv``. ``--read``: each rule for both models on the paired races, and the daily
@@ -52,6 +58,7 @@ log = logging.getLogger(__name__)
 TAG = "greyhound-sp-offset-challenger-1130"
 CPREFIX = f"{fw.PREFIX}/challenger"
 MONTHS_BACK = 12                  # a serve looks this many months back for the latest refit
+RACE_SHARE = 0.8                  # a stored GBGB copy with fewer than this share of the weekday's usual races is thin
 Z90 = 1.6448536                   # the 90% interval by day, as research/greyhound/sp_harness.py ratio_t
 
 
@@ -92,6 +99,10 @@ def served_key(ds: str, dry: bool = False) -> str:
 
 def pin_key(ds: str, dry: bool = False) -> str:
     return f"{CPREFIX}/{'served_dry' if dry else 'served'}/{ds}.json"
+
+
+def health_key(ds: str, dry: bool = False) -> str:
+    return f"{CPREFIX}/{'served_dry' if dry else 'served'}/{ds}.health.json"
 
 
 def settled_key(ds: str) -> str:
@@ -202,6 +213,54 @@ class _KeepGbgbRaw(_Parquet):
         return self.base.listing(prefix)
 
 
+def day_races(raw_day: dict) -> int:
+    """The races in one GBGB day file (``sources.gbgb``'s raw shape)."""
+    from sources import gbgb
+    return int(sum(len(m.get("races") or []) for m in gbgb._meetings(raw_day)))
+
+
+def usual_races(store, d: date, weeks: int = 4) -> float | None:
+    """The median races of the same weekday's stored GBGB copies 1 to ``weeks`` weeks before ``d`` (None if none)."""
+    from sources import gbgb
+    got = []
+    for k in range(1, weeks + 1):
+        try:
+            raw = store.get(gbgb.raw_key(d - timedelta(days=7 * k)))
+            if raw is not None:
+                got.append(day_races(json.loads(gbgb.gunzip(raw))))
+        except Exception as exc:                    # a copy not read is left out of the median
+            log.warning("GBGB copy %s not read (%s)", d - timedelta(days=7 * k), exc)
+    return float(np.median(got)) if got else None
+
+
+def serve_health(missed: list[dict], month: str, day: date, share: float = RACE_SHARE) -> dict:
+    """Whether a serve's history was whole (``complete``), why not, and whether its model month is the day's."""
+    why = []
+    for m in missed or []:
+        if m.get("used") == "left out":
+            why.append(f"GBGB {m['day']}: runs left out of the history")
+        elif m.get("used") == "stored copy":
+            n, usual = m.get("races"), m.get("usual_races")
+            if n is None or usual is None:
+                why.append(f"GBGB {m['day']}: stored copy, its weekday's usual races not known")
+            elif n < share * usual:
+                why.append(f"GBGB {m['day']}: stored copy holds {n} races against {usual:g} usual (under {share:.0%})")
+    return {"complete": not why, "why": why, "month": month, "current_month": month_of(day),
+            "stale_model": month != month_of(day), "gbgb_unavailable": list(missed or [])}
+
+
+def write_health(store, ds: str, health: dict, now: datetime, dry: bool = False) -> dict:
+    """The day's health beside its pin: ``complete`` stays false for the day once any serve was not (first serve
+    wins, so a race served on a thin history keeps that score); the latest serve's own fields beside it."""
+    raw = store.get(health_key(ds, dry))
+    old = json.loads(raw) if raw else {}
+    doc = {**health, "day": ds, "serve_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "complete": bool(old.get("complete", True)) and bool(health["complete"]),
+           "why": list(dict.fromkeys(list(old.get("why") or []) + list(health["why"])))}
+    store.put(health_key(ds, dry), json.dumps(doc, indent=1).encode())
+    return doc
+
+
 @contextmanager
 def gbgb_outage_tolerant(store):
     """Inside it, a GBGB day GBGB will not serve (a 5xx after ``sources.common.get``'s retries, a time-out, a dropped
@@ -223,11 +282,15 @@ def gbgb_outage_tolerant(store):
             raw = store.get(gbgb.raw_key(d))
             how = "the stored copy" if raw is not None else "no copy held: the day's runs left out"
             log.warning("GBGB did not serve %s (%s): %s", d, str(exc)[:200], how)
-            missed.append({"day": f"{d:%Y-%m-%d}", "used": "stored copy" if raw is not None else "left out",
-                           "error": str(exc)[:200]})
+            entry = {"day": f"{d:%Y-%m-%d}", "used": "stored copy" if raw is not None else "left out",
+                     "error": str(exc)[:200]}
             held.add(d)
             if raw is not None:
-                return json.loads(gbgb.gunzip(raw))
+                got = json.loads(gbgb.gunzip(raw))
+                entry.update(races=day_races(got), usual_races=usual_races(store, d))
+                missed.append(entry)
+                return got
+            missed.append(entry)
             return {"date": f"{d:%Y-%m-%d}", "count": 0, "capped": False, "meetings": []}
 
     gbgb.fetch_day = fetch_day
@@ -332,6 +395,12 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False) -> d
         res = fw.serve(Redirect(guarded, month), day, now=now, dry=dry)
     if missed:
         res = {**res, "gbgb_unavailable": missed}
+    if "note" not in res:
+        try:
+            h = write_health(store, ds, serve_health(missed, month, day), now or datetime.now(timezone.utc), dry)
+            res = {**res, "health": {k: h[k] for k in ("complete", "why", "stale_model")}}
+        except Exception as exc:                    # the serve stands; the trader reads no health as before
+            log.warning("serve health not written: %s", exc)
     if not pin and "note" not in res:
         meta = json.loads(store.get(meta_key(month)))
         doc = {"day": ds, "month": month, "fit_to": meta.get("fit_to"), "cuts": meta["cuts"],
