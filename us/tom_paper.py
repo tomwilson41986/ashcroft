@@ -425,10 +425,14 @@ def read_catalogue_betfair(day: str) -> list[dict]:
 
 
 def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str, str], drf: str | None,
-                 cut_before_day: bool = False) -> tuple[pd.DataFrame, dict]:
+                 cut_before_day: bool = False, as_live: dict | None = None) -> tuple[pd.DataFrame, dict]:
     """The day's forecasts. ``cut_before_day`` (--replay of a past day): every source is first cut to what the
     forecast job would have held before racing (us/tom_paper_replay.py: the targets, US_Data, each block source and
-    the HRN database), and a row dated on or after the day that survives stops the run (leak_guard)."""
+    the HRN database), and a row dated on or after the day that survives stops the run (leak_guard).
+    ``as_live`` (--replay --as-live only; read only with ``cut_before_day``, so the forecast job never takes it):
+    us/tom_paper_replay.live_inputs of the day. The targets are cut to the last day the forecast job held and the
+    HRN database at its build time with the day's morning cards kept (us/tom_paper_replay.py, AS LIVE)."""
+    as_live = as_live if cut_before_day else None
     from us import feature_cache as FC
     from us import starters as S
     from us import tom_model as T
@@ -440,6 +444,11 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
     targets = store.get_parquet(config.TARGETS_KEY)
     if targets is None:
         raise SystemExit(f"{NONE}: {store.where(config.TARGETS_KEY)}")
+    if as_live and as_live.get("targets_last"):
+        late = ((targets["meeting_date"].astype(str).str[:10] > as_live["targets_last"])
+                & (targets["meeting_date"].astype(str).str[:10] < day))
+        rep["as_live"] = {**as_live, "targets_rows_dropped_after_the_live_last_day": int(late.sum())}
+        targets = targets[~late]
     both, rep["targets"] = history_plus_tonight(targets, today, day)
     hrn_path = str(tmp / "hrn.sqlite")
     from us.hrn_feed import S3_KEY as HRN_KEY            # the HRN feed's database (us/hrn_join.fetch_db's key)
@@ -451,7 +460,8 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
             from us import tom_paper_replay as R
             whole = str(tmp / "hrn_whole.sqlite")
             Path(hrn_path).replace(whole)
-            rep["hrn_cut"] = R.cut_hrn_db(whole, hrn_path, day)
+            rep["hrn_cut"] = (R.cut_hrn_db(whole, hrn_path, day, as_live.get("at_utc"), keep_day_morning=True)
+                              if as_live else R.cut_hrn_db(whole, hrn_path, day))
         hrn = S.read_hrn(hrn_path)
     rep["hrn_db"] = store.where(HRN_KEY) if raw_hrn else f"{NONE}: {store.where(HRN_KEY)}"
     clean = store.get_parquet(CLEAN_KEY)
@@ -1173,6 +1183,9 @@ def main(argv=None) -> int:
     ap.add_argument("--drf-db", default="", help="a local drf_results.sqlite for the starter history")
     ap.add_argument("--until", default="04:45", help="UK time the watch stops (before 12:00: the next morning)")
     ap.add_argument("--tape", default="s3", help="--replay only: 's3' (the us-stream tape), a local folder, or 'none'")
+    ap.add_argument("--as-live", action="store_true",
+                    help="--replay only: cut the sources to what the day's forecast job held (us/tom_paper_replay.py, "
+                         "AS LIVE); written under replay/as_live/. Off: the replay as it was")
     ap.add_argument("--tag", default=TAG, help=f"--read only: the registered read, one of {sorted(SPECS)}")
     ap.add_argument("--ledger", default=str(E.LEDGER))
     ap.add_argument("--store-root", default="", help="a local folder in place of S3 (tests)")
@@ -1203,7 +1216,8 @@ def main(argv=None) -> int:
         if not cat:
             raise SystemExit(f"{NONE}: no catalogue for {day} ({a.catalogue})")
         sources = dict(x.partition("=")[::2] for x in a.source)
-        rep = R.run(day, cat, store, tmp, out, sources, a.drf_db or None, tape=a.tape)
+        rep = (R.run(day, cat, store, tmp, out, sources, a.drf_db or None, tape=a.tape, as_live=True) if a.as_live
+               else R.run(day, cat, store, tmp, out, sources, a.drf_db or None, tape=a.tape))
         rep["catalogue"] = a.catalogue
         print(json.dumps(R.brief(rep), indent=1, default=str))
         return 0

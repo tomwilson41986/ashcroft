@@ -44,6 +44,11 @@ on:
         description: 'settle or replay: the US racing day (YYYY-MM-DD; blank = yesterday UTC)'
         required: false
         default: ''
+      as_live:
+        description: 'replay only: yes = cut the sources to what the day''s forecast job held (us/tom_paper_replay.py, AS LIVE); written under replay/as_live/'
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
 
 permissions:
   contents: read
@@ -286,6 +291,7 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           DAY_IN: ${{ inputs.date }}
+          AS_LIVE_IN: ${{ inputs.as_live }}
         run: |
           set -o pipefail
           mkdir -p out
@@ -294,7 +300,9 @@ jobs:
           SRC=(--source usdata=s3 --source hrn_history=s3 --source hrn_lastfig=s3 --source cramer=s3)
           DRF=""
           [ -f drfdb/data/drf_results.sqlite ] && DRF=drfdb/data/drf_results.sqlite
-          python -m us.tom_paper --replay --date "$D" --catalogue s3 --tape s3 "${SRC[@]}" \
+          # as_live=yes (US review, 17 Dec 2026): the sources cut to the forecast job's own; no = the replay as it was
+          ASLIVE=""; [ "$AS_LIVE_IN" = yes ] && ASLIVE="--as-live"
+          python -m us.tom_paper --replay --date "$D" --catalogue s3 --tape s3 "${SRC[@]}" $ASLIVE \
             ${DRF:+--drf-db "$DRF"} --tmp "$RUNNER_TEMP/tom_paper" --out out/ | tee out/replay_stdout.json
       - name: Summary
         if: always()
