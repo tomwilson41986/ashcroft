@@ -1,0 +1,35 @@
+name: Breeze ghost overlay checks
+
+# breeze_ghost/: the official-times core, its tests and the reconciliation every comparison config must pass -
+# overlay gaps against the official splits at each timing point. Reads the repository only; no video, no secret.
+
+on:
+  pull_request:
+    paths:
+      - 'breeze_ghost/**'
+      - 'tests/test_breeze_ghost.py'
+      - '.github/workflows/breeze-ghost.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breeze-ghost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -r breeze_ghost/requirements-ci.txt
+      - name: Tests
+        run: python -m pytest tests/test_breeze_ghost.py -q -p no:cacheprovider
+      - name: Reconcile every comparison against the official splits
+        run: python -m breeze_ghost.reconcile breeze_ghost/configs/*.yaml
