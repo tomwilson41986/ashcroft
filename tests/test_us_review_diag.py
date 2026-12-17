@@ -250,6 +250,13 @@ def test_the_days_are_reconciled_from_a_store_and_the_gap_is_located(tmp_path):
     assert r["totals"]["picks"] == 4 and r["totals"]["betfair_settled"] == 1 and r["totals"]["betfair_profit_gbp"] == 3.5
     assert r["days_where_they_differ"] == {DAY: {"betfair_settled": 1, "review_1217_settled": 2}}
     assert r["days"]["2026-12-12"]["picks"].startswith(D.NONE)
+    # a day with no settled file has no count to compare: it is named apart, never as a difference
+    assert r["days_with_no_settled_file"] == ["2026-12-12"] and r["days_not_read"] == {}
+    # FIXTURE: a settled file cut short. That day is named as not read and the other days still are
+    store.put(f"{D.BETS_PREFIX}/2026-12-11_settled.json", b'{"settled": 7, "cleared": [')
+    r = D.reconcile(store, [DAY, "2026-12-11", "2026-12-12"], repo=tmp_path / "norepo")
+    assert list(r["days"]) == [DAY, "2026-12-12"] and r["days_not_read"]["2026-12-11"]["status"] == "failed"
+    assert r["totals"]["betfair_settled"] == 1
 
 
 # --------------------------------------------------------------------------------------------- d. market census
@@ -319,6 +326,29 @@ def test_the_sp_bets_resting_in_the_last_book_before_the_turn():
     assert D.sp_pool([[]]).empty                                                     # a market that never turned: no row
 
 
+def test_a_ladder_emptied_before_the_in_play_message_is_seen_in_the_peak():
+    """FIXTURE tape: the BSP is reconciled in its own message before the in-play one, and a message before that
+    empties the SP ladders. The last book holds 0; the peak holds what was asked for."""
+    t0 = datetime(2026, 12, 10, 17, 50, tzinfo=timezone.utc)
+
+    def mc(t, rc, **defn):
+        d = {"marketTime": "2026-12-10T18:00:00.000Z", "status": "OPEN", "inPlay": False, "marketType": "WIN",
+             "runners": [{"id": 1, "status": "ACTIVE"}], **defn}
+        return _tl(t, {"op": "mcm", "mc": [{"id": "1.1", "marketDefinition": d, "rc": rc}]})
+    lines = [mc(t0, [{"id": 1, "spb": [[1000, 4.0]], "spl": [[1.01, 6.0]]}]),
+             mc(t0 + timedelta(minutes=10), [{"id": 1, "spb": [[1000, 0]], "spl": [[1.01, 0]]}], status="SUSPENDED"),
+             mc(t0 + timedelta(minutes=11), [], status="SUSPENDED", bspReconciled=True),
+             mc(t0 + timedelta(minutes=12), [{"id": 1, "spb": [[1000, 99.0]]}], inPlay=True, bspReconciled=True)]
+    p = D.sp_pool([lines], win_ids={"1.1"})
+    assert len(p) == 1                                                                # one turn, at the reconciliation
+    r = p.iloc[0]
+    assert r["turn_utc"] == "2026-12-10T18:01:00Z"
+    assert (r["sp_back_stake"], r["sp_lay_liability"]) == (0.0, 0.0)
+    assert (r["sp_back_stake_peak"], r["sp_lay_liability_peak"]) == (4.0, 6.0)        # nothing after the turn counts
+    t = D.sp_pool_by_track(p, CAT, DAY).iloc[0]
+    assert t["markets_with_no_sp_bet"] == 0 and t["markets_with_the_ladders_cleared_before_the_turn"] == 1
+
+
 def test_the_census_over_every_stream_day_with_a_missing_runner_table(tmp_path):
     from sources.common import Store
     root, store = tmp_path / "b", Store(tmp_path / "s")
@@ -337,6 +367,11 @@ def test_the_census_over_every_stream_day_with_a_missing_runner_table(tmp_path):
     assert rep["by_day"][DAY]["liquidity"]["tracks"] == 2
     assert rep["by_day"]["2026-12-11"]["liquidity"].startswith(D.NONE)                # no runner table: said, not fatal
     assert rep["by_day"]["2026-12-12"]["catalogue"].startswith(D.NONE)
+    # FIXTURE: a catalogue that cannot be read on one day is said for that day and the census still ends
+    (root / D.STREAM_PREFIX / "2026-12-11" / "catalogue.json").write_text("[{")
+    bad, _ = D.census(store, D.Root(root))
+    assert bad["by_day"]["2026-12-11"]["catalogue"]["status"] == "failed" and bad["market_types_all_days"] == {"WIN": 2, "PLACE": 1}
+    assert bad["days_with_a_place_market"] == [DAY]
     assert rep["by_day"][DAY]["sp_pool"]["runners_with_an_sp_bet"] == 1
     assert rep["sp_pool_days_left_for_time"] == ["2026-12-11", "2026-12-12"]          # the budget stops new tape days
     assert rep["bsp_matched_volume"].startswith(D.NONE)

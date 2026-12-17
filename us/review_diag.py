@@ -51,7 +51,9 @@ log = logging.getLogger(__name__)
 TAG = "us-review-diag-1217"
 NONE = "no data found"
 #: US_Data's last day is 2026-07-16 (us/blocks_usdata.py; the replay's leak guard, us_data_clean latest 2026-07-16):
-#: the fold that holds this day is read on each side of it (rows dated before it, and on or after it)
+#: the fold that holds this day is read on each side of it (rows dated before it, and on or after it). The ud_
+#: columns are still set on 2026-07-17 itself (us/blocks_usdata.py valid_to = the last day + 1) and NaN from
+#: 2026-07-18, so the later span holds one day with them: feature_nan_by_fold.csv shows it
 SPLIT_DAY = "2026-07-17"
 RECONCILE_DAYS = [(date(2026, 12, 3) + timedelta(days=i)).isoformat() for i in range(14)]      # 3-16 Dec 2026
 OOS_KEY = "us/tom_model/1209/tom_oos.parquet"            # us/tom_model.py STORE_PREFIX + /tom_oos.parquet
@@ -441,7 +443,7 @@ def reconcile(store, days: list[str] | None = None, repo: Path = REPO) -> dict:
     days = days or RECONCILE_DAYS
     out, tot = {}, Counter()
     profit = 0.0
-    for day in days:
+    def one(day: str) -> dict:
         hand = repo / "us" / "picks" / "live" / f"{day}.csv"
         raw = hand.read_bytes() if hand.exists() else store.get(PICKS_KEY.format(day=day))
         picks = pd.read_csv(io.BytesIO(raw), dtype={"program": str}) if raw else None
@@ -453,6 +455,14 @@ def reconcile(store, days: list[str] | None = None, repo: Path = REPO) -> dict:
                           pd.read_csv(rpath, dtype={"program": str}) if rpath.exists() else None,
                           json.loads(rraw) if rraw else None)
         d["picks_from"] = (str(hand.relative_to(repo)) if hand.exists() else store.where(PICKS_KEY.format(day=day))) if raw else NONE
+        return d
+
+    failed = {}
+    for day in days:
+        d = soft(one, day)                                    # a day that cannot be read never stops the others
+        if "ledger_live" not in d:
+            failed[day] = d
+            continue
         out[day] = d
         tot["picks"] += d["picks"]["picks"] if isinstance(d["picks"], dict) else 0
         tot["ledger_SUCCESS"] += (d["ledger_live"].get("by_status") or {}).get("SUCCESS", 0)
@@ -464,7 +474,9 @@ def reconcile(store, days: list[str] | None = None, repo: Path = REPO) -> dict:
     by_day = {day: {"betfair_settled": d["betfair_settled"]["settled"] if isinstance(d["betfair_settled"], dict) else None,
                     "review_1217_settled": d["review_1217"]["settled"] if isinstance(d["review_1217"], dict) else None}
               for day, d in out.items()}
-    differ = {k: v for k, v in by_day.items() if v["betfair_settled"] != v["review_1217_settled"]}
+    differ = {k: v for k, v in by_day.items()
+              if v["betfair_settled"] is not None and v["betfair_settled"] != (v["review_1217_settled"] or 0)}
+    unsettled = [k for k, v in by_day.items() if v["betfair_settled"] is None]
     return {"days": out, "totals": {**dict(tot), "betfair_profit_gbp": round(profit, 2),
                                     "betfair_profit_note": "Betfair's own profit on settled bets, before commission "
                                                            "(us.bettor --settle); the review's net is after 2% on "
@@ -472,6 +484,8 @@ def reconcile(store, days: list[str] | None = None, repo: Path = REPO) -> dict:
             "review_total": REVIEW_TOTAL, "brief_total": BRIEF_TOTAL,
             "settled_by_day_betfair_against_the_review": by_day,
             "days_where_they_differ": differ,
+            "days_with_no_settled_file": unsettled,          # no count to compare: not a difference
+            "days_not_read": failed,
             "the_652_v_653_gap": ("the days where Betfair's settled count is not the review's are listed in "
                                   "days_where_they_differ; a single day one apart names the bet, and none means the "
                                   "brief's 652 was not counted from Betfair's settled record")}
@@ -522,12 +536,16 @@ def sp_pool(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
     """One row a runner from the tape: the SP bets resting on it in the last book before its market turned in play.
     ``sp_back_stake`` is the sum of the stream's ``spb`` ladder (SP backs: backers' stakes by price limit) and
     ``sp_lay_liability`` the sum of ``spl`` (SP lays: liabilities). These are the bets asked for at the SP, read
-    before the reconciliation; the money Betfair matched at the BSP itself is not on the tape. A market that never
-    turned in play on the tape gives no row."""
+    before the reconciliation; the money Betfair matched at the BSP itself is not on the tape. The turn is the first
+    definition that says the BSP is reconciled or the market is in play. Not checked on a real tape: whether a
+    message before that one already empties the ladders. So the largest sum each ladder held before the turn is
+    kept beside the last (``sp_back_stake_peak``, ``sp_lay_liability_peak``): a last of 0 under a peak above 0 is a
+    ladder cleared early, not a runner with no SP bet. A market that never turned on the tape gives no row."""
     from research.greyhound.stream_replay import apply
     from us.review_day import _lines
     markets: dict = {}
     done: set = set()
+    peak: dict = {}                                           # (market, runner) -> [largest spb sum, largest spl sum]
     rows = []
     for lines in lines_by_part:
         for t, msg in _lines(lines):
@@ -537,18 +555,31 @@ def sp_pool(lines_by_part, win_ids: set | None = None) -> pd.DataFrame:
                 mid = str(mc["id"])
                 m = markets.get(mid)
                 d = mc.get("marketDefinition") or {}
-                if m is not None and mid not in done and d.get("inPlay") and not m.inplay:
+                turned = bool(d.get("inPlay") or d.get("bspReconciled"))
+                if m is not None and mid not in done and turned and not (m.inplay or m.defn.get("bspReconciled")):
                     done.add(mid)
                     if (win_ids is None and m.defn.get("marketType") in (None, "WIN")) or (win_ids and mid in win_ids):
                         for sid, r in m.runners.items():
                             rows.append({"market_id": mid, "selection_id": int(sid), "turn_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                          "sp_back_stake": round(sum(r.spb.values()), 2),
                                          "sp_lay_liability": round(sum(r.spl.values()), 2),
+                                         "sp_back_stake_peak": round(peak.get((mid, sid), [0.0, 0.0])[0], 2),
+                                         "sp_lay_liability_peak": round(peak.get((mid, sid), [0.0, 0.0])[1], 2),
                                          "sp_near": r.spn, "sp_far": r.spf,
                                          "matched_before_the_turn": round(sum(r.trd.values()), 2)})
+                if turned:
+                    done.add(mid)                             # first seen at or after its turn: no row, no peak
                 apply(markets, mc)
+                if mid not in done:
+                    rs = markets[mid].runners
+                    for rc in mc.get("rc") or []:
+                        r = rs.get(rc.get("id"))
+                        if r is not None and ("spb" in rc or "spl" in rc):
+                            pk = peak.setdefault((mid, rc.get("id")), [0.0, 0.0])
+                            pk[0], pk[1] = max(pk[0], sum(r.spb.values())), max(pk[1], sum(r.spl.values()))
     out = pd.DataFrame(rows, columns=["market_id", "selection_id", "turn_utc", "sp_back_stake", "sp_lay_liability",
-                                      "sp_near", "sp_far", "matched_before_the_turn"])
+                                      "sp_back_stake_peak", "sp_lay_liability_peak", "sp_near", "sp_far",
+                                      "matched_before_the_turn"])
     if len(out):
         out["bsp"] = [markets[m].bsp(s) for m, s in zip(out["market_id"], out["selection_id"])]
     return out
@@ -558,13 +589,17 @@ def sp_pool_by_track(pool: pd.DataFrame, cat: list[dict], day: str) -> pd.DataFr
     venue = {str(m.get("market_id")): str(m.get("venue") or m.get("event_name") or "?") for m in cat}
     if pool.empty:
         return pd.DataFrame()
-    mk = pool.groupby("market_id")[["sp_back_stake", "sp_lay_liability", "matched_before_the_turn"]].sum().reset_index()
+    mk = pool.groupby("market_id")[["sp_back_stake", "sp_lay_liability", "sp_back_stake_peak", "sp_lay_liability_peak",
+                                    "matched_before_the_turn"]].sum().reset_index()
     mk["track"] = mk["market_id"].astype(str).map(venue).fillna("not in the catalogue")
-    mk["none"] = ((mk["sp_back_stake"] + mk["sp_lay_liability"]) == 0).astype(int)
+    mk["none"] = ((mk["sp_back_stake_peak"] + mk["sp_lay_liability_peak"]) == 0).astype(int)
+    mk["early"] = (((mk["sp_back_stake"] + mk["sp_lay_liability"]) == 0) & (mk["none"] == 0)).astype(int)
     out = mk.groupby("track").agg(
         markets=("market_id", "size"), sp_back_stake_median=("sp_back_stake", "median"),
         sp_back_stake_mean=("sp_back_stake", "mean"), sp_lay_liability_median=("sp_lay_liability", "median"),
-        markets_with_no_sp_bet=("none", "sum"),
+        sp_back_stake_peak_median=("sp_back_stake_peak", "median"),
+        sp_lay_liability_peak_median=("sp_lay_liability_peak", "median"),
+        markets_with_no_sp_bet=("none", "sum"), markets_with_the_ladders_cleared_before_the_turn=("early", "sum"),
         matched_before_the_turn_median=("matched_before_the_turn", "median")).reset_index().round(2)
     out.insert(0, "day", day)
     return out
@@ -605,12 +640,18 @@ def census(store, root: Root, tape_days: str = "none", budget_min: float = 150.0
     start, left = clock(), []
     for day, keys in days.items():
         line: dict = {"tape_parts": sum(1 for k in keys if k.endswith(".jsonl.gz"))}
-        raw = root.get(f"{STREAM_PREFIX}{day}/catalogue.json")
-        cat = json.loads(raw) if raw else []
-        line["catalogue"] = market_types(cat) if raw else f"{NONE}: no catalogue.json"
-        types.update((line["catalogue"] or {}).get("by_type", {}) if raw else {})
-        run = store.get_parquet(RUNNERS_KEY.format(day=day))
-        if run is None or run.empty:
+        raw = soft(root.get, f"{STREAM_PREFIX}{day}/catalogue.json")
+        cat = soft(json.loads, raw) if isinstance(raw, bytes) and raw else None
+        if isinstance(cat, list):
+            line["catalogue"] = market_types(cat)
+            types.update(line["catalogue"]["by_type"])
+        else:                                                 # missing, or one that cannot be read: said, not fatal
+            line["catalogue"] = f"{NONE}: no catalogue.json" if raw is None else {"status": "failed", "why": str(cat or raw)[:300]}
+            cat = []
+        run = soft(store.get_parquet, RUNNERS_KEY.format(day=day))
+        if isinstance(run, dict):
+            line["liquidity"] = run
+        elif run is None or run.empty:
             line["liquidity"] = f"{NONE}: {store.where(RUNNERS_KEY.format(day=day))} (us-review.yml was not run for the day)"
         else:
             t = soft(liquidity_by_track, run, cat, day)
@@ -631,7 +672,10 @@ def census(store, root: Root, tape_days: str = "none", budget_min: float = 150.0
                     pools.append(p)
                     pool_tracks.append(sp_pool_by_track(p, cat, day))
                     line["sp_pool"] = {"markets": int(p["market_id"].nunique()), "runners": int(len(p)),
-                                       "runners_with_an_sp_bet": int(((p["sp_back_stake"] + p["sp_lay_liability"]) > 0).sum())}
+                                       "runners_with_an_sp_bet": int(((p["sp_back_stake_peak"] + p["sp_lay_liability_peak"]) > 0).sum()),
+                                       "runners_with_the_ladders_cleared_before_the_turn": int(
+                                           (((p["sp_back_stake"] + p["sp_lay_liability"]) == 0)
+                                            & ((p["sp_back_stake_peak"] + p["sp_lay_liability_peak"]) > 0)).sum())}
                 else:
                     line["sp_pool"] = p
         else:
@@ -640,7 +684,7 @@ def census(store, root: Root, tape_days: str = "none", budget_min: float = 150.0
     rep["market_types_all_days"] = dict(types)
     rep["place_markets_all_days"] = int(types.get("PLACE", 0))
     rep["days_with_a_place_market"] = [d for d, v in rep["by_day"].items()
-                                       if isinstance(v["catalogue"], dict) and v["catalogue"]["place_markets"]]
+                                       if isinstance(v["catalogue"], dict) and v["catalogue"].get("place_markets")]
     rep["sp_pool_days_left_for_time"] = left
     rep["bsp_matched_volume"] = (f"{NONE}: neither the runner table nor the tape holds the money matched at the BSP; "
                                  "the SP bets resting at the turn (spb, spl) are read from the tape where asked")
