@@ -9,12 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks or sp-lay-place-short-stream'
+        description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream or mem-trace'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, mem-trace]
         default: sectional-check
       artifacts:
         description: 'sp-lay-place-short-stream: the artifact ids to read (picks and stream marks), space-separated'
+        type: string
+        default: ''
+      run_ref:
+        description: 'mem-trace: <UTC day>/<run id> of a greyhound-live.yml run, e.g. 2026-12-16/49763825693'
         type: string
         default: ''
 
@@ -56,6 +60,7 @@ jobs:
           TASK: ${{ inputs.task }}
           GH_TOKEN: ${{ github.token }}
           ARTIFACTS: ${{ inputs.artifacts }}
+          RUN_REF: ${{ inputs.run_ref }}
         run: |
           mkdir -p out
           case "$TASK" in
@@ -106,6 +111,18 @@ jobs:
               done
               python -m research.greyhound.sp_lay_place_short --picks art/*/study/lay_picks.parquet \
                 --stream art/*/study/place_marks.parquet --out out/study ;;
+            # a greyhound-live.yml run's memory trace (copied to S3 every 2 minutes and at the end; 9 Dec 2026), read
+            # only: for a run that lost its runner, whose own log is gone
+            mem-trace)
+              case "$RUN_REF" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/[0-9]*) ;; *) echo "run_ref: <YYYY-MM-DD>/<run id>"; exit 1 ;; esac
+              case "$RUN_REF" in *[!0-9/-]*) echo "run_ref: digits only"; exit 1 ;; esac
+              mkdir -p out/study
+              P="s3://$CAPTURE_BUCKET/sources/greyhound/live/mem_trace/${RUN_REF%%/*}/"
+              aws s3 ls "$P" --region "$CAPTURE_REGION" | grep " ${RUN_REF##*/}-" || { echo "no data found under $P"; exit 0; }
+              for k in $(aws s3 ls "$P" --region "$CAPTURE_REGION" | awk '{print $4}' | grep "^${RUN_REF##*/}-"); do
+                aws s3 cp "$P$k" "out/study/$k" --region "$CAPTURE_REGION" --only-show-errors
+                echo "== $k: $(wc -l < "out/study/$k") lines"; tail -n 60 "out/study/$k"
+              done ;;
             *) echo "unknown task"; exit 1 ;;
           esac
       - name: Summary
