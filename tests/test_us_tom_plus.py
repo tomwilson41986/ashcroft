@@ -85,6 +85,7 @@ def test_the_chance_is_a_softmax_within_each_race():
     assert np.allclose(np.exp(r["ln_tom"]).groupby(r["market_id"]).sum().to_numpy(), 1.0, atol=1e-12)
     assert rep["races_with_power_picks"] == 15 and 0 < rep["races_with_cramer"] < 15
     assert (r.loc[r["has_pp"] == 0, ["pp_r1", "pp_top4", "psr_z"]] == 0).all().all()   # a race the panel lacks takes 0
+    assert (r.loc[r["has_psr"] == 0, "psr_z"] == 0).all() and (r.loc[r["has_psr"] == 1, "psr_z"] != 0).any()
 
 
 def test_a_scratched_runner_is_a_renormalisation_and_nothing_else():
@@ -112,6 +113,10 @@ def test_only_an_early_morning_page_is_read():
     assert set(m["kind"]) == {"morning"} and len(m) == len(fx["entries"]) // 2
     base, _ = M.hrn_rows(fx["entries"])
     assert base["spd_last_z"].abs().max() < 5                 # the evening page's 150 was never read
+    early_evening = fx["entries"].copy()                      # an evening page stamped early is still not a morning page
+    early_evening.loc[early_evening["kind"] == "evening", "fetched_at_utc"] = early_evening["race_date"] + "T16:00:00Z"
+    assert set(M.morning_entries(early_evening)["kind"]) == {"morning"}
+    assert M.hrn_rows(early_evening)[0]["spd_last_z"].abs().max() < 5
     late = fx["entries"].copy()
     late.loc[late["kind"] == "morning", "fetched_at_utc"] = late["race_date"] + "T16:30:00Z"   # at the cut: too late
     rows, rep = M.hrn_rows(late)
@@ -172,14 +177,16 @@ def test_the_frozen_file_is_refused_unless_its_hash_is_the_registered_one(tmp_pa
     path.write_bytes(M.frozen_bytes(edited))
     with pytest.raises(ValueError, match="is not the registered"):
         M.load_frozen(path, sha)
-    other = dict(model, train_cut="2026-12-30")
-    with pytest.raises(ValueError, match="not this module's"):
-        M.load_frozen(path, M.write_frozen(other, path))
+    for other in (dict(model, train_cut="2026-12-30"), dict(model, **{"lambda": 0.1}), dict(model, tag="another"),
+                  dict(model, fit_from="2026-11-01")):
+        with pytest.raises(ValueError, match="not this module's"):
+            M.load_frozen(path, M.write_frozen(other, path))
 
 
 # ------------------------------------------------------------------------------------------------------- the guards
 
-REG = {"when": "2026-12-17T12:16Z", "kind": "preregistration", "tag": M.TAG, "question": "fixture", "design": "fixture"}
+REG = {"when": "2026-12-17T12:16Z", "kind": "preregistration", "tag": M.TAG, "question": "fixture", "design": "fixture",
+       "spec": M.code_spec()}
 AMEND = {"when": "2026-12-19T09:00Z", "kind": "preregistration-amendment", "tag": M.TAG,
          "spec": {"frozen_sha256": "a" * 64}}
 RESULT = {"when": "2027-01-20T09:00Z", "kind": "result", "tag": M.TAG}
@@ -203,6 +210,13 @@ def test_the_read_guard(tmp_path):
         M.read_gate(_ledger(tmp_path, REG, AMEND, RESULT), store, DISPATCH)
     ok = _ledger(tmp_path, REG, AMEND)
     assert M.read_gate(ok, store, DISPATCH)["frozen_sha256"] == "a" * 64
+    with pytest.raises(SystemExit, match="not the registered spec on \\['lambda', 'n_races'\\]"):
+        M.read_gate(_ledger(tmp_path, dict(REG, spec=dict(REG["spec"], n_races=800, **{"lambda": 0.5})), AMEND),
+                    store, DISPATCH)
+    refit = dict(AMEND, when="2026-12-25T09:00Z", spec={"frozen_sha256": "b" * 64})
+    with pytest.raises(SystemExit, match="2 different frozen hashes"):                # a refit is a new registration
+        M.read_gate(_ledger(tmp_path, REG, AMEND, refit), store, DISPATCH)
+    assert M.read_gate(_ledger(tmp_path, REG, AMEND, dict(AMEND)), store, DISPATCH)   # the same hash twice is one
     with pytest.raises(SystemExit, match="only from workflow_dispatch"):
         M.read_gate(ok, store, dict(DISPATCH, GITHUB_EVENT_NAME="push"))
     with pytest.raises(SystemExit, match="not re-run"):
@@ -219,6 +233,7 @@ def test_the_registration_is_in_the_ledger_and_matches_the_module():
     s = reg["spec"]
     assert (s["columns"], s["fit_from"], s["train_cut"], s["score_from"], s["n_races"], s["lambda"]) == (
         list(M.COLUMNS), M.FIT_FROM, M.TRAIN_CUT, M.SCORE_FROM, M.N_RACES, M.LAMBDA)
+    M.spec_check(reg)                                          # every key of code_spec, as the fit and score check
     assert s["bet"] is False and s["bootstrap"] == {"n": M.BOOT_N, "seed": M.BOOT_SEED, "unit": "whole race days"}
     assert s["power"] == M.power_table()
     assert M.TRAIN_CUT < M.SCORE_FROM and reg["when"][:10] <= M.TRAIN_CUT      # registered before the scoring days
@@ -262,6 +277,20 @@ def test_the_scorer_on_a_toy_set():
     assert not same["pass"] and not same["pairs"]["plus_vs_tom"]["pass"]         # no difference is not a pass
     worse = M.read(r.assign(p_tom_plus=r["p_tom_blind"] * np.exp(-0.1)))
     assert not worse["pass"] and worse["pairs"]["plus_vs_tom"]["ci90"][0] > 0   # Holm rejects, the wrong way
+
+
+def test_holm_can_refuse_a_pair_whose_interval_is_below_zero(monkeypatch):
+    """FIXTURE p values. 0.06 with 0.50 beside it: the 90% interval is below zero but Holm's first bar is 0.05, so
+    the pair is not passed. 0.06 with 0.01 beside it: 0.01 clears 0.05, then 0.06 clears 0.10, and both pass."""
+    def pairs(p_tom, p_hc):
+        fixed = {"tom_blind": p_tom, "hc": p_hc}
+        monkeypatch.setattr(M, "paired_by_day", lambda ll, a, b: {"races": 40, "days": 8, "diff": -0.1,
+                                                                  "ci90": [-0.2, -0.01], "p_two_sided": fixed[b]})
+        return M.read(toy())
+    lone = pairs(0.06, 0.50)
+    assert not lone["pairs"]["plus_vs_tom"]["pass"] and not lone["pairs"]["plus_vs_hc"]["pass"] and not lone["pass"]
+    both = pairs(0.06, 0.01)
+    assert both["pairs"]["plus_vs_tom"]["pass"] and both["pairs"]["plus_vs_hc"]["pass"] and both["pass"]
 
 
 def test_the_bootstrap_resamples_whole_days():
@@ -334,6 +363,11 @@ def test_fit_then_score_end_to_end_on_fixtures(tmp_path, monkeypatch):
     assert counted["sample"] == {"qualifying_races": 30, "trigger_races": 1600, "dates": [SCORE_DAYS[0], SCORE_DAYS[-1]],
                                  "due": False}
     assert "read" not in counted and set(counted["by_date"].values()) == {10}
+    monkeypatch.setattr(M, "code_spec", lambda spec=M.code_spec(): spec)      # the fixture runs a smaller count
+    monkeypatch.setattr(M, "N_RACES", 30)
+    with pytest.raises(SystemExit, match=f"no day after {SCORE_DAYS[-1]}"):   # the last day's results may not be in
+        M.main(["--task", "score", "--store-root", root, "--ledger", str(ledger), "--to", SCORE_DAYS[-1]])
+    assert store.get(M.READ_MARK_KEY) is None
     monkeypatch.setattr(M, "N_RACES", 20)
     assert M.main(["--task", "score", "--store-root", root, "--ledger", str(ledger), "--to", SCORE_DAYS[-1],
                    "--out", str(out)]) == 0

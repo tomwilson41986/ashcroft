@@ -11,6 +11,8 @@ name: US Tom plus
 #   predict  p_tom_plus for one day's forecast runners (the artifact only)
 #   score    the registered read, once: refused before 1,600 qualifying races, with no frozen hash in the ledger,
 #            after a result line, after an earlier read's mark in S3, and on a re-run (us.benter.read_guard)
+#            Also refused while the price files hold no day after the sample's last day, when the code is not the
+#            registered spec, and when the ledger holds two different frozen hashes (ledger amendment, 17 Dec 2026)
 #
 # Manual dispatch only: no push, no schedule. Read-only on S3 apart from its own prefix sources/us/tom_plus/1217/.
 # Nothing here opens a Betfair session.

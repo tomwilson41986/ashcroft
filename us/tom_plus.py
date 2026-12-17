@@ -47,7 +47,9 @@ under p_tom_plus, p_tom_blind and p_hc (us/hrn_cramer_model.py's frozen file, as
 each with the mean difference, its 90% paired bootstrap interval BY RACE DAY (whole days resampled, BOOT_N draws,
 seed BOOT_SEED) and the two-sided bootstrap p; Holm across the two (us.block_batch.holm) at FAMILY_ALPHA
 two-sided. A pair passes when Holm rejects it and its 90% interval is wholly below zero. The test passes when both
-pairs pass.
+pairs pass. The score refuses while the targets hold no day after the sample's last day (that day's results may
+not all be in), when the code is not the registered spec (``spec_check``) and when the ledger holds two different
+frozen hashes (``one_hash``).
 
     python -m us.tom_plus --task power                                # the power figures in the registration
     python -m us.tom_plus --task count                                # qualifying races so far: counts only
@@ -374,9 +376,10 @@ def load_frozen(path=FROZEN, expect: str = "") -> dict:
     if got != expect:
         raise ValueError(f"{path}: sha256 {got} is not the registered {expect}")
     model = json.loads(Path(path).read_text())
-    held = (model.get("columns"), model.get("train_cut"), model.get("score_from"), model.get("morning_by_utc"))
-    if held != (list(COLUMNS), TRAIN_CUT, SCORE_FROM, H.MORNING_BY_UTC):
-        raise ValueError(f"{path}: its columns, dates or morning cut are not this module's")
+    held = (model.get("tag"), model.get("columns"), model.get("lambda"), model.get("fit_from"),
+            model.get("train_cut"), model.get("score_from"), model.get("morning_by_utc"))
+    if held != (TAG, list(COLUMNS), LAMBDA, FIT_FROM, TRAIN_CUT, SCORE_FROM, H.MORNING_BY_UTC):
+        raise ValueError(f"{path}: its tag, columns, ridge, dates or morning cut are not this module's")
     if model["sample"]["dates"][1] > TRAIN_CUT:
         raise ValueError(f"{path}: fitted on a day after {TRAIN_CUT}")
     return model
@@ -384,9 +387,30 @@ def load_frozen(path=FROZEN, expect: str = "") -> dict:
 
 # ------------------------------------------------------------------------------------------------------- the ledger
 
+def code_spec() -> dict:
+    """What this module would run, in the registration's spec keys: ``spec_check`` holds the two equal."""
+    return {"module": "us/tom_plus.py", "columns": list(COLUMNS), "lambda": LAMBDA, "fit_from": FIT_FROM,
+            "train_cut": TRAIN_CUT, "score_from": SCORE_FROM, "n_races": N_RACES, "morning_by_utc": H.MORNING_BY_UTC,
+            "pairs": {k: [MODELS[a], MODELS[b]] for k, (a, b) in PAIRS.items()},
+            "family_alpha_two_sided": FAMILY_ALPHA,
+            "bootstrap": {"n": BOOT_N, "seed": BOOT_SEED, "unit": "whole race days"},
+            "frozen_key": f"sources/{FROZEN_KEY}", "read_mark_key": f"sources/{READ_MARK_KEY}",
+            "p_tom_blind_source": f"sources/{FORECAST_PREFIX}/<day>.parquet", "p_hc": H.TAG, "bet": False}
+
+
+def spec_check(reg: dict) -> None:
+    """Refuse to fit, count or score when the code is not the registered spec (a changed column, ridge, date, race
+    count, pair, bar or bootstrap is a new registration, never an edit)."""
+    spec = reg.get("spec") or {}
+    off = sorted(k for k, v in code_spec().items() if spec.get(k) != v)
+    if off:
+        raise SystemExit(f"{TAG}: the code is not the registered spec on {off}: nothing runs")
+
+
 def registered(ledger=benter.LEDGER) -> dict:
-    """The tag's registration, the frozen sha256 of its last amendment that carries one, and its result lines."""
-    reg, results, sha = None, [], ""
+    """The tag's registration, the frozen sha256 of its amendment that carries one, every hash so registered, and
+    its result lines. ``one_hash`` refuses a second, different hash: the model is frozen once."""
+    reg, results, sha, hashes = None, [], "", []
     for raw in Path(ledger).read_text().splitlines():
         if TAG not in raw:
             continue
@@ -399,7 +423,14 @@ def registered(ledger=benter.LEDGER) -> dict:
             results.append(d)
         elif d.get("kind") == "preregistration-amendment" and (d.get("spec") or {}).get("frozen_sha256"):
             sha = d["spec"]["frozen_sha256"]
-    return {"registration": reg, "frozen_sha256": sha, "results": results}
+            hashes.append(sha)
+    return {"registration": reg, "frozen_sha256": sha, "frozen_hashes": sorted(set(hashes)), "results": results}
+
+
+def one_hash(r: dict) -> None:
+    if len(r["frozen_hashes"]) > 1:
+        raise SystemExit(f"{TAG}: the ledger holds {len(r['frozen_hashes'])} different frozen hashes: the model is "
+                         "frozen once, and a refit is a new registration")
 
 
 def read_gate(ledger=benter.LEDGER, store=None, env=None) -> dict:
@@ -410,6 +441,8 @@ def read_gate(ledger=benter.LEDGER, store=None, env=None) -> dict:
     r = registered(ledger)
     if r["registration"] is None:
         raise SystemExit(f"{TAG}: not registered in the ledger: no read before the registration")
+    spec_check(r["registration"])
+    one_hash(r)
     if r["results"]:
         raise SystemExit(f"{TAG}: the ledger already holds its result: a registered read is read once")
     if not r["frozen_sha256"]:
@@ -539,7 +572,9 @@ def predict_day(store, day: str, model: dict) -> tuple[pd.DataFrame, dict]:
 
 def _frozen(store, ledger, tmp: Path) -> tuple[dict, str]:
     """The frozen model checked against the ledger's hash: the repo copy if committed, else the store's."""
-    sha = registered(ledger)["frozen_sha256"]
+    r = registered(ledger)
+    one_hash(r)
+    sha = r["frozen_sha256"]
     path = FROZEN
     if not path.exists():
         raw = store.get(FROZEN_KEY)
@@ -579,8 +614,10 @@ def main(argv=None) -> int:
         run = os.environ.get("GITHUB_RUN_ID", "local")
         import tempfile
         tmp = out or Path(tempfile.mkdtemp(prefix="us_tom_plus_"))
-        if registered(a.ledger)["registration"] is None:
+        reg = registered(a.ledger)["registration"]
+        if reg is None:
             raise SystemExit(f"{TAG}: not registered in the ledger: nothing runs before the registration")
+        spec_check(reg)
         to = a.to or (pd.Timestamp.now(UTC).normalize() - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
         if a.task == "fit":
             benter.read_guard()
@@ -623,6 +660,9 @@ def main(argv=None) -> int:
             if a.task == "score":
                 if not sample["due"]:
                     raise SystemExit(f"not due: {sample['qualifying_races']} of {N_RACES} races. Nothing was read.")
+                if not (targets["meeting_date"].astype(str) > sample["sample_to"]).any():
+                    raise SystemExit(f"not due: the targets hold no day after {sample['sample_to']}, the sample's "
+                                     "last day, so its results may not all be in. Nothing was read.")
                 store.put(READ_MARK_KEY, json.dumps({"run": run, "frozen_sha256": sha, "registered": gate["registration"]["when"],
                                                      "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}).encode())
                 q = q[q["date"] <= sample["sample_to"]].reset_index(drop=True)
