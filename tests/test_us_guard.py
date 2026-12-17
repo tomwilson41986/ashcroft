@@ -62,10 +62,15 @@ def test_the_us_picks_slots_are_registered_and_left_for_the_owner():
     s = next(x for x in registry.load()[0] if x.id == g.STRATEGY_ID)
     assert s.stage == "legacy"
     assert set(s.raw["owner_limits"]) - {"note"} == set(registry.OWNER_LIMIT_FIELDS)
-    assert all(s.raw["owner_limits"][k] is None for k in registry.OWNER_LIMIT_FIELDS)      # no figure invented
+    # the owner, 17 Dec 2026: "Use suggested limits" (GBP4 a market, GBP120 a day, 30 s book age); no other figure
+    lim = {k: s.raw["owner_limits"][k] for k in registry.OWNER_LIMIT_FIELDS}
+    assert lim == {**{k: None for k in registry.OWNER_LIMIT_FIELDS},
+                   "max_market_worst_case": 4.0, "max_day_loss": 120.0, "max_book_age_s": 30}
+    assert lim["funds_floor"] is None                                    # the bank is not given: not invented
+    assert "17 Dec 2026" in s.raw["owner_limits"]["note"]
     assert s.raw["programme"]["stage"] is None
     assert s.raw["programme"]["stages"] == ["paper", "live tracking at the BSP", "sized"]
-    assert g.from_registry(b.STAKE).armed is False
+    assert g.from_registry(b.STAKE).armed is True
 
 
 def test_registry_check_passes_and_refuses_a_bad_slot():
