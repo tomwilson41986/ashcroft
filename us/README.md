@@ -49,6 +49,8 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
 - `bettor.py`: the picks on Betfair (below).
 - `backtest_picks.py`, `review_day.py`, `lay_study.py`: the picks at the BSP, a stream day read back, and laying at
   the BSP on Betfair's history (`us-picks-backtest.yml`, `us-review.yml`, `us-lay-study.yml`).
+- `maker_tape.py`: a GBP2 back resting at the best lay from 5 minutes out to the turn, replayed on the stream tape
+  with a queue-aware fill (`us-maker-tape.yml`, manual dispatch; ledger us-maker-tape-1217). No order route.
 - `benter.py`: the model-plus-market test (below).
 - `hrn_cramer_model.py`: the HRN + Cramer win model, frozen in `hrn_cramer_model_1209.json` (ledger
   `us-hrn-cramer-model-1209`; `reports/us_hrn_cramer_model_1209.md`): a two-stage conditional logit on the morning
