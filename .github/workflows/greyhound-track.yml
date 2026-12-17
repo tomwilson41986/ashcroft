@@ -141,6 +141,27 @@ jobs:
           ARGS=(--freeze --summary --out out/greyhound_laytest.json)
           if [ -n "$DAY" ]; then ARGS+=(--date "$DAY"); else ARGS+=(--days "$((DAYS + 1))"); fi
           python -m greyhound.laytest "${ARGS[@]}"
+      # The close lab's lays confirmed on the live-key books (research/greyhound/close_confirm.py; ledger
+      # greyhound-close-trade-lay-confirm-1217): each settled day from 19 Dec 2026, once the close lab has framed the
+      # day before, the three registered lays read on greyhound/book_record.py's polls and settled at the BSP; its
+      # ledger in s3 sources/greyhound/close_confirm/, read once at 60 days. Paper only: it reads S3 and writes S3. Its
+      # own step, after the others and never able to fail the job; dispatched for one date it leaves it alone.
+      - name: Close-lab lays on the live books (paper)
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule == '41 11 * * *')
+          || (github.event_name == 'workflow_dispatch' && !inputs.intraday && inputs.date == '')
+        continue-on-error: true
+        timeout-minutes: 60
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          mkdir -p out
+          python -m research.greyhound.close_confirm --start 2026-12-19 --out out/close_confirm
+          [ -f out/close_confirm/close_confirm.md ] && cat out/close_confirm/close_confirm.md >> "$GITHUB_STEP_SUMMARY"
+          true
       - name: Summary
         if: always()
         run: |
