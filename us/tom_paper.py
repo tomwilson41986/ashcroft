@@ -61,6 +61,19 @@ FOUR STEPS, one CLI each:
 
 A pass promotes a rule only to GBP2 live tracking, behind the owner's ask and desk/risk limits. Nothing here does.
 
+THE RENORMALISED LINES (the owner, 17 Dec 2026: "work all improvements"; US review 17 Dec 2026, action 7; ledgers
+us-tom-paper-renorm-1217 for the lay and us-tom-paper-renorm-2-1217 for the back; RENORM_RULES below). The same two
+rules, the same watch, the same reads of the book, with one change: the forecast is 1 / p_renorm, where p_renorm is
+p_tom_blind divided by the sum of p_tom_blind over the race's forecast runners that are ACTIVE in the book at the
+mark. Each race's mark line records the share of probability removed (p_removed_share). They are new lines under new
+tags and new prefixes (s3 sources/us/tom_paper/renorm/<rule>/): the two registered lines above, their records and
+their reads are not touched. Their pass rule adds the deflated Sharpe (us/gate.py) to the three tests above.
+
+THE SUMMARY also carries, for every line, the mean CLV at each price mark with its 90% whole-market interval and a
+flag once that interval is wholly below zero after CLV_FLAG_BETS bets (the review's stop rule for price-timing
+rules). A flag only: it stops nothing and is no part of any registered read. THE FORECAST JSON also carries the
+share of each model feature that is NaN tonight (feature_coverage); descriptive.
+
     python -m us.tom_paper --forecast --date 2026-12-11 --catalogue s3 --out out/
     python -m us.tom_paper --watch --date 2026-12-11 --until 04:45 --out out/
     python -m us.tom_paper --settle --date 2026-12-11 --out out/
@@ -84,6 +97,7 @@ import pandas as pd
 
 from us import config
 from us import tom_early as E
+from us.gate import DSR_PASS                                  # research/overfit.py's bar for the deflated Sharpe
 
 log = logging.getLogger(__name__)
 
@@ -152,7 +166,31 @@ RULES = {
                    "variable": "to_win", "variable_gbp": TO_WIN_GBP},
 }
 LAY, BACK = RULES[SOURCE_RULE], RULES[SOURCE_RULE2]
-BY_TAG = {r["tag"]: r for r in RULES.values()}
+
+#: the renormalised lines (the owner, 17 Dec 2026: "work all improvements"): the same two rules on the forecast
+#: renormalised over the runners ACTIVE at the mark, each under its own tag, desk strategy and S3 prefix. RULES above
+#: is not changed, so everything that walks RULES (the replay) sees the two registered lines only.
+TAG_R = "us-tom-paper-renorm-1217"
+TAG_R2 = "us-tom-paper-renorm-2-1217"
+STRATEGY_ID_R = "horse-us-tom-paper-renorm"
+STRATEGY_ID_R2 = "horse-us-tom-paper-renorm-back"
+RENORM_SUFFIX = "_renorm"
+RENORM_RULES = {
+    SOURCE_RULE + RENORM_SUFFIX: {**LAY, "id": SOURCE_RULE + RENORM_SUFFIX, "tag": TAG_R, "strategy": STRATEGY_ID_R,
+                                  "prefix": f"{PREFIX}/renorm/{SOURCE_RULE}", "renorm": True, "dsr": True,
+                                  "test": f"ltp < {FACTOR} x forecast_bsp (renormalised over active runners)"},
+    SOURCE_RULE2 + RENORM_SUFFIX: {**BACK, "id": SOURCE_RULE2 + RENORM_SUFFIX, "tag": TAG_R2,
+                                   "strategy": STRATEGY_ID_R2, "prefix": f"{PREFIX}/renorm/{SOURCE_RULE2}",
+                                   "renorm": True, "dsr": True,
+                                   "test": f"ltp > {FACTOR2} x forecast_bsp (renormalised over active runners)"},
+}
+LAY_R, BACK_R = RENORM_RULES[SOURCE_RULE + RENORM_SUFFIX], RENORM_RULES[SOURCE_RULE2 + RENORM_SUFFIX]
+#: every paper line: the two registered on 10 Dec first, then the two renormalised ones
+ALL_RULES = {**RULES, **RENORM_RULES}
+BY_TAG = {r["tag"]: r for r in ALL_RULES.values()}
+#: the summary's CLV flag (US review 17 Dec 2026, section 7: "stop if mean CLV at the price taken has a 90% interval
+#: wholly below zero after 100 bets"): reported, never acted on by this module
+CLV_FLAG_BETS = 100
 
 #: what the registration fixes (as amended before any lay); --read refuses to run if the ledger's spec differs
 SPEC = {"source": f"{SOURCE_TAG} {SOURCE_RULE} (result line, run 48509827251)",
@@ -185,7 +223,26 @@ SPEC2 = {"source": f"{SOURCE_TAG2} {SOURCE_RULE2} (result line, run 48534386307;
                   "fill_stake_gbp": FILL_STAKE_GBP, "fill_share_at_least": FILL_SHARE},
          "commission": COMMISSION, "ci": E.CI, "bootstrap": {"n": E.BOOT_N, "seed": E.BOOT_SEED, "unit": "markets"}}
 
-SPECS = {TAG: SPEC, TAG2: SPEC2}
+RENORM_FORECAST = ("1 / p_renorm, p_renorm = p_tom_blind / the sum of p_tom_blind over the race's forecast runners "
+                   "ACTIVE in the book at the mark (us/tom_model.py frozen fit)")
+RENORM_PASS = {"dsr_at_least": DSR_PASS,
+               "dsr_series": "daily net after commission at the best offer, level stakes; us/gate.py, every US trial"}
+
+
+def _renorm_spec(base: dict, source: str) -> dict:
+    """A registered line's spec with the renormalised forecast and the deflated Sharpe added to the pass rule; the
+    rule's mark, side, factor, price range, freshness and skip, the read and the bootstrap are the base's."""
+    sp = json.loads(json.dumps(base))
+    sp["source"] = source
+    sp["rule"]["forecast"] = RENORM_FORECAST
+    sp["pass"] = {**sp["pass"], **RENORM_PASS}
+    return sp
+
+
+SPEC_R = _renorm_spec(SPEC, f"{TAG} ({SOURCE_RULE}), the forecast renormalised over the runners active at the mark")
+SPEC_R2 = _renorm_spec(SPEC2, f"{TAG2} ({SOURCE_RULE2}), the forecast renormalised over the runners active at the mark")
+
+SPECS = {TAG: SPEC, TAG2: SPEC2, TAG_R: SPEC_R, TAG_R2: SPEC_R2}
 
 
 def _r(x, n: int = 4):
@@ -297,6 +354,38 @@ def forecast_frame(pred: pd.DataFrame, cat: list[dict]) -> pd.DataFrame:
     return p
 
 
+def feature_coverage(X: pd.DataFrame, model) -> dict:
+    """The share of tonight's runners with no value (NaN) in each feature the frozen fit reads, by feature and by
+    block, worst first. Descriptive: it changes no forecast. The training share is given beside it only where the
+    frozen model holds one (meta.feature_nan_share); the fit of 9 Dec 2026 holds none, so the table is tonight's
+    alone and says so. No training share is estimated here."""
+    block_of = {c: b for b, cols in (model.blocks or {}).items() for c in cols}
+    train = (model.meta or {}).get("feature_nan_share")
+    train = train if isinstance(train, dict) else None
+    rows = []
+    for c in model.feats:
+        r = {"feature": c, "block": block_of.get(c, "m0"),
+             "nan_share_tonight": _r(float(X[c].isna().mean()), 4) if c in X else None}
+        if train is not None:
+            r["nan_share_training"] = _r(train.get(c), 4) if train.get(c) is not None else None
+        rows.append(r)
+    rows.sort(key=lambda r: (-(r["nan_share_tonight"] if r["nan_share_tonight"] is not None else 2.0), r["feature"]))
+    blocks: dict = {}
+    for r in rows:
+        b = blocks.setdefault(r["block"], {"features": 0, "all_nan_tonight": 0, "_sum": 0.0})
+        b["features"] += 1
+        b["all_nan_tonight"] += int(r["nan_share_tonight"] == 1.0)
+        b["_sum"] += r["nan_share_tonight"] or 0.0
+    by_block = {k: {"features": v["features"], "all_nan_tonight": v["all_nan_tonight"],
+                    "mean_nan_share_tonight": _r(v["_sum"] / v["features"], 4)} for k, v in sorted(blocks.items())}
+    return {"runners": int(len(X)), "features": len(rows),
+            "training": ("the frozen model's meta.feature_nan_share" if train is not None else
+                         f"{NONE}: the frozen model holds no NaN share from training; tonight's shares only"),
+            "features_all_nan_tonight": [r["feature"] for r in rows if r["nan_share_tonight"] == 1.0],
+            "by_block": by_block, "by_feature": rows,
+            "note": "descriptive: the share of tonight's runners with no value in each feature the frozen fit reads"}
+
+
 def load_model(store, tmp: Path):
     from us import tom_model as T
     folder = tmp / "tom_model"
@@ -397,12 +486,26 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
             "targets_history": (hist, "meeting_date"), "us_data_clean": (clean, "date"),
             "starters_history": (st[st["meeting_date"].astype(str).str[:10] != day], "meeting_date"),
             **{f"source_{n}": (v, FC.SOURCES[n]["date_col"]) for n, v in srcs.items()}})
-    pred = T.predict(day, st, model, srcs)
+    seen: dict = {}                       # the feature rows predict hands the fit, kept for the coverage table only
+    fit_frame = model.predict_frame
+
+    def tap(X, *args, **kw):
+        seen["X"] = X
+        return fit_frame(X, *args, **kw)
+    model.predict_frame = tap
+    try:
+        pred = T.predict(day, st, model, srcs)
+    finally:
+        del model.predict_frame
     p = forecast_frame(pred, cat)
     rep["forecast"] = {"runners": int(len(p)), "races": int(p["market_id"].nunique()),
                        "runners_with_a_forecast": int((p["forecast_bsp"] > 1).sum()),
                        "tonight_rows_not_priced": int(rep["starters"]["tonight_rows"] - len(p)),
                        "races_sum_p_tom_blind_1": bool(np.allclose(p.groupby("market_id")["p_tom_blind"].sum(), 1.0))}
+    try:                                  # after the forecast block, so the long table does not push it down the page
+        rep["feature_coverage"] = feature_coverage(seen["X"], model)
+    except Exception as exc:              # the table is descriptive: it never stops a forecast
+        rep["feature_coverage"] = f"{NONE}: the coverage table was not built ({exc})"
     return p, rep
 
 
@@ -421,6 +524,23 @@ def kernel():
         if s is None or s.stage != "paper":
             raise SystemExit(f"{sid} not loaded at the paper stage ({errs[:3]}): no paper trade")
         out.append(s)
+    return RiskKernel(out, envelope=None, state=DeskState(), paper=True)
+
+
+def kernel_renorm():
+    """The renormalised lines' own risk kernel at the paper stage, with its own state, so nothing they record can
+    reach a check of the two registered lines. A strategy that does not load at the paper stage is left out with a
+    warning and its line is not watched (main); the two registered lines run as before either way."""
+    from desk.registry import load
+    from desk.risk import DeskState, RiskKernel
+    strategies, _ = load()
+    out = []
+    for sid in (STRATEGY_ID_R, STRATEGY_ID_R2):
+        s = next((x for x in strategies if x.id == sid), None)
+        if s is not None and s.stage == "paper":
+            out.append(s)
+        else:
+            log.warning("%s not loaded at the paper stage: its line is not watched", sid)
     return RiskKernel(out, envelope=None, state=DeskState(), paper=True)
 
 
@@ -514,6 +634,14 @@ class Watch:
         traded_at_mark = sorted(int(s) for s, q in book.runners.items() if q.last_traded is not None)
         line["traded_at_mark"] = traded_at_mark
         why: dict[str, int] = {}
+        rn = None
+        if self.rule.get("renorm"):
+            rn = self.renorm(mid, book)
+            line.update({k: _r(rn[k], 6) for k in ("p_forecast_sum", "p_active_sum", "p_removed_share")})
+            line.update({k: rn[k] for k in ("forecast_runners", "forecast_runners_active",
+                                            "forecast_runners_not_active")})
+            if not rn["p_active_sum"] > 0:
+                return {**line, "skipped": "no active runner with a forecast at the mark"}
         for sid, q in book.runners.items():
             if str(q.status) != "ACTIVE":
                 continue
@@ -532,17 +660,38 @@ class Watch:
             if age is None or age > FRESH_MIN:
                 why["price older than 5 min or of unknown age"] = why.get("price older than 5 min or of unknown age", 0) + 1
                 continue
-            if not self.hits(ltp, float(f.forecast_bsp)):
-                continue
-            self.bets.append(self.record(mid, int(sid), f, q, ltp, age, now, traded_at_mark))
+            if rn is None:
+                if not self.hits(ltp, float(f.forecast_bsp)):
+                    continue
+                self.bets.append(self.record(mid, int(sid), f, q, ltp, age, now, traded_at_mark))
+            else:
+                fb = rn["p_active_sum"] / float(f.p_tom_blind)          # 1 / (p_tom_blind / p_active_sum)
+                if not self.hits(ltp, fb):
+                    continue
+                self.bets.append(self.record(mid, int(sid), f, q, ltp, age, now, traded_at_mark, fb=fb, rn=rn))
             line["bets"] += 1
         line["not_takeable"] = why
         return line
 
-    def record(self, mid: str, sid: int, f, q, ltp: float, age: float, now: datetime, traded_at_mark: list) -> dict:
+    def renorm(self, mid: str, book) -> dict:
+        """The race's forecast probability at the mark: the sum of p_tom_blind over every forecast runner of the
+        market (as stored: 1 within float error when every catalogue runner was priced), the sum over those ACTIVE
+        in the book now, and the share removed, 1 - active / all. A forecast runner the book does not list counts
+        as not active. An ACTIVE runner with no forecast holds no forecast probability and is counted by decide."""
+        active = {int(s) for s, q in book.runners.items() if str(q.status) == "ACTIVE"}
+        mine = {s: float(r.p_tom_blind) for (m, s), r in self.fc.items() if m == mid}
+        p_all = float(sum(mine.values()))
+        p_act = float(sum(p for s, p in mine.items() if s in active))
+        return {"p_forecast_sum": p_all, "p_active_sum": p_act,
+                "p_removed_share": max(0.0, 1.0 - p_act / p_all) if p_all > 0 else None,
+                "forecast_runners": len(mine), "forecast_runners_active": sum(1 for s in mine if s in active),
+                "forecast_runners_not_active": sorted(s for s in mine if s not in active)}
+
+    def record(self, mid: str, sid: int, f, q, ltp: float, age: float, now: datetime, traded_at_mark: list,
+               fb: float | None = None, rn: dict | None = None) -> dict:
         side, rule = self.side, self.rule
         best_p, best_s = _offer(q, side)
-        fb = float(f.forecast_bsp)
+        fb = float(f.forecast_bsp) if fb is None else float(fb)
         rec = {"tag": rule["tag"], "rule": rule["id"], "side": side, "day": self.day, "market_id": mid,
                "selection_id": sid, "horse": getattr(f, "horse", None), "track": getattr(f, "track", None),
                "race_no": _num(getattr(f, "race_no", None)),
@@ -563,6 +712,13 @@ class Watch:
             rec["liability_best_offer"] = round(BACKER_STAKE * (best_p - 1), 2) if best_p else None
             rec["flag_liability_over_20"] = bool(max(rec["liability_ltp"], rec["liability_best_offer"] or 0)
                                                  > LIABILITY_FLAG_GBP)
+        if rn is not None:
+            # forecast_bsp above is the renormalised forecast the rule tested; the stored one is kept beside it
+            rec.update(renorm=True, p_tom_renorm=round(float(f.p_tom_blind) / rn["p_active_sum"], 6),
+                       forecast_bsp_stored=round(float(f.forecast_bsp), 4),
+                       stored_forecast_passes_test=bool(self.hits(ltp, float(f.forecast_bsp))),
+                       p_active_sum=_r(rn["p_active_sum"], 6), p_removed_share=_r(rn["p_removed_share"], 6),
+                       forecast_runners_not_active=rn["forecast_runners_not_active"])
         if self.risk is not None:
             from desk.risk import Intent
             price = best_p or ltp
@@ -589,7 +745,19 @@ class Watch:
         if side == "lay":
             out.update(flagged_liability_over_20=sum(1 for x in bets if x.get("flag_liability_over_20")),
                        night_liability_ltp=tot("liability_ltp"), night_liability_best_offer=tot("liability_best_offer"))
+        if self.rule.get("renorm"):
+            out["p_removed"] = removed_share(self.marks)
         return out
+
+
+def removed_share(marks: list[dict]) -> dict:
+    """The share of forecast probability held by runners not ACTIVE at the mark, over the races a renormalised
+    line reached with an OPEN book: races, races with any removed, the mean and the largest share."""
+    v = [m["p_removed_share"] for m in marks if m.get("p_removed_share") is not None]
+    if not v:
+        return {"races": 0, "note": NONE}
+    return {"races": len(v), "races_with_any_removed": sum(1 for x in v if x > 1e-9),
+            "mean_share": _r(float(np.mean(v)), 5), "max_share": _r(float(np.max(v)), 5)}
 
 
 def _num(x):
@@ -612,16 +780,43 @@ def closed_line(mid: str, book) -> dict:
             "runners": {str(s): {"status": q.status, "bsp": q.bsp} for s, q in book.runners.items()}}
 
 
-def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep):
+def _decide(w, mid: str, book, now: datetime) -> dict:
+    """The rule's decision at the mark. An error in a renormalised line's decision is written to its mark line
+    (the market counted as decided, no bet) and goes no further, so it cannot end the night of the two registered
+    lines, which share the loop; an error in a registered line is raised, as before the new lines were added."""
+    if not w.rule.get("renorm"):
+        return w.decide(mid, book, now)
+    try:
+        return w.decide(mid, book, now)
+    except Exception as exc:
+        log.warning("%s %s: decision not made (%s)", w.rule["id"], mid, exc)
+        w.done.add(mid)
+        return {"rule": w.rule["id"], "market_id": mid, "mark_utc": _z(w.mark_of(mid)), "read_utc": _z(now),
+                "bets": 0, "skipped": "error in the decision", "error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
+def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep, stopped: dict | None = None):
     """The night's loop over one Watch or several (one a rule): read the books of the markets near any rule's mark
     (data.books, read-only, one call for every rule), decide each rule at its mark, read each market with a paper bet
-    once after the off; write a rule's bets after every change. Returns the night (one Watch) or each rule's night."""
+    once after the off; write a rule's bets after every change. Returns the night (one Watch) or each rule's night.
+
+    It ends by itself, before ``until``, as soon as nothing is left to watch: every forecast market of every rule
+    has had its mark (a market CLOSED or SUSPENDED at its mark, an abandoned card's, is decided as skipped there)
+    and every market with a paper bet has had its closed book read. ``stopped``, if given, is filled with why the
+    loop ended and what was left."""
     single = isinstance(ws, Watch)
     ws = [ws] if single else list(ws)
     now = now or (lambda: datetime.now(timezone.utc))
+
+    def _left():
+        return {"markets_not_decided": sorted({m for w in ws for m in w.off if m not in w.done}),
+                "closed_books_not_read": sorted(set().union(*({x["market_id"] for x in w.bets} - w.closed_done
+                                                              for w in ws)))}
     while True:
         t = now()
         if t >= until:
+            if stopped is not None:
+                stopped.update(why="the stop time", at_utc=_z(t), until_utc=_z(until), **_left())
             break
         per = [w.to_watch(t) for w in ws]
         watch = sorted(set().union(*per))
@@ -645,7 +840,7 @@ def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep):
                         continue
                     w.observe(mid, b, t)
                     if t >= w.mark_of(mid):
-                        w.marks.append(w.decide(mid, b, t))
+                        w.marks.append(_decide(w, mid, b, t))
                         changed = True
                 if changed and put:
                     put(w)
@@ -669,6 +864,8 @@ def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep):
         left = [(w, m) for w in ws for m in w.off if m not in w.done]
         open_closed = set().union(*({x["market_id"] for x in w.bets} - w.closed_done for w in ws))
         if not left and not open_closed:
+            if stopped is not None:
+                stopped.update(why="nothing left to watch", at_utc=_z(now()), until_utc=_z(until), **_left())
             break
         nxt = min([w.mark_of(m) - timedelta(minutes=WATCH_LEAD_MIN) for w, m in left] or [until])
         wait = POLL_SECONDS if (watch or nxt <= now()) else min(60.0, max(1.0, (nxt - now()).total_seconds()))
@@ -818,6 +1015,36 @@ def measure(settled: pd.DataFrame, intervals: bool = False) -> dict:
     return out
 
 
+def clv_watch(settled: pd.DataFrame) -> dict:
+    """The review's stop rule for price-timing rules (US review 17 Dec 2026, section 7), as a flag: at each price
+    mark, the mean CLV against the BSP of every bet with one (settled, not void), its 90% interval (whole markets
+    resampled, us/tom_early._draws, as the read's) and ``flag``: true once there are CLV_FLAG_BETS bets and the
+    whole interval is below zero. The price taken is the best offer; the last traded price is shown beside it.
+    A flag only: nothing here stops a line, and no registered read uses it."""
+    out: dict = {"rule": f"mean CLV at the price taken, 90% whole-market interval wholly below zero after "
+                         f"{CLV_FLAG_BETS} bets (US review 17 Dec 2026)", "price_taken": "best_offer",
+                 "min_bets": CLV_FLAG_BETS, "ci": E.CI,
+                 "note": "a flag only: it stops nothing and is no part of any registered read"}
+    for mk in MARKS:
+        col = f"clv_{mk}"
+        b = evaluable(settled, mk) if len(settled) and "side" in settled else settled.iloc[:0]
+        if len(b) and col in b:
+            b = b.assign(**{col: pd.to_numeric(b[col], errors="coerce")})
+            b = b[b[col].notna()]
+        else:
+            b = b.iloc[:0]
+        if b.empty:
+            out[mk] = {"bets": 0, "note": NONE, "flag": False}
+            continue
+        per = b.groupby("market_id").agg(clv_sum=(col, "sum"), n=(col, "size"))
+        ci = E._ci(E._draws(per, "clv_sum", "n"))
+        enough = len(b) >= CLV_FLAG_BETS
+        out[mk] = {"bets": int(len(b)), "markets": int(len(per)), "mean_clv": _r(b[col].mean(), 5), "clv_ci90": ci,
+                   "enough_bets": bool(enough), "flag": bool(enough and ci[1] is not None and ci[1] < 0)}
+    out["flag"] = bool(out["best_offer"]["flag"])
+    return out
+
+
 def progress(nights: list[dict], settled: pd.DataFrame, rule: dict | None = None) -> dict:
     """Where one rule's read stands: racing days (nights the watch reached at least one of the rule's marks) and
     paper bets (recorded, not void), each against its bar; the read is due on the first night either is reached."""
@@ -857,6 +1084,12 @@ def summary(store, rule: dict | None = None) -> dict:
                            for n in nights},
            "note": "running point figures only; the pass rule is applied once, by --read, when the read is due, "
                    "to the level staking alone"}
+    try:
+        out["clv_watch"] = clv_watch(s)
+    except Exception as exc:              # a flag only: it never stops a line's summary
+        out["clv_watch"] = f"{NONE}: the CLV flag was not built ({exc})"
+    if rule.get("renorm"):
+        out["p_removed"] = removed_share([m for n in nights for m in n.get("marks") or []])
     return out
 
 
@@ -896,13 +1129,37 @@ def guard(tag: str, ledger) -> dict:
     return reg
 
 
-def verdict(m: dict) -> dict:
-    """The pass rule, on the level staking at the best-offer price; the descriptive staking is never judged."""
+def refuse_second_read(store, rule: dict) -> None:
+    """A renormalised line's read is written to its prefix (read.json) before its result line reaches the ledger;
+    a read found there stops a second dispatch in that gap. The two lines of 10 Dec are guarded as registered."""
+    if rule.get("renorm") and store.get(f"{rule['prefix']}/read.json") is not None:
+        raise SystemExit(f"{rule['tag']}: {store.where(rule['prefix'] + '/read.json')} is already written: a "
+                         "registered read is read once")
+
+
+def dsr_gate(settled: pd.DataFrame, ledger) -> dict:
+    """The deflated Sharpe of a renormalised line (us/gate.py: every US rule in the ledger counted, at least 30
+    days): one number a day with a settled bet, the day's net after commission on each market's net, level stakes
+    at the best offer."""
+    from us import gate
+    from us import settle as SET
+    b = evaluable(settled, "best_offer")
+    days = SET.by_day(b[["market_id", "side", "price", "stake", "won", "day"]], COMMISSION)
+    g = gate.gate(days["net"], ledger=ledger)
+    return {k: g[k] for k in ("passed", "rule", "days", "total_pnl", "sharpe_daily", "sharpe_needed", "dsr",
+                              "dsr_pass", "min_days", "n_trials", "reason")}
+
+
+def verdict(m: dict, rule: dict | None = None) -> dict:
+    """The pass rule, on the level staking at the best-offer price; the descriptive staking is never judged. A rule
+    registered with the deflated Sharpe (the renormalised lines) also needs its gate (``m['gate']``) passed."""
     b = m.get("best_offer") or {}
     c = {"clv_ci90_above_zero_at_best_offer": bool((b.get("clv_ci90") or [None])[0] is not None and b["clv_ci90"][0] > 0),
          "roi_ci90_above_zero_at_best_offer": bool((b.get("roi_ci90") or [None])[0] is not None and b["roi_ci90"][0] > 0),
          "fill_share_at_least_0_8": bool((m.get("fill") or {}).get("share") is not None
                                          and m["fill"]["share"] >= FILL_SHARE)}
+    if rule is not None and rule.get("dsr"):
+        c["deflated_sharpe_at_least_0_95"] = bool((m.get("gate") or {}).get("passed"))
     c["verdict"] = ("pass: the rule may go to GBP2 live tracking, behind the owner's ask and desk/risk limits"
                     if all(c.values()) else "fail")
     return c
@@ -993,11 +1250,19 @@ def main(argv=None) -> int:
             raise SystemExit(f"{NONE}: {store.where(f'{PREFIX}/forecasts/{day}.parquet')}: no forecast, no paper trade")
         fc = pd.read_parquet(io.BytesIO(raw))
         risk = kernel()
+        try:
+            risk_r = kernel_renorm()
+        except Exception as exc:                           # the renormalised lines never stop the registered two
+            log.warning("renormalised lines not watched (%s)", exc)
+            risk_r = type("NoKernel", (), {"by_id": {}})()
         ws, prev = [], {}
-        for rule in RULES.values():
+        for rule in ALL_RULES.values():
+            k = risk_r if rule.get("renorm") else risk
+            if rule["strategy"] not in k.by_id:               # a renormalised line whose strategy did not load
+                continue
             pre = rule["prefix"]
             prev[rule["id"]] = json.loads(store.get(f"{pre}/nights/{day}.json") or b"{}")
-            w = Watch(day, fc, risk=risk, done=set(prev[rule["id"]].get("decided") or ()), rule=rule)
+            w = Watch(day, fc, risk=k, done=set(prev[rule["id"]].get("decided") or ()), rule=rule)
             w.bets = _jsonl(store.get(f"{pre}/{day}.jsonl"))       # a restart keeps the night's bets and decisions
             w.closed = _jsonl(store.get(f"{pre}/{day}_closed.jsonl"))
             w.closed_done = {c["market_id"] for c in w.closed}
@@ -1013,21 +1278,25 @@ def main(argv=None) -> int:
             store.put(f"{pre}/{day}_closed.jsonl", cb)
             n = {**prev[rid], **w_.night(), "marks": prev[rid].get("marks", []) + w_.marks}
             n["markets_marked"] = len(n["marks"])
+            if w_.rule.get("renorm"):
+                n["p_removed"] = removed_share(n["marks"])
             store.put(f"{pre}/nights/{day}.json", json.dumps(n, default=str).encode())
             (out / f"night_{rid}_{day}.json").write_text(json.dumps(n, indent=1, default=str))
 
         data = BetfairData(source="us_tom_paper")         # read-only: its reader refuses every order method
         data.login()
-        rep = run_watch(ws, data, stop_at(date.fromisoformat(day), a.until), put=put)
+        stopped: dict = {}
+        rep = run_watch(ws, data, stop_at(date.fromisoformat(day), a.until), put=put, stopped=stopped)
         for w in ws:
             put(w)
-        print(json.dumps({r: {k: v for k, v in n.items() if k != "decided"} for r, n in rep.items()}, indent=1,
-                         default=str))
+        (out / f"watch_stopped_{day}.json").write_text(json.dumps(stopped, indent=1, default=str))
+        print(json.dumps({**{r: {k: v for k, v in n.items() if k != "decided"} for r, n in rep.items()},
+                          "stopped": stopped}, indent=1, default=str))
         return 0
 
     if a.settle:
         targets = None
-        for rule in RULES.values():
+        for rule in ALL_RULES.values():
             pre = rule["prefix"]
             bets = _jsonl(store.get(f"{pre}/{day}.jsonl"))
             closed = _jsonl(store.get(f"{pre}/{day}_closed.jsonl"))
@@ -1047,7 +1316,7 @@ def main(argv=None) -> int:
         a.summary = True
 
     if a.summary:
-        for rule in RULES.values():
+        for rule in ALL_RULES.values():
             s = summary(store, rule)
             store.put(f"{rule['prefix']}/summary.json", json.dumps(s, default=str).encode())
             stem = "tom_paper_summary" if rule is LAY else f"tom_paper_{rule['id']}_summary"
@@ -1057,15 +1326,18 @@ def main(argv=None) -> int:
 
     if a.read:
         rule = BY_TAG[a.tag]
+        refuse_second_read(store, rule)
         s, nights, _ = _settled_and_nights(store, rule)
         pr = progress(nights, s, rule)
         if not pr["read_due_on"]:
             raise SystemExit(f"{a.tag}: the read is not due: {pr}")
         s = s[s["day"] <= pr["read_due_on"]]
         m = measure(s, intervals=True)
+        if rule.get("dsr"):
+            m["gate"] = dsr_gate(s, a.ledger)
         rep = {"tag": a.tag, "rule": rule["id"], "registered_when": reg.get("when"),
                "built_utc": _z(datetime.now(timezone.utc)), "spec": SPECS[a.tag], "progress": pr, "measures": m,
-               "verdict": verdict(m)}
+               "verdict": verdict(m, rule)}
         text = json.dumps(rep, indent=1, default=str)
         (out / f"{a.tag.replace('-', '_')}_read.json").write_text(text)
         store.put(f"{rule['prefix']}/read.json", text.encode())
