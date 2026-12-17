@@ -294,6 +294,56 @@ def _fill_from_card_pedigree(card: pd.DataFrame, hist: pd.DataFrame) -> dict:
     return n
 
 
+
+#: The headgear words the results table writes (the stored vocabulary's parts), longest first so the tokeniser reads
+#: 'H+B' and 'Blnk' before anything shorter.
+HEADGEAR_WORDS = ("Blnk", "CkPc", "Hood", "Vsor", "H+B", "Eye", "TT")
+#: The results table's levels (data/models/bfsp_model_meta.json categorical_vocab.headgear, 17 Dec 2026): the default
+#: when the caller has no vocabulary to hand.
+HEADGEAR_LEVELS = ("", "Blnk", "Blnk Eye", "Blnk Eye TT", "Blnk TT", "CkPc", "CkPc TT", "Eye", "Eye TT", "H+B",
+                   "H+B TT", "Hood", "Hood TT", "TT", "Vsor", "Vsor TT")
+
+
+def _headgear_words(text: str) -> list[str] | None:
+    """The headgear words in a card's text ('CkPcTT', 'ckpc, tt'), or None when any of it is not a known word."""
+    rest = re.sub(r"[\s,/;]+", "", text)
+    out: list[str] = []
+    while rest:
+        for w in HEADGEAR_WORDS:
+            if rest[:len(w)].lower() == w.lower():
+                out.append(w)
+                rest = rest[len(w):]
+                break
+        else:
+            return None
+    return out
+
+
+def normalise_headgear(values: pd.Series, levels=None) -> pd.Series:
+    """The card's headgear as the results table writes it (the owner, 17 Dec 2026: the review's headgear-normalise).
+
+    The one-day card runs the words together ('CkPcTT'); the table, and so the model's vocabulary and every
+    horse's last run, hold 'CkPc TT'. Unnormalised, a compound headgear is a level outside the vocabulary and a
+    false change of headgear (reports/edge_investigation_1111.md S2). A value is rewritten only when its words are
+    all known and the same words make a level of the vocabulary; anything else is left exactly as it came."""
+    levels = [str(v) for v in (HEADGEAR_LEVELS if levels is None else levels)]
+    known = set(levels)
+    by_words = {frozenset(w.lower() for w in lv.split()): lv for lv in levels if lv}
+
+    def one(v):
+        if v is None or (isinstance(v, float) and np.isnan(v)) or v is pd.NA:
+            return v
+        text = str(v).strip()
+        if text in known:
+            return text if text != str(v) else v
+        words = _headgear_words(text)
+        if not words:
+            return v
+        return by_words.get(frozenset(w.lower() for w in words), v)
+
+    return values.map(one)
+
+
 def _as_table_parts(as_table) -> tuple[bool, bool]:
     """(stall, weight) from as_table: True or "1"/"all" is both, "stall" or "weight" one, anything else neither;
     None reads the environment's CARD_AS_TABLE."""

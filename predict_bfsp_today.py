@@ -290,6 +290,35 @@ def model_profile(model) -> dict | None:
     return {"never_missing": never, "ranges": ranges}
 
 
+def fill_never_missing(card: pd.DataFrame, model, race_col: str = "raceid") -> tuple[pd.DataFrame, dict]:
+    """The card with a NaN filled where the model would read it as a value it never saw (the owner, 17 Dec 2026: the
+    review's nan-as-zero-fill). A feature no tree holds a missing direction for is read as 0.0 when it is NaN; where
+    0.0 is outside the feature's training range (a trip of no furlongs) that prices the whole race wrongly. Such a
+    NaN takes the median of its race, else of the card, held inside the training range. A NaN where 0.0 is inside
+    the range is left: 0.0 is a value the trees know. Returns the frame and {feature: runners filled}."""
+    profile = model_profile(model) if model is not None else None
+    if not profile:
+        return card, {}
+    filled: dict = {}
+    out = card
+    for c in profile["never_missing"]:
+        rng = profile["ranges"].get(c)
+        if c not in out.columns or rng is None or rng[0] <= 0.0 <= rng[1]:
+            continue
+        x = pd.to_numeric(out[c], errors="coerce")
+        nan = x.isna()
+        if not nan.any():
+            continue
+        fill = x.groupby(out[race_col]).transform("median") if race_col in out.columns else pd.Series(np.nan, index=x.index)
+        fill = fill.fillna(x.median())
+        fill = fill.fillna(rng[0] if abs(rng[0]) < abs(rng[1]) else rng[1]).clip(rng[0], rng[1])
+        if out is card:
+            out = card.copy()
+        out[c] = x.where(~nan, fill)
+        filled[c] = int(nan.sum())
+    return out, filled
+
+
 def serving_checks(card: pd.DataFrame, feature_cols: list[str], model=None, missing: list[str] | None = None,
                    freshness: dict | None = None) -> dict:
     """What on the card's feature frame the model will read wrongly (MS-3, MS-4, BF-3), as counts:
@@ -643,6 +672,15 @@ def prepare_and_predict(
         # the card's own text and the horses', jockeys' and tracks' earlier rows.
         from model.card_enrich import enrich_card
         target_runners = enrich_card(target_runners, historical_df)
+        if "headgear" in target_runners.columns:
+            # the card's 'CkPcTT' as the table's 'CkPc TT' (the owner, 17 Dec 2026): the level the model was
+            # trained on and the horse's last run are written the table's way
+            from model.card_enrich import normalise_headgear
+            before = target_runners["headgear"]
+            target_runners["headgear"] = normalise_headgear(before, (vocab or {}).get("headgear"))
+            changed = int((before.astype("string").fillna("") != target_runners["headgear"].astype("string").fillna("")).sum())
+            if changed:
+                log.info(f"headgear: {changed} card runners rewritten to the results table's wording")
         from model import feature_fixes
         if feature_fixes.active():
             # FA-02 (1130 switch, off by default): these rows are the card's, their weight as printed (before the
@@ -720,6 +758,15 @@ def prepare_and_predict(
     # a bias the normalisation had already removed. The calibrator is out of
     # the serving path entirely now, in every script, so live, training and
     # evaluation quote the same number.
+    try:                                     # a NaN the trees would read as 0.0, where 0.0 is no value they saw
+        target_df, filled = fill_never_missing(target_df, model)
+        if filled:
+            log.warning("NaN on the card filled from the race where the trees read it as 0.0 outside their range: "
+                        + ", ".join(f"{k} {v}" for k, v in filled.items()))
+            if LAST_SERVING_CHECKS is not None:
+                LAST_SERVING_CHECKS["nan_filled"] = filled
+    except Exception as e:  # noqa: BLE001 - never a reason not to serve
+        log.warning(f"never-missing fill not made: {e}")
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
