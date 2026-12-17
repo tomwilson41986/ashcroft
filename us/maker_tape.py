@@ -39,7 +39,8 @@ matched x price / BSP: the same gain or loss whoever wins). Commission us.config
 (us/settle.py). The picks runners (s3 sources/us/picks/<day>.csv) are reported as a named subset, never judged.
 
     python -m us.maker_tape --day 2026-12-15 --tape s3 --out out/      # a day before the forward window, descriptive
-    python -m us.maker_tape --store --from 2026-12-18 --to 2027-01-31  # forward days kept, counts only printed
+    python -m us.maker_tape --store --from 2026-12-18 --to 2027-01-31  # forward days kept once their tape is
+                                                                       # closed, counts only printed
     python -m us.maker_tape --read --ledger ledger_tip.jsonl --out out/ # once, when 30 racing days are held
 """
 
@@ -74,6 +75,10 @@ CATALOGUE_KEY = "betfair_stream/us/{day}/catalogue.json"       # bucket root, us
 #: the first US racing day of the forward window: the day after the registration
 START_DAY = "2026-12-18"
 READ_DAYS = 30
+#: a day's tape is kept only once it is closed: 07:00 UTC the morning after. The recorder names the day by the UK
+#: date it starts on and writes parts until 06:00 UK the next morning at the latest (us/stream_record.py WINDOW_TO,
+#: UNTIL), so a day replayed sooner would be held with its late races missing and never replayed again
+TAPE_CLOSED_HOURS = 31.0
 LEAD_MIN = 5.0                                 # the quote goes in this long before the scheduled off
 STAKE = 2.0
 BAND = (2.0, 15.0)                             # the reference price, both ends in
@@ -452,6 +457,29 @@ def forward(day: str) -> bool:
     return str(day) >= START_DAY
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def tape_closed(day: str, now: datetime | None = None) -> bool:
+    """True once the recorder can no longer be writing the day's tape (TAPE_CLOSED_HOURS after its 00:00 UTC)."""
+    start = datetime.combine(date.fromisoformat(day), datetime.min.time(), timezone.utc)
+    return (now or _now()) >= start + timedelta(hours=TAPE_CLOSED_HOURS)
+
+
+def _day(s: str | None, what: str) -> str | None:
+    """A day as YYYY-MM-DD exactly, or SystemExit: the window is compared as text, so no other spelling is taken."""
+    if s is None:
+        return None
+    try:
+        ok = len(s) == 10 and str(date.fromisoformat(s)) == s
+    except ValueError:
+        ok = False
+    if not ok:
+        raise SystemExit(f"{what}: {s!r} is not a day written YYYY-MM-DD")
+    return s
+
+
 def has_result(ledger) -> bool:
     from us import benter
     return bool(benter.registration(TAG, ledger)[1])
@@ -520,6 +548,7 @@ def main(argv=None) -> int:
     ap.add_argument("--store-root", default=None, help="a local folder in place of the S3 store (tests)")
     ap.add_argument("--out", default="out")
     a = ap.parse_args(argv)
+    a.day, a.start, a.end = _day(a.day, "--day"), _day(a.start, "--from"), _day(a.end, "--to")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if a.read:
         guard(a.ledger)                                    # before anything is loaded
@@ -548,7 +577,7 @@ def main(argv=None) -> int:
         print(json.dumps(rep, indent=1, default=str))
         return 0
 
-    end = a.end or str((datetime.now(timezone.utc) - timedelta(days=1)).date())
+    end = a.end or str((_now() - timedelta(days=1)).date())
     start = max(a.start, START_DAY)
     held = set(held_days(store))
     d, done = date.fromisoformat(start), []
@@ -557,6 +586,10 @@ def main(argv=None) -> int:
         d += timedelta(days=1)
         if day in held:
             done.append({"day": day, "kept": "already held"})
+            continue
+        if not tape_closed(day):                           # a part-written day would be held short for good
+            done.append({"day": day, "kept": False, "why": "the tape is still being written: kept from 07:00 UTC "
+                                                           "the next morning"})
             continue
         try:
             q, rep = run_day(day, a.tape, store)

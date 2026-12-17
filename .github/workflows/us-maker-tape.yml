@@ -6,7 +6,8 @@ name: US maker test on the recorded tape
 # own runner. Manual dispatch only, from the default branch:
 # - day:   one day BEFORE the forward window (before 2026-12-18), simulated and printed. Descriptive: no ledger
 #          line, no trial. A day inside the window is refused until the registered read has its result.
-# - store: the forward days from 2026-12-18 simulated and kept in s3 sources/us/maker_tape/quotes/. Counts only are
+# - store: the forward days from 2026-12-18 simulated and kept in s3 sources/us/maker_tape/quotes/, each once its
+#          tape is closed (07:00 UTC the next morning: the recorder writes until 06:00 UK). Counts only are
 #          printed (no fill, no price), so the forward sample stays unseen. Safe to run again: a day held is skipped.
 # - read:  the registered read, once, when 30 racing days are held (first attempt, the ledger at the branch tip).
 
@@ -60,8 +61,11 @@ jobs:
             [ -n "$DAY" ] || { echo "day needs a date"; exit 1; }
             python -m us.maker_tape --day "$DAY" --tape s3 --out out/ | tee out/day_stdout.json
           else
-            TO=""; [ -n "$DAY" ] && TO="--to $DAY"
-            python -m us.maker_tape --store $TO --tape s3 --out out/ | tee out/store_stdout.json
+            if [ -n "$DAY" ]; then
+              python -m us.maker_tape --store --to "$DAY" --tape s3 --out out/ | tee out/store_stdout.json
+            else
+              python -m us.maker_tape --store --tape s3 --out out/ | tee out/store_stdout.json
+            fi
           fi
       - uses: actions/upload-artifact@v4
         if: always()

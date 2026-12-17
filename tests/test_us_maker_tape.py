@@ -267,8 +267,9 @@ def test_the_read_is_refused_off_a_dispatch_and_once_a_result_is_in(tmp_path, mo
     assert mt.has_result(led) and not mt.has_result(mt.LEDGER)
 
 
-def test_the_store_keeps_forward_days_and_prints_no_fill(tmp_path, capsys):
+def test_the_store_keeps_forward_days_and_prints_no_fill(tmp_path, capsys, monkeypatch):
     import gzip
+    monkeypatch.setattr(mt, "_now", lambda: datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc))
     d = tmp_path / "tape"
     d.mkdir()
     (d / "part-000.jsonl.gz").write_bytes(gzip.compress("\n".join(tape(BASE)[0]).encode()))
@@ -286,6 +287,103 @@ def test_the_store_keeps_forward_days_and_prints_no_fill(tmp_path, capsys):
     assert not any(w in printed for w in ("matched", "filled", "bsp", "net", '"price"'))
     kept = pd.read_parquet(tmp_path / "s" / mt.QUOTES_KEY.format(day=DAY))
     assert len(kept) == 2 and kept["matched"].sum() == pytest.approx(2.6)
+
+
+def _one_part(tmp_path):
+    import gzip
+    d = tmp_path / "tape"
+    d.mkdir()
+    (d / "part-000.jsonl.gz").write_bytes(gzip.compress("\n".join(tape(BASE)[0]).encode()))
+    return d
+
+
+def test_the_store_leaves_a_day_whose_tape_is_still_being_written(tmp_path, capsys, monkeypatch):
+    """The recorder writes the day's parts until 06:00 UK the next morning: a day kept sooner would be held short."""
+    d = _one_part(tmp_path)
+    args = ["--store", "--from", DAY, "--to", DAY, "--tape", str(d), "--store-root", str(tmp_path / "s"),
+            "--out", str(tmp_path / "o")]
+    monkeypatch.setattr(mt, "_now", lambda: datetime(2026, 12, 19, 6, 59, tzinfo=timezone.utc))
+    mt.main(args)
+    out = json.loads(capsys.readouterr().out)
+    assert out["days_held"] == 0 and out["days"][0]["kept"] is False and "still being written" in out["days"][0]["why"]
+    monkeypatch.setattr(mt, "_now", lambda: datetime(2026, 12, 19, 7, 0, tzinfo=timezone.utc))
+    mt.main(args)
+    out = json.loads(capsys.readouterr().out)
+    assert out["days_held"] == 1 and out["days"][0]["kept"] is True
+    assert not mt.tape_closed(DAY, datetime(2026, 12, 19, 4, 45, tzinfo=timezone.utc))
+
+
+def test_a_day_not_written_yyyy_mm_dd_is_refused(tmp_path):
+    for bad in ("2026-12-1", " 2026-12-20", "2026-12-20/", "20261220"):
+        with pytest.raises(SystemExit, match="YYYY-MM-DD"):
+            mt.main(["--day", bad, "--tape", str(tmp_path), "--store-root", str(tmp_path), "--out", str(tmp_path)])
+    with pytest.raises(SystemExit, match="YYYY-MM-DD"):
+        mt.main(["--store", "--to", "2026-12-9", "--tape", str(tmp_path), "--store-root", str(tmp_path),
+                 "--out", str(tmp_path)])
+
+
+def test_a_short_break_over_the_mark_is_no_quote_until_the_book_is_sent_again():
+    ev = [image(m(-10)), rc(m(-1), 1, trd=[[4.2, 500]]), turn(m(3)), closed(m(10))]
+    q, rep = mt.simulate(tape(ev, skip=[(m(-5, -20), m(-5, 5))]), day=DAY)   # 35 s with no line: a break, not "late"
+    assert q.empty and rep["markets_missed"]["tape_break_at_mark"] == 1 and rep["markets_missed"]["late"] == 0
+
+
+def test_a_scheduled_off_moved_before_the_mark_moves_the_quote():
+    later = OFF + timedelta(minutes=10)
+    moved = mcm(m(-8), [{"id": MID, "marketDefinition": defn(off=later)}])
+    turn_ = mcm(m(13), [{"id": MID, "marketDefinition": defn(inplay=True, off=later)}])
+    q, _ = run([image(m(-10)), moved, rc(m(-1), 1, trd=[[4.2, 500]]), turn_, closed(m(20))])
+    assert q.loc[1].quote_t.startswith("2026-12-18T20:05:00") and q.loc[1].matched == 0     # traded before the join
+
+
+def test_a_runner_with_no_bsp_is_left_out_and_counted():
+    q, _ = run(BASE[:-1] + [closed(m(10), bsp={1: None, 2: 20.0, 3: 3.0})])
+    assert q.loc[1].status == "unsettled" and q.loc[3].status == "ok"
+    out = mt.measure(q.reset_index())
+    assert out["evaluable_quotes"] == 1 and out["left_out"] == {"unsettled": 1} and out["arms"]["A"]["bets"] == 1
+
+
+def test_the_read_takes_the_first_thirty_racing_days_and_no_more(tmp_path):
+    from datetime import date
+    from sources.common import Store
+    from us import gate
+    store = Store(str(tmp_path))
+    q, _ = run(BASE)
+    q = q.reset_index()
+    days = [str(date(2026, 12, 18) + timedelta(days=i)) for i in range(32)]
+    for i, d in enumerate(days):
+        f = q.assign(day=d, market_id=f"1.{900 + i}")
+        if i == 3:                                                # a day with quotes and none evaluable: not a racing day
+            f = f.assign(status="tape_break")
+        store.put_parquet(mt.QUOTES_KEY.format(day=d), mt.mark_picks(f, {(f"1.{900 + i}", 1)}))
+    store.put_parquet(mt.QUOTES_KEY.format(day="2026-12-10"), mt.mark_picks(q.assign(day="2026-12-10"), None))  # before
+    out = mt.read(store, mt.LEDGER)
+    assert out["days"] == [days[0], days[30]] and out["racing_days"] == 30     # 31 calendar days, one not a racing day
+    assert out["all_runners"]["racing_days"] == 30 and out["all_runners"]["evaluable_quotes"] == 60
+    assert out["all_runners"]["left_out"] == {"tape_break": 2}
+    for arm in ("A", "B"):
+        assert out["gate"][arm]["days"] == 30 and out["gate"][arm]["n_trials"] == gate.us_trials(mt.LEDGER)["n_trials"]
+        assert set(out["verdict"][arm]) == {"clv_ci90_above_zero", "roi_ci90_above_zero", "deflated_sharpe_passed",
+                                            "fill_share_at_least_0_3", "verdict"}
+        assert len(out["all_runners"]["arms"][arm]["roi_ci90"]) == 2
+    assert out["verdict"]["A"]["verdict"] == "fail"               # every fixture day loses the same: no Sharpe to pass
+    assert out["picks_runners_reported_never_judged"]["evaluable_quotes"] == 30
+
+
+def test_the_read_is_refused_when_the_registered_spec_is_not_the_codes(tmp_path):
+    lines = mt.LEDGER.read_text().splitlines()
+    out = []
+    for raw in lines:
+        if mt.TAG in raw:
+            d = json.loads(raw)
+            if d.get("tag") == mt.TAG and d.get("kind") == "preregistration":
+                d["spec"]["quote"]["stake_gbp"] = 4.0
+                raw = json.dumps(d)
+        out.append(raw)
+    led = tmp_path / "ledger.jsonl"
+    led.write_text("\n".join(out) + "\n")
+    with pytest.raises(SystemExit, match="not the code's"):
+        mt.guard(led)
 
 
 def test_the_module_has_no_order_route_and_no_betfair_login():
