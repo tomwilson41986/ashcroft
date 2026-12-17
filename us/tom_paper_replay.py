@@ -37,7 +37,24 @@ THE STEPS, for the day D:
      CLV against the BSP, P&L at each mark and staking, the winners, the join counts and the runners dropped with
      their reasons.
 
+AS LIVE (``--as-live``, off by default: without it a replay is as it was). The US review of 17 Dec 2026 found the
+nightly forecast and its replay up to 0.14 apart in p_tom_blind for the same runner (replays of 12-14 Dec against
+forecasts/<D>.parquet). Two inputs differ, both read from the two jobs' own reports:
+
+  - the day's HRN cards. us/hrn_feed.py fetches the morning pages at 12:47 UTC and again at 16:11 UTC, and a second
+    fetch replaces the page row and its fetch time (hrn_feed.store). ``cut_hrn_db`` drops a morning page fetched
+    after 13:53 UTC, so on a day whose cards were fetched again it drops every card the forecast job held
+    (hrn_on_card_tonight: 919 live against 0 in the replay on 12 Dec, 591 against 0 on 13 Dec).
+  - the targets. The forecast job of D held the price files to D-2 (history to 2026-12-10 on 12 Dec); the replay,
+    run days later, holds D-1 too (to 2026-12-11).
+With ``--as-live`` the replay reads the forecast job's own report (s3 sources/us/tom_paper/forecasts/<D>.json), cuts
+the targets to the last day that job held, cuts the HRN database at that job's build time and KEEPS the day's
+morning cards whatever their fetch time, counting those fetched again later (such a card may carry a scratch the
+forecast job did not see: said in the report, not hidden). It writes under replay/as_live/, never over a replay
+already stored.
+
     python -m us.tom_paper --replay --date 2026-12-10 --catalogue s3 --tape s3 --out out/
+    python -m us.tom_paper --replay --as-live --date 2026-12-12 --catalogue s3 --tape s3 --out out/
 """
 
 from __future__ import annotations
@@ -60,6 +77,7 @@ from us import tom_paper as P
 log = logging.getLogger(__name__)
 
 REPLAY_PREFIX = f"{P.PREFIX}/replay"
+AS_LIVE_PREFIX = f"{REPLAY_PREFIX}/as_live"                 # --as-live: its own prefix, never over a stored replay
 RUNNERS_KEY = "us/review/{day}_runners.parquet"            # us/review_day.py OUT_PREFIX
 TAPE_PREFIX = "betfair_stream/us/{day}/"                   # bucket root, us/stream_record.py
 #: the forecast job's start (us-tom-paper.yml cron '53 13 * * *', UTC): an HRN page fetched later was not there
@@ -96,10 +114,15 @@ def leak_guard(day: str, frames: dict) -> dict:
     return out
 
 
-def cut_hrn_db(src: str, dst: str, day: str, at_utc: str | None = None) -> dict:
+def cut_hrn_db(src: str, dst: str, day: str, at_utc: str | None = None, keep_day_morning: bool = False) -> dict:
     """A copy of the HRN database as the forecast job would have read it on ``day``: later days dropped, ``day``'s
     results dropped, ``day``'s cards kept only from morning pages fetched by ``at_utc`` (default the forecast job's
-    13:53 UTC start). The source file is not touched."""
+    13:53 UTC start). The source file is not touched.
+
+    ``keep_day_morning`` (--as-live): a morning page of ``day`` is kept whatever its fetch time. us/hrn_feed.store
+    replaces a page and its fetch time when the card is fetched again (16:11 UTC), so the time held is the LAST
+    fetch, not the first, and the default cut drops a card the forecast job did hold. The pages kept past the cut
+    are counted (``day_morning_pages_kept_past_the_cut``): each may carry a scratch marked after the forecast."""
     at = pd.Timestamp(f"{day}T{at_utc or FORECAST_AT_UTC}Z")
     shutil.copyfile(src, dst)
     con = sqlite3.connect(dst)
@@ -108,11 +131,17 @@ def cut_hrn_db(src: str, dst: str, day: str, at_utc: str | None = None) -> dict:
         tables = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
         late: list = []
         if "pages" in tables:
+            kept_past = 0
             for slug, rd, kind, fetched in con.execute(
                     "select slug, race_date, kind, fetched_at_utc from pages where race_date = ?", (day,)):
                 t = pd.to_datetime(fetched, errors="coerce", utc=True)
+                if keep_day_morning and kind == "morning":
+                    kept_past += int(pd.isna(t) or t > at)
+                    continue
                 if kind != "morning" or pd.isna(t) or t > at:
                     late.append((slug, rd, kind))
+            if keep_day_morning:
+                rep["day_morning_pages_kept_past_the_cut"] = kept_past
             rep["pages_dropped"] = con.execute("delete from pages where race_date > ?", (day,)).rowcount
             for k in late:
                 rep["pages_dropped"] += con.execute("delete from pages where slug=? and race_date=? and kind=?",
@@ -473,13 +502,42 @@ def replay(day: str, fc: pd.DataFrame, run: pd.DataFrame, marks: dict | None) ->
 
 # ------------------------------------------------------------------------------------------------------- the run
 
+def live_inputs(store, day: str) -> dict | None:
+    """What the forecast job of ``day`` held, from its own report (s3 sources/us/tom_paper/forecasts/<day>.json):
+    when it was built, the last day of its targets and how many of the night's runners were on an HRN card. None
+    when the report is not there or carries no build time."""
+    raw = store.get(f"{P.PREFIX}/forecasts/{day}.json")
+    if not raw:
+        return None
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        return None
+    built = str(doc.get("built_utc") or "")
+    if len(built) < 19 or built[:10] != day:
+        return None
+    dates = (doc.get("targets") or {}).get("history_dates") or [None, None]
+    return {"report": store.where(f"{P.PREFIX}/forecasts/{day}.json"), "built_utc": built,
+            "at_utc": built[11:19], "targets_last": str(dates[1])[:10] if dates[1] else None,
+            "targets_history_rows": (doc.get("targets") or {}).get("history_rows"),
+            "hrn_on_card_tonight": (doc.get("starters") or {}).get("hrn_on_card_tonight")}
+
+
 def run(day: str, cat: list[dict], store, tmp: Path, out: Path, sources: dict, drf: str | None,
-        tape: str = "s3") -> dict:
-    """The replay of ``day`` end to end. Never reaches Betfair."""
+        tape: str = "s3", as_live: bool = False) -> dict:
+    """The replay of ``day`` end to end. Never reaches Betfair. ``as_live``: the sources cut to what the forecast
+    job of the day held (``live_inputs``), written under AS_LIVE_PREFIX; off, the replay is as it always was."""
     rep: dict = {"day": day, "replay": True, "note": NOTE, "built_utc": P._z(datetime.now(timezone.utc))}
-    fc, rep["forecast"] = P.run_forecast(day, cat, store, tmp, sources, drf, cut_before_day=True)
+    pre, kw = REPLAY_PREFIX, {}
+    if as_live:
+        li = live_inputs(store, day)
+        if li is None:
+            raise SystemExit(f"{P.NONE}: {store.where(f'{P.PREFIX}/forecasts/{day}.json')}: no forecast report "
+                             "of the day, so --as-live has nothing to cut to")
+        pre, kw, rep["as_live"] = AS_LIVE_PREFIX, {"as_live": li}, li
+    fc, rep["forecast"] = P.run_forecast(day, cat, store, tmp, sources, drf, cut_before_day=True, **kw)
     fc.to_parquet(out / f"replay_forecast_{day}.parquet", index=False)
-    store.put_parquet(f"{REPLAY_PREFIX}/forecasts/{day}.parquet", fc)
+    store.put_parquet(f"{pre}/forecasts/{day}.parquet", fc)
     key = RUNNERS_KEY.format(day=day)
     runners = store.get_parquet(key)
     parts = tape_parts(day, tape) if tape and tape != "none" else None
@@ -490,7 +548,7 @@ def run(day: str, cat: list[dict], store, tmp: Path, out: Path, sources: dict, d
         from us.review_day import scan
         win = {str(m["market_id"]) for m in cat if m.get("type") == "WIN"} or None
         runners = scan(parts(), win).astype({"off": str, "turn": str})
-        store.put_parquet(f"{REPLAY_PREFIX}/runners/{day}.parquet", runners)
+        store.put_parquet(f"{pre}/runners/{day}.parquet", runners)
         rep["runner_table_from"] = "rebuilt from the tape by us/review_day.scan (the review's table was missing)"
     else:
         rep["runner_table_from"] = store.where(key)
@@ -504,10 +562,10 @@ def run(day: str, cat: list[dict], store, tmp: Path, out: Path, sources: dict, d
     rows, body = replay(day, fc, runners, marks)
     rep.update(body)
     text = "".join(json.dumps(x, default=str) + "\n" for x in rows).encode()
-    store.put(f"{REPLAY_PREFIX}/{day}.jsonl", text)
+    store.put(f"{pre}/{day}.jsonl", text)
     (out / f"replay_{day}.jsonl").write_bytes(text)
     summ = json.dumps(rep, indent=1, default=str)
-    store.put(f"{REPLAY_PREFIX}/{day}.json", summ.encode())
+    store.put(f"{pre}/{day}.json", summ.encode())
     (out / f"replay_{day}.json").write_text(summ)
     return rep
 

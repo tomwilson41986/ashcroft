@@ -294,6 +294,81 @@ def test_the_hrn_database_is_cut_to_the_forecast_job_s_morning(tmp_path):
     assert rep["cut_at_utc"] == f"{DAY}T13:53:00Z" and rep["results_dropped"] == 1
 
 
+def test_as_live_keeps_the_day_s_morning_cards_fetched_again_after_the_cut(tmp_path):
+    """US review, 17 Dec 2026: us/hrn_feed.store replaces a morning page and its fetch time at the 16:11 UTC fetch,
+    so the default cut (13:53 UTC) drops a card the forecast job held. FIXTURE database: both tracks' morning pages
+    were fetched again at 16:20."""
+    src = tmp_path / "h.sqlite"
+    con = sqlite3.connect(src)
+    con.executescript("""
+      create table pages (slug text, race_date text, kind text, fetched_at_utc text);
+      create table entries (slug text, race_date text, kind text, race int, horse text);
+      create table results (slug text, race_date text, race int, horse text);""")
+    con.executemany("insert into pages values (?,?,?,?)", [
+        ("prx", DAY, "morning", "2026-12-02T16:20:00Z"), ("aqu", DAY, "morning", "2026-12-02T16:21:00Z"),
+        ("tam", DAY, "morning", "2026-12-02T12:50:00Z"), ("prx", DAY, "evening", "2026-12-03T06:20:00Z"),
+        ("prx", "2026-12-03", "morning", "2026-12-03T12:50:00Z")])
+    con.executemany("insert into entries values (?,?,?,?,?)", [
+        ("prx", DAY, "morning", 1, "B"), ("aqu", DAY, "morning", 1, "C"), ("tam", DAY, "morning", 1, "E"),
+        ("prx", DAY, "evening", 1, "B"), ("prx", "2026-12-03", "morning", 1, "D")])
+    con.executemany("insert into results values (?,?,?,?)", [("prx", DAY, 1, "B")])
+    con.commit()
+    con.close()
+
+    def held(dst):
+        c = sqlite3.connect(dst)
+        try:
+            return c.execute("select slug, kind from entries order by 1, 2").fetchall(), c.execute("select count(*) from results").fetchone()[0]
+        finally:
+            c.close()
+    rep = R.cut_hrn_db(str(src), str(tmp_path / "a.sqlite"), DAY)                  # the replay as it was
+    assert held(tmp_path / "a.sqlite") == ([("tam", "morning")], 0) and "day_morning_pages_kept_past_the_cut" not in rep
+    rep = R.cut_hrn_db(str(src), str(tmp_path / "b.sqlite"), DAY, "14:08:34", keep_day_morning=True)
+    assert held(tmp_path / "b.sqlite") == ([("aqu", "morning"), ("prx", "morning"), ("tam", "morning")], 0)
+    assert rep["cut_at_utc"] == f"{DAY}T14:08:34Z" and rep["day_morning_pages_kept_past_the_cut"] == 2
+    assert rep["results_dropped"] == 1                                             # the day's results and evening page still go
+
+
+def test_the_forecast_job_s_own_report_says_what_it_held(tmp_path):
+    from sources.common import Store
+    store = Store(tmp_path / "s")
+    assert R.live_inputs(store, DAY) is None
+    store.put(f"{P.PREFIX}/forecasts/{DAY}.json", json.dumps({                     # FIXTURE report
+        "built_utc": f"{DAY}T14:08:34Z", "targets": {"history_rows": 7, "history_dates": ["2012-09-18", "2026-11-30"]},
+        "starters": {"hrn_on_card_tonight": 3}}).encode())
+    li = R.live_inputs(store, DAY)
+    assert (li["at_utc"], li["targets_last"], li["hrn_on_card_tonight"]) == ("14:08:34", "2026-11-30", 3)
+    store.put(f"{P.PREFIX}/forecasts/2026-12-03.json", json.dumps({"built_utc": "2026-12-05T10:00:00Z"}).encode())
+    assert R.live_inputs(store, "2026-12-03") is None                              # not built on its own day: not used
+
+
+def test_as_live_is_off_by_default_and_writes_under_its_own_prefix(tmp_path, monkeypatch):
+    from sources.common import Store
+    seen = []
+
+    def fake_forecast(day, cat, store, tmp, sources, drf, cut_before_day=False, **kw):
+        seen.append(kw)
+        return _fc(), {"day": day}
+    monkeypatch.setattr(P, "run_forecast", fake_forecast)
+    store = Store(tmp_path / "s")
+    store.put_parquet(R.RUNNERS_KEY.format(day=DAY), _night())
+    out = tmp_path / "o"
+    out.mkdir()
+    cat = [{"market_id": MID, "start": "2026-12-02T18:00:00Z", "type": "WIN"}]
+    R.run(DAY, cat, store, tmp_path, out, {}, None, tape="none")
+    assert seen == [{}]                                                            # the default passes nothing new
+    with pytest.raises(SystemExit, match="no data found"):
+        R.run(DAY, cat, store, tmp_path, out, {}, None, tape="none", as_live=True)   # no forecast report to cut to
+    store.put(f"{P.PREFIX}/forecasts/{DAY}.json", json.dumps({
+        "built_utc": f"{DAY}T14:08:34Z", "targets": {"history_dates": ["2012-09-18", "2026-11-30"]}}).encode())
+    before = {k: store.get(k) for k in store.listing(R.REPLAY_PREFIX + "/")}
+    rep = R.run(DAY, cat, store, tmp_path, out, {}, None, tape="none", as_live=True)
+    assert seen[-1]["as_live"]["targets_last"] == "2026-11-30" and rep["as_live"]["at_utc"] == "14:08:34"
+    after = set(store.listing(R.REPLAY_PREFIX + "/"))
+    assert {k for k in after - set(before)} and all(k.startswith(R.AS_LIVE_PREFIX + "/") for k in after - set(before))
+    assert all(store.get(k) == v for k, v in before.items())                       # the stored replay is not touched
+
+
 def test_the_replay_forecast_cuts_every_source_and_prices_as_before_racing(tmp_path):
     """FIXTURE store: the day's own rows (BSP, result) already in the targets and US_Data, as after racing. The
     replay's forecast must cut them and price the day exactly as the forecast job would have before racing."""
@@ -341,6 +416,18 @@ def test_the_replay_forecast_cuts_every_source_and_prices_as_before_racing(tmp_p
     assert np.allclose(p_after["p_tom_blind"].to_numpy(), p_pre["p_tom_blind"].to_numpy())
     assert rep["targets"]["history_dates"][1] < DAY and rep["targets"]["history_dropped_on_or_after_the_day"] == 18
     assert rep["leak_guard"]["targets_history"]["latest"] < DAY
+    # as live (--as-live): the forecast job held the targets to 30 Nov only; the replay is cut to the same
+    held = store_with(before[before["meeting_date"] <= "2026-11-30"], "held")
+    p_held, _ = P.run_forecast(DAY, cats[DAY], held, tmp_path / "t4", {}, None)
+    p_as, rep3 = P.run_forecast(DAY, cats[DAY], after, tmp_path / "t5", {}, None, cut_before_day=True,
+                                as_live={"targets_last": "2026-11-30", "at_utc": "14:08:34"})
+    assert np.allclose(p_as["p_tom_blind"].to_numpy(), p_held["p_tom_blind"].to_numpy())
+    assert rep3["targets"]["history_dates"][1] == "2026-11-30"
+    assert rep3["as_live"]["targets_rows_dropped_after_the_live_last_day"] == int((before["meeting_date"] == "2026-12-01").sum())
+    assert not np.allclose(p_as["p_tom_blind"].to_numpy(), p_after["p_tom_blind"].to_numpy())   # the extra day moved the prices
+    # the forecast job itself never takes it: without cut_before_day the argument is not read
+    p_live, _ = P.run_forecast(DAY, cats[DAY], pre, tmp_path / "t6", {}, None, as_live={"targets_last": "2026-11-30"})
+    assert np.allclose(p_live["p_tom_blind"].to_numpy(), p_pre["p_tom_blind"].to_numpy())
     # US_Data with a day row is cut too
     after.put_parquet(CLEAN_KEY, clean)
     _, rep2 = P.run_forecast(DAY, cats[DAY], after, tmp_path / "t3", {}, None, cut_before_day=True)
@@ -479,6 +566,9 @@ def test_the_replay_job_is_a_manual_dispatch_on_github_s_runner_with_s3_and_no_b
     assert "BETFAIR" not in blob and "LIVE_APP_KEY" not in blob and "AWS_ACCESS_KEY_ID" in blob
     run = "\n".join(str(st.get("run", "")) for st in job["steps"])
     assert "python -m us.tom_paper --replay --date \"$D\" --catalogue s3 --tape s3" in run
+    # as_live (US review, 17 Dec 2026) is off unless the dispatch asks for it
+    assert on["workflow_dispatch"]["inputs"]["as_live"]["default"] == "no"
+    assert 'ASLIVE=""; [ "$AS_LIVE_IN" = yes ] && ASLIVE="--as-live"' in run
     assert "tests/test_us_tom_paper_replay.py" in run
     # the other jobs do not run on a replay dispatch
     assert "inputs.task != 'replay'" in wf["jobs"]["forecast"]["if"]
