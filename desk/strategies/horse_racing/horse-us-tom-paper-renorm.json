@@ -1,0 +1,60 @@
+{
+  "id": "horse-us-tom-paper-renorm",
+  "sport": "horse_racing",
+  "name": "US Tom model T-60 lay, forecast renormalised over the runners active at the mark, paper",
+  "stage": "paper",
+  "hypothesis": "The T-60 lay of us-tom-paper-1210 (lay where the last traded price is below 0.7 x the BSP forecast) with the forecast renormalised within the race over the runners ACTIVE at the mark beats the BSP and makes money after commission at the prices on offer. A second paper line beside the registered one, which is not changed.",
+  "mechanism": "The nightly forecast is normalised over the catalogue's runners at about 14:00 UTC; a runner scratched later keeps its probability, so every remaining runner's forecast price is too long and the lay threshold (0.7 x forecast) too high. Renormalising over the active runners shortens each forecast by the share removed. Effect on results: no data found (this line is the test).",
+  "markets": [
+    "US thoroughbred WIN"
+  ],
+  "entry_point": "python -m us.tom_paper --watch (paper only: no order route)",
+  "workflow": "us-tom-paper.yml",
+  "live_switch": null,
+  "order_ref_prefix": "utn-",
+  "bucket": "capture",
+  "stop_keys": [
+    "us/STOP",
+    "trading/STOP"
+  ],
+  "kill_switch_fails": "safe",
+  "dashboard_ids": [],
+  "evidence": [
+    {
+      "claim": "non-runners hold a mean 9.4% of p_tom_blind a race on 343 races, 11-16 Dec 2026 (HRN results joined to the nightly forecasts); the registered lines' forecast keeps that probability on runners that do not run",
+      "source": "US review 17 Dec 2026, action 7; the reviewer's script skeptic1/x4.py (in sample, descriptive; not re-run for this registration)"
+    },
+    {
+      "claim": "no order route: the module imports no order-placing code and reads Betfair only through trading.exchange.BetfairData, whose reader refuses every method but the catalogue, the book and the settled record",
+      "source": "us/tom_paper.py; tests/test_us_tom_paper.py; trading/exchange.py BetfairData._read"
+    }
+  ],
+  "limits": {
+    "max_order": 1.0,
+    "max_day_turnover": 1000000.0,
+    "max_day_loss": 1000000.0,
+    "max_market_exposure": 1000000.0,
+    "max_orders_per_minute": 600,
+    "price_collar": 0.2,
+    "max_book_age_s": 120,
+    "min_stake": 1.0,
+    "note": "paper only, for reporting: as horse-us-tom-paper's limits (GBP1 level stake; the money limits do not bind, 1e6); checked by a kernel of its own (us/tom_paper.kernel_renorm), apart from the registered lines' kernel"
+  },
+  "ledger_tag": "us-tom-paper-renorm-1217",
+  "gate": {
+    "metric": "paper lays at the best available lay offer at T-60, forecast renormalised over the runners active at the mark: CLV against the BSP and ROI after us.config.COMMISSION_US on each market's net, 90% whole-market bootstrap (1,000, seed 7); fill feasibility (best lay offer size at least GBP2 on 80% or more of lays); deflated Sharpe at least 0.95 on the daily net (us/gate.py)",
+    "min_days": 30,
+    "min_bets": 1,
+    "interval": 0.9,
+    "dsr": 0.95,
+    "read": "forward",
+    "read_at": "once, at 300 paper lays or 60 racing days, whichever comes first (ledger us-tom-paper-renorm-1217)"
+  },
+  "gate_sha256": "74e402d1eba7d06507b0d88d8bc4d2bbba5deb9143907cad31612877c768b709",
+  "approved": {
+    "by": "owner",
+    "on": "2026-12-17",
+    "stage": "paper",
+    "source": "the owner, 17 Dec 2026: \"work all improvements\" (US review 17 Dec 2026, action 7); ledger us-tom-paper-renorm-1217"
+  }
+}

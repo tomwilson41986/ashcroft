@@ -382,7 +382,7 @@ def test_the_workflow_is_paper_only_runs_from_the_default_branch_and_keeps_off_o
                 assert jname == "watch" and "paper-lay at T-60" in st.get("name", ""), (jname, st.get("name"))
     for ln in (x.strip() for x in text.splitlines()):
         if "LIVE_APP_KEY" in ln and "python" in ln:
-            assert ln.startswith('BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 14h python -m us.tom_paper --watch'), ln
+            assert ln.startswith('BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h30m python -m us.tom_paper --watch'), ln
         assert not re.search(r"echo[^;]*\$\{?BETFAIR_LIVE_APP_KEY\b", ln), ln
     run = "\n".join(s.get("run", "") for j in wf["jobs"].values() for s in j["steps"])
     for ln in run.splitlines():
@@ -444,6 +444,13 @@ def test_the_forecast_runs_end_to_end_on_a_local_store(tmp_path):
     assert rep["targets"]["history_dates"] == ["2026-08-01", "2026-11-30"] and rep["forecast"]["races_sum_p_tom_blind_1"]
     assert (p["forecast_bsp"] > 1).all() and p["bf_market_id"].str.startswith("1.").all() and p["off_utc"].notna().all()
     assert rep["hrn_db"].startswith("no data found")
+    # the coverage table (17 Dec 2026): one row a feature the frozen fit reads, tonight's shares only
+    cov = rep["feature_coverage"]
+    assert cov["runners"] == 18 and cov["features"] == len(model.feats) == len(cov["by_feature"])
+    assert {r["feature"] for r in cov["by_feature"]} == set(model.feats)
+    assert all(0.0 <= r["nan_share_tonight"] <= 1.0 and "nan_share_training" not in r for r in cov["by_feature"])
+    assert cov["training"].startswith("no data found") and "predict_frame" not in vars(model)
+    json.dumps(rep, default=str)
 
 
 def test_the_settle_cli_writes_the_night_and_rebuilds_the_summary(tmp_path):
@@ -755,5 +762,344 @@ def test_the_read_refuses_the_lay_spec_without_its_amendment_and_an_unknown_tag(
 
 def test_the_workflow_reads_each_registration_by_its_own_input():
     text = WORKFLOW.read_text()
-    assert "--read --tag us-tom-paper-2-1210" in text and "options: [night, settle, read, read_back, replay]" in text
+    assert "--read --tag us-tom-paper-2-1210" in text and "options: [night, settle, read, read_back, replay, read_renorm, read_renorm_back]" in text
     assert "paper-back at T-15" in text
+
+
+# ------------------------------------------- the renormalised lines (us-tom-paper-renorm-1217, -renorm-2-1217)
+# 17 Dec 2026, "work all improvements" (US review 17 Dec 2026, action 7). Every book and forecast below is a FIXTURE.
+
+def _fc1():
+    """FIXTURE: three runners whose stored chances sum to 1 (0.5, 0.3, 0.2): forecasts 2.0, 3.333, 5.0."""
+    return _fc((2.0, 1 / 0.3, 5.0))
+
+
+def _scratched(ltp):
+    """FIXTURE book: Charlie (13, chance 0.2) REMOVED without ever trading, so the race is not skipped."""
+    return _book({**ltp, 13: None}, status={13: "REMOVED"})
+
+
+def _run_rule(rule, reads, fc, mark):
+    k = P.kernel_renorm() if rule.get("renorm") else P.kernel()
+    w = P.Watch(DAY, fc, risk=k, rule=rule)
+    for minutes, book in reads:
+        now = mark + timedelta(minutes=minutes)
+        w.observe(MID, book, now)
+        if now >= w.mark_of(MID) and MID not in w.done:
+            w.marks.append(w.decide(MID, book, now))
+    return w
+
+
+def test_the_registered_rules_are_the_two_of_10_dec_and_the_new_lines_sit_beside_them():
+    assert list(P.RULES) == ["t_60_lay_t30", "t_15_back_t50"]                  # what the replay walks: unchanged
+    assert list(P.ALL_RULES) == ["t_60_lay_t30", "t_15_back_t50", "t_60_lay_t30_renorm", "t_15_back_t50_renorm"]
+    assert not any(r.get("renorm") or r.get("dsr") for r in P.RULES.values())
+    for base, new in ((P.LAY, P.LAY_R), (P.BACK, P.BACK_R)):
+        same = ("side", "mark_min", "factor", "read_bets", "read_days", "variable", "variable_gbp")
+        assert all(new[k] == base[k] for k in same) and new["renorm"] and new["dsr"]
+        assert new["tag"] != base["tag"] and new["strategy"] != base["strategy"]
+        assert new["prefix"].startswith(f"{P.PREFIX}/renorm/") and not base["prefix"].startswith(new["prefix"])
+    assert len({r["prefix"] for r in P.ALL_RULES.values()}) == 4 and len(P.BY_TAG) == 4
+
+
+def test_a_scratch_shortens_the_forecast_so_the_renormalised_lay_passes_where_the_registered_one_lays():
+    # Alpha: stored forecast 2.0, lay threshold 1.4. With Charlie out the active chances sum to 0.8: the forecast
+    # is 0.8 / 0.5 = 1.6 and the threshold 1.12. A fresh price of 1.3 is laid by the registered line only.
+    reads = [(-7, _scratched({11: 1.35, 12: 3.4})), (-2.5, _scratched({11: 1.35, 12: 3.4})), (-2, _scratched({11: 1.3, 12: 3.4})),
+             (0.2, _scratched({11: 1.3, 12: 3.4}))]
+    reg, new = _run_rule(P.LAY, reads, _fc1(), MARK), _run_rule(P.LAY_R, reads, _fc1(), MARK)
+    assert [b["selection_id"] for b in reg.bets] == [11] and not new.bets
+    assert "p_removed_share" not in reg.marks[0] and "renorm" not in reg.bets[0]
+    m = new.marks[0]
+    assert m["p_removed_share"] == pytest.approx(0.2) and m["p_active_sum"] == pytest.approx(0.8)
+    assert m["p_forecast_sum"] == pytest.approx(1.0) and m["forecast_runners_not_active"] == [13]
+    assert (m["forecast_runners"], m["forecast_runners_active"], m["runners_active"]) == (3, 2, 2)
+    # a price under the renormalised threshold is laid by both, and the record says which forecast was tested
+    reads = [(-7, _scratched({11: 1.2, 12: 3.4})), (-2.5, _scratched({11: 1.2, 12: 3.4})), (-2, _scratched({11: 1.1, 12: 3.4})),
+             (0.2, _scratched({11: 1.1, 12: 3.4}))]
+    reg, new = _run_rule(P.LAY, reads, _fc1(), MARK), _run_rule(P.LAY_R, reads, _fc1(), MARK)
+    assert len(reg.bets) == len(new.bets) == 1
+    x, y = reg.bets[0], new.bets[0]
+    assert x["forecast_bsp"] == 2.0 and x["threshold_price"] == pytest.approx(1.4) and x["tag"] == P.TAG
+    assert y["forecast_bsp"] == pytest.approx(1.6) and y["threshold_price"] == pytest.approx(1.12)
+    assert y["forecast_bsp_stored"] == 2.0 and y["p_tom_renorm"] == pytest.approx(0.625) and y["renorm"] is True
+    assert y["p_removed_share"] == pytest.approx(0.2) and y["stored_forecast_passes_test"] is True
+    assert y["tag"] == P.TAG_R and y["rule"] == "t_60_lay_t30_renorm" and y["paper"] is True
+    assert y["kernel"] == {"size": 1.0, "reason": "", "stage": "paper", "sent": False}
+    assert new.night()["p_removed"] == {"races": 1, "races_with_any_removed": 1, "mean_share": 0.2, "max_share": 0.2}
+
+
+def test_a_scratch_lowers_the_back_threshold_so_the_renormalised_line_backs_more():
+    # Bravo: stored forecast 3.333, back threshold 5.0; renormalised 0.8 / 0.3 = 2.667, threshold 4.0. 4.5 is fresh.
+    reads = [(-7, _scratched({11: 1.9, 12: 4.2})), (-2.5, _scratched({11: 1.9, 12: 4.2})), (-2, _scratched({11: 1.9, 12: 4.5})),
+             (0.2, _scratched({11: 1.9, 12: 4.5}))]
+    reg, new = _run_rule(P.BACK, reads, _fc1(), MARK15), _run_rule(P.BACK_R, reads, _fc1(), MARK15)
+    assert not reg.bets and [b["selection_id"] for b in new.bets] == [12]
+    y = new.bets[0]
+    assert y["side"] == "back" and y["forecast_bsp"] == pytest.approx(2.6667, abs=1e-4)
+    assert y["threshold_price"] == pytest.approx(4.0, abs=1e-4) and y["stored_forecast_passes_test"] is False
+    assert y["best_back_price"] == 4.9 and y["best_offer_passes_test"] is True and y["tag"] == P.TAG_R2
+
+
+def test_with_every_runner_active_the_renormalised_line_makes_the_registered_line_s_bets():
+    reads = [(-7, _book({11: 1.35, 12: 3.4, 13: 5.5})), (-2.5, _book({11: 1.35, 12: 3.4, 13: 5.5})), (-2, _book({11: 1.3, 12: 3.4, 13: 5.5})),
+             (0.2, _book({11: 1.3, 12: 3.4, 13: 5.5}))]
+    reg, new = _run_rule(P.LAY, reads, _fc1(), MARK), _run_rule(P.LAY_R, reads, _fc1(), MARK)
+    assert len(reg.bets) == len(new.bets) == 1 and new.marks[0]["p_removed_share"] == pytest.approx(0.0, abs=1e-9)
+    drop = ("tag", "rule", "test", "renorm", "p_tom_renorm", "forecast_bsp_stored", "stored_forecast_passes_test",
+            "p_active_sum", "p_removed_share", "forecast_runners_not_active")
+    strip = lambda b: {k: v for k, v in b.items() if k not in drop}
+    assert strip(reg.bets[0]) == strip(new.bets[0])
+
+
+def test_the_renormalised_line_keeps_the_registered_skips():
+    # a non-runner that traded: skipped, as the registered line; no active runner with a forecast: skipped
+    w = _run_rule(P.LAY_R, [(-3, _book({11: 1.3, 12: 2.0})), (0, _book({11: 1.3, 12: 2.0}, status={12: "REMOVED"}))],
+                  _fc1(), MARK)
+    assert not w.bets and w.marks[0]["skipped"] == "a non-runner trading at the mark"
+    gone = _book({11: None, 12: None, 13: None}, status={11: "REMOVED", 12: "REMOVED", 13: "REMOVED"})
+    w = _run_rule(P.LAY_R, [(-3, gone), (0, gone)], _fc1(), MARK)
+    assert not w.bets and w.marks[0]["skipped"] == "no active runner with a forecast at the mark"
+    assert w.marks[0]["p_removed_share"] == pytest.approx(1.0)
+
+
+def _night_loop(rules, until=OFF + timedelta(hours=2), script=None, stopped=None):
+    """FIXTURE loop: one market with Charlie scratched; Alpha goes fresh to 1.3 before T-60 and Bravo to 4.5 before
+    T-15. Returns the watches, the calls and each put's bets as written."""
+    clock = {"t": MARK - timedelta(minutes=10)}
+
+    def default(ids, with_sp):
+        t = clock["t"]
+        if with_sp:
+            b = _book({11: 1.3, 12: 4.5, 13: None}, mstatus="CLOSED")
+            for s_, st in ((11, "WINNER"), (12, "LOSER"), (13, "REMOVED")):
+                b.runners[s_].status = st
+            return {MID: b}
+        alpha = 1.3 if t >= MARK - timedelta(minutes=3) else 1.35
+        bravo = 4.5 if t >= MARK15 - timedelta(minutes=3) else 4.2
+        return {MID: _scratched({11: alpha, 12: bravo})}
+
+    def sleep(s_):
+        clock["t"] += timedelta(seconds=s_)
+
+    risk, risk_r = P.kernel(), P.kernel_renorm()
+    ws = [P.Watch(DAY, _fc1(), risk=risk_r if r.get("renorm") else risk, rule=r) for r in rules]
+    d = FakeData(script or default)
+    written: dict = {}
+    P.run_watch(ws, d, until, put=lambda w_: written.__setitem__(w_.rule["id"], json.dumps(w_.bets, sort_keys=True)),
+                now=lambda: clock["t"], sleep=sleep, stopped=stopped)
+    return ws, d, written, clock
+
+
+def test_the_registered_lines_are_the_same_to_the_byte_with_the_new_lines_beside_them():
+    """The two lines of 10 Dec on one loop, then the same night with the renormalised lines beside them: every
+    bet, mark and closed book of the registered two is identical, and so is every read of the book."""
+    two, d2, w2, _ = _night_loop(list(P.RULES.values()))
+    four, d4, w4, _ = _night_loop(list(P.ALL_RULES.values()))
+    dump = lambda w: json.dumps({"bets": w.bets, "marks": w.marks, "closed": w.closed, "night": w.night()},
+                                sort_keys=True, default=str)
+    assert [dump(w) for w in two] == [dump(w) for w in four[:2]]
+    assert d2.calls == d4.calls                                   # no extra read: the new lines share the books
+    assert {k: v for k, v in w4.items() if k in w2} == w2
+    assert [len(w.bets) for w in four] == [1, 0, 0, 1]            # the lay only registered, the back only renormalised
+    assert all(b["tag"] in (P.TAG, P.TAG2) for w in four[:2] for b in w.bets)
+    assert all(b["tag"] in (P.TAG_R, P.TAG_R2) for w in four[2:] for b in w.bets)
+
+
+def test_the_new_lines_have_a_kernel_of_their_own_and_strategies_at_the_paper_stage():
+    from desk.registry import gate_hash, load
+    strategies, errs = load()
+    assert not errs
+    k, kr = P.kernel(), P.kernel_renorm()
+    assert set(k.by_id) == {P.STRATEGY_ID, P.STRATEGY_ID2} and set(kr.by_id) == {P.STRATEGY_ID_R, P.STRATEGY_ID_R2}
+    assert kr.paper and kr.envelope is None and kr.state is not k.state
+    for sid, tag in ((P.STRATEGY_ID_R, P.TAG_R), (P.STRATEGY_ID_R2, P.TAG_R2)):
+        s = next(x for x in strategies if x.id == sid)
+        assert s.stage == "paper" and s.ledger_tag == tag and s.live_switch is None
+        assert s.gate_sha256 == gate_hash(s.gate) and s.gate["read"] == "forward" and s.gate["dsr"] == 0.95
+        assert s.limits["max_order"] == P.BACKER_STAKE and "work all improvements" in s.approved["source"]
+
+
+# ------------------------------------------------------------------- the watch ends when nothing is left to watch
+
+def test_an_abandoned_card_ends_the_watch_long_before_the_stop_time():
+    """Every forecast market CLOSED before its marks (an abandoned card, as Philadelphia on 16 Dec 2026): each rule
+    decides it as skipped at its mark and the loop returns then, hours before ``until``, with nothing left."""
+    closed = lambda ids, with_sp: {MID: _book({11: None, 12: None, 13: None}, mstatus="CLOSED")}
+    stopped: dict = {}
+    until = OFF + timedelta(hours=10)
+    ws, d, _, clock = _night_loop(list(P.ALL_RULES.values()), until=until, script=closed, stopped=stopped)
+    assert all(not w.bets and len(w.marks) == 1 and "CLOSED" in w.marks[0]["skipped"] for w in ws)
+    assert stopped["why"] == "nothing left to watch" and stopped["markets_not_decided"] == []
+    assert stopped["closed_books_not_read"] == [] and clock["t"] < MARK15 + timedelta(minutes=3) < until
+    assert not any(c[1] for c in d.calls)                         # no bet, so no closed book is asked for
+
+
+def test_a_market_whose_book_never_comes_is_given_up_and_the_watch_still_ends():
+    stopped: dict = {}
+    ws, _, _, clock = _night_loop(list(P.RULES.values()), until=OFF + timedelta(hours=10),
+                                  script=lambda ids, with_sp: {}, stopped=stopped)
+    assert all(w.marks[0]["skipped"] == "no book read at the mark" for w in ws)
+    assert stopped["why"] == "nothing left to watch" and clock["t"] < OFF
+
+
+def test_the_watch_says_what_was_left_when_it_reaches_the_stop_time():
+    # stopped 5 minutes after the off: the lay's closed book (due 20 minutes after the off) is still to read
+    stopped: dict = {}
+    ws, _, _, _ = _night_loop(list(P.RULES.values()), until=OFF + timedelta(minutes=5), stopped=stopped)
+    assert stopped["why"] == "the stop time" and stopped["markets_not_decided"] == []
+    assert stopped["closed_books_not_read"] == [MID] and len(ws[0].bets) == 1 and not ws[0].closed
+
+
+def test_the_workflow_s_time_limit_is_after_the_watch_s_own_stop():
+    """16 Dec 2026, run 49813192727: the watch step's 14h limit fell at about 04:08 UTC, before the 04:45 UK stop,
+    and the job failed with exit 124. The limit must be later than the longest watch: from the schedule's start to
+    04:45 the next morning with UK time on UTC (winter, the longest case)."""
+    wf = yaml.safe_load(WORKFLOW.read_text())
+    on = wf.get("on", wf.get(True))
+    (cron,) = [c["cron"] for c in on["schedule"]]
+    mm, hh = (int(x) for x in cron.split()[:2])
+    run = next(s["run"] for s in wf["jobs"]["watch"]["steps"] if "--watch" in s.get("run", ""))
+    until = re.search(r"--until (\d\d):(\d\d)", run)
+    longest = (24 * 60 - (hh * 60 + mm)) + int(until.group(1)) * 60 + int(until.group(2))
+    lim = re.search(r"timeout (\d+)h(?:(\d+)m)? python -m us.tom_paper --watch", run)
+    step_limit = int(lim.group(1)) * 60 + int(lim.group(2) or 0)
+    assert longest == 14 * 60 + 52 and step_limit > longest
+    assert wf["jobs"]["watch"]["timeout-minutes"] > step_limit        # the step's limit acts first
+
+
+# ------------------------------------------------------------------------------------------------- the CLV flag
+
+def _clv_rows(clvs, per_market=1, day=DAY):
+    """FIXTURE: settled lays with the given CLV at both marks (the price and BSP are placeholders that settle)."""
+    rows = []
+    for i, c in enumerate(clvs):
+        rows.append({**_lay(sel=i, ltp=5.0, best=5.0, mid=f"1.9{i // per_market:05d}", day=day), "side": "lay",
+                     "won": 0, "bsp": 5.0, "void": False, "clv_best_offer": c, "clv_ltp": -c})
+    return pd.DataFrame(rows)
+
+
+def test_the_clv_flag_needs_100_bets_and_an_interval_wholly_below_zero():
+    rng = np.random.default_rng(3)
+    neg = list(rng.normal(-0.2, 0.05, 99))
+    w = P.clv_watch(_clv_rows(neg))
+    assert w["best_offer"]["bets"] == 99 and w["best_offer"]["clv_ci90"][1] < 0
+    assert w["best_offer"]["enough_bets"] is False and w["flag"] is False          # 99 bets: no flag yet
+    w = P.clv_watch(_clv_rows(neg + [-0.2]))
+    assert w["best_offer"]["bets"] == 100 and w["best_offer"]["flag"] is True and w["flag"] is True
+    assert w["best_offer"]["mean_clv"] == pytest.approx(np.mean(neg + [-0.2]), abs=1e-5)
+    assert w["ltp"]["flag"] is False and w["ltp"]["clv_ci90"][0] > 0               # the other mark is its own
+    wide = P.clv_watch(_clv_rows(list(rng.normal(-0.01, 0.5, 150))))
+    lo, hi = wide["best_offer"]["clv_ci90"]
+    assert lo < 0 < hi and wide["flag"] is False                                   # spans zero: no flag
+    assert w["min_bets"] == P.CLV_FLAG_BETS == 100 and "stops nothing" in w["note"]
+
+
+def test_the_clv_flag_leaves_out_void_and_unsettled_bets_and_reads_an_empty_line():
+    s = _clv_rows([-0.2] * 120)
+    s.loc[:29, "void"] = True
+    s.loc[30:39, "clv_best_offer"] = None
+    w = P.clv_watch(s)
+    assert w["best_offer"]["bets"] == 80 and w["flag"] is False
+    empty = P.clv_watch(pd.DataFrame(columns=["day", "market_id", "void", "won"]))
+    assert empty["best_offer"] == {"bets": 0, "note": P.NONE, "flag": False} and empty["flag"] is False
+
+
+def test_the_summary_carries_the_flag_for_every_line_and_stops_nothing(tmp_path):
+    from sources.common import Store
+    store = Store(tmp_path / "s")
+    store.put(f"{P.PREFIX}/{DAY}.jsonl", (json.dumps(_lay()) + "\n").encode())
+    store.put(f"{P.LAY_R['prefix']}/{DAY}.jsonl", (json.dumps({**_lay(), "renorm": True}) + "\n").encode())
+    store.put(f"{P.LAY_R['prefix']}/nights/{DAY}.json", json.dumps({
+        "day": DAY, "markets_marked": 2, "marks": [{"p_removed_share": 0.2}, {"p_removed_share": 0.0},
+                                                   {"skipped": "market CLOSED at the mark"}]}).encode())
+    store.put_parquet("us/bsp_targets.parquet", pd.DataFrame({
+        "market_id": [250000001] * 3, "selection_id": [11, 12, 13], "bsp": [8.0, 2.0, 4.0], "won": [0, 1, 0],
+        "meeting_date": DAY}))
+    assert P.main(["--settle", "--date", DAY, "--store-root", str(tmp_path / "s"), "--out", str(tmp_path / "o")]) == 0
+    for rule in P.ALL_RULES.values():
+        s = json.loads(store.get(f"{rule['prefix']}/summary.json"))
+        assert s["tag"] == rule["tag"] and s["clv_watch"]["flag"] is False and "note" in s["clv_watch"]
+    lay, new = (json.loads(store.get(f"{r['prefix']}/summary.json")) for r in (P.LAY, P.LAY_R))
+    assert lay["clv_watch"]["best_offer"]["bets"] == 1 and "p_removed" not in lay
+    assert lay["clv_watch"]["best_offer"]["mean_clv"] == pytest.approx(1 - 5.0 / 8.0)
+    assert new["progress"]["paper_bets"] == 1 and new["progress"]["racing_days"] == 1
+    assert new["p_removed"] == {"races": 2, "races_with_any_removed": 1, "mean_share": 0.1, "max_share": 0.2}
+    # each line's settled rows lie under its own prefix: the registered lay's read lists none of the new line's
+    assert len(store.listing(f"{P.PREFIX}/settled/")) == 1 and len(store.listing(f"{P.LAY_R['prefix']}/settled/")) == 1
+    assert (tmp_path / "o" / f"settled_{DAY}.jsonl").exists()
+    assert (tmp_path / "o" / f"settled_t_60_lay_t30_renorm_{DAY}.jsonl").exists()
+    # a replay row under the new line's prefix is never read
+    store.put(f"{P.LAY_R['prefix']}/settled/2026-12-01.jsonl",
+              (json.dumps({**_lay(day="2026-12-01"), "replay": True, "won": 0, "void": False}) + "\n").encode())
+    assert len(P._settled_and_nights(store, P.LAY_R)[0]) == 1
+
+
+# ------------------------------------------------------------------------------- the feature coverage (descriptive)
+
+def test_the_coverage_table_gives_each_feature_s_nan_share_tonight_and_says_training_is_not_held():
+    class M:                                                  # FIXTURE: a model's feature list, blocks and meta
+        feats, blocks, meta = ["h_n", "sp_last", "ud_x"], {"speed": ["sp_last"], "usdata": ["ud_x"]}, {}
+    X = pd.DataFrame({"h_n": [1.0, 2.0, 3.0, 4.0], "sp_last": [np.nan, 1.0, np.nan, 2.0], "ud_x": [np.nan] * 4})
+    c = P.feature_coverage(X, M)
+    assert [(r["feature"], r["block"], r["nan_share_tonight"]) for r in c["by_feature"]] == [
+        ("ud_x", "usdata", 1.0), ("sp_last", "speed", 0.5), ("h_n", "m0", 0.0)]
+    assert c["features_all_nan_tonight"] == ["ud_x"] and c["runners"] == 4 and c["features"] == 3
+    assert c["by_block"]["usdata"] == {"features": 1, "all_nan_tonight": 1, "mean_nan_share_tonight": 1.0}
+    assert c["training"].startswith(P.NONE) and "nan_share_training" not in c["by_feature"][0]
+    M.meta = {"feature_nan_share": {"ud_x": 0.25, "h_n": 0.0}}        # a later fit that holds its training shares
+    c = P.feature_coverage(X, M)
+    by = {r["feature"]: r for r in c["by_feature"]}
+    assert by["ud_x"]["nan_share_training"] == 0.25 and by["sp_last"]["nan_share_training"] is None
+    assert "meta.feature_nan_share" in c["training"]
+
+
+# ------------------------------------------------------------------------------ the new lines' registrations
+
+def test_the_renormalised_lines_are_registered_with_the_code_s_spec_before_any_bet(monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    led = ROOT / "reports/research_ledger.jsonl"
+    for tag, spec, base_tag, base in ((P.TAG_R, P.SPEC_R, P.TAG, P.SPEC), (P.TAG_R2, P.SPEC_R2, P.TAG2, P.SPEC2)):
+        (d,) = _line(tag, "preregistration")
+        assert d["spec"] == json.loads(json.dumps(spec)) and d["n_rules"] == 1 and d["sport"] == "horse_racing"
+        assert not _line(tag, "result") and d["when"] >= "2026-12-17T00:00Z"
+        assert "work all improvements" in d["question"] and base_tag in d["question"] and "not changed" in d["question"]
+        assert "ACTIVE" in d["design"] and "deflated Sharpe at least 0.95" in d["design"] and "POWER" in d["design"]
+        assert "never a paper bet of this tag" in d["design"]
+        assert P.guard(tag, led)["tag"] == tag
+        # the spec is the registered line's but for the forecast, the source and the deflated Sharpe in the pass
+        assert {k for k in spec if spec[k] != base.get(k)} == {"source", "rule", "pass"}
+        assert {k for k in spec["rule"] if spec["rule"][k] != base["rule"][k]} == {"forecast"}
+        assert spec["read"] == base["read"] and spec["commission"] == base["commission"] == P.COMMISSION
+        assert {k: v for k, v in spec["pass"].items() if k in base["pass"]} == base["pass"]
+        assert spec["pass"]["dsr_at_least"] == 0.95 and "active" in spec["rule"]["forecast"].lower()
+    assert "DID NOT PASS IN BACKTEST" in _line(P.TAG_R2, "preregistration")[0]["question"]
+    # the registered lines' specs still stand as registered on 10 Dec
+    assert P.registered_spec(P.TAG, led)[1] == json.loads(json.dumps(P.SPEC))
+    assert P.registered_spec(P.TAG2, led)[1] == json.loads(json.dumps(P.SPEC2))
+
+
+def test_a_renormalised_line_needs_the_deflated_sharpe_to_pass_and_a_registered_line_is_judged_as_before():
+    good = {"best_offer": {"clv_ci90": [0.01, 0.05], "roi_ci90": [0.02, 0.2]}, "fill": {"share": 0.9}}
+    assert P.verdict(good)["verdict"].startswith("pass") and "deflated_sharpe_at_least_0_95" not in P.verdict(good)
+    assert P.verdict(good, P.LAY) == P.verdict(good)
+    assert P.verdict(good, P.LAY_R)["verdict"] == "fail"                       # no gate: never a pass
+    assert P.verdict({**good, "gate": {"passed": False}}, P.BACK_R)["verdict"] == "fail"
+    v = P.verdict({**good, "gate": {"passed": True}}, P.BACK_R)
+    assert v["deflated_sharpe_at_least_0_95"] is True and v["verdict"].startswith("pass")
+
+
+def test_the_deflated_sharpe_gate_reads_the_daily_net_at_the_best_offer():
+    g = P.dsr_gate(_settled(n_days=5, per_day=4), ROOT / "reports/research_ledger.jsonl")     # FIXTURE bets
+    assert g["days"] == 5 and g["passed"] is False and g["min_days"] == 30 and g["dsr_pass"] == 0.95
+    assert g["n_trials"] >= 417                                                # 415 at the 10 Dec read, plus these two
+
+
+def test_the_workflow_reads_the_renormalised_lines_by_their_own_inputs():
+    text = WORKFLOW.read_text()
+    assert "--read --tag us-tom-paper-renorm-1217" in text and "--read --tag us-tom-paper-renorm-2-1217" in text
+    assert text.count("python -m us.tom_paper --read --tag") == 4
+    wf = yaml.safe_load(text)
+    assert all(f"inputs.task == '{t}'" in wf["jobs"]["read"]["if"]
+               for t in ("read", "read_back", "read_renorm", "read_renorm_back"))
+    assert "!startsWith(inputs.task, 'read')" in wf["jobs"]["forecast"]["if"]
