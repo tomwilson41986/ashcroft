@@ -450,6 +450,7 @@ def test_the_forecast_runs_end_to_end_on_a_local_store(tmp_path):
     assert {r["feature"] for r in cov["by_feature"]} == set(model.feats)
     assert all(0.0 <= r["nan_share_tonight"] <= 1.0 and "nan_share_training" not in r for r in cov["by_feature"])
     assert cov["training"].startswith("no data found") and "predict_frame" not in vars(model)
+    assert list(rep).index("forecast") < list(rep).index("feature_coverage")   # the short block is printed first
     json.dumps(rep, default=str)
 
 
@@ -1093,6 +1094,44 @@ def test_the_deflated_sharpe_gate_reads_the_daily_net_at_the_best_offer():
     g = P.dsr_gate(_settled(n_days=5, per_day=4), ROOT / "reports/research_ledger.jsonl")     # FIXTURE bets
     assert g["days"] == 5 and g["passed"] is False and g["min_days"] == 30 and g["dsr_pass"] == 0.95
     assert g["n_trials"] >= 417                                                # 415 at the 10 Dec read, plus these two
+    from us import settle as SET
+    s = _settled(n_days=5, per_day=4)
+    net = lambda mk: round(float(SET.by_day(P.evaluable(s, mk)[["market_id", "side", "price", "stake", "won", "day"]],
+                                            P.COMMISSION)["net"].sum()), 2)
+    assert net("best_offer") != net("ltp")                                     # the fixture tells the marks apart
+    assert round(float(g["total_pnl"]), 2) == net("best_offer")
+
+
+def test_an_error_in_a_renormalised_decision_does_not_end_the_registered_lines_night(monkeypatch):
+    """FIXTURE night: the renormalisation raises at every mark. The registered lines' bets, marks, closed books and
+    book reads are the ones of a night without the new lines; each new line's mark says what went wrong."""
+    two, d2, _, _ = _night_loop(list(P.RULES.values()))
+
+    def boom(self, mid, book):
+        raise ZeroDivisionError("fixture")
+    monkeypatch.setattr(P.Watch, "renorm", boom)
+    four, d4, _, _ = _night_loop(list(P.ALL_RULES.values()))
+    dump = lambda w: json.dumps({"bets": w.bets, "marks": w.marks, "closed": w.closed}, sort_keys=True, default=str)
+    assert [dump(w) for w in two] == [dump(w) for w in four[:2]] and d2.calls == d4.calls
+    for w in four[2:]:
+        assert not w.bets and w.marks[0]["skipped"] == "error in the decision" and "fixture" in w.marks[0]["error"]
+    # an error in a registered line is raised, as before
+    monkeypatch.setattr(P.Watch, "decide", lambda self, m, b, n: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        _night_loop(list(P.RULES.values()))
+
+
+def test_a_renormalised_read_already_written_is_not_read_again(tmp_path):
+    from sources.common import Store
+    store = Store(tmp_path / "s")
+    for rule in P.ALL_RULES.values():
+        P.refuse_second_read(store, rule)                                      # nothing written: no refusal
+    store.put(f"{P.LAY_R['prefix']}/read.json", b"{}")
+    store.put(f"{P.PREFIX}/read.json", b"{}")
+    with pytest.raises(SystemExit, match="read once"):
+        P.refuse_second_read(store, P.LAY_R)
+    P.refuse_second_read(store, P.BACK_R)                                      # the other new line's is its own
+    P.refuse_second_read(store, P.LAY)                                         # a 10 Dec line: guarded as registered
 
 
 def test_the_workflow_reads_the_renormalised_lines_by_their_own_inputs():

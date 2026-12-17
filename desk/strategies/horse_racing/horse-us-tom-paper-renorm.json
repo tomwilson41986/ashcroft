@@ -22,7 +22,7 @@
   "evidence": [
     {
       "claim": "non-runners hold a mean 9.4% of p_tom_blind a race on 343 races, 11-16 Dec 2026 (HRN results joined to the nightly forecasts); the registered lines' forecast keeps that probability on runners that do not run",
-      "source": "US review 17 Dec 2026, action 7; the reviewer's script skeptic1/x4.py (in sample, descriptive; not re-run for this registration)"
+      "source": "US review 17 Dec 2026, action 7; the reviewer's script skeptic1/x4.py, re-run 17 Dec 2026: 343 races, 192 with a non-runner, mean 0.0935 (in sample, descriptive; the share is of runners not in the results, known after the race)"
     },
     {
       "claim": "no order route: the module imports no order-placing code and reads Betfair only through trading.exchange.BetfairData, whose reader refuses every method but the catalogue, the book and the settled record",

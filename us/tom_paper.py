@@ -488,14 +488,14 @@ def run_forecast(day: str, cat: list[dict], store, tmp: Path, sources: dict[str,
     finally:
         del model.predict_frame
     p = forecast_frame(pred, cat)
-    try:
-        rep["feature_coverage"] = feature_coverage(seen["X"], model)
-    except Exception as exc:              # the table is descriptive: it never stops a forecast
-        rep["feature_coverage"] = f"{NONE}: the coverage table was not built ({exc})"
     rep["forecast"] = {"runners": int(len(p)), "races": int(p["market_id"].nunique()),
                        "runners_with_a_forecast": int((p["forecast_bsp"] > 1).sum()),
                        "tonight_rows_not_priced": int(rep["starters"]["tonight_rows"] - len(p)),
                        "races_sum_p_tom_blind_1": bool(np.allclose(p.groupby("market_id")["p_tom_blind"].sum(), 1.0))}
+    try:                                  # after the forecast block, so the long table does not push it down the page
+        rep["feature_coverage"] = feature_coverage(seen["X"], model)
+    except Exception as exc:              # the table is descriptive: it never stops a forecast
+        rep["feature_coverage"] = f"{NONE}: the coverage table was not built ({exc})"
     return p, rep
 
 
@@ -770,6 +770,21 @@ def closed_line(mid: str, book) -> dict:
             "runners": {str(s): {"status": q.status, "bsp": q.bsp} for s, q in book.runners.items()}}
 
 
+def _decide(w, mid: str, book, now: datetime) -> dict:
+    """The rule's decision at the mark. An error in a renormalised line's decision is written to its mark line
+    (the market counted as decided, no bet) and goes no further, so it cannot end the night of the two registered
+    lines, which share the loop; an error in a registered line is raised, as before the new lines were added."""
+    if not w.rule.get("renorm"):
+        return w.decide(mid, book, now)
+    try:
+        return w.decide(mid, book, now)
+    except Exception as exc:
+        log.warning("%s %s: decision not made (%s)", w.rule["id"], mid, exc)
+        w.done.add(mid)
+        return {"rule": w.rule["id"], "market_id": mid, "mark_utc": _z(w.mark_of(mid)), "read_utc": _z(now),
+                "bets": 0, "skipped": "error in the decision", "error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
 def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep, stopped: dict | None = None):
     """The night's loop over one Watch or several (one a rule): read the books of the markets near any rule's mark
     (data.books, read-only, one call for every rule), decide each rule at its mark, read each market with a paper bet
@@ -815,7 +830,7 @@ def run_watch(ws, data, until: datetime, put=None, now=None, sleep=time.sleep, s
                         continue
                     w.observe(mid, b, t)
                     if t >= w.mark_of(mid):
-                        w.marks.append(w.decide(mid, b, t))
+                        w.marks.append(_decide(w, mid, b, t))
                         changed = True
                 if changed and put:
                     put(w)
@@ -1059,7 +1074,10 @@ def summary(store, rule: dict | None = None) -> dict:
                            for n in nights},
            "note": "running point figures only; the pass rule is applied once, by --read, when the read is due, "
                    "to the level staking alone"}
-    out["clv_watch"] = clv_watch(s)
+    try:
+        out["clv_watch"] = clv_watch(s)
+    except Exception as exc:              # a flag only: it never stops a line's summary
+        out["clv_watch"] = f"{NONE}: the CLV flag was not built ({exc})"
     if rule.get("renorm"):
         out["p_removed"] = removed_share([m for n in nights for m in n.get("marks") or []])
     return out
@@ -1099,6 +1117,14 @@ def guard(tag: str, ledger) -> dict:
     if spec != json.loads(json.dumps(SPECS[tag])):
         raise SystemExit(f"{tag}: the registered spec is not the code's")
     return reg
+
+
+def refuse_second_read(store, rule: dict) -> None:
+    """A renormalised line's read is written to its prefix (read.json) before its result line reaches the ledger;
+    a read found there stops a second dispatch in that gap. The two lines of 10 Dec are guarded as registered."""
+    if rule.get("renorm") and store.get(f"{rule['prefix']}/read.json") is not None:
+        raise SystemExit(f"{rule['tag']}: {store.where(rule['prefix'] + '/read.json')} is already written: a "
+                         "registered read is read once")
 
 
 def dsr_gate(settled: pd.DataFrame, ledger) -> dict:
@@ -1286,6 +1312,7 @@ def main(argv=None) -> int:
 
     if a.read:
         rule = BY_TAG[a.tag]
+        refuse_second_read(store, rule)
         s, nights, _ = _settled_and_nights(store, rule)
         pr = progress(nights, s, rule)
         if not pr["read_due_on"]:
