@@ -106,9 +106,10 @@ LABEL_REASONS = ("a runner with no result", "not exactly one winner")
 #: its source (``power_table``)
 SD_SOURCES = {"us-compare-hc-tom-1209 (US_Data proxy, 33,370 races)": 0.6956,
               "review skeptic1/x2.py, morning line less Tom, 339 races 11-16 Dec 2026": 0.5066}
-EFFECTS = {"0.068 nats: morning line less Tom on 339 races (x2.py)": 0.068,
-           "0.0345 nats: 1.9378 v 1.9723 held out on 161 races (x3.py)": 0.0345,
-           "0.020 nats: morning line less Tom without 11 Dec, 256 races (x2.py)": 0.020}
+#: the review's effects, in thousandths of a nat
+EFFECTS = {"0.068 nats: morning line less Tom on 339 races (x2.py)": 68,
+           "0.0345 nats: 1.9378 v 1.9723 held out on 161 races (x3.py)": 34.5,
+           "0.020 nats: morning line less Tom without 11 Dec, 256 races (x2.py)": 20}
 
 
 # -------------------------------------------------------------------------------------------------------- the power
@@ -132,7 +133,7 @@ def detectable(sd: float, n: int = N_RACES, alpha: float = FAMILY_ALPHA, pairs: 
 def power_table() -> dict:
     return {"n_races": N_RACES, "holm_first_bar_two_sided": FAMILY_ALPHA / len(PAIRS), "power_level": POWER,
             "by_sd": {name: {"sd": sd, "detectable_nats_at_80pct": round(detectable(sd), 4),
-                             "power_at": {e: round(power(sd, v), 3) for e, v in EFFECTS.items()}}
+                             "power_at": {e: round(power(sd, v / 1000), 3) for e, v in EFFECTS.items()}}
                       for name, sd in SD_SOURCES.items()}}
 
 
@@ -576,7 +577,8 @@ def main(argv=None) -> int:
         from us.compare_hrn_cramer_tom import fix_sample
         store = Store(root=a.store_root or None)
         run = os.environ.get("GITHUB_RUN_ID", "local")
-        tmp = out or Path(".")
+        import tempfile
+        tmp = out or Path(tempfile.mkdtemp(prefix="us_tom_plus_"))
         if registered(a.ledger)["registration"] is None:
             raise SystemExit(f"{TAG}: not registered in the ledger: nothing runs before the registration")
         to = a.to or (pd.Timestamp.now(UTC).normalize() - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
