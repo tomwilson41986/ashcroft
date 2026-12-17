@@ -1,6 +1,6 @@
 ---
 name: market-quant-checks
-description: Checklist of price-math methods for Betfair racing and greyhound markets - log odds, Shin de-vig, blending a model with the market, extremizing combined forecasts, and win/place/TBP consistency checks. Use when building or reviewing a pricing model, a combined forecast, a margin removal, or a cross-market arbitrage check, even if the owner only says "is this price fair" or "combine these models".
+description: Checklist of price-math methods for Betfair racing and greyhound markets - log odds, Shin de-vig, blending a model with the market, extremizing combined forecasts, and win/place/TBP consistency checks. Use when building or reviewing a pricing model, a combined forecast, a margin removal, or a cross-market arbitrage check, a day's tail risk, order-flow clustering or a trader's edge update, even if the owner only says "is this price fair" or "combine these models".
 ---
 
 # Market quant checks (racing²)
@@ -100,11 +100,43 @@ These rules must hold. A breach is a data error or a trade, so check the data fi
 - Compare the result with the day loss limits (`DESK_*`, the GBP1,000 greyhound limit). Changing a
   limit is the owner's decision.
 
+## 13. Tail risk of a day: Monte Carlo expected shortfall (new)
+- ES at 97.5% = the average loss over the worst 2.5% of simulated days. Simulate each race in a day's
+  book from the model's own probabilities (winners drawn per race, so runners in one race are not
+  independent), sum the day's P&L, repeat 10,000+ times.
+- Use it to test whether a day loss limit (the GBP1,000 greyhound limit, `DESK_*`) sits inside the real
+  tail. Check the simulation against the realised daily P&L in the trader dashboard before trusting it.
+- Nothing in the repo computes ES yet; `model/abm` is race simulation only.
+
+## 14. Self-exciting order flow: Hawkes process (new)
+- lambda(t) = mu + sum alpha * exp(-beta (t - t_i)): each matched trade raises the chance of the next.
+  Branching ratio alpha/beta near 1 means a steam feeds itself; well below 1 means a burst that fades.
+- Fit on the matched trades from `research.horse_stream_record` (raw stream in S3), by code and liquidity,
+  and read it beside the half-life in section 10.
+
+## 15. Bayesian update of a trader's edge (new)
+- Keep a posterior on each trader's edge (normal on per-bet CLV or ROI, or beta-binomial on beat-the-SP
+  rate) updated daily; report P(edge > 0) and its interval, with a sceptical prior centred on zero.
+- It is a monitoring signal, not a pass: the deflated Sharpe gate (`research/overfit.py`) still decides.
+  Any stop or stake change from it is the owner's decision.
+
+## 16. Fair value through the noise: Kalman filter - already built, reuse it
+- theta_t = theta_{t-1} + K_t e_t: a local-level filter on log odds from the morning book to the off.
+- Reuse `model.state_space` (`kalman_filter_runs`, `fit_kalman_params`; see `football/blocks/kalman_form.py`).
+  Candidate input to the closing model in `model/race_book.py`; judged on error against the BFSP.
+
+## 17. Order flow imbalance - already built, reuse it
+- Delta P = beta * OFI + e: changes in size at the best back and lay predict the next tick.
+- `research/micro/features.py` (`_ofi`, `build`) has it. Test it as a guard on top-ups before a new feature.
+
 ## Not applicable to us
 The following do not apply to us:
 - Polymarket's parabolic taker fee and its liquidity-reward score.
 - Digital-option implied volatility for crypto strikes.
 - Breeden-Litzenberger strike ladders.
+- GARCH on tick prices (irregular ticks; sections 10 and 14 cover it), hidden Markov regimes (too few
+  independent days per regime), Almgren-Chriss scheduling (our stakes are too small), Kyle lambda (covered
+  by section 9).
 - Avellaneda-Stoikov inventory quoting (we do not make two-sided markets; revisit only if we do). Betfair charges commission on net market winnings, so use `race_book._net`.
 
 ## Definition of done for any use of this skill
