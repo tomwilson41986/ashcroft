@@ -319,7 +319,7 @@ def lines(cmp, CA: Chain, CB: Chain, X: Cross, trA: dict, trB: dict, nA: int, nB
         jstar, lat, h, end = pr
         rows.append(dict(b=b, a=a, a_official=round(a_off, 3), gx=round(q[0], 2), gy=round(q[1], 2),
                          j_star=round(jstar, 3), lateral_px=round(lat, 2), base_height_px=round(h, 2),
-                         lateral_hh=round(lat / h, 4) if h > 0 else "", ghost_scale=round(local_scale(Xb, q), 4),
+                         lateral_hh=round(lat / h, 4) if h > 1 else "", ghost_scale=round(local_scale(Xb, q), 4),
                          footage_minus_official_s=round((jstar - a_off) / cmp.fps, 4), path_end=int(end)))
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -327,7 +327,7 @@ def lines(cmp, CA: Chain, CB: Chain, X: Cross, trA: dict, trB: dict, nA: int, nB
         w.writerows(rows)
     inner = [r for r in rows if not r["path_end"]]
     fo = np.array([r["footage_minus_official_s"] for r in inner])
-    la = np.array([r["lateral_hh"] for r in inner])
+    la = np.array([r["lateral_hh"] for r in inner if r["lateral_hh"] != ""], float)
     return dict(ghost_frames=len(rows), interior=len(inner),
                 footage_minus_official_s_median=float(np.median(fo)) if len(fo) else None,
                 footage_minus_official_s_p10_p90=[float(np.percentile(fo, 10)), float(np.percentile(fo, 90))] if len(fo) else None,

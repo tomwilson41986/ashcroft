@@ -15,9 +15,9 @@ git clone -q --depth 1 --filter=blob:none --sparse -b "$BRANCH" https://github.c
 cd /content/ashcroft && git sparse-checkout set breeze_ghost && git log --oneline -1
 mkdir -p "$OUT"
 python -u -m breeze_ghost.gpu_lines "$CFG" --clips /content/r2 --work "$OUT" --stages "$STAGES" --force "$FORCE" \
-  --fetch 15tpyDlRIpcLrp1i3lnuQqZF2Q_gMV6Iz Senorita 1IwignhgdWmYxBWw8MlRLOKobzlNjf4Qm 2>&1 | grep -v -E "Warning|warn\(" | tee "$OUT/run.log"
+  --fetch 15tpyDlRIpcLrp1i3lnuQqZF2Q_gMV6Iz Senorita 1IwignhgdWmYxBWw8MlRLOKobzlNjf4Qm 2>&1 | grep --line-buffered -v -E "Warning|warn\(" | tee "$OUT/run.log"
 if [[ ",$STAGES," == *",render,"* ]]; then
   V=${VERSION:-v1}
-  python -u -m breeze_ghost.gpu_render "$CFG" --clips /content/r2 --work "$OUT" --out "$OUT/render_$V/racing2_ghost_overlay_actual_lines_$V.mp4" 2>&1 | grep -v -E "Warning|warn\(" | tee "$OUT/render_$V.log"
+  python -u -m breeze_ghost.gpu_render "$CFG" --clips /content/r2 --work "$OUT" --out "$OUT/render_$V/racing2_ghost_overlay_actual_lines_$V.mp4" 2>&1 | grep --line-buffered -v -E "Warning|warn\(" | tee "$OUT/render_$V.log"
   ls -la "$OUT/render_$V"
 fi
