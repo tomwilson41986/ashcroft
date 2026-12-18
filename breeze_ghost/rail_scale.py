@@ -106,6 +106,62 @@ def period(prof, lo=120, hi=1400):
     return None, float(acf.max())
 
 
+def candidates(prof, lo=120, hi=1500, min_q=0.25):
+    """all local maxima of the profile's autocorrelation: [(lag_px, acf)], best first."""
+    ok = ~np.isnan(prof)
+    if ok.sum() < 3 * lo:
+        return []
+    p = np.where(ok, prof - np.nanmean(prof), 0.0)
+    w = ok.astype(float)
+    hi = min(hi, int(0.8 * ok.sum()))
+    acf = np.zeros(hi + 2)
+    for L in range(lo, hi + 1):
+        num = (p[:-L] * p[L:]).sum()
+        den = np.sqrt((p[:-L] ** 2 * w[L:]).sum() * (p[L:] ** 2 * w[:-L]).sum()) + 1e-9
+        acf[L] = num / den
+    out = []
+    for L in range(lo + 1, hi):
+        if acf[L] >= min_q and acf[L] >= acf[L - 1] and acf[L] >= acf[L + 1]:
+            y0, y1, y2 = acf[L - 1], acf[L], acf[L + 1]
+            den = y0 - 2 * y1 + y2
+            out.append((L + (0.5 * (y0 - y2) / den if den else 0.0), float(y1)))
+    return sorted(out, key=lambda c: -c[1])
+
+
+def track_period(cands: dict, seed: tuple, tol=0.12):
+    """Follow the post period through time from a seed (frame, period): at each frame take the candidate lag (or half
+    of it: a post hidden by the horse doubles the lag) nearest the prediction from the last 5 accepted frames,
+    accepted within `tol`. Returns {frame: period_px}."""
+    out = {}
+    f0, p0 = seed
+    for direction in (1, -1):
+        hist = [(f0, p0)]
+        f = f0
+        while True:
+            f += direction
+            if f not in cands:
+                break
+            h = hist[-5:]
+            if len(h) >= 3:
+                fs, ps = np.array([x[0] for x in h]), np.log([x[1] for x in h])
+                pred = float(np.exp(np.polyval(np.polyfit(fs, ps, 1), f)))
+            else:
+                pred = h[-1][1]
+            best = None
+            for L, q in cands[f]:
+                for k in (1, 2, 3):
+                    e = abs(np.log(L / k / pred))
+                    if e < tol and (best is None or e < best[0]):
+                        best = (e, L / k)
+            if best is not None:
+                hist.append((f, best[1]))
+                out[f] = best[1]
+            elif f - hist[-1][0] > 12:
+                break
+    out[f0] = p0
+    return out
+
+
 def measure(frames_dir: Path, masks_dir: Path, track: dict, f0: int, f1: int, debug: Path | None = None):
     rows = []
     for t in range(f0, f1 + 1):
@@ -117,10 +173,10 @@ def measure(frames_dir: Path, masks_dir: Path, track: dict, f0: int, f1: int, de
         excl = np.zeros((H, W), bool)
         excl[: int(0.17 * H), int(0.86 * W):] = True          # broadcaster crest
         excl[int(0.80 * H):, int(0.45 * W):] = True           # lot caption
-        m = cv2.imread(str(mask_path(masks_dir, t)), 0)
+        m = cv2.imread(str(mask_path(masks_dir, t)), 0) if masks_dir is not None else None
         horse = cv2.dilate((m > 127).astype(np.uint8), np.ones((31, 31), np.uint8)) > 0 if m is not None else np.zeros((H, W), bool)
         block = (excl | horse).astype(np.float32)
-        below = track[t]["hoof_y"] - 0.3 * track[t]["height"] if t in track else H
+        below = track[t]["hoof_y"] - 0.3 * track[t]["height"] if t in track else 0.6 * H
         rl = rail_line(wm, below, W, H, excl | horse)
         r = dict(frame=t, rail_y_mid="", rail_slope="", period_px="", px_per_m="", acf_peak="", n_peaks="", ok=0)
         if rl is not None:
@@ -152,13 +208,13 @@ def measure(frames_dir: Path, masks_dir: Path, track: dict, f0: int, f1: int, de
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=Path, required=True)
-    ap.add_argument("--masks", type=Path, required=True)
-    ap.add_argument("--track", type=Path, required=True)
+    ap.add_argument("--masks", type=Path)
+    ap.add_argument("--track", type=Path)
     ap.add_argument("--range", nargs=2, type=int, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--debug", type=Path)
     a = ap.parse_args(argv)
-    rows = measure(a.frames, a.masks, read_track(a.track), *a.range, debug=a.debug)
+    rows = measure(a.frames, a.masks, read_track(a.track) if a.track else {}, *a.range, debug=a.debug)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
