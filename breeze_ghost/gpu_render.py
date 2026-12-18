@@ -45,6 +45,9 @@ def _read_lines(p: Path):
     jsm = np.maximum.accumulate(_savgol(medfilt(js, 5), 13)) if len(js) > 13 else js
     return dict(b=b, a=np.array([x["a"] for x in r]).astype(int), g=np.array([[x["gx"], x["gy"]] for x in r]),
                 j=jsm, lat=np.array([x.get("lateral_hh", np.nan) for x in r]),
+                lat_m=np.array([x.get("lateral_m", np.nan) for x in r]),
+                fo_perp=np.array([x.get("footage_minus_official_perp_s", np.nan) for x in r]),
+                vs=np.array([x.get("view_s", np.nan) for x in r]),
                 fo=np.array([x["footage_minus_official_s"] for x in r]))
 
 
@@ -317,7 +320,7 @@ def qa_summary(log, X, L, cmp):
                 along_shift_hh_p50_p95_max=[round(float(np.percentile(shift, 50)), 3), round(float(np.percentile(shift, 95)), 3),
                                             round(float(shift.max()), 3)] if len(shift) else None,
                 footage_minus_official_s_p10_p50_p90=[round(float(np.nanpercentile(L["fo"], q)), 3) for q in (10, 50, 90)],
-                lateral_hh_p10_p50_p90=[round(float(np.nanpercentile(L["lat"], q)), 3) for q in (10, 50, 90)],
+                lateral_m_p10_p50_p90=[round(float(np.nanpercentile(L["lat_m"], q)), 3) for q in (10, 50, 90)],
                 timed_frames=len(timed), cross=X.report())
 
 
@@ -325,18 +328,22 @@ def plots(L, log, cmp, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(3, 1, figsize=(12, 9), sharex=True)
-    ax[0].plot(L["a"], L["lat"], ".", ms=3, color="#4a8cdc")
+    fig, ax = plt.subplots(4, 1, figsize=(12, 12), sharex=True)
+    ax[0].plot(L["a"], L["lat_m"], ".", ms=3, color="#4a8cdc")
     ax[0].axhline(0, color="k", lw=0.6)
-    ax[0].set_ylabel("ghost off base line\n(base horse heights, signed)")
-    ax[1].plot(L["a"], L["fo"], ".", ms=3, color="#333")
+    ax[0].set_ylabel("ghost across the track\nfrom base line (m, approx.)")
+    ax[1].plot(L["a"], L["fo"], ".", ms=3, color="#333", label="cross-track split (used)")
+    ax[1].plot(L["a"], L["fo_perp"], ".", ms=2, color="#bbb", label="image-perpendicular split")
     ax[1].axhline(0, color="k", lw=0.6)
+    ax[1].legend(fontsize=8)
     ax[1].set_ylabel("footage minus official\nalong position (s)")
+    ax[2].plot(L["a"], L["vs"], ".", ms=2, color="#333")
+    ax[2].set_ylabel("view elevation sine s")
     fr = [r["frame"] for r in log]
-    ax[2].plot(fr, [r["along_shift_px"] / r["base_h_px"] if r["along_shift_px"] != "" and r["base_h_px"] == r["base_h_px"] else np.nan
+    ax[3].plot(fr, [r["along_shift_px"] / r["base_h_px"] if r["along_shift_px"] != "" and r["base_h_px"] == r["base_h_px"] else np.nan
                     for r in log], color="#4a8cdc")
-    ax[2].set_ylabel("along correction applied\n(base horse heights)")
-    ax[2].set_xlabel(f"{cmp.base.name} clip frame (25 fps)")
+    ax[3].set_ylabel("along correction applied\n(base horse heights)")
+    ax[3].set_xlabel(f"{cmp.base.name} clip frame (25 fps)")
     for a in ax:
         a.grid(alpha=0.3)
     fig.suptitle(f"racing2 QA - {cmp.title}: {cmp.base.name} v {cmp.ghost.name}")

@@ -420,41 +420,118 @@ def project(js, path, hs, q):
     return jstar, lat, h, end
 
 
+HORSE_M = 2.4   # hoof to jockey's helmet at the gallop, metres: an ASSUMED scale, used only for the ground geometry
+
+
+def ground_geometry(cmp, CA, trA: dict, nA: int, half=12) -> dict:
+    """Per base frame j: the image direction of a cross-track step on the turf.
+
+    Long-lens camera, no roll: a ground direction (right r, forward v) images as k * (r, -s v), with k px per metre
+    at the horse's depth and s the sine of the camera's elevation angle. The base horse's image velocity gives the
+    track direction u and, with the official speed and k = horse height / HORSE_M, its foreshortening R = |u| / k;
+    then s^2 = uy^2 / (1/R^2 - ux^2) and the cross-track direction images as (uy, -s^2 ux). In a head-on view that is
+    image-horizontal, in a side-on view image-vertical; in between it is NOT perpendicular to the path in the image,
+    which is why an image-perpendicular split of along / across is wrong on the oblique parts of the run."""
+    from scipy.signal import savgol_filter
+    raw = {}
+    for j in range(nA):
+        if j not in trA:
+            continue
+        ks = [i for i in range(j - half, j + half + 1) if i in trA]
+        if len(ks) < half:
+            continue
+        P = np.array([apply(CA(i, j), (trA[i]["hoof_x"], trA[i]["hoof_y"])) for i in ks])
+        t = np.array(ks, float) - j
+        vx, vy = np.polyfit(t, P[:, 0], 1)[0], np.polyfit(t, P[:, 1], 1)[0]   # px per frame, frame j coords
+        sp = float(np.hypot(vx, vy))
+        v = cmp.base.splits.speed(cmp.base.sync.tau(j))
+        k = trA[j]["height"] / HORSE_M
+        if sp < 1e-6 or v <= 0:
+            continue
+        raw[j] = (vx / sp, vy / sp, sp * cmp.fps / (v * k))
+    js = np.array(sorted(raw))
+    U = np.array([raw[j] for j in js])
+    w = min(25, len(js) - (1 - len(js) % 2))
+    R = savgol_filter(U[:, 2], w, 2) if w >= 5 else U[:, 2]
+    out = {}
+    for j, (ux, uy, _), r in zip(js, U, R):
+        r = float(np.clip(r, 0.02, 0.999))
+        s2 = float(np.clip(uy * uy / max(1.0 / (r * r) - ux * ux, 1e-9), 0.005 ** 2, 1.0))
+        c = np.array([uy, -s2 * ux])
+        c /= np.linalg.norm(c)
+        sq = np.sqrt(s2)
+        N = np.sqrt(ux * ux + uy * uy / s2)
+        a_r, a_v = ux / N, -uy / (sq * N)
+        out[int(j)] = dict(u=np.array([ux, uy]), c=c, R=r, s=float(sq), cross_scale=float(np.sqrt(a_v ** 2 + s2 * a_r ** 2)))
+    return out
+
+
+def project_cross(js, path, hs, geo, q, a_hint):
+    """Where the cross-track line through the ghost point q meets the base path: (j*, lateral metres, end flag)."""
+    f = []
+    for i, j in enumerate(js):
+        g = geo.get(int(round(j)))
+        f.append(np.nan if g is None else float(np.cross(q - path[i], g["c"])))
+    f = np.array(f)
+    roots = []
+    for i in range(len(js) - 1):
+        if np.isfinite(f[i]) and np.isfinite(f[i + 1]) and f[i] * f[i + 1] <= 0 and f[i] != f[i + 1]:
+            u = f[i] / (f[i] - f[i + 1])
+            roots.append((js[i] + u * (js[i + 1] - js[i]), i, u))
+    if not roots:
+        return None
+    jstar, i, u = min(roots, key=lambda r: abs(r[0] - a_hint))
+    foot = path[i] + u * (path[i + 1] - path[i])
+    h = hs[i] + u * (hs[i + 1] - hs[i])
+    g = geo[int(round(jstar))] if int(round(jstar)) in geo else geo[int(round(js[i]))]
+    lat_px = float((q - foot) @ g["c"])
+    lat_m = lat_px / ((h / HORSE_M) * g["cross_scale"]) if h > 1 else np.nan
+    end = (i == 0 and u == 0) or (i == len(js) - 2 and u == 1)
+    return jstar, lat_px, lat_m, h, end
+
+
 def lines(cmp, CA: Chain, CB: Chain, X: Cross, trA: dict, trB: dict, nA: int, nB: int, out: Path) -> dict:
-    """Per ghost frame b: its ground point in base frame a (same official distance), projected on the base path."""
+    """Per ghost frame b: its ground point in base frame a (same official distance), located against the base path
+    along the cross-track direction of the turf (ground_geometry), plus the old image-perpendicular split for QA."""
     b_, g_ = cmp.base, cmp.ghost
+    geo = ground_geometry(cmp, CA, trA, nA)
     rows = []
     for b in range(nB):
         if b not in trB:
             continue
         a_off = b_.sync.frame_of(b_.splits.time_at(g_.splits.dist(g_.sync.tau(b))))
         a = int(round(a_off))
-        if not (0 <= a < nA):
+        if not (0 <= a < nA) or a not in geo:
             continue
         js, path, hs = base_path_in(a, CA, trA)
         if js is None:
             continue
         Xb = X(b, a)
         q = apply(Xb, (trB[b]["hoof_x"], trB[b]["hoof_y"]))
-        pr = project(js, path, hs, q)
-        if pr is None:
+        pr = project_cross(js, path, hs, geo, q, a_off)
+        pp = project(js, path, hs, q)
+        if pr is None or pp is None:
             continue
-        jstar, lat, h, end = pr
+        jstar, lat_px, lat_m, h, end = pr
+        ga = geo[a]
         rows.append(dict(b=b, a=a, a_official=round(a_off, 3), gx=round(q[0], 2), gy=round(q[1], 2),
-                         j_star=round(jstar, 3), lateral_px=round(lat, 2), base_height_px=round(h, 2),
-                         lateral_hh=round(lat / h, 4) if h > 1 else "", ghost_scale=round(local_scale(Xb, q), 4),
-                         footage_minus_official_s=round((jstar - a_off) / cmp.fps, 4), path_end=int(end)))
+                         j_star=round(jstar, 3), lateral_px=round(lat_px, 2), lateral_m=round(lat_m, 3),
+                         base_height_px=round(h, 2), lateral_hh=round(pp[1] / h, 4) if h > 1 else "",
+                         ghost_scale=round(local_scale(Xb, q), 4),
+                         footage_minus_official_s=round((jstar - a_off) / cmp.fps, 4),
+                         footage_minus_official_perp_s=round((pp[0] - a_off) / cmp.fps, 4),
+                         view_R=round(ga["R"], 4), view_s=round(ga["s"], 4), path_end=int(end or pp[3])))
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
     inner = [r for r in rows if not r["path_end"]]
     fo = np.array([r["footage_minus_official_s"] for r in inner])
-    la = np.array([r["lateral_hh"] for r in inner if r["lateral_hh"] != ""], float)
-    return dict(ghost_frames=len(rows), interior=len(inner),
-                footage_minus_official_s_median=float(np.median(fo)) if len(fo) else None,
-                footage_minus_official_s_p10_p90=[float(np.percentile(fo, 10)), float(np.percentile(fo, 90))] if len(fo) else None,
-                lateral_hh_median=float(np.median(la)) if len(la) else None)
+    lm = np.array([r["lateral_m"] for r in inner], float)
+    sv = np.array([r["view_s"] for r in inner])
+    pct = lambda x: [round(float(np.nanpercentile(x, q)), 3) for q in (10, 50, 90)] if len(x) else None
+    return dict(ghost_frames=len(rows), interior=len(inner), footage_minus_official_s_p10_p50_p90=pct(fo),
+                lateral_m_p10_p50_p90=pct(lm), view_s_p10_p50_p90=pct(sv))
 
 
 # ---------------------------------------------------------------- driver
