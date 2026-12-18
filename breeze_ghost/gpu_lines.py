@@ -355,7 +355,7 @@ def main(argv=None):
     ap.add_argument("--clips", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True, help="cache dir (put it on Drive so reruns skip stages)")
     ap.add_argument("--scratch", type=Path, default=Path("/content/r2/scratch"), help="local dir for frames + masks")
-    ap.add_argument("--stages", default="frames,segment,steps,cross,lines")
+    ap.add_argument("--stages", default="frames,segment,steps,cross,lines")  # "render" is ignored here (gpu_render)
     ap.add_argument("--cross-step", type=int, default=3)
     ap.add_argument("--weights", default="yolov8x-seg.pt")
     ap.add_argument("--force", default="", help="comma list of stages to redo")
