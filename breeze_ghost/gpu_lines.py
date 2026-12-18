@@ -1,0 +1,428 @@
+"""GPU stages for the running-lines ghost overlay (Colab, CUDA).
+
+The along-track gap still comes ONLY from the official splits. What this adds is the line each horse actually ran,
+traced from the footage, so the ghost is drawn on the part of the track it really breezed on.
+
+Both clips are shot from the same camera position (pan / tilt / zoom), so one homography maps a whole frame of one
+clip onto a frame of the other, at every depth. Stages (each cached under WORK, rerun-safe):
+
+  frames   every frame of both clips to JPEG (RoMa reads files)                    WORK/frames/{A,B}/f00000.jpg
+  segment  YOLOv8x-seg horse + rider mask, ground point, height                    WORK/{base,ghost}/track.csv, masks
+  steps    RoMa frame-to-frame homographies inside each clip, background only      WORK/{base,ghost}/camera.npz
+  cross    RoMa registration ghost frame b -> base frame a at the same official distance, every STEP base frames;
+           each registration is checked against its neighbours carried along both camera chains, so a lock on the
+           wrong (identical) rail post is out-voted and replaced                   WORK/cross.npz, cross.csv
+  lines    ghost ground point mapped into the base clip and projected onto the base horse's own path:
+           lateral offset (the line) and the footage-vs-official along check      WORK/lines.csv
+Usage: python -m breeze_ghost.gpu_lines CONFIG --clips DIR --work DIR [--stages frames,segment,steps,cross,lines]
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from . import config as C
+from . import pairs as P
+from .camera import Chain, apply, local_scale
+from .video import frames, furniture_mask, info, mask_path, read_track
+
+STATIC_FURNITURE = ((0.40, 0.80, 1.0, 1.0), (0.84, 0.0, 1.0, 0.17))
+
+
+class FastChain(Chain):
+    """Chain with cumulative products: frame a -> frame b in O(1) after one pass."""
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        n = self.n
+        self.P = np.zeros((n, 3, 3))
+        self.P[0] = np.eye(3)
+        for t in range(n - 1):
+            M = self.step(self.start + t) @ self.P[t]
+            self.P[t + 1] = M / M[2, 2]
+        self.Pi = np.linalg.inv(self.P)
+
+    def __call__(self, a: int, b: int) -> np.ndarray:
+        a, b = int(np.clip(a - self.start, 0, self.n - 1)), int(np.clip(b - self.start, 0, self.n - 1))
+        M = self.P[b] @ self.Pi[a]
+        return M / M[2, 2]
+
+
+# ---------------------------------------------------------------- frames
+def dump_frames(clip: Path, out: Path) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for i, f in frames(clip):
+        p = out / f"f{i:05d}.jpg"
+        if not p.exists():
+            cv2.imwrite(str(p), f, [cv2.IMWRITE_JPEG_QUALITY, 96])
+        n += 1
+    return n
+
+
+def fpath(d: Path, i: int) -> Path:
+    return d / f"f{i:05d}.jpg"
+
+
+# ---------------------------------------------------------------- RoMa
+class Matcher:
+    def __init__(self, device="cuda", num=10000):
+        from romatch import roma_outdoor
+        self.roma = roma_outdoor(device=device, use_custom_corr=False)
+        self.device, self.num = device, num
+
+    def __call__(self, pa: Path, pb: Path, W: int, H: int):
+        warp, cert = self.roma.match(str(pa), str(pb), device=self.device)
+        m, c = self.roma.sample(warp, cert, num=self.num)
+        ka, kb = self.roma.to_pixel_coordinates(m, H, W, H, W)
+        return ka.cpu().numpy(), kb.cpu().numpy(), c.cpu().numpy()
+
+
+def _keep(k, bad):
+    H, W = bad.shape
+    x = np.clip(k[:, 0].astype(int), 0, W - 1)
+    y = np.clip(k[:, 1].astype(int), 0, H - 1)
+    return ~bad[y, x]
+
+
+def homography(match, pa, pb, bad_a, bad_b, W, H, thr=2.5):
+    """H mapping a pixels -> b pixels from background correspondences; (H, inliers, rms) or (None, 0, nan)."""
+    ka, kb, _ = match(pa, pb, W, H)
+    keep = _keep(ka, bad_a) & _keep(kb, bad_b)
+    ka, kb = ka[keep], kb[keep]
+    if len(ka) < 30:
+        return None, 0, float("nan")
+    Hm, inl = cv2.findHomography(ka, kb, cv2.USAC_MAGSAC, thr, maxIters=10000, confidence=0.9999)
+    if Hm is None:
+        return None, 0, float("nan")
+    inl = inl.ravel().astype(bool)
+    q = cv2.perspectiveTransform(ka[inl].reshape(-1, 1, 2).astype(np.float64), Hm).reshape(-1, 2)
+    rms = float(np.sqrt(np.mean(np.sum((q - kb[inl]) ** 2, 1))))
+    return Hm / Hm[2, 2], int(inl.sum()), rms
+
+
+def bad_mask(masks_dir: Path, i: int, W: int, H: int, dil=61) -> np.ndarray:
+    """True where matching is not allowed: broadcast furniture and the (dilated) horse + rider."""
+    bad = furniture_mask(W, H, STATIC_FURNITURE) == 0
+    m = cv2.imread(str(mask_path(masks_dir, i)), 0)
+    if m is not None:
+        bad |= cv2.dilate(m, np.ones((dil, dil), np.uint8)) > 0
+    return bad
+
+
+# ---------------------------------------------------------------- steps
+def steps(match, fdir: Path, masks: Path, out: Path, n: int, W: int, H: int, min_inliers=150) -> dict:
+    """Chain-compatible camera.npz: H1[t] frame t -> t+1, H2[t] frame t -> t+2 (both RoMa, background only)."""
+    H1 = np.full((n, 3, 3), np.nan)
+    H2 = np.full((n, 3, 3), np.nan)
+    inl = np.zeros(n, int)
+    rms = np.full(n, np.nan)
+    bad = {}
+    getbad = lambda i: bad.setdefault(i, bad_mask(masks, i, W, H))
+    t0 = time.time()
+    for t in range(n - 1):
+        Hm, c, r = homography(match, fpath(fdir, t), fpath(fdir, t + 1), getbad(t), getbad(t + 1), W, H)
+        inl[t], rms[t] = c, r
+        if Hm is not None and c >= min_inliers:
+            H1[t] = Hm
+        if t + 2 < n and (t % 2 == 0 or Hm is None or c < min_inliers):
+            Hm2, c2, _ = homography(match, fpath(fdir, t), fpath(fdir, t + 2), getbad(t), getbad(t + 2), W, H)
+            if Hm2 is not None and c2 >= min_inliers:
+                H2[t] = Hm2
+        bad.pop(t - 1, None)
+        if t % 50 == 0:
+            print(f"  steps {fdir.name} {t}/{n} inliers {c} rms {r:.2f} {time.time() - t0:.0f}s", flush=True)
+    np.savez_compressed(out, start=0, H1=H1, H2=H2, inliers=inl, rms=rms)
+    # loop check: H2 against H1 composed (pixels, at the frame centre region)
+    errs = []
+    for t in range(n - 2):
+        if not (np.isnan(H1[t, 0, 0]) or np.isnan(H1[t + 1, 0, 0]) or np.isnan(H2[t, 0, 0])):
+            errs.append(_disc(H1[t + 1] @ H1[t], H2[t], W, H))
+    return dict(frames=n, failed_steps=int(np.isnan(H1[:-1, 0, 0]).sum()), median_inliers=float(np.median(inl[:-1])),
+                median_rms=float(np.nanmedian(rms[:-1])), loop_err_px_median=float(np.median(errs)) if errs else None,
+                loop_err_px_p99=float(np.percentile(errs, 99)) if errs else None)
+
+
+def _grid(W, H, nx=7, ny=5, margin=0.15):
+    xs = np.linspace(W * margin, W * (1 - margin), nx)
+    ys = np.linspace(H * margin, H * (1 - margin), ny)
+    return np.array([(x, y) for x in xs for y in ys], np.float64)
+
+
+def _disc(Ha, Hb, W, H, pts=None):
+    """max pixel disagreement of two homographies over a grid of points."""
+    p = _grid(W, H) if pts is None else pts
+    a = cv2.perspectiveTransform(p.reshape(-1, 1, 2), Ha).reshape(-1, 2)
+    b = cv2.perspectiveTransform(p.reshape(-1, 1, 2), Hb).reshape(-1, 2)
+    return float(np.max(np.linalg.norm(a - b, axis=1)))
+
+
+# ---------------------------------------------------------------- cross-clip
+def cross(match, cmp, fa: Path, fb: Path, ma: Path, mb: Path, nA: int, nB: int, W: int, H: int, step: int, out: Path):
+    prs = [p for p in P.build(cmp, 0, nA - 1, step) if 0 <= p["b"] < nB]
+    X = np.full((len(prs), 3, 3), np.nan)
+    inl = np.zeros(len(prs), int)
+    rms = np.full(len(prs), np.nan)
+    t0 = time.time()
+    for k, p in enumerate(prs):
+        Hm, c, r = homography(match, fpath(fb, p["b"]), fpath(fa, p["a"]), bad_mask(mb, p["b"], W, H),
+                              bad_mask(ma, p["a"], W, H), W, H, thr=3.0)
+        inl[k], rms[k] = c, r
+        if Hm is not None:
+            X[k] = Hm
+        if k % 20 == 0:
+            print(f"  cross {k}/{len(prs)} A{p['a']} B{p['b']} inliers {c} rms {r:.2f} {time.time() - t0:.0f}s", flush=True)
+    np.savez_compressed(out, a=np.array([p["a"] for p in prs]), b=np.array([p["b"] for p in prs]), X=X, inliers=inl,
+                        rms=rms)
+    return dict(pairs=len(prs), registered=int((~np.isnan(X[:, 0, 0])).sum()), median_inliers=float(np.median(inl)))
+
+
+class Cross:
+    """Consensus cross-clip registration, ghost frame b -> base frame a, for any (a, b)."""
+
+    def __init__(self, path: Path, CA: Chain, CB: Chain, trackA: dict, W: int, H: int, window=40, min_inliers=300):
+        z = np.load(path)
+        self.a, self.b, self.X, self.inl = z["a"], z["b"], z["X"], z["inliers"]
+        self.CA, self.CB, self.W, self.H = CA, CB, W, H
+        n = len(self.a)
+        ok = ~np.isnan(self.X[:, 0, 0]) & (self.inl >= min_inliers)
+        # agreement threshold per pair: a quarter of the base horse's height, at least 12 px
+        thr = np.array([max(12.0, 0.25 * trackA.get(int(a), {}).get("height", 48.0)) for a in self.a])
+        pts = [self._pts(int(a), trackA) for a in self.a]
+        E = np.full((n, n), np.inf)
+        for m in range(n):
+            if not ok[m]:
+                continue
+            for k in range(max(0, m - window), min(n, m + window + 1)):
+                if k != m and ok[k]:
+                    E[m, k] = _disc(self.transport(k, int(self.a[m]), int(self.b[m])), self.X[m], W, H, pts[m])
+        self.E = E
+        acc = ok.copy()
+        for _ in range(5):  # iterate: support counted among accepted neighbours only
+            sup = np.array([(E[m, acc] < thr[m]).sum() for m in range(n)])
+            tot = np.array([np.isfinite(E[m, acc]).sum() for m in range(n)])
+            new = ok & (sup >= np.maximum(2, 0.5 * tot))
+            if (new == acc).all():
+                break
+            acc = new
+        self.ok, self.acc, self.support, self.total, self.thr = ok, acc, sup, tot, thr
+        self.acc_idx = np.nonzero(acc)[0]
+        if len(self.acc_idx) == 0:
+            raise RuntimeError("no cross-clip registration survived the consistency check")
+
+    def _pts(self, a, trackA):
+        t = trackA.get(a)
+        if t is None:
+            return _grid(self.W, self.H)
+        cx, cy, h = t["hoof_x"], t["hoof_y"], t["height"]
+        g = np.array([(cx + dx * h, cy + dy * h) for dx in (-1.5, 0, 1.5) for dy in (-1, -0.5, 0, 0.5)])
+        return np.clip(g, 0, [self.W - 1, self.H - 1]).astype(np.float64)
+
+    def transport(self, k, a, b):
+        """pair k's registration carried to (ghost frame b -> base frame a)."""
+        return self.CA(int(self.a[k]), a) @ self.X[k] @ self.CB(b, int(self.b[k]))
+
+    def __call__(self, b, a):
+        """ghost frame b -> base frame a, from the nearest accepted pair (by ghost frame)."""
+        k = self.acc_idx[np.argmin(np.abs(self.b[self.acc_idx] - b))]
+        Hm = self.transport(k, a, b)
+        return Hm / Hm[2, 2]
+
+    def report(self):
+        n = len(self.a)
+        return dict(pairs=n, registered=int(self.ok.sum()), accepted=int(self.acc.sum()),
+                    rejected_as_inconsistent=int((self.ok & ~self.acc).sum()),
+                    rejected_frames=[int(self.a[m]) for m in range(n) if self.ok[m] and not self.acc[m]])
+
+
+# ---------------------------------------------------------------- lines
+def _savgol(x, w):
+    from scipy.signal import savgol_filter
+    x = np.asarray(x, float)
+    w = min(w, len(x) - (1 - len(x) % 2))
+    return savgol_filter(x, w, 2, axis=0) if w >= 5 else x
+
+
+def valid_track(tr: dict, W: int, H: int) -> dict:
+    """Drop detections touching the frame edge or the lot caption (ground point not seen)."""
+    out = {}
+    for i, r in tr.items():
+        if r["x0"] <= 2 or r["x1"] >= W - 3 or r["y1"] >= H - 3 or r["y0"] <= 2 or r["height"] < 20:
+            continue
+        if r["hoof_y"] > 0.80 * H and r["hoof_x"] > 0.40 * W:
+            continue
+        out[i] = r
+    return out
+
+
+def base_path_in(a: int, CA: Chain, trA: dict, half=60, smooth=13):
+    """Base horse ground points of frames a-half..a+half mapped into base frame a, smoothed along the path."""
+    js = [j for j in range(a - half, a + half + 1) if j in trA]
+    if len(js) < 8:
+        return None, None, None
+    pts = np.array([apply(CA(j, a), (trA[j]["hoof_x"], trA[j]["hoof_y"])) for j in js])
+    hs = np.array([trA[j]["height"] * local_scale(CA(j, a), (trA[j]["hoof_x"], trA[j]["hoof_y"])) for j in js])
+    js = np.array(js, float)
+    # robust: median filter then Savitzky-Golay along the path
+    from scipy.signal import medfilt
+    pts = np.c_[medfilt(pts[:, 0], 5), medfilt(pts[:, 1], 5)]
+    return js, _savgol(pts, smooth), _savgol(hs, smooth)
+
+
+def project(js, path, hs, q):
+    """Nearest point of a polyline to q: (fractional frame j*, signed lateral px, height there)."""
+    best = None
+    for i in range(len(js) - 1):
+        p0, p1 = path[i], path[i + 1]
+        d = p1 - p0
+        L2 = float(d @ d)
+        if L2 < 1e-9:
+            continue
+        u = float(np.clip((q - p0) @ d / L2, 0, 1))
+        foot = p0 + u * d
+        dist = float(np.linalg.norm(q - foot))
+        if best is None or dist < best[0]:
+            cr = d[0] * (q - p0)[1] - d[1] * (q - p0)[0]
+            best = (dist, js[i] + u * (js[i + 1] - js[i]), np.sign(cr) * dist, hs[i] + u * (hs[i + 1] - hs[i]), u, i)
+    if best is None:
+        return None
+    dist, jstar, lat, h, u, i = best
+    end = (i == 0 and u == 0) or (i == len(js) - 2 and u == 1)
+    return jstar, lat, h, end
+
+
+def lines(cmp, CA: Chain, CB: Chain, X: Cross, trA: dict, trB: dict, nA: int, nB: int, out: Path) -> dict:
+    """Per ghost frame b: its ground point in base frame a (same official distance), projected on the base path."""
+    b_, g_ = cmp.base, cmp.ghost
+    rows = []
+    for b in range(nB):
+        if b not in trB:
+            continue
+        a_off = b_.sync.frame_of(b_.splits.time_at(g_.splits.dist(g_.sync.tau(b))))
+        a = int(round(a_off))
+        if not (0 <= a < nA):
+            continue
+        js, path, hs = base_path_in(a, CA, trA)
+        if js is None:
+            continue
+        Xb = X(b, a)
+        q = apply(Xb, (trB[b]["hoof_x"], trB[b]["hoof_y"]))
+        pr = project(js, path, hs, q)
+        if pr is None:
+            continue
+        jstar, lat, h, end = pr
+        rows.append(dict(b=b, a=a, a_official=round(a_off, 3), gx=round(q[0], 2), gy=round(q[1], 2),
+                         j_star=round(jstar, 3), lateral_px=round(lat, 2), base_height_px=round(h, 2),
+                         lateral_hh=round(lat / h, 4) if h > 0 else "", ghost_scale=round(local_scale(Xb, q), 4),
+                         footage_minus_official_s=round((jstar - a_off) / cmp.fps, 4), path_end=int(end)))
+    with open(out, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    inner = [r for r in rows if not r["path_end"]]
+    fo = np.array([r["footage_minus_official_s"] for r in inner])
+    la = np.array([r["lateral_hh"] for r in inner])
+    return dict(ghost_frames=len(rows), interior=len(inner),
+                footage_minus_official_s_median=float(np.median(fo)) if len(fo) else None,
+                footage_minus_official_s_p10_p90=[float(np.percentile(fo, 10)), float(np.percentile(fo, 90))] if len(fo) else None,
+                lateral_hh_median=float(np.median(la)) if len(la) else None)
+
+
+# ---------------------------------------------------------------- driver
+def fetch_clips(clips: Path, base_zip_id: str, base_member: str, ghost_id: str):
+    import zipfile
+    import gdown
+    clips.mkdir(parents=True, exist_ok=True)
+    if not (clips / "sb.mp4").exists():
+        z = clips / "base.zip"
+        gdown.download(id=base_zip_id, output=str(z), quiet=False)
+        with zipfile.ZipFile(z) as zf:
+            n = [x for x in zf.namelist() if base_member in x][0]
+            (clips / "sb.mp4").write_bytes(zf.read(n))
+    if not (clips / "lib.mp4").exists():
+        gdown.download(id=ghost_id, output=str(clips / "lib.mp4"), quiet=False)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("config")
+    ap.add_argument("--clips", type=Path, required=True)
+    ap.add_argument("--work", type=Path, required=True, help="cache dir (put it on Drive so reruns skip stages)")
+    ap.add_argument("--scratch", type=Path, default=Path("/content/r2/scratch"), help="local dir for frames + masks")
+    ap.add_argument("--stages", default="frames,segment,steps,cross,lines")
+    ap.add_argument("--cross-step", type=int, default=3)
+    ap.add_argument("--weights", default="yolov8x-seg.pt")
+    ap.add_argument("--force", default="", help="comma list of stages to redo")
+    ap.add_argument("--fetch", nargs=3, metavar=("BASE_ZIP_ID", "BASE_MEMBER", "GHOST_ID"))
+    a = ap.parse_args(argv)
+    cmp = C.load(a.config)
+    stages, force = set(a.stages.split(",")), set(filter(None, a.force.split(",")))
+    if a.fetch:
+        fetch_clips(a.clips, *a.fetch)
+    ca, cb = cmp.clip_path(cmp.base, a.clips), cmp.clip_path(cmp.ghost, a.clips)
+    nA, W, H, _ = info(ca)
+    nB = info(cb)[0]
+    work = a.work / cmp.id
+    work.mkdir(parents=True, exist_ok=True)
+    fa, fb = a.scratch / "frames" / "A", a.scratch / "frames" / "B"
+    rep_p = work / "report.json"
+    rep = json.loads(rep_p.read_text()) if rep_p.exists() else {}
+
+    def save():
+        rep_p.write_text(json.dumps(rep, indent=1))
+
+    if "frames" in stages:
+        rep["frames"] = dict(A=dump_frames(ca, fa), B=dump_frames(cb, fb), W=W, H=H)
+        print("frames", rep["frames"])
+    for role, clip in (("base", ca), ("ghost", cb)):
+        d = work / role
+        local = a.scratch / role
+        if "segment" in stages and ("segment" in force or not (d / "track.csv").exists()
+                                    or not (local / "masks").exists()):
+            from . import segment
+            n, found = segment.run(clip, local, a.weights)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "track.csv").write_bytes((local / "track.csv").read_bytes())
+            rep[f"segment_{role}"] = dict(frames=n, horse_found=found)
+            print("segment", role, n, found)
+            save()
+    match = None
+    if {"steps", "cross"} & stages:
+        match = Matcher()
+    for role, fdir, n in (("base", fa, nA), ("ghost", fb, nB)):
+        out = work / role / "camera.npz"
+        if "steps" in stages and ("steps" in force or not out.exists()):
+            rep[f"steps_{role}"] = steps(match, fdir, a.scratch / role / "masks", out, n, W, H)
+            print("steps", role, rep[f"steps_{role}"])
+            save()
+    if "cross" in stages and ("cross" in force or not (work / "cross.npz").exists()):
+        rep["cross_raw"] = cross(match, cmp, fa, fb, a.scratch / "base" / "masks", a.scratch / "ghost" / "masks",
+                                 nA, nB, W, H, a.cross_step, work / "cross.npz")
+        print("cross", rep["cross_raw"])
+        save()
+    if "lines" in stages:
+        CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")
+        trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
+        trB = valid_track(read_track(work / "ghost" / "track.csv"), W, H)
+        X = Cross(work / "cross.npz", CA, CB, trA, W, H)
+        rep["cross"] = X.report()
+        with open(work / "cross.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["a", "b", "inliers", "support", "neighbours", "accepted"])
+            for m in range(len(X.a)):
+                w.writerow([int(X.a[m]), int(X.b[m]), int(X.inl[m]), int(X.support[m]), int(X.total[m]), int(X.acc[m])])
+        rep["lines"] = lines(cmp, CA, CB, X, trA, trB, nA, nB, work / "lines.csv")
+        print("cross", rep["cross"])
+        print("lines", rep["lines"])
+        save()
+    print(json.dumps(rep, indent=1))
+
+
+if __name__ == "__main__":
+    main()
