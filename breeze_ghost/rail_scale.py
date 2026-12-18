@@ -41,7 +41,7 @@ def rail_line(wm, below_y, W, H, excl):
     if lines is None:
         return None
     best = {}
-    for x1, y1, x2, y2 in lines[:, 0]:
+    for x1, y1, x2, y2 in np.asarray(lines).reshape(-1, 4):
         if x2 == x1:
             continue
         b = (y2 - y1) / (x2 - x1)
