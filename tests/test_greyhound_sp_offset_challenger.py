@@ -302,6 +302,62 @@ def test_a_refit_reads_to_the_month_before_stores_once_and_refuses_a_month_not_s
         ch.refit(store, "2024-08", seeds=(1, 2), today=date(2024, 7, 31))
 
 
+def _recipe_store(tmp_path, monkeypatch):
+    store = Store(root=tmp_path)
+    d = _frame(0.5, races=1500)
+    d = d.assign(t=d.day, days_since=7, dog_id=np.arange(len(d)))
+    cmeta = {"hash": "h", "last_day": "2024-12-30", "features": {"base": ["x", "noise"]}, "card_unsafe": []}
+    monkeypatch.setattr(ch, "load_data", lambda store_, cutoff, cache: (d.drop(columns="day"), cmeta, "shared"))
+    monkeypatch.setattr(so, "PARAMS", SMALL)
+    return store, d
+
+
+def test_the_full_recipe_starts_with_the_january_2027_model():
+    assert ch.RECIPE_FROM == "2027-01"
+    assert ch.recipe_of("2026-12") == "current" and ch.recipe_of("2027-01") == "full"
+    assert ch.recipe_of("2027-02") == "full"
+
+
+def test_a_full_recipe_refit_fits_every_day_and_reads_its_cuts_off_the_month_just_ended(tmp_path, monkeypatch):
+    from research.greyhound import refit_recipe as rr
+    store, d = _recipe_store(tmp_path, monkeypatch)
+    meta = ch.refit(store, "2024-07", seeds=(1, 2), today=date(2024, 7, 1), recipe="full")
+    assert meta["recipe"] == "full" and meta["dry_run"] is False
+    assert meta["full_rounds"] == [rr.full_rounds(r) for r in meta["rounds"]]
+    # June 2024 was not refitted on the full recipe: a warm-up to 31 May scores June, out of sample
+    assert meta["cut_source"].startswith("previous_month_warm_up (2024-06, fitted to 2024-05-31")
+    june = d[d.day.str[:7] == "2024-06"]
+    assert meta["cut_runners"] == len(june) and meta["cut_races"] == june.race_id.nunique()
+    assert set(meta["cuts"]) == set(meta["cuts_early_stop"]) == set(CUTS)
+    assert meta["cuts"]["lay_bottom10"] < 0 < meta["cuts"]["back_top10"]
+    # the served fits are the full ones: every round, each seed's full rounds
+    models, back = ch.load_month(store, "2024-07")
+    assert [m.current_iteration() for m in models] == meta["full_rounds"] and back["cuts"] == meta["cuts"]
+    # the next month reads the stored full fits on July, no warm-up
+    nxt = ch.refit(store, "2024-08", seeds=(1, 2), today=date(2024, 8, 1), recipe="full")
+    assert nxt["cut_source"] == "previous_month_stored (2024-07)"
+    july = d[d.day.str[:7] == "2024-07"]
+    s = ch.score_rows(models, july, back["features"])
+    assert nxt["cuts"] == ch.stage2_cuts(s)
+
+
+def test_a_dry_run_refit_is_stored_apart_and_never_served(tmp_path, monkeypatch):
+    store, d = _recipe_store(tmp_path, monkeypatch)
+    meta = ch.refit(store, "2024-07", seeds=(1,), today=date(2024, 7, 1), recipe="full", dry=True)
+    assert meta["dry_run"] is True and store.get(ch.meta_key("2024-07", dry=True))
+    assert ch.model_key("2024-07", dry=True).startswith(f"{ch.CPREFIX}/refit_dry/")
+    assert not store.get(ch.meta_key("2024-07")) and ch.load_month(store, "2024-07") == (None, None)
+    # the real refit is not refused by the dry one
+    assert "note" not in ch.refit(store, "2024-07", seeds=(1,), today=date(2024, 7, 1), recipe="current")
+    assert json.loads(store.get(ch.meta_key("2024-07")))["recipe"] == "current"
+
+
+def test_a_month_before_the_switch_keeps_the_freezes_own_recipe(tmp_path, monkeypatch):
+    store, d = _recipe_store(tmp_path, monkeypatch)
+    meta = ch.refit(store, "2024-07", seeds=(1,), today=date(2024, 7, 1))
+    assert meta["recipe"] == "current" and "full_rounds" not in meta and "cuts_early_stop" not in meta
+
+
 def test_the_feature_code_hash_does_not_read_the_challenger():
     from greyhound import fastloop as fl
     assert not any("sp_offset" in f or "research/" in f for f in fl.CODE_FILES)

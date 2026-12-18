@@ -10,6 +10,13 @@ name: Greyhound residual on the BSP, monthly refit challenger (read-only)
 # the frozen model to monthly refits"; greyhound/sp_lay.py CONFIG model "monthly"). This job still sends no order and
 # holds no key. If the 1st's refit fails, a serve uses the latest month refitted (MONTHS_BACK); a day with no serve
 # lays nothing (the frozen model is never a fallback).
+#
+# From the January 2027 model the refit uses the full recipe (the owner, 18 Dec 2026: "switch", after
+# greyhound-refit-recipe-1217 passed): the early stop gives the rounds, every fit day is fitted again at those rounds
+# x 1.1, and the cuts come from the month just ended scored out of sample (a warm-up fit where the month before was not
+# fitted that way, as on 1 Jan). That is about twice the fitting (the 1 Dec refit: a 30-minute cache build and 43
+# minutes of fits, run 46568782445), so a refit may run 330 minutes. rehearse-refit fits a month the same way and
+# writes it under challenger/refit_dry/, which no serve reads.
 
 on:
   schedule:
@@ -19,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'refit (the month''s fit; refuses a second), serve (the day''s card), rehearse (a serve written to served_dry, never settled), or settle (the last days, paired with the frozen model, and the reading)'
+        description: 'refit (the month''s fit; refuses a second), rehearse-refit (the same fit written to refit_dry, never served), serve (the day''s card), rehearse (a serve written to served_dry, never settled), or settle (the last days, paired with the frozen model, and the reading)'
         type: choice
-        options: [serve, rehearse, settle, refit]
+        options: [serve, rehearse, settle, refit, rehearse-refit]
         default: serve
       date:
         description: 'serve, rehearse, settle: UK racing day, YYYY-MM-DD (default today)'
@@ -36,6 +43,11 @@ on:
         type: choice
         options: [auto, shared, build]
         default: auto
+      recipe:
+        description: 'refit and rehearse-refit only: default (full from 2027-01, current before), current or full'
+        type: choice
+        options: [default, current, full]
+        default: default
       seeds:
         description: 'refit only: seeds 1..N (the frozen model: 20, its fit 34 minutes in run 44759069462)'
         required: false
@@ -53,8 +65,9 @@ jobs:
   challenger:
     runs-on: ubuntu-latest
     # the frozen fit of 20 seeds took 34 minutes (run 44759069462); a refit that builds the cache adds that build
-    # (about 15 minutes: greyhound-fastloop.yml); a serve takes 20 to 35 minutes (the frozen serves, 24-29 Nov 2026)
-    timeout-minutes: 170
+    # (about 15 minutes: greyhound-fastloop.yml); a serve takes 20 to 35 minutes (the frozen serves, 24-29 Nov 2026);
+    # a full-recipe refit fits about twice (above): 330 minutes for a refit, 170 for the rest
+    timeout-minutes: ${{ (github.event.schedule == '13 3 1 * *' || inputs.task == 'refit' || inputs.task == 'rehearse-refit') && 330 || 170 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -84,6 +97,7 @@ jobs:
           MONTH: ${{ inputs.month }}
           CACHE: ${{ inputs.cache || 'auto' }}
           SEEDS: ${{ inputs.seeds || '20' }}
+          RECIPE: ${{ inputs.recipe || 'default' }}
         run: |
           if [ -z "$TASK" ]; then
             case "$SCHEDULE" in '41 12 * * *') TASK=settle ;; '13 3 1 * *') TASK=refit ;; *) TASK=serve ;; esac
@@ -97,12 +111,15 @@ jobs:
             serve)    python -m research.greyhound.sp_offset_challenger --serve "${ARGS[@]}" ;;
             rehearse) python -m research.greyhound.sp_offset_challenger --serve --dry-run "${ARGS[@]}" ;;
             settle)   python -m research.greyhound.sp_offset_challenger --settle --days 4 --read "${ARGS[@]}" ;;
-            refit)    if [ -n "$MONTH" ]; then
+            refit|rehearse-refit)
+                      if [ -n "$MONTH" ]; then
                         [[ "$MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]] || { echo "month must be YYYY-MM"; exit 1; }
                         ARGS+=(--month "$MONTH")
                       fi
                       [[ "$CACHE" =~ ^(auto|shared|build)$ ]] || { echo "cache must be auto, shared or build"; exit 1; }
                       [[ "$SEEDS" =~ ^[0-9]{1,2}$ ]] || { echo "seeds must be a number"; exit 1; }
+                      case "$RECIPE" in default) ;; current|full) ARGS+=(--recipe "$RECIPE") ;; *) echo "recipe must be default, current or full"; exit 1 ;; esac
+                      [ "$TASK" = rehearse-refit ] && ARGS+=(--dry-run)
                       python -m research.greyhound.sp_offset_challenger --refit --cache "$CACHE" --seeds "$SEEDS" "${ARGS[@]}" ;;
             *) echo "unknown task"; exit 1 ;;
           esac
