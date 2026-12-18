@@ -28,7 +28,7 @@ from scipy.signal import medfilt
 from . import config as C
 from . import timeline as TL
 from .camera import apply, local_scale
-from .gpu_lines import Cross, FastChain, _savgol, valid_track
+from .gpu_lines import Cross, FastChain, _savgol, base_path_in, valid_track
 from .render import BLUE, GHOST_ALPHA, INK, MUTED, WHITE, _font, tag
 from .video import frames, info, mask_path, read_track
 
@@ -48,7 +48,36 @@ def _read_lines(p: Path):
                 lat_m=np.array([x.get("lateral_m", np.nan) for x in r]),
                 fo_perp=np.array([x.get("footage_minus_official_perp_s", np.nan) for x in r]),
                 vs=np.array([x.get("view_s", np.nan) for x in r]),
-                fo=np.array([x["footage_minus_official_s"] for x in r]))
+                fo=np.array([x["footage_minus_official_s"] for x in r]),
+                aoff=np.array([x["a_official"] for x in r]))
+
+
+class BasePath:
+    """Senorita Bonita's smoothed ground path in any base frame f (base_path_in, cached). P(f, j) is where the
+    base horse's hooves were at base frame j, seen in frame f; the official along-track position of the ghost is
+    the base path point at the base frame where SB had covered the same official distance."""
+
+    def __init__(self, CA, trA):
+        self.CA, self.trA, self.cache = CA, trA, {}
+
+    def P(self, f, j):
+        if f not in self.cache:
+            self.cache[f] = base_path_in(f, self.CA, self.trA)
+        js, path, _ = self.cache[f]
+        if js is None:
+            return None
+        return np.array([np.interp(j, js, path[:, 0]), np.interp(j, js, path[:, 1])])
+
+    def shift(self, f, j_from, j_to):
+        """image vector in frame f that moves a point from SB's path parameter j_from to j_to (along the track)."""
+        a, b = self.P(f, j_from), self.P(f, j_to)
+        return None if a is None or b is None else b - a
+
+
+def official_dj(L, s):
+    """base-path frames to move the ghost's footage position to its official along-track position (ghost frame s)."""
+    dj = L["aoff"] - L["j"]
+    return float(np.interp(s, L["b"], dj)), float(np.interp(s, L["b"], L["j"]))
 
 
 def _runs(idx):
@@ -66,13 +95,22 @@ def _smooth_pts(pts, w=13):
     return _savgol(p, w)
 
 
-def ghost_trail(L, CA, t, s, W, H):
-    """ghost ground points (frames up to s + 40) carried into base frame t; returns (pts, j) smoothed, by runs."""
+def ghost_trail(L, CA, t, s, W, H, BP=None):
+    """ghost ground points (frames up to s) carried into base frame t; returns (pts, j) smoothed, by runs.
+    With BP each point is first moved along the track to its official position (lateral offset kept)."""
     sel = np.nonzero((L["b"] >= s - TRAIL_FRAMES) & (L["b"] <= s))[0]
     out = []
     for run in _runs(L["b"][sel].astype(int)):
         k = sel[run]
-        pts = np.array([apply(CA(int(L["a"][i]), t), L["g"][i]) for i in k])
+        pts = []
+        for i in k:
+            q = np.asarray(L["g"][i], float)
+            if BP is not None:
+                d = BP.shift(int(L["a"][i]), L["j"][i], L["aoff"][i])
+                if d is not None:
+                    q = q + d
+            pts.append(apply(CA(int(L["a"][i]), t), q))
+        pts = np.array(pts)
         out.append((_smooth_pts(pts), L["j"][k]))
     return out
 
@@ -95,7 +133,7 @@ def _at(trails, j):
     return None
 
 
-def plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1):
+def plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP=None):
     """Pass 1: geometry for every output frame (no pixels).
 
     Footage placement on the official clock: at base frame t (official time tau) the ghost is its own clip frame s
@@ -108,7 +146,17 @@ def plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1):
         s = int(np.clip(round(r["ghost_frame"]), 0, nB - 1))
         g = dict(t=t, s=s, tau=r["tau"], anchor=r["anchor_frame"], gap=r["gap_s"] if r["timed"] else None)
         M = X(s, t)
-        g.update(M=M / M[2, 2])
+        M = M / M[2, 2]
+        g["along_px"] = 0.0
+        if BP is not None:
+            # along the track: official splits (move the registered ghost along SB's path by the footage-minus-
+            # official difference); across the track: the footage (the lateral offset is untouched)
+            dj, j = official_dj(L, s)
+            d = BP.shift(t, j, j + dj)
+            if d is not None:
+                M = np.array([[1, 0, d[0]], [0, 1, d[1]], [0, 0, 1]], float) @ M
+                g["along_px"] = float(np.hypot(*d))
+        g.update(M=M)
         if s in trB:
             g.update(hoof=apply(g["M"], (trB[s]["hoof_x"], trB[s]["hoof_y"])),
                      scale=local_scale(g["M"], (trB[s]["hoof_x"], trB[s]["hoof_y"])), gh=trB[s]["height"])
@@ -185,7 +233,7 @@ def panel(d, W, H, cmp, tau, gap, fonts):
     d.rectangle([0, 0, W, 132], fill=INK + (205,))
     d.text((34, 12), "racing", font=f_word, fill=WHITE + (255,))
     d.text((38 + d.textlength("racing", font=f_word), 8), "2", font=f_sup, fill=WHITE + (255,))
-    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
+    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL SPLITS, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
     d.text((36, 100), cmp.title.upper(), font=f_cap, fill=MUTED + (255,))
     for lx, rr, ghost in ((560, b, False), (940, g, True)):
         d.line([(lx, 47), (lx + 30, 47)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
@@ -198,15 +246,15 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         clk, sub = f"{tau:.2f}s", "after the timed run"
     else:
         clk, sub = f"{tau:.2f}s", "official clock"
-    d.text((1330, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
-    d.text((1330, 42), clk, font=f_big, fill=WHITE + (255,))
-    d.text((1330, 94), sub, font=f_cap, fill=MUTED + (255,))
-    d.text((1590, 20), f"{g.name.upper()} GAP", font=f_cap, fill=MUTED + (255,))
+    d.text((1230, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
+    d.text((1230, 42), clk, font=f_big, fill=WHITE + (255,))
+    d.text((1230, 94), sub, font=f_cap, fill=MUTED + (255,))
+    d.text((1450, 20), f"{g.name.upper()} GAP", font=f_cap, fill=MUTED + (255,))
     if gap is None:
-        d.text((1590, 52), "-", font=f_small, fill=MUTED + (255,))
+        d.text((1450, 52), "-", font=f_small, fill=MUTED + (255,))
     else:
         word = "ahead" if gap < -0.005 else ("behind" if gap > 0.005 else "level")
-        d.text((1590, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
+        d.text((1450, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
     y = H - 150
     d.rectangle([0, y - 10, 560, H - 44], fill=INK + (190,))
     d.text((20, y), "POINT", font=f_cap, fill=MUTED + (255,))
@@ -219,8 +267,8 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
-    d.text((34, H - 30), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
-           "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
+    d.text((34, H - 30), "Gap and along-track position: official sale splits (constant speed between timing points). Horses, "
+           "running lines and position across the track: the footage.", font=f_cap,
            fill=(230, 230, 225, 220))
 
 
@@ -277,7 +325,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
     trB_all = read_track(work / "ghost" / "track.csv")
     X = Cross(work / "cross.npz", CA, CB, trA, W, H)
     L = _read_lines(work / "lines.csv")
-    geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1)
+    BP = BasePath(CA, trA)
+    geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP)
     steady_px = steady(geo, CA, CB, trB_all)
 
     fonts = (_font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), _font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
@@ -294,7 +343,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     log, sheet, stills = [], [], {}
     still_at = {f0 + (f1 - f0) * k // 6 for k in range(7)} | {int(round(cmp.base.sync.frame))}
-    cap = (int(0.50 * W), int(0.815 * H), int(0.96 * W), int(0.96 * H))   # burned-in lot caption: stays on top
+    cap = (int(0.50 * W), int(0.815 * H), int(0.985 * W), int(0.97 * H))
+    crest = (int(0.88 * W), int(0.03 * H), int(0.985 * W), 132)   # broadcaster crest at top right: left uncovered   # burned-in lot caption: stays on top
     hud = np.zeros((H, W), bool)
     hud[:132] = True
     hud[H - 160:, :560] = True
@@ -319,11 +369,20 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
         if gm is not None and gm.any() and s in gframes:
             gw = cv2.warpPerspective(gframes[s], g["M"], (W, H), flags=cv2.INTER_LINEAR)
             mw = cv2.warpPerspective(cv2.GaussianBlur(gm, (0, 0), 1.6), g["M"], (W, H)).astype(np.float32) / 255.0
+            # one horse: keep the largest connected blob of the warped mask (drops smears and stray bits)
+            nlab, lab, st, _ = cv2.connectedComponentsWithStats((mw > 0.5).astype(np.uint8), 8)
+            if nlab > 2:
+                big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+                keep = cv2.dilate((lab == big).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+                mw[~keep] = 0.0
+            mw[hud] = 0.0
             ys, xs = np.nonzero(mw > 0.5)
             if len(ys) > 50:
                 low = ys >= np.percentile(ys, 85)
                 gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
                 clipped = int(xs.min() <= 3 or xs.max() >= W - 4 or ys.max() >= H - 4)
+                if clipped and not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W):
+                    mw, gx, gy, gtop = None, np.nan, np.nan, np.nan   # mostly out of shot: edge marker instead
             else:
                 mw = None
         # 2 running lines, painted on the turf: under both horses, the HUD and the lot caption
@@ -333,7 +392,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
         wid = int(np.clip(hb / 40, 3, 14))
         for pts, jj in base_trail(trA, CA, t, W, H):
             _poly(dl, pts, WHITE, wid, W, H, 215)
-        for pts, jj in ghost_trail(L, CA, t, s, W, H):
+        for pts, jj in ghost_trail(L, CA, t, s, W, H, BP):
             if len(pts) > 1:
                 _poly(dl, pts, BLUE, wid, W, H, 235)
         la = np.array(lay)
@@ -350,7 +409,10 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                 mw[bmask] = 0.0
             al = (GHOST_ALPHA * mw)[..., None]
             canvas = (canvas * (1 - al) + gw * al).astype(np.uint8)
-            edge = cv2.morphologyEx((mw > 0.5).astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
+            cs, _ = cv2.findContours((mw > 0.5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            ol = np.zeros((H, W), np.uint8)
+            cv2.drawContours(ol, cs, -1, 1, 2)
+            edge = (ol > 0) & ~hud
             canvas[edge] = (0.4 * canvas[edge] + 0.6 * np.array(BLUE[::-1])).astype(np.uint8)
         canvas[cap[1]:cap[3], cap[0]:cap[2]] = fr[cap[1]:cap[3], cap[0]:cap[2]]
         # 4 panel + tags (ghost tag moved clear of the base tag)
@@ -367,10 +429,11 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
             sub = cmp.ghost.label + ("" if g["gap"] is None else
                                      f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
             tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
-        elif not np.isnan(px) and (px < 0 or px >= W):
-            edge_marker(d, px >= W, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub)
+        elif not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W):
+            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub)
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+        frame_out[crest[1]:crest[3], crest[0]:crest[2]] = fr[crest[1]:crest[3], crest[0]:crest[2]]
         ff.stdin.write(frame_out.tobytes())
         if (t - f0) % 15 == 0:
             small = cv2.resize(frame_out, (480, 270), interpolation=cv2.INTER_AREA)
@@ -385,7 +448,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
                         ghost_on_screen=int(not np.isnan(gx) and 0 <= gx < W and 0 <= gy < H),
                         ghost_edge_clipped=clipped, ghost_pred_x=round(px, 1), ghost_pred_y=round(py, 1),
-                        ghost_pred_out=int(not np.isnan(px) and not (0 <= px < W))))
+                        ghost_pred_out=int(not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W)), along_px=round(g["along_px"], 1)))
     ff.stdin.close()
     if ff.wait() != 0:
         raise RuntimeError("ffmpeg failed")
