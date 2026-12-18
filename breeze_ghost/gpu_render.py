@@ -176,6 +176,23 @@ def panel(d, W, H, cmp, tau, gap, fonts):
            fill=(230, 230, 225, 220))
 
 
+def edge_marker(d, right, H, W, name, gap, f_tag, f_sub):
+    """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
+    sub = "out of shot" + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
+    tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 80
+    th, by = 78, 196
+    bx = W - tw - 12 if right else 12
+    d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
+    d.rectangle([bx, by, bx + 6, by + th], fill=BLUE + (255,))
+    tx = bx + 20
+    d.text((tx, by + 8), name, font=f_tag, fill=WHITE + (255,))
+    d.text((tx, by + 46), sub, font=f_sub, fill=BLUE + (255,))
+    ax = bx + tw - 30 if right else bx + 30
+    sgn = 1 if right else -1
+    cy = by + th / 2
+    d.polygon([(ax + sgn * 16, cy), (ax - sgn * 6, cy - 16), (ax - sgn * 6, cy + 16)], fill=BLUE + (255,))
+
+
 def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     """Name tag above a horse, kept clear of the HUD, the logo and any box in `avoid`; returns its box."""
     tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 40
@@ -209,6 +226,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
     trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
     trA_all = read_track(work / "base" / "track.csv")
     trB = valid_track(read_track(work / "ghost" / "track.csv"), W, H)
+    trB_all = read_track(work / "ghost" / "track.csv")
     X = Cross(work / "cross.npz", CA, CB, trA, W, H)
     L = _read_lines(work / "lines.csv")
     geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1)
@@ -242,6 +260,12 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
         s = g["s"]
         mw = None
         gx = gy = gtop = np.nan
+        clipped = 0
+        # where the ghost's hooves are, from its own clip's track carried into this frame (exists even when the
+        # registered ghost falls outside this frame: then it is ahead or behind the camera's view)
+        px = py = np.nan
+        if s in trB_all:
+            px, py = (float(v) for v in apply(g["M"], np.array([trB_all[s]["hoof_x"], trB_all[s]["hoof_y"]])))
         gm = cv2.imread(str(mask_path(gm_dir, s)), 0)
         if gm is not None and gm.any() and s in gframes:
             gw = cv2.warpPerspective(gframes[s], g["M"], (W, H), flags=cv2.INTER_LINEAR)
@@ -250,6 +274,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
             if len(ys) > 50:
                 low = ys >= np.percentile(ys, 85)
                 gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
+                clipped = int(xs.min() <= 3 or xs.max() >= W - 4 or ys.max() >= H - 4)
             else:
                 mw = None
         # 2 running lines, painted on the turf: under both horses, the HUD and the lot caption
@@ -293,6 +318,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
             sub = cmp.ghost.label + ("" if g["gap"] is None else
                                      f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
             tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
+        elif not np.isnan(px) and (px < 0 or px >= W):
+            edge_marker(d, px >= W, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub)
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
         ff.stdin.write(frame_out.tobytes())
@@ -307,7 +334,9 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                         ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
                         base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
-                        ghost_on_screen=int(not np.isnan(gx) and 0 <= gx < W and 0 <= gy < H)))
+                        ghost_on_screen=int(not np.isnan(gx) and 0 <= gx < W and 0 <= gy < H),
+                        ghost_edge_clipped=clipped, ghost_pred_x=round(px, 1), ghost_pred_y=round(py, 1),
+                        ghost_pred_out=int(not np.isnan(px) and not (0 <= px < W))))
     ff.stdin.close()
     if ff.wait() != 0:
         raise RuntimeError("ffmpeg failed")
@@ -331,7 +360,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
 def jitter(log, CA):
     """Ghost ground-point acceleration with the camera motion removed (second difference of positions carried into
     the same frame), in base-horse heights per frame^2. Gait makes this non-zero; a placement step shows as a spike."""
-    pos = {r["frame"]: np.array([r["ghost_x"], r["ghost_y"]]) for r in log if r["ghost_x"] == r["ghost_x"]}
+    pos = {r["frame"]: np.array([r["ghost_x"], r["ghost_y"]]) for r in log
+           if r["ghost_x"] == r["ghost_x"] and not r.get("ghost_edge_clipped")}   # a frame-edge cut moves the mask centroid
     hb = {r["frame"]: r["base_h_px"] for r in log}
     out = {}
     for t in pos:
@@ -352,6 +382,8 @@ def qa_summary(log, X, L, cmp, CA, f1):
     return dict(frames=len(log), ghost_drawn=len(drawn), ghost_on_screen=len(on),
                 ghost_not_drawn_frames=[r["frame"] for r in log if r["ghost_x"] != r["ghost_x"]],
                 ghost_off_screen_frames=[r["frame"] for r in drawn if not r["ghost_on_screen"]],
+                ghost_edge_clipped_frames=[r["frame"] for r in log if r.get("ghost_edge_clipped")],
+                ghost_not_drawn_outside_view=[r["frame"] for r in log if r["ghost_x"] != r["ghost_x"] and r["ghost_pred_out"]],
                 ghost_to_base_height_ratio_p5_p50_p95=pct(ratio, (5, 50, 95)),
                 ghost_jitter_hh_p50_p95_max=pct(jv, (50, 95, 100)),
                 ghost_jitter_worst_frames=[int(k) for k, _ in sorted(jt.items(), key=lambda kv: -kv[1])[:8]],
