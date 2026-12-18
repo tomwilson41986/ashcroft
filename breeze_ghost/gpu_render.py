@@ -358,7 +358,7 @@ def read_along_table(path, ramp=25):
     return out
 
 
-def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None):
+def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None, cold_from=None):
     bclip, gclip = cmp.clip_path(cmp.base, clips), cmp.clip_path(cmp.ghost, clips)
     nA, W, H, _ = info(bclip)
     nB = info(gclip)[0]
@@ -371,12 +371,18 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     trB = valid_track(read_track(work / "ghost" / "track.csv"), W, H)
     trB_all = read_track(work / "ghost" / "track.csv")
     X = Cross(work / "cross.npz", CA, CB, trA, W, H)
+    X_used = X
+    if cold_from is not None and (work / "cold" / "cross.npz").exists():
+        # wide gallop-out shots: direct registrations (gpu_cold) instead of the tracked ones from base frame cold_from
+        Xc = Cross(work / "cold" / "cross.npz", CA, CB, trA, W, H, min_inliers=1500)
+        print("cold pairs accepted", len(Xc.acc_idx), "of", len(Xc.a))
+        X_used = lambda b, a, _X=X, _Xc=Xc, _f=cold_from: _Xc(b, a) if a >= _f else _X(b, a)  # noqa: E731
     L = _read_lines(work / "lines.csv")
     # along="official" moves the ghost along SB's path to the official split position. Not the default: in the
     # side-on pan (frames ~480-600) the base-path scale gives shifts of ~1000 px (v8) that push the ghost out of
     # shot where the footage already agrees with the official gap by eye; see PR notes.
     BP = BasePath(CA, trA) if along == "official" else None
-    geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP)
+    geo = plan(cmp, CA, CB, X_used, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP)
     corr_b = None
     if along_table is not None:
         tab = read_along_table(along_table)
@@ -604,9 +610,10 @@ def main(argv=None):
     ap.add_argument("--frames", nargs=2, type=int)
     ap.add_argument("--along", choices=["footage", "official"], default="footage")
     ap.add_argument("--along-table", type=Path, help="sideon_gap CSV: rail-calibrated official along-track shifts")
+    ap.add_argument("--cold-from", type=int, help="use gpu_cold direct registrations from this base frame on")
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
-    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table), indent=1))
+    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table, a.cold_from), indent=1))
 
 
 if __name__ == "__main__":
