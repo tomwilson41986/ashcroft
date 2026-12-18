@@ -12,6 +12,15 @@ model's, the frozen model has decayed.
   a twin row touches, without the features the cut check barred. The shared fast-loop cache is read when it reaches
   that day; otherwise the cache is built again in memory to that day (``fastloop.build_cache``: nothing of the build
   is written to S3). Stored once a month under ``challenger/<YYYY-MM>/``; never fitted again.
+- **The full recipe from the January 2027 model** (the owner, 18 Dec 2026: "switch", after greyhound-refit-recipe-1217
+  passed: +0.000216 a race, 90% +0.000141 to +0.000291, Jan 2024 to Nov 2026; ``RECIPE_FROM``): the early-stopped
+  fits above give only their rounds; each seed is then fitted again on ALL the fit days at round(best_iteration x
+  1.1) rounds with no early stop (``research/greyhound/refit_recipe.py`` ``full_rounds``, ``fit_fixed``), and those
+  are the fits stored and served. The six rules' cuts are read off the month just ended, scored out of sample by the
+  previous month's full-recipe fits (stored, or, where the previous month was not fitted that way, a warm-up fit of the
+  full recipe to the end of the month before it, as the study's warm-up month); the early-stop cuts only where the
+  month just ended has no rows (``cut_source`` in the meta says which). ``--refit --dry-run`` fits the same and writes
+  it under ``challenger/refit_dry/<YYYY-MM>/``, which nothing serves.
 - ``--serve``: the frozen serve itself (``sp_offset_forward.serve``) run through a store that reads the challenger's
   fits and writes ``challenger/served/<day>.csv``: the same card, the same centring, the same first-serve-wins rule.
   A day's model is fixed at its first serve (``challenger/served/<day>.json``, with the cuts). A GBGB outage does
@@ -58,6 +67,7 @@ log = logging.getLogger(__name__)
 TAG = "greyhound-sp-offset-challenger-1130"
 CPREFIX = f"{fw.PREFIX}/challenger"
 MONTHS_BACK = 12                  # a serve looks this many months back for the latest refit
+RECIPE_FROM = "2027-01"           # the full recipe's first model month (the owner, 18 Dec 2026; greyhound-refit-recipe-1217)
 RACE_SHARE = 0.8                  # a stored GBGB copy with fewer than this share of the weekday's usual races is thin
 Z90 = 1.6448536                   # the 90% interval by day, as research/greyhound/sp_harness.py ratio_t
 
@@ -85,12 +95,17 @@ def months_back(day: date, n: int = MONTHS_BACK) -> list[str]:
     return out
 
 
-def model_key(month: str) -> str:
-    return f"{CPREFIX}/{month}/models.json"
+def model_key(month: str, dry: bool = False) -> str:
+    return f"{CPREFIX}/{'refit_dry/' if dry else ''}{month}/models.json"
 
 
-def meta_key(month: str) -> str:
-    return f"{CPREFIX}/{month}/meta.json"
+def meta_key(month: str, dry: bool = False) -> str:
+    return f"{CPREFIX}/{'refit_dry/' if dry else ''}{month}/meta.json"
+
+
+def recipe_of(month: str) -> str:
+    """The recipe a month's refit uses: ``full`` from ``RECIPE_FROM``, ``current`` (the freeze's own) before it."""
+    return "full" if month >= RECIPE_FROM else "current"
 
 
 def served_key(ds: str, dry: bool = False) -> str:
@@ -344,11 +359,68 @@ def load_data(store, cutoff: date, cache: str = "auto"):
     return df, cmeta, "built"
 
 
-def refit(store, month: str, cache: str = "auto", seeds: tuple[int, ...] = fw.SEEDS, today: date | None = None) -> dict:
+FIT_COLS = ("day", "race_id", "won", "bsp_p_norm")
+
+
+def score_rows(models, rows: pd.DataFrame, feats: list[str]) -> np.ndarray:
+    """The fits' mean raw score on ``rows``, centred on each race (the residual a serve reads)."""
+    f = fw.score(models, rows[feats].to_numpy(np.float32, na_value=np.nan))
+    return f - pd.Series(f).groupby(rows.race_id.to_numpy()).transform("mean").to_numpy()
+
+
+def stage2_cuts(s: np.ndarray) -> dict:
+    """The six rules' cuts: each rule's quantile of the centred residuals ``s``."""
+    from research.greyhound import sp_offset as so
+    return {name: float(np.quantile(np.asarray(s, float), q)) for name, _, q in so.STAGE2}
+
+
+def full_fit(d: pd.DataFrame, feats: list[str], seeds: tuple[int, ...]):
+    """The full recipe on ``d``: the freeze's early-stopped fits for their rounds, then each seed fitted again on every
+    row at round(best_iteration x 1.1) rounds, no early stop. Returns (full fits, early-stop meta, full rounds)."""
+    from research.greyhound import refit_recipe as rr
+    from research.greyhound import sp_offset as so
+    es, meta = fw.freeze_fit(d, feats, seeds=seeds)
+    rounds = [rr.full_rounds(m.best_iteration) for m in es]
+    del es
+    race = pd.factorize(d.race_id)[0]
+    won = d.won.to_numpy(float)
+    base = np.log(np.clip(d.bsp_p_norm.to_numpy(float), 1e-9, 1.0))
+    X = d[feats].to_numpy(np.float32, na_value=np.nan)
+    fits = [rr.fit_fixed(X, won, race, base, r, dict(so.PARAMS, seed=int(sd))) for r, sd in zip(rounds, seeds)]
+    return fits, meta, rounds
+
+
+def previous_scores(store, month: str, d: pd.DataFrame, feats: list[str], seeds: tuple[int, ...]):
+    """The month just ended (the month before ``month``) scored out of sample by the full recipe fitted to the end of
+    the month before it: the stored fits when that month was refitted on the full recipe with features ``d`` holds,
+    else a warm-up fit. Returns (centred residuals or None, source, races)."""
+    prev = str(pd.Period(month, freq="M") - 1)
+    rows = d[d.day.str[:7] == prev]
+    if not len(rows):
+        return None, "no data found: no rows in the month just ended", 0
+    races = int(rows.race_id.nunique())
+    models, pmeta = load_month(store, prev)
+    pf = list((pmeta or {}).get("features") or [])
+    if models and (pmeta or {}).get("recipe") == "full" and pf and all(f in d.columns for f in pf):
+        return score_rows(models, rows, pf), f"previous_month_stored ({prev})", races
+    upto = f"{fit_cutoff(prev):%Y-%m-%d}"
+    w = d.loc[(d.day <= upto).to_numpy(), list(FIT_COLS) + list(feats)]
+    if not len(w):
+        return None, "no data found: no rows before the month just ended", races
+    fits, _, _ = full_fit(w, feats, seeds)
+    del w
+    return score_rows(fits, rows, feats), f"previous_month_warm_up ({prev}, fitted to {upto})", races
+
+
+def refit(store, month: str, cache: str = "auto", seeds: tuple[int, ...] = fw.SEEDS, today: date | None = None,
+          dry: bool = False, recipe: str | None = None) -> dict:
     from greyhound import fastloop as fl
-    if store.get(meta_key(month)):
+    if store.get(meta_key(month, dry)):
         return {"note": f"{month} already refitted: not fitted again",
-                **{k: v for k, v in json.loads(store.get(meta_key(month))).items() if k != "features"}}
+                **{k: v for k, v in json.loads(store.get(meta_key(month, dry))).items() if k != "features"}}
+    recipe = recipe or recipe_of(month)
+    if recipe not in ("current", "full"):
+        raise SystemExit(f"unknown recipe {recipe}")
     cutoff = fit_cutoff(month)
     if cutoff >= (today or fw.uk_today()):
         raise SystemExit(f"{month} has not started: its refit reads to {cutoff}")
@@ -356,19 +428,36 @@ def refit(store, month: str, cache: str = "auto", seeds: tuple[int, ...] = fw.SE
     df, cmeta, source = load_data(store, cutoff, cache)
     d, feats, left_out = fit_rows(df, cmeta, cutoff)
     del df
-    log.info("refit %s: %d rows of %d races to %s (%s cache %s to %s); %d features; %d seeds", month, len(d),
-             d.race_id.nunique(), d.day.max(), source, cmeta.get("hash"), cmeta.get("last_day"), len(feats), len(seeds))
-    models, meta = fw.freeze_fit(d, feats, seeds=seeds)
+    log.info("refit %s (%s recipe%s): %d rows of %d races to %s (%s cache %s to %s); %d features; %d seeds", month,
+             recipe, ", dry run" if dry else "", len(d), d.race_id.nunique(), d.day.max(), source, cmeta.get("hash"),
+             cmeta.get("last_day"), len(feats), len(seeds))
+    extra: dict = {}
+    if recipe == "full":
+        prev_s, cut_source, cut_races = previous_scores(store, month, d, feats, seeds)
+        log.info("refit %s: cuts from %s", month, cut_source)
+        models, meta, rounds = full_fit(d, feats, seeds)
+        extra = {"full_rounds": rounds, "cuts_early_stop": meta["cuts"], "cut_source": cut_source,
+                 "cut_races": cut_races}
+        if prev_s is not None:
+            meta["cuts"] = stage2_cuts(prev_s)
+            extra["cut_runners"] = int(len(prev_s))
+        else:
+            extra["cut_source"] = f"early_stop_fallback ({cut_source})"
+        texts = [m.model_to_string(num_iteration=-1) for m in models]
+    else:
+        models, meta = fw.freeze_fit(d, feats, seeds=seeds)
+        texts = [m.model_to_string(num_iteration=m.best_iteration) for m in models]
     raw = store.get(fw.META_KEY)                       # read only: the frozen features, to say whether they match
     frozen = json.loads(raw) if raw else None
-    meta.update({"tag": TAG, "month": month, "cutoff": str(cutoff), "cache_source": source,
-                 "cache_hash": cmeta.get("hash"), "cache_last_day": cmeta.get("last_day"), "code_hash": fl.code_hash(),
-                 "touched_races_left_out": left_out, "features_barred": list(fw.DROP_FEATURES),
+    meta.update({"tag": TAG, "month": month, "recipe": recipe, "dry_run": bool(dry), "cutoff": str(cutoff),
+                 "cache_source": source, "cache_hash": cmeta.get("hash"), "cache_last_day": cmeta.get("last_day"),
+                 "code_hash": fl.code_hash(), "touched_races_left_out": left_out,
+                 "features_barred": list(fw.DROP_FEATURES),
                  "features_as_frozen": None if frozen is None else list(feats) == list(frozen.get("features") or []),
-                 "seconds": round(time.monotonic() - t0),
+                 **extra, "seconds": round(time.monotonic() - t0),
                  "refit_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    store.put(model_key(month), json.dumps([m.model_to_string(num_iteration=m.best_iteration) for m in models]).encode())
-    store.put(meta_key(month), json.dumps(meta, indent=1).encode())
+    store.put(model_key(month, dry), json.dumps(texts).encode())
+    store.put(meta_key(month, dry), json.dumps(meta, indent=1).encode())
     return {k: v for k, v in meta.items() if k != "features"}
 
 
@@ -575,7 +664,10 @@ def main(argv=None) -> int:
                     help="--refit: the shared fast-loop cache if it reaches the cutoff (auto), it or fail (shared), or "
                          "a build to the cutoff in memory (build)")
     ap.add_argument("--seeds", type=int, default=len(fw.SEEDS), help="--refit: seeds 1..N (the frozen model: 20)")
-    ap.add_argument("--dry-run", action="store_true", help="--serve: a rehearsal, written to served_dry/, never settled")
+    ap.add_argument("--dry-run", action="store_true", help="--serve: a rehearsal, written to served_dry/, never settled; "
+                                                         "--refit: written to refit_dry/<month>/, never served")
+    ap.add_argument("--recipe", choices=("current", "full"), help="--refit: the recipe (default: full from "
+                                                                  f"{RECIPE_FROM}, current before)")
     ap.add_argument("--date", help="UK racing day, YYYY-MM-DD (default today)")
     ap.add_argument("--days", type=int, default=4, help="--settle: this many completed days back from --date")
     ap.add_argument("--out", default="out/sp_offset_challenger")
@@ -589,7 +681,8 @@ def main(argv=None) -> int:
         month = a.month or month_of(fw.uk_today())
         if len(month) != 7 or month[4] != "-":
             raise SystemExit("--month must be YYYY-MM")
-        res["refit"] = refit(store, month, cache=a.cache, seeds=tuple(range(1, a.seeds + 1)))
+        res["refit"] = refit(store, month, cache=a.cache, seeds=tuple(range(1, a.seeds + 1)), dry=a.dry_run,
+                             recipe=a.recipe)
     if a.serve:
         res["serve"] = serve(store, day, dry=a.dry_run)
     if a.settle:
