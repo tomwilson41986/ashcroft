@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# racing2 ghost overlay, running lines on GPU (Colab). Mount Drive first in Python: drive.mount('/content/drive').
+# racing2 ghost overlay, running lines on GPU (Colab). Outputs go to Drive if it is mounted, else /content/out.
 # Usage: bash run_lines.sh [STAGES] [FORCE]    e.g. bash run_lines.sh lines,render lines
 set -euo pipefail
 BRANCH=${BRANCH:-claude/breeze-ghost-gpu-lines}
 STAGES=${1:-frames,segment,steps,cross,lines,render}
 FORCE=${2:-}
-OUT=/content/drive/MyDrive/racing2_ghost_gpu/lines
+if [[ -d /content/drive/MyDrive ]]; then OUT=${OUT:-/content/drive/MyDrive/racing2_ghost_gpu/lines}; else OUT=${OUT:-/content/out/lines}; fi
+echo "outputs -> $OUT"
 CFG=breeze_ghost/configs/craven2026_147_v_177.yaml
 python -c "import torch; assert torch.cuda.is_available(), 'No GPU: Runtime > Change runtime type > GPU'; print('GPU', torch.cuda.get_device_name(0))"
 python -m pip -q install romatch==0.1.2 kornia==0.9.2 ultralytics==8.3.230 gdown==5.2.0 2>&1 | grep -v -i warning || true
