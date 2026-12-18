@@ -382,7 +382,7 @@ def test_the_workflow_is_paper_only_runs_from_the_default_branch_and_keeps_off_o
                 assert jname == "watch" and "paper-lay at T-60" in st.get("name", ""), (jname, st.get("name"))
     for ln in (x.strip() for x in text.splitlines()):
         if "LIVE_APP_KEY" in ln and "python" in ln:
-            assert ln.startswith('BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h30m python -m us.tom_paper --watch'), ln
+            assert ln.startswith('BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 930m python -m us.tom_paper --watch'), ln
         assert not re.search(r"echo[^;]*\$\{?BETFAIR_LIVE_APP_KEY\b", ln), ln
     run = "\n".join(s.get("run", "") for j in wf["jobs"].values() for s in j["steps"])
     for ln in run.splitlines():
@@ -963,8 +963,8 @@ def test_the_workflow_s_time_limit_is_after_the_watch_s_own_stop():
     run = next(s["run"] for s in wf["jobs"]["watch"]["steps"] if "--watch" in s.get("run", ""))
     until = re.search(r"--until (\d\d):(\d\d)", run)
     longest = (24 * 60 - (hh * 60 + mm)) + int(until.group(1)) * 60 + int(until.group(2))
-    lim = re.search(r"timeout (\d+)h(?:(\d+)m)? python -m us.tom_paper --watch", run)
-    step_limit = int(lim.group(1)) * 60 + int(lim.group(2) or 0)
+    lim = re.search(r"timeout (\d+)([mh]) python -m us.tom_paper --watch", run)       # one number, one unit (GNU)
+    step_limit = int(lim.group(1)) * (60 if lim.group(2) == "h" else 1)
     assert longest == 14 * 60 + 52 and step_limit > longest
     assert wf["jobs"]["watch"]["timeout-minutes"] > step_limit        # the step's limit acts first
 

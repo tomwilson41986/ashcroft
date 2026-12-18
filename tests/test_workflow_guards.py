@@ -695,6 +695,23 @@ def test_a_session_on_the_wrong_runner_is_asked_for_again_and_nothing_else():
     assert "auto_trade" not in run and "TRADING_LIVE" not in run
 
 
+def test_every_timeout_in_a_workflow_is_one_number_and_one_unit():
+    """GNU timeout takes '930m' but refuses '15h30m' (exit 125 before the command starts): the US paper watch did not
+    run on 17 Dec 2026 (us-tom-paper.yml, run 50069202505) for that reason. Literal durations only: a computed one
+    ($((...)), "${LIMIT}m") is not read here."""
+    import glob
+    import re
+    bad = []
+    for f in sorted(glob.glob(".github/workflows/*.yml")):
+        for n, ln in enumerate(open(f, encoding="utf-8"), 1):
+            if ln.lstrip().startswith("#"):
+                continue
+            for m in re.finditer(r"(?<![\w-])timeout\s+(\d\S*)\s", ln):
+                if not re.fullmatch(r"\d+(\.\d+)?[smhd]?", m.group(1)):
+                    bad.append(f"{f}:{n}: timeout {m.group(1)}")
+    assert not bad, bad
+
+
 def test_a_recorder_run_on_the_wrong_runner_is_asked_for_again_and_nothing_else():
     """18 Dec 2026: every live-record run from 16 Dec landed on the US server and the guard stopped it. As the
     trader's retry: only the dispatch, capped, after the guard stopped the job; the morning run that gives way to a
