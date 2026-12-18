@@ -420,6 +420,7 @@ def project(js, path, hs, q):
     return jstar, lat, h, end
 
 
+GROUND_FIT: dict = {}
 HORSE_M = 2.4   # hoof to jockey's helmet at the gallop, metres: an ASSUMED scale, used only for the ground geometry
 
 
@@ -453,10 +454,26 @@ def ground_geometry(cmp, CA, trA: dict, nA: int, half=12) -> dict:
     U = np.array([raw[j] for j in js])
     w = min(25, len(js) - (1 - len(js) % 2))
     R = savgol_filter(U[:, 2], w, 2) if w >= 5 else U[:, 2]
+    # s is only measurable where the path is oblique in the image; near side-on (path ~horizontal, R ~1) the ratio is
+    # 0/0. So fit the physical model s = h / dist, dist = sqrt(d0^2 + (x - x0)^2) (camera h metres up, d0 metres
+    # from the line of running, closest at official distance x0) to the well-conditioned frames and use it everywhere.
+    from scipy.optimize import least_squares
+    x = np.array([cmp.base.splits.dist(cmp.base.sync.tau(j)) for j in js])
+    den = 1.0 / np.clip(R, 0.02, 0.999) ** 2 - U[:, 0] ** 2
+    good = (np.abs(U[:, 1]) > 0.25) & (R < 0.9) & (den > 0.05)
+    s_raw = np.sqrt(np.clip(U[:, 1] ** 2 / np.maximum(den, 1e-9), 1e-6, 1.0))
+    f = lambda p: np.log(p[0] / np.sqrt(p[1] ** 2 + (x[good] - p[2]) ** 2)) - np.log(s_raw[good])
+    x_side = float(x[np.argmax(R)])
+    fit = least_squares(f, [5.0, 60.0, x_side], bounds=([0.1, 2.0, -500.0], [200.0, 2000.0, 1500.0]), loss="soft_l1")
+    h_cam, d0, x0 = fit.x
+    s_model = h_cam / np.sqrt(d0 ** 2 + (x - x0) ** 2)
+    GROUND_FIT.update(camera_height_m=round(float(h_cam), 2), line_distance_m=round(float(d0), 1),
+                      closest_at_official_m=round(float(x0), 1), frames_used=int(good.sum()),
+                      log_s_rms=round(float(np.sqrt(np.mean(fit.fun ** 2))), 3))
     out = {}
-    for j, (ux, uy, _), r in zip(js, U, R):
+    for j, (ux, uy, _), r, sm in zip(js, U, R, s_model):
         r = float(np.clip(r, 0.02, 0.999))
-        s2 = float(np.clip(uy * uy / max(1.0 / (r * r) - ux * ux, 1e-9), 0.005 ** 2, 1.0))
+        s2 = float(np.clip(sm * sm, 0.002 ** 2, 1.0))
         c = np.array([uy, -s2 * ux])
         c /= np.linalg.norm(c)
         sq = np.sqrt(s2)
@@ -530,7 +547,7 @@ def lines(cmp, CA: Chain, CB: Chain, X: Cross, trA: dict, trB: dict, nA: int, nB
     lm = np.array([r["lateral_m"] for r in inner], float)
     sv = np.array([r["view_s"] for r in inner])
     pct = lambda x: [round(float(np.nanpercentile(x, q)), 3) for q in (10, 50, 90)] if len(x) else None
-    return dict(ghost_frames=len(rows), interior=len(inner), footage_minus_official_s_p10_p50_p90=pct(fo),
+    return dict(ground_fit=dict(GROUND_FIT), ghost_frames=len(rows), interior=len(inner), footage_minus_official_s_p10_p50_p90=pct(fo),
                 lateral_m_p10_p50_p90=pct(lm), view_s_p10_p50_p90=pct(sv))
 
 
