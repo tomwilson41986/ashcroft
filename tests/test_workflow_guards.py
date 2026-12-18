@@ -693,3 +693,20 @@ def test_a_session_on_the_wrong_runner_is_asked_for_again_and_nothing_else():
     env = retry["steps"][0]["env"]
     assert not any("secrets." in str(v) for v in env.values())          # no key reaches GitHub's runner
     assert "auto_trade" not in run and "TRADING_LIVE" not in run
+
+
+def test_every_timeout_in_a_workflow_is_one_number_and_one_unit():
+    """GNU timeout takes '930m' but refuses '15h30m' (exit 125 before the command starts): the US paper watch did not
+    run on 17 Dec 2026 (us-tom-paper.yml, run 50069202505) for that reason. Literal durations only: a computed one
+    ($((...)), "${LIMIT}m") is not read here."""
+    import glob
+    import re
+    bad = []
+    for f in sorted(glob.glob(".github/workflows/*.yml")):
+        for n, ln in enumerate(open(f, encoding="utf-8"), 1):
+            if ln.lstrip().startswith("#"):
+                continue
+            for m in re.finditer(r"(?<![\w-])timeout\s+(\d\S*)\s", ln):
+                if not re.fullmatch(r"\d+(\.\d+)?[smhd]?", m.group(1)):
+                    bad.append(f"{f}:{n}: timeout {m.group(1)}")
+    assert not bad, bad

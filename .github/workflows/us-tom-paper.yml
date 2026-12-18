@@ -27,7 +27,8 @@ name: US Tom model T-60 lay and T-15 back, paper
 # The watch's time limit: the loop stops by itself at 04:45 UK, or sooner once every market has had its marks and
 # every market with a paper bet its closed book. From the 13:53 UTC start that is up to 14h52m in winter, so the old
 # 14h limit cut the loop before it could finish (16 Dec 2026, run 49813192727: exit 124 at about 04:08 UTC with one
-# closed book, due 04:34 UTC, still to read). The limit is 15h30m now, a backstop only.
+# closed book, due 04:34 UTC, still to read). The limit is 930m (15h30m) now, a backstop only: GNU timeout takes one number and one unit, so "15h30m" is refused
+# (17 Dec 2026, run 50069202505: exit 125, no watch that night).
 # It runs only from the default branch: until this file is merged nothing here runs (the owner decides).
 
 on:
@@ -194,7 +195,7 @@ jobs:
           mkdir -p out
           D="$(TZ=Europe/London date +%F)"
           if [ -z "$BETFAIR_LIVE_APP_KEY" ]; then echo "no live key: the paper watch reads the live books"; exit 1; fi
-          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h30m python -m us.tom_paper --watch --date "$D" --until 04:45 --out out/ | tee out/watch_stdout.json
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 930m python -m us.tom_paper --watch --date "$D" --until 04:45 --out out/ | tee out/watch_stdout.json
       - name: Summary
         if: always()
         run: |
