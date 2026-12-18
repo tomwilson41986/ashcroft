@@ -30,6 +30,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy.signal import medfilt, savgol_filter
 
 from . import rail_scale as RS
 from .video import mask_path, read_track
@@ -123,6 +124,8 @@ def main(argv=None):
     ap.add_argument("--render-frames", type=Path, required=True)
     ap.add_argument("--range", nargs=2, type=int, required=True)
     ap.add_argument("--fps", type=float, default=25.0)
+    ap.add_argument("--lines", type=Path, required=True, help="gpu_lines lines.csv (ground-model view_s per base frame)")
+    ap.add_argument("--max-tan", type=float, default=0.6, help="use frames where the track is within atan(this) of side-on")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     track = read_track(a.track) if a.track else {}
@@ -144,35 +147,59 @@ def main(argv=None):
     bx = np.array([float(fr[t]["base_x"]) for t in ts])
     gx = np.array([float(fr[t]["ghost_pred_x"]) for t in ts])
     gap = np.array([float(fr[t]["gap_s"]) for t in ts])
-    from scipy.signal import savgol_filter
+    by = np.array([float(fr[t]["base_y"]) for t in ts])
+    gy = np.array([float(fr[t]["ghost_pred_y"]) for t in ts])
+    la, ls = [], []
+    with open(a.lines, newline="") as f:
+        for r in csv.DictReader(f):
+            if r.get("view_s", "") not in ("", "nan"):
+                la.append(float(r["a"]))
+                ls.append(float(r["view_s"]))
+    o = np.argsort(la)
+    sv = np.interp(T, np.array(la)[o], np.array(ls)[o])     # view elevation sine (ground model), per frame
+    bsl = np.array([rows[t]["rail_b"] for t in ts])
     w = 15 if len(T) >= 15 else (len(T) // 2) * 2 - 1
+    bsl = savgol_filter(medfilt(bsl, 7), w, 2)
     bxs = savgol_filter(bx, w, 2)
     sb_dx = savgol_filter(bx, w, 2, deriv=1)          # px per frame (frames are consecutive inside runs)
-    from scipy.signal import medfilt
     bgs = savgol_filter(medfilt(bg, 7), w, 2)
     run = sb_dx - bgs                                   # SB over the ground, image px/frame (signed)
     direction = np.sign(np.median(run))                 # -1: running right-to-left
     rel = np.abs(run)
-    ahead_px = (gx - bxs) * direction                   # ghost ahead of SB along the running direction
+    # split the ghost-SB offset into along-track and cross-track parts. Long-lens affine camera: along-track
+    # image direction (1, b) with b the rail slope, cross-track (b, -s^2) (ground_geometry). x-part of the along
+    # component: p = (dx s^2 + b dy) / (s^2 + b^2). Without this, the ghost's ~5 m lateral offset shows as an
+    # along-track gap in any view that is not square on.
+    dx, dy = gx - bx, gy - by
+    s2 = sv ** 2
+    p_along = (dx * s2 + bsl * dy) / (s2 + bsl ** 2)
+    tan_a = np.abs(bsl) / sv
+    ahead_px = p_along * direction                      # ghost ahead of SB along the running direction
     ahead_px = savgol_filter(ahead_px, w, 2)
     foot_s = ahead_px / rel / a.fps
     off_s = -gap                                        # gap_s < 0 means the ghost is ahead
     shift_px = (off_s - foot_s) * a.fps * rel
+    use = tan_a <= a.max_tan
     out = []
     for i, t in enumerate(ts):
-        b = rows[t]["rail_b"]
-        ux, uy = direction / np.sqrt(1 + b * b), direction * b / np.sqrt(1 + b * b)
+        if not use[i]:
+            continue
+        b = bsl[i]
+        ux, uy = direction, direction * b               # shift_px is the x part; along-track keeps y = b x
         out.append(dict(frame=t, bg_dx=round(bg[i], 2), bg_dx_s=round(bgs[i], 2), sb_dx=round(sb_dx[i], 2),
                         rel=round(rel[i], 2), corr=rows[t]["corr"], period_px=round(per.get(t, np.nan), 1),
                         footage_ahead_s=round(foot_s[i], 4), official_ahead_s=round(off_s[i], 4),
-                        shift_px=round(shift_px[i], 1), ux=round(ux, 5), uy=round(uy, 5)))
+                        shift_px=round(shift_px[i], 1), ux=round(ux, 5), uy=round(uy, 5),
+                        rail_b=round(bsl[i], 4), view_s=round(sv[i], 4), tan_a=round(tan_a[i], 3),
+                        dx=round(dx[i], 1), dy=round(dy[i], 1), p_along=round(p_along[i], 1)))
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(out[0]))
         wr.writeheader()
         wr.writerows(out)
     d = np.array([o["footage_ahead_s"] - o["official_ahead_s"] for o in out])
-    print(f"frames {len(out)} ({ts[0]}-{ts[-1]}); footage minus official ahead_s p10/p50/p90",
+    shift_px = np.array([o["shift_px"] for o in out])
+    print(f"frames {len(out)} ({out[0]['frame']}-{out[-1]['frame']}); footage minus official ahead_s p10/p50/p90",
           np.percentile(d, [10, 50, 90]).round(3), "shift px p50/max", np.percentile(np.abs(shift_px), [50, 100]).round(1))
 
 
