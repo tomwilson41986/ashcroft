@@ -712,18 +712,11 @@ def test_every_timeout_in_a_workflow_is_one_number_and_one_unit():
     assert not bad, bad
 
 
-def test_a_recorder_run_on_the_wrong_runner_is_asked_for_again_and_nothing_else():
-    """18 Dec 2026: every live-record run from 16 Dec landed on the US server and the guard stopped it. As the
-    trader's retry: only the dispatch, capped, after the guard stopped the job; the morning run that gives way to a
-    live trader is not asked for again."""
+
+def test_the_recorder_is_not_asked_for_again_off_the_wrong_runner():
+    """18 Dec 2026: the retry of PR 713 dispatched the recorder 9 times and every run landed on the US server: the UK
+    server is the trader's all day, and the trader's job records the day's books itself. Removed."""
     import yaml as _yaml
     wf = _yaml.safe_load((WORKFLOWS / "live-record.yml").read_text())
-    rec, retry = wf["jobs"]["record"], wf["jobs"]["retry"]
-    assert rec["outputs"]["wrong_runner"] == "${{ steps.uk.outputs.wrong_runner }}"
-    assert rec["steps"][0]["id"] == "uk" and "wrong_runner=true" in rec["steps"][0]["run"]
-    assert retry["needs"] == "record" and retry["if"] == "always() && needs.record.outputs.wrong_runner == 'true'"
-    assert retry["runs-on"] == "ubuntu-latest" and retry["permissions"] == {"actions": "write"}
-    run = retry["steps"][0]["run"]
-    assert '"$ATTEMPT" -ge 8' in run and "actions/workflows/live-record.yml/dispatches" in run
-    assert "'55 6 * * *'" in run and "exit 0" in run
-    assert not any("secrets." in str(v) for v in retry["steps"][0]["env"].values())
+    assert set(wf["jobs"]) == {"record"}
+
