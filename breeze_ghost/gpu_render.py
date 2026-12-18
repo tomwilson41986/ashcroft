@@ -116,6 +116,54 @@ def plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1):
     return geo
 
 
+def _local_fit(pts, offs, k):
+    """Quadratic fit through points (already carried into one frame) at frame offsets `offs`; value at offset 0."""
+    if len(pts) < 5:
+        return None
+    P, o = np.asarray(pts, float), np.asarray(offs, float)
+    A = np.vstack([np.ones_like(o), o, o * o]).T
+    return np.linalg.lstsq(A, P, rcond=None)[0][0]
+
+
+def steady(geo, CA, CB, trB_all, k=4, cap=0.35):
+    """Remove frame-to-frame registration noise from the ghost placement.
+
+    The ghost's hoof point is first smoothed within its own clip (neighbours carried into the same ghost frame, so
+    camera motion cancels and only gait/segmentation noise is averaged), then sent through each frame's registration
+    M_t. That point should move smoothly in the base camera too; its residual from a local quadratic (neighbours
+    carried into frame t through the base chain) is registration noise, removed by a translation on M_t (capped at
+    `cap` ghost heights so it can never relocate the horse). Returns the per-frame correction in px for QA."""
+    keys = sorted(t for t in geo if geo[t]["s"] in trB_all)
+    qs = {}
+    for s in sorted({geo[t]["s"] for t in keys}):
+        pts, offs = [], []
+        for d in range(-k, k + 1):
+            if s + d in trB_all:
+                pts.append(apply(CB(s + d, s), np.array([trB_all[s + d]["hoof_x"], trB_all[s + d]["hoof_y"]])))
+                offs.append(d)
+        qs[s] = _local_fit(pts, offs, k)
+    r = {t: apply(geo[t]["M"], qs[geo[t]["s"]]) for t in keys if qs[geo[t]["s"]] is not None}
+    corr = {}
+    for t in r:
+        pts, offs = [], []
+        for d in range(-k, k + 1):
+            if t + d in r:
+                pts.append(apply(CA(t + d, t), r[t + d]))
+                offs.append(d)
+        sm = _local_fit(pts, offs, k)
+        if sm is None:
+            continue
+        dlt = sm - r[t]
+        hg = trB_all[geo[t]["s"]]["height"] * local_scale(geo[t]["M"], qs[geo[t]["s"]])
+        n = np.linalg.norm(dlt)
+        if n > cap * hg:
+            dlt = dlt * cap * hg / n
+        T = np.array([[1, 0, dlt[0]], [0, 1, dlt[1]], [0, 0, 1]], float)
+        geo[t]["M"] = T @ geo[t]["M"]
+        corr[t] = float(np.linalg.norm(dlt))
+    return corr
+
+
 def _poly(d, pts, col, width, W, H, alpha):
     keep = (pts[:, 0] > -200) & (pts[:, 0] < W + 200) & (pts[:, 1] > -200) & (pts[:, 1] < H + 200)
     seg = []
@@ -230,6 +278,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
     X = Cross(work / "cross.npz", CA, CB, trA, W, H)
     L = _read_lines(work / "lines.csv")
     geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1)
+    steady_px = steady(geo, CA, CB, trB_all)
 
     fonts = (_font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), _font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
              _font(["Inter-SemiBold.otf", "DejaVuSans-Bold.ttf"], 15), _font(["Inter-Medium.otf", "DejaVuSans.ttf"], 20),
@@ -352,6 +401,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
     for t, im in stills.items():
         cv2.imwrite(f"{stem}_still_{t:03d}.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 90])
     qa = qa_summary(log, X, L, cmp, CA, f1)
+    sv = np.array(list(steady_px.values()))
+    qa["steady_correction_px_p50_p95_max"] = [round(float(np.percentile(sv, q)), 1) for q in (50, 95, 100)] if len(sv) else None
     Path(f"{stem}.qa.json").write_text(json.dumps(qa, indent=1))
     plots(L, log, cmp, f"{stem}_plots.png", CA, f1)
     return qa
