@@ -1,0 +1,22 @@
+# Senorita Bonita (lot 147) solid, Libertango (lot 177) ghost. Tattersalls Craven Breeze Up 2026.
+# Splits: breeze_ghost/data/craven2026_lots_147_177.csv (extracted by breeze_ghost.sheet from the official workbook).
+# Sync frames: nose crossing the winning-post line of sight, measured frame by frame in the original overlay work
+# (project thread "Horse race ghost overlay video", 16 Dec 2026). The start crossing is NOT yet verified on video.
+id: craven2026_147_v_177
+title: Tattersalls Craven Breeze Up 2026
+splits: ../data/craven2026_lots_147_177.csv
+timing_points: [start, start+10m, 1F, 1F+10m, line, GO]
+fps: 25
+frames: [0, 650]          # base clip frames to render (the clip runs to the end of the timed gallop out)
+base:
+  lot: "147"
+  name: Senorita Bonita
+  label: Lot 147 - Starspangledbanner
+  clip: sb.mp4            # resolved against --clips DIR; videos are never committed
+  sync: {point: line, frame: 544.26}
+ghost:
+  lot: "177"
+  name: Libertango
+  label: Lot 177 - No Nay Never
+  clip: lib.mp4
+  sync: {point: line, frame: 538.66}

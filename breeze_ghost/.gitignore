@@ -1,0 +1,6 @@
+# videos and pipeline outputs never go in git
+*.mp4
+*.mov
+*.pt
+work/
+out/
