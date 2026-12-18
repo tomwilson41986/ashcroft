@@ -313,7 +313,7 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     return (bx, by, bx + tw, by + th)
 
 
-def read_along_table(path, ramp=12):
+def read_along_table(path, ramp=25):
     """sideon_gap output -> {base frame: image shift vector}, ramped in and out over `ramp` frames at each end of
     every run so the ghost never jumps where the calibration starts or stops."""
     rows = {}

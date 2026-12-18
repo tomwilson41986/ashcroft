@@ -179,7 +179,14 @@ def main(argv=None):
     foot_s = ahead_px / rel / a.fps
     off_s = -gap                                        # gap_s < 0 means the ghost is ahead
     shift_px = (off_s - foot_s) * a.fps * rel
-    use = tan_a <= a.max_tan
+    # one continuous window (first to last near-side-on frame), the shift smoothed so the ghost never steps
+    ok = np.nonzero(tan_a <= a.max_tan)[0]
+    use = np.zeros(len(ts), bool)
+    if len(ok):
+        use[ok[0]:ok[-1] + 1] = True
+    if use.sum() >= 31:
+        idx = np.nonzero(use)[0]
+        shift_px[idx] = savgol_filter(shift_px[idx], 31, 2)
     out = []
     for i, t in enumerate(ts):
         if not use[i]:
