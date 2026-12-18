@@ -233,7 +233,7 @@ def panel(d, W, H, cmp, tau, gap, fonts):
     d.rectangle([0, 0, W, 132], fill=INK + (205,))
     d.text((34, 12), "racing", font=f_word, fill=WHITE + (255,))
     d.text((38 + d.textlength("racing", font=f_word), 8), "2", font=f_sup, fill=WHITE + (255,))
-    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL SPLITS, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
+    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
     d.text((36, 100), cmp.title.upper(), font=f_cap, fill=MUTED + (255,))
     for lx, rr, ghost in ((560, b, False), (940, g, True)):
         d.line([(lx, 47), (lx + 30, 47)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
@@ -267,8 +267,8 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
-    d.text((34, H - 30), "Gap and along-track position: official sale splits (constant speed between timing points). Horses, "
-           "running lines and position across the track: the footage.", font=f_cap,
+    d.text((34, H - 30), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
+           "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
            fill=(230, 230, 225, 220))
 
 
@@ -311,7 +311,7 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     return (bx, by, bx + tw, by + th)
 
 
-def render(cmp, clips, work, scratch, out, frame_range=None):
+def render(cmp, clips, work, scratch, out, frame_range=None, along="footage"):
     bclip, gclip = cmp.clip_path(cmp.base, clips), cmp.clip_path(cmp.ghost, clips)
     nA, W, H, _ = info(bclip)
     nB = info(gclip)[0]
@@ -325,7 +325,10 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
     trB_all = read_track(work / "ghost" / "track.csv")
     X = Cross(work / "cross.npz", CA, CB, trA, W, H)
     L = _read_lines(work / "lines.csv")
-    BP = BasePath(CA, trA)
+    # along="official" moves the ghost along SB's path to the official split position. Not the default: in the
+    # side-on pan (frames ~480-600) the base-path scale gives shifts of ~1000 px (v8) that push the ghost out of
+    # shot where the footage already agrees with the official gap by eye; see PR notes.
+    BP = BasePath(CA, trA) if along == "official" else None
     geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP)
     steady_px = steady(geo, CA, CB, trB_all)
 
@@ -542,9 +545,10 @@ def main(argv=None):
     ap.add_argument("--scratch", type=Path, default=Path("/content/r2/scratch"))
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", nargs=2, type=int)
+    ap.add_argument("--along", choices=["footage", "official"], default="footage")
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
-    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames), indent=1))
+    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along), indent=1))
 
 
 if __name__ == "__main__":
