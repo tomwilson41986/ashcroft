@@ -205,6 +205,96 @@ def cross(match, cmp, fa: Path, fb: Path, ma: Path, mb: Path, nA: int, nB: int, 
     return dict(pairs=len(prs), registered=int((~np.isnan(X[:, 0, 0])).sum()), median_inliers=float(np.median(inl)))
 
 
+def cross_track(match, fa: Path, fb: Path, ma: Path, mb: Path, W: int, H: int, work: Path, CA, CB, trA: dict,
+                scratch: Path, model="similarity", min_inliers=200, max_corr_hh=0.5) -> dict:
+    """Track the cross-clip registration pair to pair instead of matching each pair cold.
+
+    Cold matching fails where the two clips are at very different zoom on near-featureless turf (and can lock onto
+    the wrong identical rail post). So: start from the best cold registration in the wide head-on shots (and,
+    separately, in the wide going-away shots), predict the next pair through both camera chains, warp the ghost frame
+    into the base frame with that prediction, and let RoMa measure only the small residual. A residual larger than
+    max_corr_hh base-horse heights is treated as a wrong-post lock and refused (the prediction is kept). Forward and
+    backward passes from the two anchors meet in the middle; their disagreement is the QA number for this stage."""
+    z = np.load(work / "cross.npz")
+    a, b, inl0 = z["a"].astype(int), z["b"].astype(int), z["inliers"]
+    X0 = np.array([project_model(x, model, W, H) for x in z["X"]])
+    n = len(a)
+    tmp = scratch / "warped_b.jpg"
+
+    def pts(k):
+        t = trA.get(int(a[k]))
+        if t is None:
+            return _grid(W, H), 200.0
+        h = t["height"]
+        g = np.array([(t["hoof_x"] + dx * h, t["hoof_y"] + dy * h) for dx in (-1.5, 0, 1.5) for dy in (-1, -0.5, 0)])
+        return np.clip(g, 0, [W - 1, H - 1]).astype(np.float64), h
+
+    def refine(k, Xp):
+        A = fpath(fa, int(a[k]))
+        B = cv2.imread(str(fpath(fb, int(b[k]))))
+        Bw = cv2.warpPerspective(B, Xp, (W, H))
+        cv2.imwrite(str(tmp), Bw, [cv2.IMWRITE_JPEG_QUALITY, 96])
+        cover = cv2.warpPerspective(np.full((H, W), 255, np.uint8), Xp, (W, H))
+        bad_w = cv2.erode(cover, np.ones((31, 31), np.uint8)) == 0
+        mbk = cv2.imread(str(mask_path(mb, int(b[k]))), 0)
+        if mbk is not None:
+            bad_w |= cv2.dilate(cv2.warpPerspective(mbk, Xp, (W, H)), np.ones((61, 61), np.uint8)) > 0
+        bad_w |= furniture_mask(W, H, STATIC_FURNITURE) == 0
+        if (~bad_w).mean() < 0.08:
+            return Xp, "no_overlap", 0, np.nan
+        Hc, c, _ = homography(match, tmp, A, bad_w, bad_mask(ma, int(a[k]), W, H), W, H, thr=3.0)
+        if Hc is None or c < min_inliers:
+            return Xp, "pred", c, np.nan
+        Hc = project_model(Hc, model, W, H)
+        p, h = pts(k)
+        corr = _disc(Hc, np.eye(3), W, H, p)
+        if corr > max_corr_hh * h:
+            return Xp, "refused", c, corr
+        M = Hc @ Xp
+        return M / M[2, 2], "ok", c, corr
+
+    def run(k0, ks):
+        Xs = {k0: X0[k0]}
+        st = {k0: ("anchor", int(inl0[k0]), 0.0)}
+        prev = k0
+        for k in ks:
+            Xp = CA(int(a[prev]), int(a[k])) @ Xs[prev] @ CB(int(b[k]), int(b[prev]))
+            Xp /= Xp[2, 2]
+            Xs[k], s_, c, corr = refine(k, Xp)
+            st[k] = (s_, c, corr)
+            prev = k
+        return Xs, st
+
+    # anchors: the best cold registrations in the wide shots at each end
+    def best(lo, hi):
+        cand = [k for k in range(n) if lo <= a[k] <= hi and not np.isnan(X0[k, 0, 0])]
+        return max(cand, key=lambda k: inl0[k])
+    kf, kb = best(60, 200), best(585, 10 ** 6)
+    t0 = time.time()
+    Xf1, sf1 = run(kf, range(kf + 1, n))
+    Xf0, sf0 = run(kf, range(kf - 1, -1, -1))
+    Xb0, sb0 = run(kb, range(kb - 1, -1, -1))
+    Xb1, sb1 = run(kb, range(kb + 1, n))
+    print(f"  cross_track {time.time() - t0:.0f}s", flush=True)
+    XF = np.array([{**Xf0, **Xf1}[k] for k in range(n)])
+    XB = np.array([{**Xb0, **Xb1}[k] for k in range(n)])
+    SF, SB = {**sf0, **sf1}, {**sb0, **sb1}
+    dis = np.array([_disc(XF[k], XB[k], W, H, pts(k)[0]) / pts(k)[1] for k in range(n)])
+    np.savez_compressed(work / "cross_track.npz", a=a, b=b, XF=XF, XB=XB, disagree_hh=dis, kf=kf, kb=kb)
+    with open(work / "cross_track.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["a", "b", "fwd_status", "fwd_inliers", "fwd_corr_px", "bwd_status", "bwd_inliers", "bwd_corr_px",
+                    "fwd_vs_bwd_hh"])
+        for k in range(n):
+            w.writerow([a[k], b[k], *SF[k], *SB[k], round(float(dis[k]), 3)])
+    cnt = lambda S, v: sum(1 for x in S.values() if x[0] == v)
+    return dict(anchor_fwd_a=int(a[kf]), anchor_bwd_a=int(a[kb]), pairs=n,
+                fwd={v: cnt(SF, v) for v in ("ok", "pred", "refused", "no_overlap")},
+                bwd={v: cnt(SB, v) for v in ("ok", "pred", "refused", "no_overlap")},
+                fwd_vs_bwd_hh_p50=float(np.median(dis)), fwd_vs_bwd_hh_p90=float(np.percentile(dis, 90)),
+                fwd_vs_bwd_hh_max=float(dis.max()))
+
+
 class Cross:
     """Consensus cross-clip registration, ghost frame b -> base frame a, for any (a, b)."""
 
@@ -214,6 +304,12 @@ class Cross:
         self.a, self.b, self.X, self.inl = z["a"], z["b"], z["X"].copy(), z["inliers"]
         for k in range(len(self.X)):
             self.X[k] = project_model(self.X[k], model, W, H)
+        trk = Path(path).with_name("cross_track.npz")
+        self.tracked = trk.exists()
+        if self.tracked:  # tracked registrations replace the cold ones; all pairs usable, no voting needed
+            t = np.load(trk)
+            self.X = t["XF"].copy()
+            self.inl = np.full(len(self.X), 10 ** 6)
         self.CA, self.CB, self.W, self.H = CA, CB, W, H
         n = len(self.a)
         ok = ~np.isnan(self.X[:, 0, 0]) & (self.inl >= min_inliers)
@@ -224,18 +320,20 @@ class Cross:
         for m in range(n):
             if not ok[m]:
                 continue
-            for k in range(max(0, m - window), min(n, m + window + 1)):
+            for k in range(max(0, m - window), min(n, m + window + 1)) if not self.tracked else ():
                 if k != m and ok[k]:
                     E[m, k] = _disc(self.transport(k, int(self.a[m]), int(self.b[m])), self.X[m], W, H, pts[m])
         self.E = E
         acc = ok.copy()
-        for _ in range(5):  # iterate: support counted among accepted neighbours only
+        for _ in range(0 if self.tracked else 5):  # iterate: support counted among accepted neighbours only
             sup = np.array([(E[m, acc] < thr[m]).sum() for m in range(n)])
             tot = np.array([np.isfinite(E[m, acc]).sum() for m in range(n)])
             new = ok & (sup >= np.maximum(2, 0.5 * tot))
             if (new == acc).all():
                 break
             acc = new
+        if self.tracked:
+            sup = tot = np.zeros(n, int)
         self.ok, self.acc, self.support, self.total, self.thr = ok, acc, sup, tot, thr
         self.acc_idx = np.nonzero(acc)[0]
         if len(self.acc_idx) == 0:
@@ -380,7 +478,7 @@ def main(argv=None):
     ap.add_argument("--clips", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True, help="cache dir (put it on Drive so reruns skip stages)")
     ap.add_argument("--scratch", type=Path, default=Path("/content/r2/scratch"), help="local dir for frames + masks")
-    ap.add_argument("--stages", default="frames,segment,steps,cross,lines")  # "render" is ignored here (gpu_render)
+    ap.add_argument("--stages", default="frames,segment,steps,cross,track,lines")  # "render" is ignored here (gpu_render)
     ap.add_argument("--cross-step", type=int, default=3)
     ap.add_argument("--weights", default="yolov8x-seg.pt")
     ap.add_argument("--force", default="", help="comma list of stages to redo")
@@ -418,7 +516,7 @@ def main(argv=None):
             print("segment", role, n, found)
             save()
     match = None
-    if {"steps", "cross"} & stages:
+    if {"steps", "cross", "track"} & stages:
         match = Matcher()
     for role, fdir, n in (("base", fa, nA), ("ghost", fb, nB)):
         out = work / role / "camera.npz"
@@ -430,6 +528,14 @@ def main(argv=None):
         rep["cross_raw"] = cross(match, cmp, fa, fb, a.scratch / "base" / "masks", a.scratch / "ghost" / "masks",
                                  nA, nB, W, H, a.cross_step, work / "cross.npz")
         print("cross", rep["cross_raw"])
+        save()
+    if "track" in stages and ("track" in force or not (work / "cross_track.npz").exists()):
+        CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")
+        trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
+        match = match or Matcher()
+        rep["cross_track"] = cross_track(match, fa, fb, a.scratch / "base" / "masks", a.scratch / "ghost" / "masks",
+                                         W, H, work, CA, CB, trA, a.scratch)
+        print("cross_track", rep["cross_track"])
         save()
     if "lines" in stages:
         CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")

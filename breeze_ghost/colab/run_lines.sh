@@ -3,7 +3,7 @@
 # Usage: bash run_lines.sh [STAGES] [FORCE]    e.g. bash run_lines.sh lines,render lines
 set -euo pipefail
 BRANCH=${BRANCH:-claude/breeze-ghost-gpu-lines}
-STAGES=${1:-frames,segment,steps,cross,lines,render}
+STAGES=${1:-frames,segment,steps,cross,track,lines,render}
 FORCE=${2:-}
 if [[ -d /content/drive/MyDrive ]]; then OUT=${OUT:-/content/drive/MyDrive/racing2_ghost_gpu/lines}; else OUT=${OUT:-/content/out/lines}; fi
 echo "outputs -> $OUT"
