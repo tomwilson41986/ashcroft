@@ -2311,6 +2311,20 @@ the ninth with the all-weather correction, the second with the morning models li
 - **The results load is back** (ledger `results-load-1216`); the settle email failed at login again.
 - **The record (the horse trader):** 68 days, +GBP9,676.04, 55 up.
 
+**The seventy-eighth full day** (17 Dec, a Thursday; ledger `live-day-1217`), the twenty-sixth priced by gate_stn,
+the tenth with the all-weather correction, the third with the morning models live.
+- **+GBP228.38 after commission** on 541 fills, GBP3,054.90 matched, 43 markets (42 settled), CLV +7.19% at the
+  settled price (first backs +8.8%, top-ups +6.5%; 06:15-07:59 UK +8.3%, 08:00-09:59 +4.4%); 3 backs refused
+  (EXPIRED). The scheduled session landed on the US server again; the 05:25 run traded on ashcroft.
+- **The all-weather correction's tenth day** (ledger `aw-served-1217`): 137 of 452 runners corrected (median 1.091);
+  all-weather backs CLV +6.95% on GBP1,108.42.
+- **The morning models' third day** (ledger `morning-live-1217`): 13 backs, GBP111.52, each laid at the SP, -GBP8.86.
+- **The account.** GBP4,496.42 -> GBP4,833.36 (+GBP336.94): the horse trader +GBP228.38, the greyhound lay at the SP
+  +GBP144.53, the morning models -GBP8.86; -GBP27.11 in no trader's record (ledger `account-day-1217`).
+- **No market record 16-18 Dec**: every live-record run went to the US server and the guard stopped it; from 18 Dec it
+  asks for the run again (PR 713). The settle email failed at login again.
+- **The record (the horse trader):** 69 days, +GBP9,904.42, 56 up.
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from

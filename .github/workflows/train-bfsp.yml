@@ -137,16 +137,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
-        run: |
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository secrets."
-            exit 1
-          fi
-          python scripts/fetch_data.py \
-            --db-only \
-            --s3-bucket "$S3_BUCKET" \
-            --s3-key "$S3_DB_KEY"
+        uses: ./.github/actions/fetch-db
 
+      - name: Database info
+        run: |
           echo "Database size: $(du -h horse_racing.db | cut -f1)"
           python3 scripts/db_info.py
 
@@ -315,12 +309,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+
+      - name: Database odds check
         run: |
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::AWS credentials not configured."
-            exit 1
-          fi
-          python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
           # --odds-check settles whether race_results.odds is an early price or
           # a returned SP, which decides whether closing-line value can be
           # measured historically at all. It costs seconds against a database

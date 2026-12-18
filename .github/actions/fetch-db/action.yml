@@ -1,0 +1,83 @@
+name: Fetch horse_racing.db (cached)
+description: >
+  Puts horse_racing.db in the workspace. The file is kept in the Actions cache
+  (zstd-compressed), keyed on its S3 ETag, so S3 is read only when the database
+  has changed since the last run. Every full read from S3 to a GitHub runner is
+  billed as internet egress (3.27 GB x USD 0.09/GB = about USD 0.29, Dec 2026).
+  Needs AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_DEFAULT_REGION in the
+  calling step's env.
+inputs:
+  bucket:
+    description: S3 bucket
+    default: horseracingresults
+  key:
+    description: S3 object key
+    default: horse_racing.db
+  dest:
+    description: Local path for the database
+    default: horse_racing.db
+outputs:
+  cache-hit:
+    description: "'true' when the database came from the Actions cache, not S3"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Check credentials and read the database's S3 ETag
+      id: etag
+      shell: bash
+      run: |
+        if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+          echo "::error::AWS credentials not configured."; exit 1
+        fi
+        # A HEAD request transfers no object data. Retried because the nightly
+        # job can be re-uploading the database at the same moment.
+        for i in 1 2 3 4; do
+          ETAG=$(aws s3api head-object --bucket "${{ inputs.bucket }}" --key "${{ inputs.key }}" \
+                   --query ETag --output text 2>/dev/null | tr -d '"') && [ -n "$ETAG" ] && break
+          echo "head-object failed (attempt $i); trying again in 60s"; sleep 60
+        done
+        [ -n "$ETAG" ] || { echo "::error::could not read the ETag of s3://${{ inputs.bucket }}/${{ inputs.key }}"; exit 1; }
+        echo "etag=$ETAG" >> "$GITHUB_OUTPUT"
+        echo "S3 ETag: $ETAG"
+
+    - name: Restore the database from the Actions cache
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.dest }}.zst
+        key: hrdb-${{ inputs.key }}-${{ steps.etag.outputs.etag }}
+
+    - name: Download from S3 (cache miss only)
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        for i in 1 2 3 4; do
+          python scripts/fetch_data.py --db-only --s3-bucket "${{ inputs.bucket }}" --s3-key "${{ inputs.key }}" && break
+          [ "$i" = 4 ] && exit 1
+          echo "download failed (attempt $i); trying again in 3 minutes"; sleep 180
+        done
+        [ "${{ inputs.dest }}" = horse_racing.db ] || mv horse_racing.db "${{ inputs.dest }}"
+        zstd -q -T0 -3 -f "${{ inputs.dest }}" -o "${{ inputs.dest }}.zst"
+        ls -l "${{ inputs.dest }}" "${{ inputs.dest }}.zst"
+
+    - name: Save the database to the Actions cache
+      if: steps.restore.outputs.cache-hit != 'true'
+      # Two jobs that miss at the same time race to save the same key; the
+      # loser's save fails harmlessly.
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.dest }}.zst
+        key: hrdb-${{ inputs.key }}-${{ steps.etag.outputs.etag }}
+
+    - name: Decompress the cached database
+      if: steps.restore.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        zstd -q -d -f "${{ inputs.dest }}.zst" -o "${{ inputs.dest }}"
+        ls -l "${{ inputs.dest }}"
+
+    - name: Remove the compressed copy
+      shell: bash
+      run: rm -f "${{ inputs.dest }}.zst"
