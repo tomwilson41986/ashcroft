@@ -68,7 +68,7 @@ def _smooth_pts(pts, w=13):
 
 def ghost_trail(L, CA, t, s, W, H):
     """ghost ground points (frames up to s + 40) carried into base frame t; returns (pts, j) smoothed, by runs."""
-    sel = np.nonzero((L["b"] >= s - TRAIL_FRAMES) & (L["b"] <= s + 40))[0]
+    sel = np.nonzero((L["b"] >= s - TRAIL_FRAMES) & (L["b"] <= s))[0]
     out = []
     for run in _runs(L["b"][sel].astype(int)):
         k = sel[run]
@@ -96,41 +96,23 @@ def _at(trails, j):
 
 
 def plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1):
-    """Pass 1: geometry for every output frame (no pixels)."""
+    """Pass 1: geometry for every output frame (no pixels).
+
+    Footage placement on the official clock: at base frame t (official time tau) the ghost is its own clip frame s
+    at the same official time, registered into frame t. Each clip is locked to the official clock at its own
+    winning-post crossing, so this is where the ghost horse physically was at tau; its along-track position agrees
+    with the official splits to within the footage-minus-official check (QA plot), and the HUD gap is the official one."""
     geo = {}
     for t in range(f0, f1 + 1):
         r = rows[t]
         s = int(np.clip(round(r["ghost_frame"]), 0, nB - 1))
         g = dict(t=t, s=s, tau=r["tau"], anchor=r["anchor_frame"], gap=r["gap_s"] if r["timed"] else None)
-        hit = np.nonzero(L["b"] == s)[0]
-        if s in trB and len(hit):
-            i = hit[0]
-            a_s = int(L["a"][i])
-            M = CA(a_s, t) @ X(s, a_s)
-            M /= M[2, 2]
-            gt = ghost_trail(L, CA, t, s, W, H)
-            q_foot = _at(gt, L["j"][i])
-            q_off = _at(gt, r["anchor_frame"])
-            hoof = apply(M, (trB[s]["hoof_x"], trB[s]["hoof_y"]))
-            if q_foot is None:
-                q_foot = hoof
-            delta = (q_off - q_foot) if q_off is not None else np.array([np.nan, np.nan])
-            g.update(M=M, hoof=hoof, delta=delta, official_on_line=q_off is not None, j_s=float(L["j"][i]),
-                     scale=local_scale(M, (trB[s]["hoof_x"], trB[s]["hoof_y"])), gh=trB[s]["height"])
+        M = X(s, t)
+        g.update(M=M / M[2, 2])
+        if s in trB:
+            g.update(hoof=apply(g["M"], (trB[s]["hoof_x"], trB[s]["hoof_y"])),
+                     scale=local_scale(g["M"], (trB[s]["hoof_x"], trB[s]["hoof_y"])), gh=trB[s]["height"])
         geo[t] = g
-    # the along correction: fill frames where the official point is off the traced line, then smooth
-    ts = [t for t in geo if "M" in geo[t]]
-    if ts:
-        D = np.array([geo[t]["delta"] for t in ts])
-        ok = ~np.isnan(D[:, 0])
-        if ok.sum() >= 2:
-            for c in range(2):
-                D[:, c] = np.interp(ts, np.array(ts)[ok], D[ok, c])
-            D = _savgol(D, 9)
-        else:
-            D[:] = 0.0
-        for t, d in zip(ts, D):
-            geo[t]["delta_s"] = d
     return geo
 
 
@@ -155,7 +137,7 @@ def panel(d, W, H, cmp, tau, gap, fonts):
     d.rectangle([0, 0, W, 132], fill=INK + (205,))
     d.text((34, 12), "racing", font=f_word, fill=WHITE + (255,))
     d.text((38 + d.textlength("racing", font=f_word), 8), "2", font=f_sup, fill=WHITE + (255,))
-    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL SPLITS, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
+    d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
     d.text((36, 100), cmp.title.upper(), font=f_cap, fill=MUTED + (255,))
     for lx, rr, ghost in ((560, b, False), (940, g, True)):
         d.line([(lx, 47), (lx + 30, 47)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
@@ -189,9 +171,31 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
-    d.text((34, H - 30), "Gap from the official sale splits (constant speed between timing points). "
-           "Running lines and ghost position across the track traced from the footage.", font=f_cap,
+    d.text((34, H - 30), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
+           "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
            fill=(230, 230, 225, 220))
+
+
+def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
+    """Name tag above a horse, kept clear of the HUD, the logo and any box in `avoid`; returns its box."""
+    tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 40
+    th = 78
+    bx = int(np.clip(x - tw / 2, 12, W - tw - 12))
+    lo, hi = 196, H - th - 180
+    by = int(np.clip(y - 60 - th, lo, hi))
+    for (ax0, ay0, ax1, ay1) in avoid:
+        if bx < ax1 + 8 and bx + tw > ax0 - 8 and by < ay1 + 8 and by + th > ay0 - 8:
+            up, down = ay0 - th - 12, ay1 + 12
+            by = up if up >= lo else (down if down <= hi else by)
+            if by < ay1 + 8 and by + th > ay0 - 8:   # still overlapping: move sideways
+                bx = int(np.clip(ax0 - tw - 12 if x < (ax0 + ax1) / 2 else ax1 + 12, 12, W - tw - 12))
+    col = BLUE if ghost else WHITE
+    d.line([(x, by + th), (x, y - 6)], fill=col + (230,), width=3)
+    d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
+    d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
+    d.text((bx + 20, by + 8), name, font=f_tag, fill=WHITE + (255,))
+    d.text((bx + 20, by + 46), sub, font=f_sub, fill=(BLUE if ghost else MUTED) + (255,))
+    return (bx, by, bx + tw, by + th)
 
 
 def render(cmp, clips, work, scratch, out, frame_range=None):
@@ -223,57 +227,72 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     log, sheet, stills = [], [], {}
     still_at = {f0 + (f1 - f0) * k // 6 for k in range(7)} | {int(round(cmp.base.sync.frame))}
+    cap = (int(0.50 * W), int(0.815 * H), int(0.96 * W), int(0.96 * H))   # burned-in lot caption: stays on top
+    hud = np.zeros((H, W), bool)
+    hud[:132] = True
+    hud[H - 160:, :560] = True
+    hud[H - 44:] = True
+    hud[cap[1]:cap[3], cap[0]:cap[2]] = True
     for t, fr in frames(bclip, f0, f1):
         g = geo[t]
         canvas = fr.copy()
         bm = cv2.imread(str(mask_path(bm_dir, t)), 0)
         bmask = (bm > 127) if bm is not None else np.zeros((H, W), bool)
-        # 1 running lines, painted on the turf (under the horses)
+        # 1 the ghost picture: its own frame at the same official time, registered into this frame
+        s = g["s"]
+        mw = None
+        gx = gy = gtop = np.nan
+        gm = cv2.imread(str(mask_path(gm_dir, s)), 0)
+        if gm is not None and gm.any() and s in gframes:
+            gw = cv2.warpPerspective(gframes[s], g["M"], (W, H), flags=cv2.INTER_LINEAR)
+            mw = cv2.warpPerspective(cv2.GaussianBlur(gm, (0, 0), 1.6), g["M"], (W, H)).astype(np.float32) / 255.0
+            ys, xs = np.nonzero(mw > 0.5)
+            if len(ys) > 50:
+                low = ys >= np.percentile(ys, 85)
+                gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
+            else:
+                mw = None
+        # 2 running lines, painted on the turf: under both horses, the HUD and the lot caption
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dl = ImageDraw.Draw(lay)
         hb = trA_all[t]["height"] if t in trA_all else 200.0
         wid = int(np.clip(hb / 40, 3, 14))
         for pts, jj in base_trail(trA, CA, t, W, H):
             _poly(dl, pts, WHITE, wid, W, H, 215)
-        gx = gy = gscale = np.nan
-        if "M" in g:
-            for pts, jj in ghost_trail(L, CA, t, g["s"], W, H):
-                k = jj <= g["anchor"] + 0.5
-                if k.sum() > 1:
-                    _poly(dl, pts[k], BLUE, wid, W, H, 235)
-        img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
-        img = Image.alpha_composite(img, lay)
+        for pts, jj in ghost_trail(L, CA, t, s, W, H):
+            if len(pts) > 1:
+                _poly(dl, pts, BLUE, wid, W, H, 235)
+        la = np.array(lay)
+        block = bmask | hud
+        if mw is not None:
+            block |= mw > 0.2
+        la[block, 3] = 0
+        img = Image.alpha_composite(Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA"),
+                                    Image.fromarray(la))
         canvas = cv2.cvtColor(np.array(img.convert("RGB")), cv2.COLOR_RGB2BGR)
-        canvas[bmask] = fr[bmask]
-        # 2 the ghost: its own frame, registered, slid along its own line to the official distance
-        if "M" in g:
-            s = g["s"]
-            T = np.array([[1, 0, g["delta_s"][0]], [0, 1, g["delta_s"][1]], [0, 0, 1.0]]) @ g["M"]
-            gm = cv2.imread(str(mask_path(gm_dir, s)), 0)
-            if gm is not None and s in gframes:
-                gw = cv2.warpPerspective(gframes[s], T, (W, H), flags=cv2.INTER_LINEAR)
-                mw = cv2.warpPerspective(cv2.GaussianBlur(gm, (0, 0), 1.6), T, (W, H)).astype(np.float32) / 255.0
-                hoof = apply(T, (trB[s]["hoof_x"], trB[s]["hoof_y"])) if s in trB else g["hoof"] + g["delta_s"]
-                gx, gy = hoof
-                gscale = g["scale"]
-                if t in trA_all and gy < trA_all[t]["hoof_y"]:  # ghost further from camera: base horse in front
-                    mw[bmask] = 0.0
-                al = (GHOST_ALPHA * mw)[..., None]
-                canvas = (canvas * (1 - al) + gw * al).astype(np.uint8)
-                edge = cv2.morphologyEx((mw > 0.5).astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
-                canvas[edge] = (0.4 * canvas[edge] + 0.6 * np.array(BLUE[::-1])).astype(np.uint8)
-        # 3 panel + tags
+        # 3 composite the ghost (behind the base horse when it is further from the camera)
+        if mw is not None:
+            if t in trA_all and gy < trA_all[t]["hoof_y"]:
+                mw[bmask] = 0.0
+            al = (GHOST_ALPHA * mw)[..., None]
+            canvas = (canvas * (1 - al) + gw * al).astype(np.uint8)
+            edge = cv2.morphologyEx((mw > 0.5).astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
+            canvas[edge] = (0.4 * canvas[edge] + 0.6 * np.array(BLUE[::-1])).astype(np.uint8)
+        canvas[cap[1]:cap[3], cap[0]:cap[2]] = fr[cap[1]:cap[3], cap[0]:cap[2]]
+        # 4 panel + tags (ghost tag moved clear of the base tag)
         img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
         panel(d, W, H, cmp, g["tau"], g["gap"], fonts)
+        boxes = []
         if t in trA_all:
             r = trA_all[t]
-            tag(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H, f_tag, f_sub)
-        if not np.isnan(gx):
+            boxes.append(tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
+                              f_tag, f_sub))
+        if not np.isnan(gx) and -50 < gx < W + 50:
             sub = cmp.ghost.label + ("" if g["gap"] is None else
-                                     f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else 'behind'}")
-            tag(d, gx, gy - g["gh"] * gscale, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub)
+                                     f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
+            tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
         ff.stdin.write(frame_out.tobytes())
@@ -284,11 +303,11 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
         if t in still_at:
             stills[t] = frame_out
         base_h = trA_all[t]["height"] if t in trA_all else np.nan
-        log.append(dict(frame=t, tau=round(g["tau"], 4), ghost_frame=g["s"], gap_s="" if g["gap"] is None else round(g["gap"], 4),
-                        anchor_frame=round(g["anchor"], 3), ghost_x=round(gx, 1), ghost_y=round(gy, 1),
-                        ghost_scale=round(gscale, 4), ghost_h_px=round(g.get("gh", np.nan) * gscale, 1) if not np.isnan(gscale) else "",
-                        base_h_px=round(base_h, 1), along_shift_px=round(float(np.hypot(*g["delta_s"])), 1) if "delta_s" in g else "",
-                        official_on_line=int(g.get("official_on_line", False))))
+        log.append(dict(frame=t, tau=round(g["tau"], 4), ghost_frame=s, gap_s="" if g["gap"] is None else round(g["gap"], 4),
+                        ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
+                        base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
+                        base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
+                        ghost_on_screen=int(not np.isnan(gx) and 0 <= gx < W and 0 <= gy < H)))
     ff.stdin.close()
     if ff.wait() != 0:
         raise RuntimeError("ffmpeg failed")
@@ -303,47 +322,65 @@ def render(cmp, clips, work, scratch, out, frame_range=None):
                 [cv2.IMWRITE_JPEG_QUALITY, 82])
     for t, im in stills.items():
         cv2.imwrite(f"{stem}_still_{t:03d}.jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 90])
-    qa = qa_summary(log, X, L, cmp)
+    qa = qa_summary(log, X, L, cmp, CA, f1)
     Path(f"{stem}.qa.json").write_text(json.dumps(qa, indent=1))
-    plots(L, log, cmp, f"{stem}_plots.png")
+    plots(L, log, cmp, f"{stem}_plots.png", CA, f1)
     return qa
 
 
-def qa_summary(log, X, L, cmp):
+def jitter(log, CA):
+    """Ghost ground-point acceleration with the camera motion removed (second difference of positions carried into
+    the same frame), in base-horse heights per frame^2. Gait makes this non-zero; a placement step shows as a spike."""
+    pos = {r["frame"]: np.array([r["ghost_x"], r["ghost_y"]]) for r in log if r["ghost_x"] == r["ghost_x"]}
+    hb = {r["frame"]: r["base_h_px"] for r in log}
+    out = {}
+    for t in pos:
+        if t - 1 in pos and t - 2 in pos and hb.get(t) == hb.get(t):
+            p1, p2 = apply(CA(t - 1, t), pos[t - 1]), apply(CA(t - 2, t), pos[t - 2])
+            out[t] = float(np.linalg.norm(pos[t] - 2 * p1 + p2) / hb[t])
+    return out
+
+
+def qa_summary(log, X, L, cmp, CA, f1):
     drawn = [r for r in log if r["ghost_x"] == r["ghost_x"]]
+    on = [r for r in log if r["ghost_on_screen"]]
     ratio = np.array([r["ghost_h_px"] / r["base_h_px"] for r in drawn if r["ghost_h_px"] != "" and r["base_h_px"] == r["base_h_px"]])
-    shift = np.array([r["along_shift_px"] / r["base_h_px"] for r in drawn if r["along_shift_px"] != "" and r["base_h_px"] == r["base_h_px"]])
-    timed = [r for r in log if r["gap_s"] != ""]
-    return dict(frames=len(log), ghost_drawn=len(drawn), ghost_missing_frames=[r["frame"] for r in log if r["ghost_x"] != r["ghost_x"]][:60],
-                official_point_on_traced_line=int(sum(r["official_on_line"] for r in log)),
-                ghost_to_base_height_ratio_p5_p50_p95=[round(float(np.percentile(ratio, q)), 3) for q in (5, 50, 95)] if len(ratio) else None,
-                along_shift_hh_p50_p95_max=[round(float(np.percentile(shift, 50)), 3), round(float(np.percentile(shift, 95)), 3),
-                                            round(float(shift.max()), 3)] if len(shift) else None,
-                footage_minus_official_s_p10_p50_p90=[round(float(np.nanpercentile(L["fo"], q)), 3) for q in (10, 50, 90)],
-                lateral_m_p10_p50_p90=[round(float(np.nanpercentile(L["lat_m"], q)), 3) for q in (10, 50, 90)],
-                timed_frames=len(timed), cross=X.report())
+    jt = jitter(log, CA)
+    jv = np.array(list(jt.values()))
+    sel = L["a"] <= f1
+    pct = lambda x, qs: [round(float(np.nanpercentile(x, q)), 3) for q in qs] if len(x) else None
+    return dict(frames=len(log), ghost_drawn=len(drawn), ghost_on_screen=len(on),
+                ghost_not_drawn_frames=[r["frame"] for r in log if r["ghost_x"] != r["ghost_x"]],
+                ghost_off_screen_frames=[r["frame"] for r in drawn if not r["ghost_on_screen"]],
+                ghost_to_base_height_ratio_p5_p50_p95=pct(ratio, (5, 50, 95)),
+                ghost_jitter_hh_p50_p95_max=pct(jv, (50, 95, 100)),
+                ghost_jitter_worst_frames=[int(k) for k, _ in sorted(jt.items(), key=lambda kv: -kv[1])[:8]],
+                footage_minus_official_s_p10_p50_p90=pct(L["fo"][sel], (10, 50, 90)),
+                footage_minus_official_s_min_max=pct(L["fo"][sel], (0, 100)),
+                lateral_m_p10_p50_p90=pct(L["lat_m"][sel], (10, 50, 90)),
+                timed_frames=sum(1 for r in log if r["gap_s"] != ""), cross=X.report())
 
 
-def plots(L, log, cmp, path):
+def plots(L, log, cmp, path, CA, f1):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    sel = L["a"] <= f1
     fig, ax = plt.subplots(4, 1, figsize=(12, 12), sharex=True)
-    ax[0].plot(L["a"], L["lat_m"], ".", ms=3, color="#4a8cdc")
+    ax[0].plot(L["a"][sel], L["lat_m"][sel], ".", ms=3, color="#4a8cdc")
     ax[0].axhline(0, color="k", lw=0.6)
     ax[0].set_ylabel("ghost across the track\nfrom base line (m, approx.)")
-    ax[1].plot(L["a"], L["fo"], ".", ms=3, color="#333", label="cross-track split (used)")
-    ax[1].plot(L["a"], L["fo_perp"], ".", ms=2, color="#bbb", label="image-perpendicular split")
+    ax[1].plot(L["a"][sel], L["fo"][sel], ".", ms=3, color="#333", label="cross-track split (ground model)")
+    ax[1].plot(L["a"][sel], L["fo_perp"][sel], ".", ms=2, color="#bbb", label="image-perpendicular split (naive)")
     ax[1].axhline(0, color="k", lw=0.6)
     ax[1].legend(fontsize=8)
-    ax[1].set_ylabel("footage minus official\nalong position (s)")
-    ax[2].plot(L["a"], L["vs"], ".", ms=2, color="#333")
-    ax[2].set_ylabel("view elevation sine s")
-    fr = [r["frame"] for r in log]
-    ax[3].plot(fr, [r["along_shift_px"] / r["base_h_px"] if r["along_shift_px"] != "" and r["base_h_px"] == r["base_h_px"] else np.nan
-                    for r in log], color="#4a8cdc")
-    ax[3].set_ylabel("along correction applied\n(base horse heights)")
-    ax[3].set_xlabel(f"{cmp.base.name} clip frame (25 fps)")
+    ax[1].set_ylabel("ghost: footage minus official\nalong position (s)")
+    ax[2].plot(L["a"][sel], L["vs"][sel], ".", ms=2, color="#333")
+    ax[2].set_ylabel("view elevation sine s\n(ground model)")
+    jt = jitter(log, CA)
+    ax[3].plot(list(jt), list(jt.values()), color="#4a8cdc", lw=0.8)
+    ax[3].set_ylabel("ghost jitter\n(base heights / frame^2)")
+    ax[3].set_xlabel(f"{cmp.base.name} clip frame = output frame (25 fps)")
     for a in ax:
         a.grid(alpha=0.3)
     fig.suptitle(f"racing2 QA - {cmp.title}: {cmp.base.name} v {cmp.ghost.name}")

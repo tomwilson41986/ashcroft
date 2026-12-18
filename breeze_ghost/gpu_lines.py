@@ -352,9 +352,18 @@ class Cross:
         return self.CA(int(self.a[k]), a) @ self.X[k] @ self.CB(b, int(self.b[k]))
 
     def __call__(self, b, a):
-        """ghost frame b -> base frame a, from the nearest accepted pair (by ghost frame)."""
-        k = self.acc_idx[np.argmin(np.abs(self.b[self.acc_idx] - b))]
-        Hm = self.transport(k, a, b)
+        """ghost frame b -> base frame a: the two accepted pairs either side (by ghost frame) carried to (b, a) along
+        both camera chains and blended linearly, so the registration has no steps where the nearest pair changes."""
+        bb = self.b[self.acc_idx]
+        i = int(np.searchsorted(bb, b))
+        if i <= 0 or i >= len(bb):
+            k = self.acc_idx[0 if i <= 0 else -1]
+            Hm = self.transport(k, a, b)
+            return Hm / Hm[2, 2]
+        k0, k1 = self.acc_idx[i - 1], self.acc_idx[i]
+        w = float((b - self.b[k0]) / max(self.b[k1] - self.b[k0], 1e-9))
+        H0, H1 = self.transport(k0, a, b), self.transport(k1, a, b)
+        Hm = (1 - w) * H0 / H0[2, 2] + w * H1 / H1[2, 2]
         return Hm / Hm[2, 2]
 
     def report(self):
