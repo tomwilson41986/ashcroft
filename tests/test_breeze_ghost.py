@@ -93,11 +93,25 @@ def test_pairs_are_at_the_same_official_distance(cmp):
 
 
 def test_the_colab_notebook_pairs_match_the_pipeline(cmp):
+    # the notebook (16-17 Dec) predates the ghost's line-of-sight parallax correction, so it matches the measured
+    # sync frame: rebuild the comparison with that correction taken back out
+    import dataclasses
+    import yaml
+    raw = yaml.safe_load((ROOT / "configs" / "craven2026_147_v_177.yaml").read_text())
+    par = float(raw["ghost"]["sync"].get("parallax_frames", 0.0))
+    g = cmp.ghost
+    measured = dataclasses.replace(g, sync=ClipSync(g.splits, g.sync.point, g.sync.frame - par, g.sync.fps))
+    cmp0 = dataclasses.replace(cmp, ghost=measured)
     nb = json.loads((ROOT / "colab" / "dense_matching_A400_A560.ipynb").read_text())
     src = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     start = src.index("PAIRS = ") + len("PAIRS = ")
     embedded = json.loads(json.loads(src[start:src.index("\n", start)]))
-    assert embedded == pairs.build(cmp, 400, 560, 2)
+    assert embedded == pairs.build(cmp0, 400, 560, 2)
+
+
+def test_ghost_sync_parallax_is_applied(cmp):
+    assert cmp.ghost.sync.frame == pytest.approx(538.66 + 3.925)
+    assert cmp.base.sync.frame == pytest.approx(544.26)
 
 
 def test_splits_reject_bad_input():
