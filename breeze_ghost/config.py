@@ -62,7 +62,10 @@ def load(path: str | Path) -> Comparison:
                     seg_dist=tuple(float(row[f"d{i}"]) for i in range(1, 6)),
                     seg_time=tuple(float(row[f"sec{i}"]) for i in range(1, 6)),
                     source=row.get("source", ""))
-        sync = ClipSync(sp, point=r["sync"]["point"], frame=float(r["sync"]["frame"]), fps=fps)
+        # parallax_frames: the measured crossing is along the camera's line of sight to the post, not square to the
+        # track; a horse running nearer the camera crosses that line early. Added to the measured frame.
+        sync = ClipSync(sp, point=r["sync"]["point"],
+                        frame=float(r["sync"]["frame"]) + float(r["sync"].get("parallax_frames", 0.0)), fps=fps)
         runners[role] = Runner(role, lot, r["name"], r.get("label", f"Lot {lot}"), r["clip"], sp, sync)
     f0, f1 = cfg["frames"]
     return Comparison(cfg["id"], cfg.get("title", ""), path, splits_path, fps, (int(f0), int(f1)), runners["base"], runners["ghost"])
