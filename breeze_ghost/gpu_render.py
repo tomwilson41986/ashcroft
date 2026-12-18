@@ -95,7 +95,7 @@ def _smooth_pts(pts, w=13):
     return _savgol(p, w)
 
 
-def ghost_trail(L, CA, t, s, W, H, BP=None):
+def ghost_trail(L, CA, t, s, W, H, BP=None, corr=None):
     """ghost ground points (frames up to s) carried into base frame t; returns (pts, j) smoothed, by runs.
     With BP each point is first moved along the track to its official position (lateral offset kept)."""
     sel = np.nonzero((L["b"] >= s - TRAIL_FRAMES) & (L["b"] <= s))[0]
@@ -105,6 +105,8 @@ def ghost_trail(L, CA, t, s, W, H, BP=None):
         pts = []
         for i in k:
             q = np.asarray(L["g"][i], float)
+            if corr is not None and int(L["b"][i]) in corr:
+                q = q + corr[int(L["b"][i])]
             if BP is not None:
                 d = BP.shift(int(L["a"][i]), L["j"][i], L["aoff"][i])
                 if d is not None:
@@ -311,7 +313,23 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     return (bx, by, bx + tw, by + th)
 
 
-def render(cmp, clips, work, scratch, out, frame_range=None, along="footage"):
+def read_along_table(path, ramp=12):
+    """sideon_gap output -> {base frame: image shift vector}, ramped in and out over `ramp` frames at each end of
+    every run so the ghost never jumps where the calibration starts or stops."""
+    rows = {}
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            rows[int(r["frame"])] = np.array([float(r["shift_px"]) * float(r["ux"]), float(r["shift_px"]) * float(r["uy"])])
+    out = {}
+    for run in _runs(np.array(sorted(rows))):
+        fs = np.array(sorted(rows))[run]
+        for k, t in enumerate(fs):
+            w = min(1.0, (k + 1) / ramp, (len(fs) - k) / ramp)
+            out[int(t)] = w * rows[int(t)]
+    return out
+
+
+def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None):
     bclip, gclip = cmp.clip_path(cmp.base, clips), cmp.clip_path(cmp.ghost, clips)
     nA, W, H, _ = info(bclip)
     nB = info(gclip)[0]
@@ -330,6 +348,15 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage"):
     # shot where the footage already agrees with the official gap by eye; see PR notes.
     BP = BasePath(CA, trA) if along == "official" else None
     geo = plan(cmp, CA, CB, X, trA, trB, L, rows, nA, nB, W, H, f0, f1, BP)
+    corr_b = None
+    if along_table is not None:
+        tab = read_along_table(along_table)
+        corr_b = {}
+        for t, d in tab.items():
+            if t in geo:
+                geo[t]["M"] = np.array([[1, 0, d[0]], [0, 1, d[1]], [0, 0, 1]], float) @ geo[t]["M"]
+                geo[t]["along_px"] = float(np.hypot(*d))
+                corr_b[geo[t]["s"]] = d
     steady_px = steady(geo, CA, CB, trB_all)
 
     fonts = (_font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), _font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
@@ -395,7 +422,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage"):
         wid = int(np.clip(hb / 40, 3, 14))
         for pts, jj in base_trail(trA, CA, t, W, H):
             _poly(dl, pts, WHITE, wid, W, H, 215)
-        for pts, jj in ghost_trail(L, CA, t, s, W, H, BP):
+        for pts, jj in ghost_trail(L, CA, t, s, W, H, BP, corr_b):
             if len(pts) > 1:
                 _poly(dl, pts, BLUE, wid, W, H, 235)
         la = np.array(lay)
@@ -546,9 +573,10 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", nargs=2, type=int)
     ap.add_argument("--along", choices=["footage", "official"], default="footage")
+    ap.add_argument("--along-table", type=Path, help="sideon_gap CSV: rail-calibrated official along-track shifts")
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
-    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along), indent=1))
+    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table), indent=1))
 
 
 if __name__ == "__main__":
