@@ -14,6 +14,9 @@ rm -rf /content/ashcroft
 git clone -q --depth 1 --filter=blob:none --sparse -b "$BRANCH" https://github.com/tomwilson41986/ashcroft /content/ashcroft
 cd /content/ashcroft && git sparse-checkout set breeze_ghost && git log --oneline -1
 mkdir -p "$OUT"
+# re-use frames + masks saved to Drive by an earlier runtime (Colab wipes /content on reset)
+CACHE=$(dirname "$OUT")/scratch_cache.tar
+if [[ -f "$CACHE" && ! -d /content/r2/scratch/frames/A ]]; then mkdir -p /content/r2 && tar -xf "$CACHE" -C /content/r2 && echo "restored scratch from $CACHE"; fi
 python -u -m breeze_ghost.gpu_lines "$CFG" --clips /content/r2 --work "$OUT" --stages "$STAGES" --force "$FORCE" \
   --fetch 15tpyDlRIpcLrp1i3lnuQqZF2Q_gMV6Iz Senorita 1IwignhgdWmYxBWw8MlRLOKobzlNjf4Qm 2>&1 | grep --line-buffered -v -E "Warning|warn\(" | tee "$OUT/run.log"
 if [[ ",$STAGES," == *",render,"* ]]; then

@@ -313,6 +313,35 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     return (bx, by, bx + tw, by + th)
 
 
+def shot_state(geo, trB_all, W, edge=0.05, hold=8):
+    """Per frame: is the ghost out of shot (edge tag instead of the picture)? Decided on the ghost's predicted hoof x
+    (median-filtered), then any spell shorter than `hold` frames is merged into its neighbours, so the picture and the
+    edge tag never swap back and forth."""
+    ts = sorted(t for t in geo if geo[t]["s"] in trB_all)
+    if not ts:
+        return {}
+    px = np.array([apply(geo[t]["M"], np.array([trB_all[geo[t]["s"]]["hoof_x"], trB_all[geo[t]["s"]]["hoof_y"]]))[0]
+                   for t in ts])
+    px = medfilt(px, 9) if len(px) >= 9 else px
+    out = (px < edge * W) | (px > (1 - edge) * W)
+    changed = True
+    while changed:
+        changed = False
+        runs, k = [], 0
+        while k < len(out):
+            j = k
+            while j + 1 < len(out) and out[j + 1] == out[k]:
+                j += 1
+            runs.append((k, j))
+            k = j + 1
+        for i, (a, b) in enumerate(runs):
+            if b - a + 1 < hold and 0 < i < len(runs) - 1:
+                out[a:b + 1] = not out[a]
+                changed = True
+                break
+    return {t: bool(o) for t, o in zip(ts, out)}
+
+
 def read_along_table(path, ramp=25):
     """sideon_gap output -> {base frame: image shift vector}, ramped in and out over `ramp` frames at each end of
     every run so the ghost never jumps where the calibration starts or stops."""
@@ -358,6 +387,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                 geo[t]["along_px"] = float(np.hypot(*d))
                 corr_b[geo[t]["s"]] = d
     steady_px = steady(geo, CA, CB, trB_all)
+    out_of_shot = shot_state(geo, trB_all, W)
 
     fonts = (_font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), _font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
              _font(["Inter-SemiBold.otf", "DejaVuSans-Bold.ttf"], 15), _font(["Inter-Medium.otf", "DejaVuSans.ttf"], 20),
@@ -411,7 +441,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                 low = ys >= np.percentile(ys, 85)
                 gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
                 clipped = int(xs.min() <= 3 or xs.max() >= W - 4 or ys.max() >= H - 4)
-                if clipped and not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W):
+                if out_of_shot.get(t, False):
                     mw, gx, gy, gtop = None, np.nan, np.nan, np.nan   # mostly out of shot: edge marker instead
             else:
                 mw = None
@@ -459,7 +489,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             sub = cmp.ghost.label + ("" if g["gap"] is None else
                                      f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
             tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
-        elif not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W):
+        elif out_of_shot.get(t, False) and not np.isnan(px):
             edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub)
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
