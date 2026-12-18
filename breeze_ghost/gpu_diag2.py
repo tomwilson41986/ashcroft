@@ -10,9 +10,10 @@ from .video import read_track
 work = Path(sys.argv[1])
 lo, hi = int(sys.argv[2]), int(sys.argv[3])   # early anchors a <= lo, late anchors a >= hi
 W, H = 1920, 1080
-CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")
+MODEL = sys.argv[-1] if sys.argv[-1] in ("similarity", "affine", "homography") else "similarity"
+CA, CB = FastChain(work / "base" / "camera.npz", MODEL), FastChain(work / "ghost" / "camera.npz", MODEL)
 trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
-X = Cross(work / "cross.npz", CA, CB, trA, W, H, window=10)
+X = Cross(work / "cross.npz", CA, CB, trA, W, H, window=10, model=MODEL)
 acc = X.acc_idx
 early = [k for k in acc if X.a[k] <= lo]
 late = [k for k in acc if X.a[k] >= hi]

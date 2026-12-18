@@ -35,16 +35,38 @@ from .video import frames, furniture_mask, info, mask_path, read_track
 STATIC_FURNITURE = ((0.40, 0.80, 1.0, 1.0), (0.84, 0.0, 1.0, 0.17))
 
 
+def project_model(Hm, model="similarity", W=1920, H=1080):
+    """Least-squares projection of a homography onto a similarity / affine over the frame.
+
+    The breeze camera is a long-lens pan / tilt / zoom head: frame to frame it is a similarity to well under a pixel,
+    and the free perspective terms of an 8-dof fit are what make long chains drift (they compound through the zoom)."""
+    if model == "homography" or np.isnan(Hm[0, 0]):
+        return Hm
+    g = _grid(W, H, 9, 5, 0.05)
+    q = cv2.perspectiveTransform(g.reshape(-1, 1, 2), Hm).reshape(-1, 2)
+    if model == "affine":
+        A = np.c_[g, np.ones(len(g))]
+        sol = np.linalg.lstsq(A, q, rcond=None)[0]
+        return np.r_[sol.T, [[0, 0, 1.0]]]
+    # similarity: x' = a x - b y + tx, y' = b x + a y + ty
+    A = np.zeros((2 * len(g), 4))
+    A[0::2] = np.c_[g[:, 0], -g[:, 1], np.ones(len(g)), np.zeros(len(g))]
+    A[1::2] = np.c_[g[:, 1], g[:, 0], np.zeros(len(g)), np.ones(len(g))]
+    a, b, tx, ty = np.linalg.lstsq(A, q.reshape(-1), rcond=None)[0]
+    return np.array([[a, -b, tx], [b, a, ty], [0, 0, 1.0]])
+
+
 class FastChain(Chain):
     """Chain with cumulative products: frame a -> frame b in O(1) after one pass."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, model: str = "similarity"):
         super().__init__(path)
         n = self.n
+        self.model = model
         self.P = np.zeros((n, 3, 3))
         self.P[0] = np.eye(3)
         for t in range(n - 1):
-            M = self.step(self.start + t) @ self.P[t]
+            M = project_model(self.step(self.start + t), model) @ self.P[t]
             self.P[t + 1] = M / M[2, 2]
         self.Pi = np.linalg.inv(self.P)
 
@@ -186,9 +208,12 @@ def cross(match, cmp, fa: Path, fb: Path, ma: Path, mb: Path, nA: int, nB: int, 
 class Cross:
     """Consensus cross-clip registration, ghost frame b -> base frame a, for any (a, b)."""
 
-    def __init__(self, path: Path, CA: Chain, CB: Chain, trackA: dict, W: int, H: int, window=40, min_inliers=300):
+    def __init__(self, path: Path, CA: Chain, CB: Chain, trackA: dict, W: int, H: int, window=40, min_inliers=300,
+                 model="similarity"):
         z = np.load(path)
-        self.a, self.b, self.X, self.inl = z["a"], z["b"], z["X"], z["inliers"]
+        self.a, self.b, self.X, self.inl = z["a"], z["b"], z["X"].copy(), z["inliers"]
+        for k in range(len(self.X)):
+            self.X[k] = project_model(self.X[k], model, W, H)
         self.CA, self.CB, self.W, self.H = CA, CB, W, H
         n = len(self.a)
         ok = ~np.isnan(self.X[:, 0, 0]) & (self.inl >= min_inliers)

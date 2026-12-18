@@ -10,9 +10,10 @@ from .video import read_track
 work = Path(sys.argv[1])
 step = int(sys.argv[2]) if len(sys.argv) > 2 else 6
 W, H = 1920, 1080
-CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")
+MODEL = sys.argv[-1] if sys.argv[-1] in ("similarity", "affine", "homography") else "similarity"
+CA, CB = FastChain(work / "base" / "camera.npz", MODEL), FastChain(work / "ghost" / "camera.npz", MODEL)
 trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
-X = Cross(work / "cross.npz", CA, CB, trA, W, H, window=10)
+X = Cross(work / "cross.npz", CA, CB, trA, W, H, window=10, model=MODEL)
 E = X.E
 print("m a b inl thr | E-1 E+1 E-3 E+3 E-10 E+10 | acc")
 for m in range(0, len(X.a), step):
