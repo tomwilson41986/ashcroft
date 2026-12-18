@@ -39,7 +39,9 @@ def test_the_morning_recording_gives_way_to_the_live_trader():
     assert crons == ["55 6 * * *", "10 10 * * *"]
     gate = _step(spec, "record", "Choose the run")["run"]
     assert "'55 6 * * *'" in gate and '"$LIVE" = yes' in gate and "GO=false" in gate
-    for s in spec["jobs"]["record"]["steps"][1:]:
+    steps = spec["jobs"]["record"]["steps"]
+    assert [s.get("name") for s in steps[:2]] == ["On the UK server only", "Choose the run"]   # the guard first (15 Dec)
+    for s in steps[2:]:
         assert "steps.run.outputs.go == 'true'" in str(s.get("if", "")), s.get("name", s.get("uses"))
     assert spec["jobs"]["record"]["runs-on"] == "${{ vars.BETFAIR_RUNNER }}"
 
