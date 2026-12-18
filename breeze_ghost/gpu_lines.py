@@ -460,7 +460,7 @@ def ground_geometry(cmp, CA, trA: dict, nA: int, half=12) -> dict:
     from scipy.optimize import least_squares
     x = np.array([cmp.base.splits.dist(cmp.base.sync.tau(j)) for j in js])
     den = 1.0 / np.clip(R, 0.02, 0.999) ** 2 - U[:, 0] ** 2
-    good = (np.abs(U[:, 1]) > 0.25) & (R < 0.9) & (den > 0.05)
+    good = (np.abs(U[:, 1]) > 0.05) & (R < 0.85) & (den > 0.02)
     s_raw = np.sqrt(np.clip(U[:, 1] ** 2 / np.maximum(den, 1e-9), 1e-6, 1.0))
     f = lambda p: np.log(p[0] / np.sqrt(p[1] ** 2 + (x[good] - p[2]) ** 2)) - np.log(s_raw[good])
     x_side = float(x[np.argmax(R)])
