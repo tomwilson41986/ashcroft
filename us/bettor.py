@@ -59,7 +59,9 @@ import pandas as pd
 from us import config
 from us.reconcile import WAITS as RECONCILE_WAITS, reconcile
 
-SYNC_WAITS = (5.0, 15.0, 35.0)   # seconds before each retry of the orders read: 4 tries, 55 s in all
+SYNC_WAITS = (5.0, 15.0, 35.0, 60.0, 120.0, 240.0, 300.0, 300.0, 300.0)   # seconds before each retry of the orders
+                                  # read: 10 tries over about 23 minutes (18 Dec 2026: ANGX 500s for over 55 s at start-up
+                                  # stopped the bettor for the night; the first US post is about three hours later)
 
 log = logging.getLogger(__name__)
 
@@ -369,7 +371,8 @@ class Bettor:
 
     def _orders_with_retry(self, mids: list, want: list) -> list:
         """listCurrentOrders, tried again after SYNC_WAITS on any error (12 Dec 2026: one 500 ANGX-0006 on the
-        start-up read stopped the bettor for the night with 164 picks matched and none bet). The read changes
+        start-up read stopped the bettor for the night with 164 picks matched and none bet; 18 Dec 2026: four failures
+        over 55 s did the same, so the waits now run to about 23 minutes). The read changes
         nothing on Betfair, so a retry is safe; if every try fails the error is raised as before, since no bet may go
         on before Betfair's record of what is already bet has been read."""
         sleep = self.sleep or time.sleep
