@@ -2321,9 +2321,24 @@ the tenth with the all-weather correction, the third with the morning models liv
 - **The morning models' third day** (ledger `morning-live-1217`): 13 backs, GBP111.52, each laid at the SP, -GBP8.86.
 - **The account.** GBP4,496.42 -> GBP4,833.36 (+GBP336.94): the horse trader +GBP228.38, the greyhound lay at the SP
   +GBP144.53, the morning models -GBP8.86; -GBP27.11 in no trader's record (ledger `account-day-1217`).
-- **No market record 16-18 Dec**: every live-record run went to the US server and the guard stopped it; from 18 Dec it
-  asks for the run again (PR 713). The settle email failed at login again.
+- **The recorder job's runs 16-18 Dec** went to the US server and the guard stopped them; the day's books were still
+  recorded by the trader's own job (correction of 18 Dec, ledger `runner-guard-1217`). The settle email failed again.
 - **The record (the horse trader):** 69 days, +GBP9,904.42, 56 up.
+
+**The seventy-ninth full day** (18 Dec, a Friday; ledger `live-day-1218`), the twenty-seventh priced by gate_stn,
+the eleventh with the all-weather correction, the fourth with the morning models live, the first with the headgear and
+NaN fixes.
+- **-GBP40.17 after commission** on 436 fills, GBP2,247.96 matched, 36 markets (all settled), CLV -1.09% at the
+  settled price (first backs +1.2%, top-ups -2.3%; 06:15-07:59 UK -2.0%, 08:00-09:59 +1.7%; the 05 UK hour's top-ups
+  -11.1% on GBP395.89); 10 backs refused (EXPIRED). The scheduled session started on ashcroft at 05:16.
+- **The all-weather correction's eleventh day** (ledger `aw-served-1218`): 272 of 435 runners corrected (median 1.064);
+  all-weather backs CLV +0.81% on GBP921.92.
+- **The morning models' fourth day** (ledger `morning-live-1218`): 8 backs, GBP49.66, each laid at the SP, -GBP4.88.
+- **The account.** GBP4,833.36 -> GBP4,954.78 (+GBP121.42): 17 Dec's last race +GBP14.73, the horse trader -GBP40.17,
+  the greyhound lay at the SP +GBP151.72, the morning models -GBP4.88; +GBP0.02 in no trader's record (ledger
+  `account-day-1218`).
+- **The serving fixes' first day** (ledger `serving-fixes-1218`): 36 runners' headgear rewritten, no headgear flag.
+- **The record (the horse trader):** 70 days, +GBP9,864.25, 56 up.
 
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in

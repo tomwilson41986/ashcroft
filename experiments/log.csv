@@ -1668,3 +1668,20 @@ morning-live-1217,2026-12-18T11:38Z,result,horse_racing,,,,,,1666
 results-load-1217,2026-12-18T11:38Z,result,horse_racing,,,,,,1667
 settle-email-result-1217,2026-12-18T11:38Z,result,horse_racing,,,,,,1668
 runner-guard-1217,2026-12-18T11:38Z,result,horse_racing,,,,,,1669
+greyhound-refit-recipe-switch-1218,2026-12-18T10:27Z,decision,greyhounds,,,,,"The live SP lay's monthly model moves to the full recipe from the January 2027 model (the owner, 18 Dec 2026: 'switch', after greyhound-refit-recipe-1217 passed: full over current +0.000216 a race, 90% +0.000141 to +0.000291, 142,789 races Jan 2024 to Nov 2026, run 50046514508). research/greyhound/sp_offset_challenger.py refit, RECIPE_FROM 2027-01: the freeze's early-stopped fits give the rounds; each of the 20 seeds is fitted again on every fit day at round(best_iteration x 1.1) rounds with no early stop (refit_recipe.py full_rounds, fit_fixed), and those fits are served; the six rules' cuts are the quantiles of the month just ended scored out of sample by the previous month's full-recipe fits (stored, else a warm-up full fit to the end of the month before it, as the study's warm-up month: on 1 Jan, fitted to 30 Nov and scored on December), the early-stop cuts only where the month just ended has no rows. Nothing else of the live lay changes (GBP50 win and place, the GBP1,000 day limit, the pin, the health guards). The December model (2026-12, current recipe, cut -0.04647) serves to 31 Dec. The registered readings stand as registered: greyhound-challenger-switch-1207 (8 Jan 2027) and greyhound-sp-lay-monthly-forward-1217 (22 Jan 2027) read the monthly model's served picks whatever the recipe; the days from 1 Jan are on the full recipe and are reported by recipe beside each reading, not as a new test. A rehearsal (greyhound-sp-offset-challenger.yml task rehearse-refit, month 2026-12, recipe full, written to challenger/refit_dry/) times the refit and gives the cut the full recipe would have set for December beside the -0.04647 it set.",1670
+live-day-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1671
+account-day-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1672
+changes-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1673
+replay-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1674
+model-quality-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1675
+marks-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1676
+tote-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1677
+other-markets-1217,2026-12-19T01:35Z,result,horse_racing,,,,,,1678
+night-before-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1679
+aw-served-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1680
+morning-live-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1681
+results-load-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1682
+settle-email-result-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1683
+runner-guard-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1684
+serving-fixes-1218,2026-12-19T01:35Z,result,horse_racing,,,,,,1685
+runner-guard-1217,2026-12-19T01:35Z,amendment,horse_racing,,,,,,1686

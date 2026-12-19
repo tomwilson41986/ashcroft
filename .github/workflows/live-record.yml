@@ -31,11 +31,6 @@ on:
         required: false
         type: string
         default: '21:30'
-      attempt:
-        description: 'set by the retry job: how many times this run has been started again off the wrong runner'
-        required: false
-        type: string
-        default: '0'
 
 permissions:
   contents: read
@@ -50,11 +45,8 @@ jobs:
     if: vars.BETFAIR_RUNNER != ''
     runs-on: ${{ vars.BETFAIR_RUNNER }}
     timeout-minutes: 900
-    outputs:
-      wrong_runner: ${{ steps.uk.outputs.wrong_runner }}
     steps:
       - name: On the UK server only
-        id: uk
         # 15 Dec 2026: the live job's label is the generic 'self-hosted', and a restart ran on the US server
         # (vultr-us-paper, registered with the default labels); the owner: "cancel. Fix". Nothing runs elsewhere.
         env:
@@ -62,7 +54,6 @@ jobs:
         run: |
           if [ "$RUNNER_ENVIRONMENT" != github-hosted ] && [ "$RUNNER_NAME" != "$UK_RUNNER" ]; then
             echo "::error::runner $RUNNER_NAME is not the UK server ($UK_RUNNER): stopping before anything runs"
-            echo "wrong_runner=true" >> "$GITHUB_OUTPUT"
             exit 1
           fi
       - name: Choose the run
@@ -232,41 +223,3 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
         run: timeout 300 python betfair_recorder.py --antepost
-
-  # The run started again when it landed on another server (18 Dec 2026: every recorder run from 16 Dec went to the US
-  # server and the guard stopped it, so nothing was recorded). As live-trade.yml's retry: the same workflow asked for
-  # again, at most 8 times, a minute apart; the morning run that gives way to a live trader is not asked for again.
-  retry:
-    needs: record
-    if: always() && needs.record.outputs.wrong_runner == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Start the run again
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          REF: ${{ github.ref_name }}
-          EVENT: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
-          LIVE: ${{ vars.TRADING_LIVE }}
-          UNTIL: ${{ inputs.until }}
-          ATTEMPT: ${{ inputs.attempt }}
-        run: |
-          ATTEMPT=${ATTEMPT:-0}
-          if ! [[ "$ATTEMPT" =~ ^[0-9]+$ ]]; then echo "attempt must be a number"; exit 1; fi
-          if [ "$EVENT" = schedule ] && [ "$SCHEDULE" = '55 6 * * *' ] && [ "$LIVE" = yes ]; then
-            echo "the morning run gives way to the live trader: nothing to start again"; exit 0
-          fi
-          if [ "$ATTEMPT" -ge 8 ]; then
-            echo "::error::the recorder landed off the UK server 9 times running: not started again"
-            exit 1
-          fi
-          UNTIL="${UNTIL:-21:30}"
-          if ! [[ "$UNTIL" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then echo "until must be HH:MM"; exit 1; fi
-          sleep 60
-          gh api -X POST "repos/$REPO/actions/workflows/live-record.yml/dispatches" -f ref="$REF" \
-            -f "inputs[until]=$UNTIL" -f "inputs[attempt]=$(( ATTEMPT + 1 ))"
-          echo "asked for the recorder again (attempt $(( ATTEMPT + 1 )) of 8)"
