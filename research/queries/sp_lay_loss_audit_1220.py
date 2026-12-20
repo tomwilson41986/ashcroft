@@ -522,19 +522,20 @@ def main():
         for k in ("win", "place"):
             x = c[c.kind == k]
             for g in ("picked, not laid (paper)", "picked, held or skipped", "not picked"):
-                # band-matched difference: laid less the group, weighted by the laid lays in each band
-                a = x[x.group == "laid"].groupby("band").lbm.agg(["mean", "size"])
-                b = x[x.group == g].groupby("band").lbm.agg(["mean", "size", "std"])
-                j = a.join(b, lsuffix="_laid", rsuffix="_ctl", how="inner")
-                j = j[j.size_ctl >= 5]
-                if not len(j):
-                    say(f"{k}: laid against '{g}': no data found")
-                    continue
-                w = j.size_laid / j.size_laid.sum()
-                diff = float((w * (j.mean_laid - j.mean_ctl)).sum())
-                se = float(np.sqrt((w ** 2 * (j.std ** 2 / j.size_ctl)).sum()))
-                say(f"{k}: laid less '{g}', log(BSP / mid) band-matched {diff:+.4f} (control-side SE {se:.4f}; "
-                    f"laid {int(j.size_laid.sum())}, control {int(j.size_ctl.sum())})")
+                for col, lab in (("lbm", "log(BSP / mid)"), ("lbb", "log(BSP / best back)")):
+                    # band-matched difference: laid less the group, weighted by the laid lays in each band
+                    a = x[x.group == "laid"].groupby("band")[col].agg(["mean", "size"]).add_suffix("_laid")
+                    b = x[x.group == g].groupby("band")[col].agg(["mean", "size", "std"]).add_suffix("_ctl")
+                    j = a.join(b, how="inner")
+                    j = j[j["size_ctl"] >= 5]
+                    if not len(j):
+                        say(f"{k}: laid against '{g}': no data found")
+                        continue
+                    w = j["size_laid"] / j["size_laid"].sum()
+                    diff = float((w * (j["mean_laid"] - j["mean_ctl"])).sum())
+                    se = float(np.sqrt((w ** 2 * (j["std_ctl"] ** 2 / j["size_ctl"])).sum()))
+                    say(f"{k}: laid less '{g}', {lab} band-matched {diff:+.4f} (control-side SE {se:.4f}; "
+                        f"laid {int(j['size_laid'].sum())}, control {int(j['size_ctl'].sum())})")
 
     section("13. Control: laid picks against picks never laid (our lay moving the SP)", s_control)
     say(f"\n[done in {time.time() - T0:.0f}s]")
