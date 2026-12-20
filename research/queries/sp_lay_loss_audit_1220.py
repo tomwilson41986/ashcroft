@@ -154,7 +154,8 @@ def load():
         pin = json.loads(pin) if pin else {}
         close, pre = day_books(d, s3)
         if len(close):
-            closes.append(close[["market_id", "selection_id", "bsp", "won", "market_type", "places_paid"]].assign(day=ds))
+            closes.append(close[["market_id", "selection_id", "bsp", "won", "market_type", "places_paid"]]
+                          .merge(pre, on=["market_id", "selection_id"], how="left").assign(day=ds))
         info = {"day": ds, "ledger": raw is not None, "reconcile": rec is not None, "books_runners": int(len(close)),
                 "pin_model_month": pin.get("model_month") or pin.get("month"), "pin_cut":
                 (pin.get("cuts") or {}).get("lay_bottom10")}
@@ -492,6 +493,50 @@ def main():
     section("10. The BSP against the last book (our lay moving the SP)", s_impact)
     section("11. Execution checks", s_checks)
     section("12. What changed, day by day", s_changes)
+
+    def s_control():
+        # Section 10 compares laid runners with every other runner, so the model's choice of dog and our own money
+        # are mixed. Here the laid picks are set against picks the trader never laid (the other model's picks on
+        # paper, WIN markets; and the ledger's held or skipped picks, both markets), in the same SP band: a gap
+        # between them is our lay moving the SP, not the selection.
+        c = D["closes"].copy()
+        for col in ("bsp", "back1", "lay1"):
+            c[col] = _num(c[col])
+        c = c[(c.bsp > 1) & (c.back1 > 1) & (c.lay1 > 1)]
+        c["kind"] = np.where(c.market_type.astype(str).str.upper() == "PLACE", "place", "win")
+        c["lbm"] = np.log(c.bsp / np.sqrt(c.back1 * c.lay1))
+        c["lbb"] = np.log(c.bsp / c.back1)
+        c["band"] = band(c.bsp, c.kind)
+        r = rows.copy()
+        laid = set(zip(r[r.action == "lay"].day, r[r.action == "lay"].market_id, r[r.action == "lay"].selection_id))
+        notlaid = r[r.action.isin(["hold", "skip"])]
+        notlaid = set(zip(notlaid.day, notlaid.market_id, notlaid.selection_id)) - laid
+        pp = set(zip(paper.day, paper.market_id, paper.selection_id)) - laid
+        key = list(zip(c.day, c.market_id, c.selection_id))
+        c["group"] = np.select([pd.Series(key).isin(laid).to_numpy(), pd.Series(key).isin(pp).to_numpy(),
+                                pd.Series(key).isin(notlaid).to_numpy()],
+                               ["laid", "picked, not laid (paper)", "picked, held or skipped"], "not picked")
+        t = c.groupby(["kind", "band", "group"]).agg(n=("bsp", "size"), log_bsp_over_mid=("lbm", "mean"),
+                                                    log_bsp_over_back=("lbb", "mean")).reset_index()
+        say(table(t, None, 4))
+        for k in ("win", "place"):
+            x = c[c.kind == k]
+            for g in ("picked, not laid (paper)", "picked, held or skipped", "not picked"):
+                # band-matched difference: laid less the group, weighted by the laid lays in each band
+                a = x[x.group == "laid"].groupby("band").lbm.agg(["mean", "size"])
+                b = x[x.group == g].groupby("band").lbm.agg(["mean", "size", "std"])
+                j = a.join(b, lsuffix="_laid", rsuffix="_ctl", how="inner")
+                j = j[j.size_ctl >= 5]
+                if not len(j):
+                    say(f"{k}: laid against '{g}': no data found")
+                    continue
+                w = j.size_laid / j.size_laid.sum()
+                diff = float((w * (j.mean_laid - j.mean_ctl)).sum())
+                se = float(np.sqrt((w ** 2 * (j.std ** 2 / j.size_ctl)).sum()))
+                say(f"{k}: laid less '{g}', log(BSP / mid) band-matched {diff:+.4f} (control-side SE {se:.4f}; "
+                    f"laid {int(j.size_laid.sum())}, control {int(j.size_ctl.sum())})")
+
+    section("13. Control: laid picks against picks never laid (our lay moving the SP)", s_control)
     say(f"\n[done in {time.time() - T0:.0f}s]")
 
 
