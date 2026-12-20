@@ -33,7 +33,7 @@ import pandas as pd
 
 os.environ.setdefault("CAPTURE_BUCKET", os.environ.get("PRED_BUCKET") or "ashcroft")
 os.environ.setdefault("CAPTURE_REGION", os.environ.get("PRED_REGION") or "eu-west-2")
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from betfair_recorder import _read_day_csv, s3_client  # noqa: E402
 from research.greyhound.sp_lay_calibration import ae  # noqa: E402
