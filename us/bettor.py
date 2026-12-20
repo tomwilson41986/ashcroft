@@ -59,9 +59,10 @@ import pandas as pd
 from us import config
 from us.reconcile import WAITS as RECONCILE_WAITS, reconcile
 
-SYNC_WAITS = (5.0, 15.0, 35.0, 60.0, 120.0, 240.0, 300.0, 300.0, 300.0)   # seconds before each retry of the orders
-                                  # read: 10 tries over about 23 minutes (18 Dec 2026: ANGX 500s for over 55 s at start-up
-                                  # stopped the bettor for the night; the first US post is about three hours later)
+SYNC_WAITS = (5.0, 15.0, 35.0, 60.0, 120.0)   # seconds before each retry of one orders read: 6 tries, about 4 minutes
+SYNC_BATCH = 40                   # picks a listCurrentOrders read: their WIN and PLACE market ids and their two references.
+                                  # Every start-up read of 164 or more picks failed with ANGX-0006 (12, 18 and 19 Dec 2026:
+                                  # 328 to 336 references in one request) while 105 picks (210 references) read cleanly
 
 log = logging.getLogger(__name__)
 
@@ -354,9 +355,13 @@ class Bettor:
         """Betfair's record of today's orders under our references: what is already bet is never bet again."""
         if not self.live or not picks:
             return
-        mids = sorted({p["market_id"] for p in picks} | {p["place_market_id"] for p in picks if p.get("place_market_id")})
-        want = [r for p in picks for r in refs(self.day, p["selection_id"]).values()]
-        for o in self._orders_with_retry(mids, want):
+        got = []
+        for i in range(0, len(picks), SYNC_BATCH):                 # a few small reads, not one large one (SYNC_BATCH)
+            part = picks[i:i + SYNC_BATCH]
+            mids = sorted({p["market_id"] for p in part} | {p["place_market_id"] for p in part if p.get("place_market_id")})
+            want = [r for p in part for r in refs(self.day, p["selection_id"]).values()]
+            got += self._orders_with_retry(mids, want)
+        for o in got:
             ref = o.get("customerOrderRef")
             if ref and ref not in self.placed:
                 size = order_size(o)

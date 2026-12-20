@@ -610,3 +610,28 @@ def test_the_orders_read_is_tried_again_after_a_betfair_500():
     with pytest.raises(RuntimeError):
         bt.sync([{"market_id": "1.5", "selection_id": 11}])
     assert ex.calls == len(b.SYNC_WAITS) + 1 and not bt.placed
+
+
+def test_the_start_up_read_goes_in_batches_and_counts_each_order_once():
+    """12, 18 and 19 Dec 2026: one listCurrentOrders read of 164+ picks (328+ references) failed with ANGX-0006 and
+    the bettor bet nothing. FIXTURE picks and orders, not real data."""
+    from datetime import date as _d
+    day = _d(2026, 12, 19)
+    picks = [{"market_id": f"1.{i // 3}", "place_market_id": f"2.{i // 3}", "selection_id": 1000 + i} for i in range(170)]
+    first = b.refs(day, 1000)["win"]
+
+    class Ex:
+        def __init__(self):
+            self.sizes = []
+
+        def orders(self, mids, want):
+            assert len(want) <= 2 * b.SYNC_BATCH and len(mids) <= 2 * b.SYNC_BATCH
+            self.sizes.append(len(want))
+            return [{"customerOrderRef": first, "betId": "1", "marketId": "1.0", "selectionId": 1000,
+                     "orderType": "LIMIT", "priceSize": {"price": 3.0, "size": 2.0}}]   # returned by every read
+
+    ex = Ex()
+    bt = b.Bettor(ex=ex, live=True, day=day)
+    bt.sync(picks)
+    assert sum(ex.sizes) == 2 * len(picks) and len(ex.sizes) == -(-len(picks) // b.SYNC_BATCH)
+    assert list(bt.placed) == [first] and bt.staked == 2.0
