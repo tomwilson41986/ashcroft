@@ -59,7 +59,10 @@ import pandas as pd
 from us import config
 from us.reconcile import WAITS as RECONCILE_WAITS, reconcile
 
-SYNC_WAITS = (5.0, 15.0, 35.0)   # seconds before each retry of the orders read: 4 tries, 55 s in all
+SYNC_WAITS = (5.0, 15.0, 35.0, 60.0, 120.0)   # seconds before each retry of one orders read: 6 tries, about 4 minutes
+SYNC_BATCH = 40                   # picks a listCurrentOrders read: their WIN and PLACE market ids and their two references.
+                                  # Every start-up read of 164 or more picks failed with ANGX-0006 (12, 18 and 19 Dec 2026:
+                                  # 328 to 336 references in one request) while 105 picks (210 references) read cleanly
 
 log = logging.getLogger(__name__)
 
@@ -352,9 +355,13 @@ class Bettor:
         """Betfair's record of today's orders under our references: what is already bet is never bet again."""
         if not self.live or not picks:
             return
-        mids = sorted({p["market_id"] for p in picks} | {p["place_market_id"] for p in picks if p.get("place_market_id")})
-        want = [r for p in picks for r in refs(self.day, p["selection_id"]).values()]
-        for o in self._orders_with_retry(mids, want):
+        got = []
+        for i in range(0, len(picks), SYNC_BATCH):                 # a few small reads, not one large one (SYNC_BATCH)
+            part = picks[i:i + SYNC_BATCH]
+            mids = sorted({p["market_id"] for p in part} | {p["place_market_id"] for p in part if p.get("place_market_id")})
+            want = [r for p in part for r in refs(self.day, p["selection_id"]).values()]
+            got += self._orders_with_retry(mids, want)
+        for o in got:
             ref = o.get("customerOrderRef")
             if ref and ref not in self.placed:
                 size = order_size(o)
@@ -369,7 +376,8 @@ class Bettor:
 
     def _orders_with_retry(self, mids: list, want: list) -> list:
         """listCurrentOrders, tried again after SYNC_WAITS on any error (12 Dec 2026: one 500 ANGX-0006 on the
-        start-up read stopped the bettor for the night with 164 picks matched and none bet). The read changes
+        start-up read stopped the bettor for the night with 164 picks matched and none bet; 18 Dec 2026: four failures
+        over 55 s did the same, so the waits now run to about 23 minutes). The read changes
         nothing on Betfair, so a retry is safe; if every try fails the error is raised as before, since no bet may go
         on before Betfair's record of what is already bet has been read."""
         sleep = self.sleep or time.sleep
