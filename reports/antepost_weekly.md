@@ -23,10 +23,15 @@ models never saw: the Historic Data bundle's last race is 24 Oct. Rerun every Mo
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-04 | [47335433916](https://github.com/tomwilson41986/ashcroft/actions/runs/47335433916) | 11 | 9 (4) | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
 | 2026-12-07 | [47782153205](https://github.com/tomwilson41986/ashcroft/actions/runs/47782153205) | 13 | 9 (4), no new picks | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
+| 2026-12-14 | [49245986617](https://github.com/tomwilson41986/ashcroft/actions/runs/49245986617) | 14 | 9 (4), no new picks | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
+| 2026-12-21 | [50762000628](https://github.com/tomwilson41986/ashcroft/actions/runs/50762000628) | 16 | 9 (4), no new picks | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
 
 Note 2026-12-07: the weekend's two ante-post races gave no picks and no field horses.
 - Betfair Tingle Creek Chase (5 Dec): its ante-post market was first recorded inside 14 days of the race, so there was no snapshot 60-14 days out.
 - Becher Chase (5 Dec): 9 snapshot days 60-14 days out (351 active runner-days), but no horse ever had a lay on offer, so none had a two-sided book.
-| 2026-12-14 | [49245986617](https://github.com/tomwilson41986/ashcroft/actions/runs/49245986617) | 14 | 9 (4), no new picks | +GBP0.37 (+4.1%; -39% to +39%) | -GBP1.14 (-12.6%; -46% to +14%) | -GBP1.67 (-12.9%) on 13 | -GBP3.94 (-30.3%) on 13 | 9 placed, 3 filled, -GBP0.98 (-32.6%) |
 
 Note 2026-12-14: the December Gold Cup (Cheltenham, 12 Dec) gave no picks and no field horses. Its ante-post market was first recorded 17.7 days out (24 Nov), leaving 4 snapshot days in the 60-14 day window. Over those days only 2 of its 124 active runner-days had a two-sided book, both at a spread of about 109%, far wider than the 20% filter.
+
+Note 2026-12-21: the two Ascot races of 19 Dec gave no picks and no field horses. Both ante-post markets were first recorded about 17.7 days out (1 Dec), leaving 4 snapshot days in the 60-14 day window.
+- Howden Silver Cup: 104 active runner-days in the window, a lay on offer on only 2 of them, and no two-sided book with a traded price.
+- Ascot Rotary Club Festive Handicap Hurdle: 160 active runner-days in the window, 6 two-sided books, spreads 65% to 367% (median 231%), none within the 20% filter.
