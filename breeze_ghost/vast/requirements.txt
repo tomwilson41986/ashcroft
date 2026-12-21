@@ -1,0 +1,18 @@
+# On top of the image's torch 2.7.1+cu128 (pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime); torch itself is constrained
+# in run_ghost.sh so nothing replaces it.
+romatch==0.1.2
+kornia==0.9.2
+ultralytics==8.3.230
+gdown==5.2.0
+scipy==1.16.3
+pillow==11.3.0
+pyyaml==6.0.3
+matplotlib==3.10.7
+# pulled in unpinned by romatch
+numpy==2.2.6
+opencv-python==4.12.0.88
+timm==1.0.32
+albumentations==2.0.8
+poselib==2.0.5
+einops==0.8.2
+h5py==3.16.0

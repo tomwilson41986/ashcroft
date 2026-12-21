@@ -45,3 +45,9 @@ output already exists (`--force` redoes them). Each stage also runs alone; see t
 - `configs/craven2026_147_v_177.yaml`: Senorita Bonita (lot 147) v Libertango (lot 177), Tattersalls Craven 2026.
 - `data/craven2026_lots_147_177.csv`: their RAW(1) sections, MAIN times and RAW(2 CALC) distances, with the source.
 - Videos and model weights are never committed (`.gitignore`). CI needs only `requirements-ci.txt`.
+
+## Running on a rented Vast.ai GPU
+`vast/run_ghost.sh` is the Vast twin of `colab/run_lines.sh`: same stages, no Colab paths and no Drive mount. The runner
+(project files `gpu-runner/vast/vast_drive.py`) copies Drive `racing2_ghost_gpu` in as `CACHE`, so finished stages are
+reused, and copies `OUT` back. `REF_VERSION=v14` also returns that earlier render, its QA pages and a PSNR comparison.
+Pins: `vast/requirements.txt`, on the image's own torch.
