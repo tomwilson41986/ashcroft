@@ -41,6 +41,18 @@ def test_only_matched_lays_join_and_a_lay_with_no_book_is_counted():
     assert f.set_index("kind").loc["place", "won"] == 1 and f.set_index("kind").loc["win", "won"] == 0
 
 
+def test_the_paper_place_rows_are_read_apart_from_the_live_lays():
+    led = pd.DataFrame({"action": ["lay", "paper_place", "paper_place"], "status": ["PENDING", "PAPER", "PAPER"],
+                        "kind": ["win", "place", "place"], "market_id": ["1.1", "1.2", "1.2"],
+                        "selection_id": [13.0, 13.0, 99.0], "s": [-0.05, -0.05, -0.06]})
+    close = pd.concat([_close(), _close("1.2", bsp=(1.2, 1.5, 2.5, 3.0), winner=2)])
+    live, c = cal.live_frame(led, close, "2026-12-21")
+    assert c == {"lays": 1, "no_book": 0} and live.kind.tolist() == ["win"]
+    paper, pc = cal.live_frame(led, close, "2026-12-21", action="paper_place", status="PAPER")
+    assert pc == {"lays": 2, "no_book": 1} and paper.kind.tolist() == ["place"] and paper.won.tolist() == [1]
+    assert cal.live_read(paper, None)["place"]["all"]["n"] == 1
+
+
 def test_the_model_is_the_sp_when_the_residual_is_flat_and_moves_with_it_otherwise():
     flat, _ = cal.model_frame(_served(s=(0, 0, 0, 0)), _close(), "d")
     assert np.allclose(flat.p, flat.q) and np.isclose(flat.p.sum(), 1.0)

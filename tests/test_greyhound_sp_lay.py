@@ -195,6 +195,7 @@ def test_the_reconcile_reads_betfairs_settled_bets_on_our_references(store):
 
 def test_the_owners_settings_win_and_place_at_gbp50_and_one_gbp1000_limit():
     assert sl.CONFIG["liability"] == 50.0 and sl.CONFIG["place_liability"] == 50.0 and sl.CONFIG["place"]
+    assert sl.CONFIG["place_mode"] == "paper"                       # the owner, 21 Dec 2026: no live place lays
     assert sl.CONFIG["daily_loss_limit"] == 1000.0
     assert sl.CONFIG["place_max_places"] == 2                       # the owner, 7 Dec 2026: no 3-place markets
     assert sl.CONFIG["model"] == "monthly"                          # the owner, 7 Dec 2026: monthly refits
@@ -213,7 +214,7 @@ def test_the_place_market_is_the_races_and_the_runner_is_matched_by_name():
 
 def test_each_pick_is_laid_to_win_and_to_be_placed_under_one_limit(store):
     x = FakeX()
-    t = trader(store, x, cat=catalogue())
+    t = trader(store, x, cat=catalogue(), cfg={"place_mode": "live"})
     t.load()
     assert t.step() == 4                                            # two races in the window, win and place each
     assert [(m, s, r) for m, s, _, r in x.sent] == [("1.100", 6, "spl-1121-1.100-6"), ("2.100", 106, "spl-p1121-2.100-106"),
@@ -223,7 +224,7 @@ def test_each_pick_is_laid_to_win_and_to_be_placed_under_one_limit(store):
     assert led.kind.tolist() == ["win", "place", "win", "place"]
     # the one limit counts both markets: GBP150 lets three GBP50 lays through, the fourth is held
     x2 = FakeX()
-    t2 = trader(store, x2, cat=catalogue(), cfg={"daily_loss_limit": 150.0})
+    t2 = trader(store, x2, cat=catalogue(), cfg={"daily_loss_limit": 150.0, "place_mode": "live"})
     t2.mode = "live-b"
     t2.load()
     t2.step()
@@ -232,7 +233,7 @@ def test_each_pick_is_laid_to_win_and_to_be_placed_under_one_limit(store):
 
 def test_a_place_lay_is_skipped_when_its_race_changed_and_the_win_lay_still_goes(store):
     x = FakeX(removed={("2.100", 103)})                             # trap 3 out of race 0's PLACE market only
-    t = trader(store, x, cat=catalogue(skip={(1, 2)}))             # trap 2 of race 1 missing from its PLACE market
+    t = trader(store, x, cat=catalogue(skip={(1, 2)}), cfg={"place_mode": "live"})             # trap 2 of race 1 missing from its PLACE market
     t.load()
     t.step()
     assert [m for m, *_ in x.sent] == ["1.100", "1.101"]
@@ -244,7 +245,7 @@ def test_a_place_lay_is_skipped_when_its_race_changed_and_the_win_lay_still_goes
 
 def test_a_place_market_paying_three_is_skipped_and_its_win_lay_still_goes(store):
     x = FakeX(places={"2.100": 3})                                  # race 0's PLACE market pays 3, race 1's pays 2
-    t = trader(store, x, cat=catalogue())
+    t = trader(store, x, cat=catalogue(), cfg={"place_mode": "live"})
     assert t.step() == 3
     assert [m for m, *_ in x.sent] == ["1.100", "1.101", "2.101"]
     led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
@@ -255,7 +256,7 @@ def test_a_place_market_paying_three_is_skipped_and_its_win_lay_still_goes(store
 
 def test_a_place_market_whose_places_are_not_read_is_held_and_laid_once_they_are(store):
     x = FakeX(places={"2.100": None})                               # Betfair leaves numberOfWinners out
-    t = trader(store, x, cat=catalogue())
+    t = trader(store, x, cat=catalogue(), cfg={"place_mode": "live"})
     assert t.step() == 3 and [m for m, *_ in x.sent] == ["1.100", "1.101", "2.101"]
     assert t.step() == 0                                            # held, logged once, asked again
     led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
@@ -267,7 +268,7 @@ def test_a_place_market_whose_places_are_not_read_is_held_and_laid_once_they_are
 
 def test_the_reconcile_splits_win_and_place(store):
     x = FakeX()
-    t = trader(store, x, cat=catalogue())
+    t = trader(store, x, cat=catalogue(), cfg={"place_mode": "live"})
     t.load()
     t.step()
     x.cleared_rows = [{"marketId": "1.100", "customerOrderRef": "spl-1121-1.100-6", "profit": 5.0},
@@ -422,3 +423,43 @@ def test_freed_bets_reads_each_status_and_survives_a_failed_read():
 def test_the_review_settings_block_a_broken_history_by_default():
     assert sl.CONFIG["lay_on_incomplete_history"] is False
     assert sl.FREED_STATUSES == ("VOIDED", "LAPSED", "CANCELLED")
+
+
+def test_the_place_lay_is_on_paper_the_win_lay_still_goes_and_the_limit_is_the_win_lays_alone(store):
+    # the owner, 21 Dec 2026: "stop place lays in live, keep tracking them on paper"
+    x = FakeX()
+    t = trader(store, x, cat=catalogue(), cfg={"daily_loss_limit": 100.0})
+    t.load()
+    assert t.step() == 2                                            # two races in the window: the win lays only
+    assert [(m, s, r) for m, s, _, r in x.sent] == [("1.100", 6, "spl-1121-1.100-6"), ("1.101", 6, "spl-1121-1.101-6")]
+    assert not any(r.startswith("spl-p") for _, _, _, r in x.sent)  # no PLACE order
+    led = pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
+    pp = led[led.action == "paper_place"]
+    assert pp.market_id.tolist() == ["2.100", "2.101"] and pp.selection_id.tolist() == [106, 106]
+    assert set(pp.status) == {"PAPER"} and set(pp["mode"]) == {"paper"} and set(pp.kind) == {"place"}
+    assert set(led[led.action == "lay"].kind) == {"win"}
+    assert t.open_liability() == 100.0                              # the paper rows carry no liability: GBP100 fits both wins
+    assert t.step() == 0 and len(led) == 4                          # never twice
+    t2 = trader(store, x, cat=catalogue(), cfg={"daily_loss_limit": 100.0})     # a restart: nothing again, no open paper
+    t2.resume()
+    t2.load()
+    assert t2.step() == 0 and len(x.sent) == 2 and t2.open_liability() == 100.0
+    assert sl.reconcile(store, x, DAY, 0.02)["lays"] == 2           # the reconcile reads the win lays only
+
+
+def test_a_paper_place_row_keeps_the_two_place_rule_and_the_intact_race_check(store):
+    x = FakeX(places={"2.100": 3}, removed={("2.101", 103)})
+    t = trader(store, x, cat=catalogue())
+    t.load()
+    assert t.step() == 2
+    place = [r for r in t.rows if r["kind"] == "place"]
+    assert [r["action"] for r in place] == ["skip", "skip"] and not any(r["action"] == "paper_place" for r in t.rows)
+
+
+def test_only_the_word_live_sends_a_place_lay():
+    for v, want in (("live", "live"), ("LIVE", "live"), ("paper", "paper"), ("", "paper"), (None, "paper"), ("yes", "paper")):
+        t = sl.SpLay.__new__(sl.SpLay)
+        t.cfg = {"place_mode": v}
+        assert t.place_mode() == want
+    t.cfg = {}
+    assert t.place_mode() == "paper"

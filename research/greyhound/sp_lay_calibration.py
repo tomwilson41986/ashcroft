@@ -88,11 +88,14 @@ def tier(s: pd.Series, cuts: dict) -> pd.Series:
     return out
 
 
-def live_frame(ledger: pd.DataFrame, close: pd.DataFrame, day: str) -> tuple[pd.DataFrame, dict]:
-    """The day's laid runners (status PENDING) with their settled SP and result; and the lays with no settled book."""
+def live_frame(ledger: pd.DataFrame, close: pd.DataFrame, day: str,
+               action: str = "lay", status: str = "PENDING") -> tuple[pd.DataFrame, dict]:
+    """The day's laid runners (status PENDING) with their settled SP and result; and the lays with no settled book.
+    ``action`` 'paper_place', ``status`` 'PAPER': the place lays kept on paper from 21 Dec 2026 (the owner; ledger
+    greyhound-sp-lay-place-paper-1221), no order sent, read the same way."""
     if ledger is None or not len(ledger):
         return pd.DataFrame(), {"lays": 0, "no_book": 0}
-    lays = ledger[(ledger.action.astype(str) == "lay") & (ledger.status.astype(str) == "PENDING")].copy()
+    lays = ledger[(ledger.action.astype(str) == action) & (ledger.status.astype(str) == status)].copy()
     if not len(lays):
         return pd.DataFrame(), {"lays": 0, "no_book": 0}
     lays["kind"] = lays.get("kind", pd.Series("win", index=lays.index)).fillna("win").replace("", "win").astype(str)
@@ -223,7 +226,7 @@ def run(store, first: date, last: date, s3=None, closing=None) -> dict:
     closing = closing or fav_closing
     meta_raw = store.get(META_KEY)
     cuts = json.loads(meta_raw)["cuts"] if meta_raw else None
-    lives, frozen, chall, days = [], [], [], []
+    lives, papers, frozen, chall, days = [], [], [], [], []
     d = first
     while d <= last:
         ds = f"{d:%Y-%m-%d}"
@@ -241,8 +244,10 @@ def run(store, first: date, last: date, s3=None, closing=None) -> dict:
                 lf = lf.assign(tier=tier(lf.s, day_cuts) if day_cuts else pd.Series(pd.NA, index=lf.index))
             ff, fc = model_frame(_csv(store, f"{SERVED}/{ds}.csv"), close, ds)
             cf, cc = model_frame(_csv(store, f"{CH_SERVED}/{ds}.csv"), close, ds)
-            row.update({"live": lc, "frozen": fc, "challenger": cc})
+            pf, pc = live_frame(led, close, ds, action="paper_place", status="PAPER")
+            row.update({"live": lc, "place_paper": pc, "frozen": fc, "challenger": cc})
             lives.append(lf)
+            papers.append(pf)
             frozen.append(ff)
             chall.append(cf)
         else:
@@ -251,9 +256,10 @@ def run(store, first: date, last: date, s3=None, closing=None) -> dict:
         d += timedelta(days=1)
     cat = (lambda xs: pd.concat([x for x in xs if len(x)], ignore_index=True) if any(len(x) for x in xs)
            else pd.DataFrame())
-    live, fz, ch = cat(lives), cat(frozen), cat(chall)
+    live, fz, ch, pp = cat(lives), cat(frozen), cat(chall), cat(papers)
     return {"tag": TAG, "from": f"{first}", "to": f"{last}", "days": days, "cuts": cuts,
-            "live": live_read(live, cuts) if len(live) else {}, "frozen": model_read(fz, cuts),
+            "live": live_read(live, cuts) if len(live) else {},
+            "place_paper": live_read(pp, None).get("place", {}) if len(pp) else {}, "frozen": model_read(fz, cuts),
             "challenger": model_read(ch, cuts), "paired": paired(fz, ch)}
 
 
@@ -284,6 +290,18 @@ def markdown(res: dict) -> str:
         L += ["", "| Day | n | A | E | running A/E |", "|---|---|---|---|---|"]
         L += [f"| {x['day']} | {x['n']} | {x['A']} | {x['E']} | {x['running_ae']} |" for x in r["by_day"]]
         L += [""]
+    r = res.get("place_paper")
+    if r:
+        L += [f"**Paper place lays** (no order sent from 21 Dec 2026, the owner; the trader's own place decisions at the "
+              f"settled place SP): {_ae_line(r['all'])}; gross a lay risking 1 {r['gross_per_lay']:+.4f}", "",
+              "| SP band | n | A | E | A/E | 90% | gross a lay |", "|---|---|---|---|---|---|---|"]
+        L += [f"| {b['band']} | {b['n']} | {b['A']} | {b['E']} | {b['ae']} | {b['lo']} to {b['hi']} | {b['gross_per_lay']:+.4f} |"
+              for b in r["by_sp_band"]]
+        L += ["", "| Day | n | A | E | running A/E |", "|---|---|---|---|---|"]
+        L += [f"| {x['day']} | {x['n']} | {x['A']} | {x['E']} | {x['running_ae']} |" for x in r["by_day"]]
+        L += [""]
+    else:
+        L += ["**Paper place lays** (from 21 Dec 2026): no data found", ""]
     for name in ("frozen", "challenger"):
         m = res.get(name) or {}
         if not m.get("gain"):

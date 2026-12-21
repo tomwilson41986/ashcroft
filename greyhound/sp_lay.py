@@ -16,6 +16,11 @@ nothing else of the model: it never prices a race itself.
   the SP when each market reconciles at the off. The PLACE market is the race's (the same event and start in the
   recorder's catalogue, betfair_live/<day>/markets_greyhound.csv), the runner matched by name
   (research/greyhound/place_live.py); a race with no single PLACE market, or a runner not found in it, is laid to win only.
+- **The place lay on paper** (the owner, 21 Dec 2026: "stop place lays in live, keep tracking them on paper";
+  ``place_mode`` "paper", ledger greyhound-sp-lay-place-paper-1221): no PLACE order is sent. Each place decision the
+  trader would have made (the same pick, the two-place rule, the intact-race check) is written to the live ledger as
+  ``paper_place`` (status PAPER), outside the loss limit, and read at the settled place SP by the daily calibration
+  (research/greyhound/sp_lay_calibration.py). ``place_mode`` "live" sends the place lay as before.
 - **Two places only** (the owner, 7 Dec 2026: "skipping 3-place markets in the live trader"): a PLACE market is laid
   only when it pays at most ``place_max_places`` (2) places, read once a market from Betfair's market book
   (``numberOfWinners``). The review's backtest lost 25.6% a lay in markets paying 3 (184 lays, 90% -34.8 to -16.4; ledger
@@ -79,6 +84,8 @@ RULE = "lay_bottom10"
 CONFIG = {
     "liability": 50.0,                 # the owner, 21 Nov 2026: "GBP50 a lay" (the WIN market)
     "place": True,                     # the owner, 21 Nov 2026: "yes add the place lay live, same limit"
+    "place_mode": "paper",             # the owner, 21 Dec 2026: "stop place lays in live, keep tracking them on paper"
+                                       # ("live": the place lay is sent as before; ledger greyhound-sp-lay-place-paper-1221)
     "place_liability": 50.0,           # the same GBP50 a lay in the PLACE market
     "place_max_places": 2,             # the owner, 7 Dec 2026: skip the PLACE markets paying 3 places
     "model": "monthly",                # the owner, 7 Dec 2026: "move the frozen model to monthly refits" ("frozen": as before)
@@ -307,7 +314,9 @@ class SpLay:
             self.store.put(self._key("status.json"), json.dumps({
                 "time_utc": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": self.mode, "state": state,
                 "lays_sent": len(self.placed), "lays_by_market": kinds, "daily_loss_limit": self.cfg["daily_loss_limit"],
-                "place_on": bool(self.cfg.get("place")), "place_races_mapped": int(len(self.pairs)),
+                "place_on": bool(self.cfg.get("place")), "place_mode": self.place_mode(),
+                "place_paper_rows": sum(1 for r in self.rows if r["action"] == "paper_place"),
+                "place_races_mapped": int(len(self.pairs)),
                 "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2),
                 "model": self.model or "no served model yet", "cut": self.cut,
                 "blocked": self.blocked or None, "stale_model": self.stale_model, "freed_lays": len(self.freed),
@@ -329,8 +338,8 @@ class SpLay:
             if str(r["selection_id"]) in ("", "nan"):
                 continue
             k = (str(r["market_id"]), int(float(r["selection_id"])))
-            if r["action"] in ("lay", "paper_lay", "skip"):
-                self.done.add(k)
+            if r["action"] in ("lay", "paper_lay", "paper_place", "skip"):
+                self.done.add(k)                    # a paper place row is decided, never an open lay (no liability)
             if r["action"] in ("lay", "paper_lay") and str(r["status"]) in ("PENDING", "PAPER", "UNKNOWN"):
                 self.placed[k] = {"bet": str(r.get("bet_id") or ""),
                                   "liability": float(r.get("liability") or self.cfg["liability"]),
@@ -422,6 +431,10 @@ class SpLay:
         if open_mids:
             self.freed = freed_bets(self.x._call, open_mids, self.day)
 
+    def place_mode(self) -> str:
+        """'live' only when the config says so in so many words: anything else keeps the place lay on paper."""
+        return "live" if str(self.cfg.get("place_mode", "paper")).strip().lower() == "live" else "paper"
+
     # one poll --------------------------------------------------------------------------------------------------
     def _lay(self, kind: str, mid: str, sid: int, sids, books: dict, base: dict) -> int:
         """One market's decision for one pick: skip, hold, or lay. Returns 1 for a lay sent."""
@@ -434,6 +447,14 @@ class SpLay:
         if not ok:
             self.done.add(k)
             self._write({**row, "action": "skip", "note": why})
+            return 0
+        if self.live and kind == "place" and self.place_mode() != "live":
+            # the owner, 21 Dec 2026: no place order; the decision is kept as a paper row (its own action, so nothing
+            # that reads the live lays counts it), outside the loss limit: it risks nothing
+            self.done.add(k)
+            self._write({**row, "mode": "paper", "action": "paper_place", "status": "PAPER",
+                         "note": "place lays are on paper (the owner, 21 Dec 2026): no order sent"})
+            log.info("paper place lay %s trap %s (s %s): no order", mid, base.get("trap"), base.get("s"))
             return 0
         ok, why = loss_room(self.settled["net"], self.open_liability(), liab, self.cfg["daily_loss_limit"])
         if not ok:                                  # not marked done: room may come back as races settle
@@ -575,6 +596,8 @@ class SpLay:
                 if self.cut is not None and len(self.served) else 0, "lays": len(lays),
                 "lays_win": sum(1 for r in lays if r.get("kind", "win") in ("win", "")),
                 "lays_place": sum(1 for r in lays if r.get("kind") == "place"),
+                "place_mode": self.place_mode(),
+                "place_paper": sum(1 for r in self.rows if r["action"] == "paper_place"),
                 "skips": sum(1 for r in self.rows if r["action"] == "skip"),
                 "holds": sum(1 for r in self.rows if r["action"] == "hold"),
                 "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2)}
@@ -660,7 +683,9 @@ def main(argv=None) -> int:
                                                           "by_kind")} for r in rec]
         log.info("sp lay %s (model %s): GBP%.2f a win lay, %s, daily loss limit GBP%.2f (win and place), commission %.3f",
                  "live" if live else "paper", cfg.get("model", "frozen"), cfg["liability"],
-                 f"GBP{cfg['place_liability']:.2f} a place lay" if cfg.get("place") else "no place lays",
+                 (f"GBP{cfg['place_liability']:.2f} a place lay"
+                  + ("" if str(cfg.get("place_mode", "paper")).lower() == "live" else " ON PAPER (no place order)"))
+                 if cfg.get("place") else "no place lays",
                  cfg["daily_loss_limit"], comm)
         out["trade"] = SpLay(store, x, cfg, day, live, kill=kill_switch(store), comm=comm).run(uk_time_on(day, a.until))
     print(json.dumps(out, indent=1, default=str))
