@@ -149,3 +149,26 @@ def test_ghost_gap_sign_convention():
     slow = Splits("s", "slow", (100.0,), (6.0,), ("s", "e"))
     assert gap_seconds(fast, slow, 5.0) == pytest.approx(1.0)      # slow ghost is behind: positive
     assert ClipSync(fast, "e", 100.0, 25).tau(100.0) == 5.0
+
+
+def test_hud_top_band_never_overlaps():
+    """QA vast1: the gap figure ran under the broadcaster crest and 'ghost' ran into the clock. The band is laid out
+    from measured text; with wide fallback fonts the legends stack. Checked for both font sets."""
+    from types import SimpleNamespace as N
+    from PIL import Image, ImageDraw
+    from breeze_ghost import gpu_render as R
+    W = 1920
+    sp = N(total_time=25.16, points=["start", "1F", "line", "GO"], t_knots=[0, 10.44, 21.01, 25.16])
+    cmp = N(title="Tattersalls Craven Breeze Up 2026",
+            base=N(name="Senorita Bonita", label="Lot 147 - Starspangledbanner", splits=sp),
+            ghost=N(name="Libertango", label="Lot 177 - No Nay Never", splits=sp))
+    d = ImageDraw.Draw(Image.new("RGBA", (W, 1080)))
+    right = int(0.88 * W) - 16
+    for pref in (True, False):
+        fn = (lambda names, size: R._font(names if pref else names[1:], size))
+        fonts = (fn(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), fn(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
+                 fn(["Inter-SemiBold.otf", "DejaVuSans-Bold.ttf"], 15), fn(["Inter-Medium.otf", "DejaVuSans.ttf"], 20),
+                 fn(["Inter-Bold.otf", "DejaVuSans-Bold.ttf"], 40))
+        L = R.panel_layout(d, W, cmp, fonts, right)
+        assert L["ok"], L
+        assert L["gap"] + d.textlength("0.00s behind", font=fonts[4]) <= right + 0.5

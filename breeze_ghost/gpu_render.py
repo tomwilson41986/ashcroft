@@ -229,18 +229,48 @@ def _poly(d, pts, col, width, W, H, alpha):
         d.line(seg, fill=col + (alpha,), width=width, joint="curve")
 
 
-def panel(d, W, H, cmp, tau, gap, fonts):
+def panel_layout(d, W, cmp, fonts, right):
+    """x positions for the top band, measured from the text itself so nothing overlaps: legends after the title, the
+    clock after the legends, the gap block right-aligned to `right` (the broadcaster crest starts there).
+    Returns dict(legend=[(x, y), (x, y)], clock=x, gap=x, stack=bool, ok=bool)."""
     f_word, f_sup, f_cap, f_small, f_big = fonts
     b, g = cmp.base, cmp.ghost
-    d.rectangle([0, 0, W, 132], fill=INK + (205,))
+    title_end = 36 + max(d.textlength("GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap),
+                         d.textlength(cmp.title.upper(), font=f_cap))
+    x0 = max(560, title_end + 40)
+    widths = [44 + max(d.textlength(rr.name, font=f_small),
+                       d.textlength(rr.label + ("  -  ghost" if ghost else "  -  solid"), font=f_cap))
+              for rr, ghost in ((b, False), (g, True))]
+    # the clock's sub line (y 94) sits below the gap figures (y 42-90), so only the big figures must clear the gap block
+    clock_w = max(d.textlength("-0.00s", font=f_big), d.textlength("25.00s", font=f_big))
+    gap_w = max(d.textlength("0.00s behind", font=f_big), d.textlength(f"{g.name.upper()} GAP", font=f_cap))
+    gap_x = right - gap_w
+    # side by side if it fits, else the two legends stacked in one column (rows at y 14 and 70)
+    for stack in (False, True):
+        if stack:
+            legend, x = [(x0, 14), (x0, 70)], x0 + max(widths) + 40
+        else:
+            legend, x = [(x0, 30), (x0 + widths[0] + 40, 30)], x0 + sum(widths) + 80
+        if x + clock_w + 24 <= gap_x:
+            break
+    return dict(legend=legend, clock=x, gap=gap_x, stack=stack, ok=x + clock_w + 24 <= gap_x)
+
+
+def panel(d, W, H, cmp, tau, gap, fonts, right=None):
+    f_word, f_sup, f_cap, f_small, f_big = fonts
+    b, g = cmp.base, cmp.ghost
+    right = W - 24 if right is None else right
+    L = panel_layout(d, W, cmp, fonts, right)
+    d.rectangle([0, 0, right + 12, 132], fill=INK + (205,))
     d.text((34, 12), "racing", font=f_word, fill=WHITE + (255,))
     d.text((38 + d.textlength("racing", font=f_word), 8), "2", font=f_sup, fill=WHITE + (255,))
     d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
     d.text((36, 100), cmp.title.upper(), font=f_cap, fill=MUTED + (255,))
-    for lx, rr, ghost in ((560, b, False), (940, g, True)):
-        d.line([(lx, 47), (lx + 30, 47)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
-        d.text((lx + 44, 30), rr.name, font=f_small, fill=WHITE + (255,))
-        d.text((lx + 44, 58), rr.label + ("  -  ghost" if ghost else "  -  solid"), font=f_cap, fill=MUTED + (255,))
+    for (lx, ly), rr, ghost in ((L["legend"][0], b, False), (L["legend"][1], g, True)):
+        d.line([(lx, ly + 17), (lx + 30, ly + 17)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
+        d.text((lx + 44, ly), rr.name, font=f_small, fill=WHITE + (255,))
+        d.text((lx + 44, ly + (24 if L["stack"] else 28)), rr.label + ("  -  ghost" if ghost else "  -  solid"),
+               font=f_cap, fill=MUTED + (255,))
     total = min(b.splits.total_time, g.splits.total_time)
     if tau < 0:
         clk, sub = f"{tau:+.2f}s", "pre-start (extrapolated)"
@@ -248,15 +278,16 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         clk, sub = f"{tau:.2f}s", "after the timed run"
     else:
         clk, sub = f"{tau:.2f}s", "official clock"
-    d.text((1230, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
-    d.text((1230, 42), clk, font=f_big, fill=WHITE + (255,))
-    d.text((1230, 94), sub, font=f_cap, fill=MUTED + (255,))
-    d.text((1450, 20), f"{g.name.upper()} GAP", font=f_cap, fill=MUTED + (255,))
+    cx, gx = L["clock"], L["gap"]
+    d.text((cx, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
+    d.text((cx, 42), clk, font=f_big, fill=WHITE + (255,))
+    d.text((cx, 94), sub, font=f_cap, fill=MUTED + (255,))
+    d.text((gx, 20), f"{g.name.upper()} GAP", font=f_cap, fill=MUTED + (255,))
     if gap is None:
-        d.text((1450, 52), "-", font=f_small, fill=MUTED + (255,))
+        d.text((gx, 52), "-", font=f_small, fill=MUTED + (255,))
     else:
         word = "ahead" if gap < -0.005 else ("behind" if gap > 0.005 else "level")
-        d.text((1450, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
+        d.text((gx, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
     y = H - 150
     d.rectangle([0, y - 10, 560, H - 44], fill=INK + (190,))
     d.text((20, y), "POINT", font=f_cap, fill=MUTED + (255,))
@@ -269,6 +300,7 @@ def panel(d, W, H, cmp, tau, gap, fonts):
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
+    d.rectangle([0, H - 40, W, H], fill=INK + (205,))
     d.text((34, H - 30), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
            "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
            fill=(230, 230, 225, 220))
@@ -277,12 +309,12 @@ def panel(d, W, H, cmp, tau, gap, fonts):
 def edge_marker(d, right, H, W, name, gap, f_tag, f_sub):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
     sub = "out of shot" + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
-    tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 80
+    tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 100
     th, by = 78, 196
     bx = W - tw - 12 if right else 12
     d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
     d.rectangle([bx, by, bx + 6, by + th], fill=BLUE + (255,))
-    tx = bx + 20
+    tx = bx + 20 if right else bx + 60   # clear of the arrow on the left
     d.text((tx, by + 8), name, font=f_tag, fill=WHITE + (255,))
     d.text((tx, by + 46), sub, font=f_sub, fill=BLUE + (255,))
     ax = bx + tw - 30 if right else bx + 30
@@ -412,7 +444,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     cap = (int(0.50 * W), int(0.815 * H), int(0.985 * W), int(0.97 * H))
     crest = (int(0.88 * W), int(0.03 * H), int(0.985 * W), 132)   # broadcaster crest at top right: left uncovered   # burned-in lot caption: stays on top
     hud = np.zeros((H, W), bool)
-    hud[:132] = True
+    hud[:132, :crest[0] - 4] = True
     hud[H - 160:, :560] = True
     hud[H - 44:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
@@ -485,7 +517,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        panel(d, W, H, cmp, g["tau"], g["gap"], fonts)
+        panel(d, W, H, cmp, g["tau"], g["gap"], fonts, right=crest[0] - 16)
         boxes = []
         if t in trA_all:
             r = trA_all[t]
