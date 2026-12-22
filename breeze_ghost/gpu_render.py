@@ -337,7 +337,8 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
             if by < ay1 + 8 and by + th > ay0 - 8:   # still overlapping: move sideways
                 bx = int(np.clip(ax0 - tw - 12 if x < (ax0 + ax1) / 2 else ax1 + 12, 12, W - tw - 12))
     col = BLUE if ghost else WHITE
-    d.line([(x, by + th), (x, y - 6)], fill=col + (230,), width=3)
+    if y - 6 > by + th:   # leader line only when the horse is below the tag (never up into the HUD)
+        d.line([(x, by + th), (x, y - 6)], fill=col + (230,), width=3)
     d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
     d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
     d.text((bx + 20, by + 8), name, font=f_tag, fill=WHITE + (255,))
@@ -354,6 +355,7 @@ def shot_state(geo, trB_all, W, edge=0.05, hold=8):
         return {}
     px = np.array([apply(geo[t]["M"], np.array([trB_all[geo[t]["s"]]["hoof_x"], trB_all[geo[t]["s"]]["hoof_y"]]))[0]
                    for t in ts])
+    raw = px.copy()
     px = medfilt(px, 9) if len(px) >= 9 else px
     out = (px < edge * W) | (px > (1 - edge) * W)
     changed = True
@@ -371,6 +373,21 @@ def shot_state(geo, trB_all, W, edge=0.05, hold=8):
                 out[a:b + 1] = not out[a]
                 changed = True
                 break
+    # the median filter moves a switch a few frames early: keep the picture while the raw prediction is still in view
+    # (only shifts run boundaries, so it cannot add a flicker)
+    inside = (raw >= edge * W) & (raw <= (1 - edge) * W)
+    for k in range(1, len(out)):
+        if out[k] and not out[k - 1]:
+            j = k
+            while j < len(out) and out[j] and inside[j]:
+                out[j] = False
+                j += 1
+    for k in range(len(out) - 2, -1, -1):
+        if out[k] and not out[k + 1]:
+            j = k
+            while j >= 0 and out[j] and inside[j]:
+                out[j] = False
+                j -= 1
     return {t: bool(o) for t, o in zip(ts, out)}
 
 
@@ -523,6 +540,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             r = trA_all[t]
             boxes.append(tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
                               f_tag, f_sub))
+            boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
         if not np.isnan(gx) and -50 < gx < W + 50:
             sub = cmp.ghost.label + ("" if g["gap"] is None else
                                      f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
