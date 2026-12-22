@@ -24,6 +24,11 @@ ID=craven2026_147_v_177
 CFG=breeze_ghost/configs/$ID.yaml
 CLIPS=$WORKDIR/r2; SCRATCH=$CLIPS/scratch; WORK=$WORKDIR/lines
 mkdir -p "$OUT" "$SCRATCH" "$WORK"
+REF=$CACHE/lines/render_$REF_VERSION
+if [[ -n "$REF_VERSION" && ! -d "$REF" ]]; then echo "no data found: $REF"; exit 4; fi  # before any paid work
+# finished stages come back even if a later one fails or the time limit hits
+save() { [[ -d "$WORK/$ID" ]] && mkdir -p "$OUT/stages" && cp -r "$WORK/$ID" "$OUT/stages/" || true; }
+trap save EXIT; trap 'exit 143' TERM
 has() { [[ ",$STAGES," == *",$1,"* ]]; }
 quiet() { grep --line-buffered -v -E "Warning|warn\(|it/s\]" || true; }
 
@@ -56,7 +61,6 @@ fi
 if has cold && [[ ! -s "$WORK/$ID/cold/cross.npz" ]]; then
   python -u -m breeze_ghost.gpu_cold "$CFG" --clips "$CLIPS" --work "$WORK" --scratch "$SCRATCH" 2>&1 | quiet
 fi
-mkdir -p "$OUT/stages" && cp -r "$WORK/$ID" "$OUT/stages/"
 MP4=$OUT/render_$VERSION/racing2_ghost_overlay_actual_lines_$VERSION.mp4
 if has render; then
   python -u -m breeze_ghost.gpu_render "$CFG" --clips "$CLIPS" --work "$WORK" --scratch "$SCRATCH" --cold-from "$COLD_FROM" --out "$MP4" 2>&1 | quiet
@@ -75,8 +79,6 @@ if has qa; then
   python -m breeze_ghost.gpu_qa_pages "$MP4" "$OUT/qa_pages_$VERSION" --full 60 200 330 420 470 500 544 560 600 620 640
 fi
 if [[ -n "$REF_VERSION" ]]; then
-  REF=$CACHE/lines/render_$REF_VERSION
-  [[ -d "$REF" ]] || { echo "no data found: $REF"; exit 4; }
   cp -r "$REF" "$OUT/"
   RMP4=$(find "$REF" -name '*.mp4' | head -1)
   python -m breeze_ghost.gpu_qa_pages "$RMP4" "$OUT/qa_pages_$REF_VERSION" --full 60 200 330 420 470 500 544 560 600 620 640
