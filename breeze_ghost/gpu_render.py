@@ -26,6 +26,7 @@ from PIL import Image, ImageDraw
 from scipy.signal import medfilt
 
 from . import config as C
+from . import strides as SD
 from . import timeline as TL
 from .camera import apply, local_scale
 from .gpu_lines import Cross, FastChain, _savgol, base_path_in, valid_track
@@ -306,6 +307,57 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None):
            fill=(230, 230, 225, 220))
 
 
+def _r(v, nd):
+    return "" if v is None or np.isnan(v) else round(float(v), nd)
+
+
+def load_strides(cmp):
+    """Stride sources from the config's optional `strides:` block, or None."""
+    import yaml
+    cfg = yaml.safe_load(Path(cmp.path).read_text()).get("strides")
+    if not cfg:
+        return None
+    base = Path(cmp.path).parent
+    out = dict(scale=float(cfg["dist_scale"]), n=int(cfg.get("rate_strides", 3)), runners=[])
+    for rr, key in ((cmp.base, "base_marks"), (cmp.ghost, "ghost_marks")):
+        st = SD.Strides(SD.read_marks((base / cfg[key]).resolve()), cmp.fps)
+        out["runners"].append(dict(r=rr, st=st, start=rr.sync.frame_of(0.0),
+                                   sec=SD.sections(rr.splits, rr.sync, st, out["scale"])))
+    return out
+
+
+def stride_rows(S, tau):
+    """Per horse at official time tau: (strides since the official start, rate /s, section avg stride m); NaN = none."""
+    rows = []
+    for R in S["runners"]:
+        rr, st = R["r"], R["st"]
+        f = rr.sync.frame_of(tau)
+        n = st.between(R["start"], f) if tau >= 0 else float("nan")
+        rate = st.rate(f, S["n"]) if tau >= 0 else float("nan")
+        L = float("nan")
+        for k0, k1, _, avg in R["sec"]:
+            if rr.splits.t_knots[k0] <= tau < rr.splits.t_knots[k1] or (k1 == len(rr.splits.t_knots) - 1 and tau >= rr.splits.t_knots[k1]):
+                L = avg
+        rows.append((n, rate, L))
+    return rows
+
+
+def stride_box(d, H, cmp, rows, scale, f_cap):
+    """Strides panel above the splits table (x 0-560)."""
+    y = H - 268
+    d.rectangle([0, y - 10, 560, H - 166], fill=INK + (190,))
+    d.text((20, y), "STRIDES", font=f_cap, fill=MUTED + (255,))
+    for x, txt in ((190, "SINCE START"), (330, "RATE /S"), (440, "LENGTH M*")):
+        d.text((x, y), txt, font=f_cap, fill=MUTED + (255,))
+    for i, (rr, col, (n, rate, L)) in enumerate(zip((cmp.base, cmp.ghost), (WHITE, BLUE), rows)):
+        yy = y + 24 * (i + 1)
+        d.text((20, yy), rr.name.split()[0].upper(), font=f_cap, fill=col + (255,))
+        for x, v, fmt in ((190, n, "{:.1f}"), (330, rate, "{:.2f}"), (440, L, "{:.2f}")):
+            d.text((x, yy), "-" if np.isnan(v) else fmt.format(v), font=f_cap, fill=col + (255,))
+    d.text((20, y + 74), f"* section average: official distance x {scale:.3f} (provisional) / strides",
+           font=f_cap, fill=MUTED + (255,))
+
+
 def edge_marker(d, right, H, W, name, gap, f_tag, f_sub):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
     sub = "out of shot" + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
@@ -443,6 +495,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                 corr_b[geo[t]["s"]] = d
     steady_px = steady(geo, CA, CB, trB_all)
     out_of_shot = shot_state(geo, trB_all, W)
+    SDS = load_strides(cmp)
 
     fonts = (_font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), _font(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
              _font(["Inter-SemiBold.otf", "DejaVuSans-Bold.ttf"], 15), _font(["Inter-Medium.otf", "DejaVuSans.ttf"], 20),
@@ -462,7 +515,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     crest = (int(0.88 * W), int(0.03 * H), int(0.985 * W), 132)   # broadcaster crest at top right: left uncovered   # burned-in lot caption: stays on top
     hud = np.zeros((H, W), bool)
     hud[:132, :crest[0] - 4] = True
-    hud[H - 160:, :560] = True
+    hud[H - 280:, :560] = True
     hud[H - 44:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
     for t, fr in frames(bclip, f0, f1):
@@ -535,6 +588,10 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
         panel(d, W, H, cmp, g["tau"], g["gap"], fonts, right=crest[0] - 16)
+        srow = None
+        if SDS is not None:
+            srow = stride_rows(SDS, g["tau"])
+            stride_box(d, H, cmp, srow, SDS["scale"], fonts[2])
         boxes = []
         if t in trA_all:
             r = trA_all[t]
@@ -564,7 +621,10 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
                         ghost_on_screen=int(not np.isnan(gx) and 0 <= gx < W and 0 <= gy < H),
                         ghost_edge_clipped=clipped, ghost_pred_x=round(px, 1), ghost_pred_y=round(py, 1),
-                        ghost_pred_out=int(not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W)), along_px=round(g["along_px"], 1)))
+                        ghost_pred_out=int(not np.isnan(px) and not (0.05 * W <= px <= 0.95 * W)), along_px=round(g["along_px"], 1),
+                        **({} if srow is None else dict(
+                            base_strides=_r(srow[0][0], 2), base_rate=_r(srow[0][1], 3), base_len_m=_r(srow[0][2], 2),
+                            ghost_strides=_r(srow[1][0], 2), ghost_rate=_r(srow[1][1], 3), ghost_len_m=_r(srow[1][2], 2)))))
     ff.stdin.close()
     if ff.wait() != 0:
         raise RuntimeError("ffmpeg failed")

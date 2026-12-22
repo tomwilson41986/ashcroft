@@ -25,3 +25,13 @@ ghost:
   # side-on pan with the rail (breeze_ghost.sideon_gap, frames 398-494): footage minus official ahead p50 -0.157 s
   # = 3.925 frames. Applied as a later sync for the ghost; Senorita Bonita is the reference.
   sync: {point: line, frame: 538.66, parallax_frames: 3.925}
+# Strides on screen (22 Dec 2026, Tom: "Calculate stride data and show on screen"). Marks: one hand-placed mark per
+# stride in each horse's own clip (lot 147: thread "Build Craven breeze track homography", 76 marks; lot 177: thread
+# "Count strides in breeze videos", 77 marks, validated against the stride counter, -0.6%). Stride length = official
+# section distance x dist_scale / strides counted in the section. dist_scale 0.960 is PROVISIONAL (Tom approved 21 Dec
+# 2026): derived from rail posts at the Duralock 3 m post-centre spec, not a course measurement.
+strides:
+  base_marks: ../data/strides/lot147_manual_marks.csv
+  ghost_marks: ../data/strides/lot177_manual_marks.csv
+  dist_scale: 0.960
+  rate_strides: 3

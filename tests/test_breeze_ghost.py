@@ -174,3 +174,16 @@ def test_hud_top_band_never_overlaps():
         L = R.panel_layout(d, W, cmp, fonts, right)
         assert L["ok"], L
         assert L["gap"] + d.textlength("0.00s behind", font=fonts[4]) <= right + 0.5
+
+
+def test_strides_reproduce_the_section_table():
+    """Lot 147 hand marks give the section table of thread 'Build Craven breeze track homography'
+    (per_section_strides_both_corrected.csv): 27.19 / 28.03 / 10.57 strides, 6.81 / 7.04 / 6.67 m at x0.960."""
+    from breeze_ghost import config, strides as S
+    here = Path(__file__).resolve().parents[1] / "breeze_ghost"
+    c = config.load(here / "configs" / "craven2026_147_v_177.yaml")
+    st = S.Strides(S.read_marks(here / "data" / "strides" / "lot147_manual_marks.csv"), 25)
+    got = [(round(n, 2), round(m, 2)) for _, _, n, m in S.sections(c.base.splits, c.base.sync, st, 0.96)]
+    assert got == [(27.19, 6.81), (28.03, 7.04), (10.57, 6.67)]
+    assert abs(st.rate(st.marks[3], 3) - 3 * 25 / (st.marks[3] - st.marks[0])) < 1e-9
+    assert st.rate(st.marks[2], 3) != st.rate(st.marks[2], 3)   # NaN: fewer than 4 marks so far
