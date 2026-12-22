@@ -44,7 +44,15 @@ def _read_lines(p: Path):
     js = np.array([x["j_star"] for x in r])
     # smooth the along parameter (gait wobble) and force it to move forwards
     jsm = np.maximum.accumulate(_savgol(medfilt(js, 5), 13)) if len(js) > 13 else js
-    return dict(b=b, a=np.array([x["a"] for x in r]).astype(int), g=np.array([[x["gx"], x["gy"]] for x in r]),
+    # raw j*, median-filtered within runs of consecutive rows only (a hole in the rows is never smoothed across)
+    jraw = js.copy()
+    cut = np.flatnonzero(np.diff(b) > 4) + 1
+    for seg in np.split(np.arange(len(b)), cut):
+        if len(seg) >= 15:   # gait wobble: median 9 then Savitzky-Golay 15 (as the along path), inside the run
+            jraw[seg] = _savgol(medfilt(js[seg], 9), 15)
+        elif len(seg) >= 5:
+            jraw[seg] = medfilt(js[seg], 5)
+    return dict(b=b, jraw=jraw, a=np.array([x["a"] for x in r]).astype(int), g=np.array([[x["gx"], x["gy"]] for x in r]),
                 j=jsm, lat=np.array([x.get("lateral_hh", np.nan) for x in r]),
                 lat_m=np.array([x.get("lateral_m", np.nan) for x in r]),
                 fo_perp=np.array([x.get("footage_minus_official_perp_s", np.nan) for x in r]),
@@ -261,7 +269,7 @@ def panel_layout(d, W, cmp, fonts, right, stats=None):
     return dict(legend=legend, clock=x, gap=gap_x, stack=stack, ok=x + clock_w + 24 <= gap_x)
 
 
-def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.0):
+def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.0, official_gap=None, footage=None):
     f_word, f_sup, f_cap, f_small, f_big = fonts
     b, g = cmp.base, cmp.ghost
     right = W - 24 if right is None else right
@@ -294,12 +302,17 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
     d.text((cx, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
     d.text((cx, 42), clk, font=f_big, fill=WHITE + (255,))
     d.text((cx, 94), sub, font=f_cap, fill=MUTED + (255,))
-    d.text((gx, 20), f"{g.name.upper()} GAP", font=f_cap, fill=MUTED + (255,))
+    d.text((gx, 20), f"{g.name.upper()} GAP" + ("  (FOOTAGE)" if footage == "footage" else ("  (OFFICIAL)" if footage else "")), font=f_cap,
+           fill=MUTED + (255,))
     if gap is None:
         d.text((gx, 52), "-", font=f_small, fill=MUTED + (255,))
     else:
-        word = "ahead" if gap < -0.005 else ("behind" if gap > 0.005 else "level")
-        d.text((gx, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
+        d.text((gx, 42), gap_words(gap), font=f_big, fill=BLUE + (255,))
+    if footage and footage != "footage":
+        d.text((gx, 94), "no footage measurement", font=f_cap, fill=MUTED + (255,))
+    elif footage:
+        d.text((gx, 94), "official splits: " + ("-" if official_gap is None else gap_words(official_gap)),
+               font=f_cap, fill=MUTED + (255,))
     y = H - 160
     d.rectangle([0, y - 10, 560, H - 58], fill=INK + (190,))
     d.text((20, y), "POINT", font=f_cap, fill=MUTED + (255,))
@@ -313,13 +326,33 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
     d.rectangle([0, H - 58, W, H], fill=INK + (205,))
-    d.text((34, H - 52), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
-           "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
+    d.text((34, H - 52), "Gap: official sale splits to the line (constant speed between timing points); after the line, measured on "
+           "the footage. Horses, positions and running lines: the footage, on the official clock (clips synced at the post).", font=f_cap,
            fill=(230, 230, 225, 220))
     if stats is not None:
         d.text((34, H - 30), f"Strides: hand-counted on each clip, rate over the last 3 strides, figures held at GO. "
                f"* Stride length: section average, official distance x {stride_scale:.3f} (provisional, course not "
                "measured) / strides.", font=f_cap, fill=(230, 230, 225, 220))
+
+
+def gap_words(gap):
+    return f"{abs(gap):.2f}s " + ("ahead" if gap < -0.005 else ("behind" if gap > 0.005 else "level"))
+
+
+def footage_gap(cmp, L, tau, max_step=4):
+    """Gap in seconds measured on the footage (ground model, gpu_lines lines.csv): the base frame j* at which the base
+    horse reached the ghost's ground point, against the base frame now. Negative = ghost ahead (the official sign).
+    Uses j* smoothed inside runs of consecutive rows (never across a hole) and interpolates only between rows at most
+    `max_step` ghost frames apart; elsewhere None (no footage measurement)."""
+    b = cmp.ghost.sync.frame_of(tau)
+    bb, jj = L["b"], L["jraw"]
+    i = int(np.searchsorted(bb, b))
+    if i == 0 or i >= len(bb):
+        return None
+    if bb[i] - bb[i - 1] > max_step:
+        return None
+    j = float(np.interp(b, bb[i - 1:i + 1], jj[i - 1:i + 1]))
+    return (cmp.base.sync.frame_of(tau) - j) / cmp.fps
 
 
 def _r(v, nd):
@@ -366,7 +399,7 @@ def stride_text(row):
 
 def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot"):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
-    sub = state + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
+    sub = state + ("" if gap is None else "  -  " + gap_words(gap))
     tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 100
     th, by = 78, 196
     bx = W - tw - 12 if right else 12
@@ -601,7 +634,13 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
         srow = stride_rows(SDS, g["tau"]) if SDS is not None else None
-        panel(d, W, H, cmp, g["tau"], g["gap"], fonts, right=crest[0] - 16,
+        # after the base horse's line: the gap shown is the footage's (the official GO times disagree with the picture;
+        # owner's thread, 22 Dec 2026); the official figure stays on screen beside it
+        after_line = g["tau"] >= float(cmp.base.splits.t_knots[cmp.base.splits.point_index("line")])
+        fgap = footage_gap(cmp, L, g["tau"]) if after_line else None
+        shown_gap = fgap if fgap is not None else g["gap"]
+        gap_mode = "footage" if fgap is not None else ("official, no footage measurement" if after_line else None)
+        panel(d, W, H, cmp, g["tau"], shown_gap, fonts, right=crest[0] - 16, official_gap=g["gap"], footage=gap_mode,
               stats=None if srow is None else [stride_text(r) for r in srow],
               stride_scale=1.0 if SDS is None else SDS["scale"])
         boxes = []
@@ -611,11 +650,10 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                               f_tag, f_sub))
             boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
         if not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False):
-            sub = cmp.ghost.label + ("" if g["gap"] is None else
-                                     f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
+            sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
             tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
         elif out_of_shot.get(t, False) and not np.isnan(px):
-            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub,
+            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub,
                         state="out of shot" if vis_frac < 0.15 else "edge of shot")
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
@@ -629,6 +667,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             stills[t] = frame_out
         base_h = trA_all[t]["height"] if t in trA_all else np.nan
         log.append(dict(frame=t, tau=round(g["tau"], 4), ghost_frame=s, gap_s="" if g["gap"] is None else round(g["gap"], 4),
+                        footage_gap_s="" if fgap is None else round(fgap, 4),
                         ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
                         base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
