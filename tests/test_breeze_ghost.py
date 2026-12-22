@@ -171,8 +171,9 @@ def test_hud_top_band_never_overlaps():
         fonts = (fn(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 46), fn(["CrimsonText-Bold.ttf", "DejaVuSerif-Bold.ttf"], 28),
                  fn(["Inter-SemiBold.otf", "DejaVuSans-Bold.ttf"], 15), fn(["Inter-Medium.otf", "DejaVuSans.ttf"], 20),
                  fn(["Inter-Bold.otf", "DejaVuSans-Bold.ttf"], 40))
-        L = R.panel_layout(d, W, cmp, fonts, right)
-        assert L["ok"], L
+        for stats in (None, ["31.2 strides  -  2.78/s  -  7.04 m*"] * 2):
+            L = R.panel_layout(d, W, cmp, fonts, right, stats)
+            assert L["ok"], L
         assert L["gap"] + d.textlength("0.00s behind", font=fonts[4]) <= right + 0.5
 
 

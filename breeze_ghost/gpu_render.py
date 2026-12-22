@@ -230,7 +230,7 @@ def _poly(d, pts, col, width, W, H, alpha):
         d.line(seg, fill=col + (alpha,), width=width, joint="curve")
 
 
-def panel_layout(d, W, cmp, fonts, right):
+def panel_layout(d, W, cmp, fonts, right, stats=None):
     """x positions for the top band, measured from the text itself so nothing overlaps: legends after the title, the
     clock after the legends, the gap block right-aligned to `right` (the broadcaster crest starts there).
     Returns dict(legend=[(x, y), (x, y)], clock=x, gap=x, stack=bool, ok=bool)."""
@@ -239,9 +239,13 @@ def panel_layout(d, W, cmp, fonts, right):
     title_end = 36 + max(d.textlength("GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap),
                          d.textlength(cmp.title.upper(), font=f_cap))
     x0 = max(560, title_end + 40)
+    widest_stats = "00.0 strides  -  0.00/s  -  0.00 m*" if stats is not None else ""
     widths = [44 + max(d.textlength(rr.name, font=f_small),
-                       d.textlength(rr.label + ("  -  ghost" if ghost else "  -  solid"), font=f_cap))
+                       d.textlength(rr.label + ("  -  ghost" if ghost else "  -  solid"), font=f_cap),
+                       d.textlength(widest_stats, font=f_cap))
               for rr, ghost in ((b, False), (g, True))]
+    if stats is not None:   # stacked mode puts the stats on the name line
+        sw = [44 + d.textlength(rr.name + "   " + widest_stats, font=f_small) for rr in (b, g)]
     # the clock's sub line (y 94) sits below the gap figures (y 42-90), so only the big figures must clear the gap block
     clock_w = max(d.textlength("-0.00s", font=f_big), d.textlength("25.00s", font=f_big))
     gap_w = max(d.textlength("0.00s behind", font=f_big), d.textlength(f"{g.name.upper()} GAP", font=f_cap))
@@ -249,7 +253,7 @@ def panel_layout(d, W, cmp, fonts, right):
     # side by side if it fits, else the two legends stacked in one column (rows at y 14 and 70)
     for stack in (False, True):
         if stack:
-            legend, x = [(x0, 14), (x0, 70)], x0 + max(widths) + 40
+            legend, x = [(x0, 14), (x0, 70)], x0 + max(widths + (sw if stats is not None else [])) + 40
         else:
             legend, x = [(x0, 30), (x0 + widths[0] + 40, 30)], x0 + sum(widths) + 80
         if x + clock_w + 24 <= gap_x:
@@ -257,21 +261,28 @@ def panel_layout(d, W, cmp, fonts, right):
     return dict(legend=legend, clock=x, gap=gap_x, stack=stack, ok=x + clock_w + 24 <= gap_x)
 
 
-def panel(d, W, H, cmp, tau, gap, fonts, right=None):
+def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.0):
     f_word, f_sup, f_cap, f_small, f_big = fonts
     b, g = cmp.base, cmp.ghost
     right = W - 24 if right is None else right
-    L = panel_layout(d, W, cmp, fonts, right)
+    L = panel_layout(d, W, cmp, fonts, right, stats)
     d.rectangle([0, 0, right + 12, 132], fill=INK + (205,))
     d.text((34, 12), "racing", font=f_word, fill=WHITE + (255,))
     d.text((38 + d.textlength("racing", font=f_word), 8), "2", font=f_sup, fill=WHITE + (255,))
     d.text((36, 76), "GHOST OVERLAY  -  OFFICIAL CLOCK, ACTUAL LINES", font=f_cap, fill=MUTED + (255,))
     d.text((36, 100), cmp.title.upper(), font=f_cap, fill=MUTED + (255,))
-    for (lx, ly), rr, ghost in ((L["legend"][0], b, False), (L["legend"][1], g, True)):
+    for i, ((lx, ly), rr, ghost) in enumerate(((L["legend"][0], b, False), (L["legend"][1], g, True))):
+        if stats is not None and not L["stack"]:
+            ly -= 12
         d.line([(lx, ly + 17), (lx + 30, ly + 17)], fill=(BLUE if ghost else WHITE) + (255,), width=6)
         d.text((lx + 44, ly), rr.name, font=f_small, fill=WHITE + (255,))
+        if stats is not None and L["stack"]:
+            d.text((lx + 44 + d.textlength(rr.name + "   ", font=f_small), ly + 4), stats[i], font=f_cap,
+                   fill=(BLUE if ghost else WHITE) + (255,))
         d.text((lx + 44, ly + (24 if L["stack"] else 28)), rr.label + ("  -  ghost" if ghost else "  -  solid"),
                font=f_cap, fill=MUTED + (255,))
+        if stats is not None and not L["stack"]:
+            d.text((lx + 44, ly + 52), stats[i], font=f_cap, fill=(BLUE if ghost else WHITE) + (255,))
     total = min(b.splits.total_time, g.splits.total_time)
     if tau < 0:
         clk, sub = f"{tau:+.2f}s", "pre-start (extrapolated)"
@@ -289,8 +300,8 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None):
     else:
         word = "ahead" if gap < -0.005 else ("behind" if gap > 0.005 else "level")
         d.text((gx, 42), f"{abs(gap):.2f}s {word}", font=f_big, fill=BLUE + (255,))
-    y = H - 150
-    d.rectangle([0, y - 10, 560, H - 44], fill=INK + (190,))
+    y = H - 160
+    d.rectangle([0, y - 10, 560, H - 58], fill=INK + (190,))
     d.text((20, y), "POINT", font=f_cap, fill=MUTED + (255,))
     d.text((190, y), b.name.split()[0].upper(), font=f_cap, fill=WHITE + (255,))
     d.text((370, y), g.name.split()[0].upper(), font=f_cap, fill=BLUE + (255,))
@@ -301,10 +312,14 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None):
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
-    d.rectangle([0, H - 40, W, H], fill=INK + (205,))
-    d.text((34, H - 30), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
+    d.rectangle([0, H - 58, W, H], fill=INK + (205,))
+    d.text((34, H - 52), "Gap: official sale splits (constant speed between timing points). Horses, positions and running "
            "lines: the footage, on the official clock (each clip synced at the winning post).", font=f_cap,
            fill=(230, 230, 225, 220))
+    if stats is not None:
+        d.text((34, H - 30), f"Strides: hand-counted on each clip, rate over the last 3 strides, figures held at GO. "
+               f"* Stride length: section average, official distance x {stride_scale:.3f} (provisional, course not "
+               "measured) / strides.", font=f_cap, fill=(230, 230, 225, 220))
 
 
 def _r(v, nd):
@@ -331,36 +346,27 @@ def stride_rows(S, tau):
     rows = []
     for R in S["runners"]:
         rr, st = R["r"], R["st"]
-        f = rr.sync.frame_of(tau)
+        tau_h = min(tau, float(rr.splits.t_knots[-1]))   # frozen at the end of the timed run (GO)
+        f = rr.sync.frame_of(tau_h)
         n = st.between(R["start"], f) if tau >= 0 else float("nan")
         rate = st.rate(f, S["n"]) if tau >= 0 else float("nan")
         L = float("nan")
         for k0, k1, _, avg in R["sec"]:
-            if rr.splits.t_knots[k0] <= tau < rr.splits.t_knots[k1] or (k1 == len(rr.splits.t_knots) - 1 and tau >= rr.splits.t_knots[k1]):
+            if rr.splits.t_knots[k0] <= tau_h < rr.splits.t_knots[k1] or (k1 == len(rr.splits.t_knots) - 1 and tau_h >= rr.splits.t_knots[k1]):
                 L = avg
         rows.append((n, rate, L))
     return rows
 
 
-def stride_box(d, H, cmp, rows, scale, f_cap):
-    """Strides panel above the splits table (x 0-560)."""
-    y = H - 268
-    d.rectangle([0, y - 10, 560, H - 166], fill=INK + (190,))
-    d.text((20, y), "STRIDES", font=f_cap, fill=MUTED + (255,))
-    for x, txt in ((190, "SINCE START"), (330, "RATE /S"), (440, "LENGTH M*")):
-        d.text((x, y), txt, font=f_cap, fill=MUTED + (255,))
-    for i, (rr, col, (n, rate, L)) in enumerate(zip((cmp.base, cmp.ghost), (WHITE, BLUE), rows)):
-        yy = y + 24 * (i + 1)
-        d.text((20, yy), rr.name.split()[0].upper(), font=f_cap, fill=col + (255,))
-        for x, v, fmt in ((190, n, "{:.1f}"), (330, rate, "{:.2f}"), (440, L, "{:.2f}")):
-            d.text((x, yy), "-" if np.isnan(v) else fmt.format(v), font=f_cap, fill=col + (255,))
-    d.text((20, y + 74), f"* section average: official distance x {scale:.3f} (provisional) / strides",
-           font=f_cap, fill=MUTED + (255,))
+def stride_text(row):
+    n, rate, L = row
+    f = (lambda v, fmt: "-" if v is None or np.isnan(v) else fmt.format(v))
+    return f"{f(n, '{:.1f}')} strides  -  {f(rate, '{:.2f}')}/s  -  {f(L, '{:.2f}')} m*"
 
 
-def edge_marker(d, right, H, W, name, gap, f_tag, f_sub):
+def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot"):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
-    sub = "out of shot" + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
+    sub = state + ("" if gap is None else f"  -  {abs(gap):.2f}s {'ahead' if gap < 0 else ('behind' if gap > 0 else 'level')}")
     tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 100
     th, by = 78, 196
     bx = W - tw - 12 if right else 12
@@ -515,12 +521,14 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     crest = (int(0.88 * W), int(0.03 * H), int(0.985 * W), 132)   # broadcaster crest at top right: left uncovered   # burned-in lot caption: stays on top
     hud = np.zeros((H, W), bool)
     hud[:132, :crest[0] - 4] = True
-    hud[H - 280:, :560] = True
-    hud[H - 44:] = True
+    hud[H - 170:, :560] = True
+    hud[H - 58:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
+    last_h = last_area = None
     for t, fr in frames(bclip, f0, f1):
         g = geo[t]
         canvas = fr.copy()
+        vis_frac = 0.0
         bm = cv2.imread(str(mask_path(bm_dir, t)), 0)
         bmask = (bm > 127) if bm is not None else np.zeros((H, W), bool)
         # 1 the ghost picture: its own frame at the same official time, registered into this frame
@@ -549,8 +557,13 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                 low = ys >= np.percentile(ys, 85)
                 gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
                 clipped = int(xs.min() <= 3 or xs.max() >= W - 4 or ys.max() >= H - 4)
-                if out_of_shot.get(t, False):
-                    mw, gx, gy, gtop = None, np.nan, np.nan, np.nan   # mostly out of shot: edge marker instead
+                # the picture is always drawn as far as it is in frame (no pop at the edge); the tag uses the last
+                # unclipped height so it does not jump when the edge eats the top of the ghost
+                if not clipped:
+                    last_h, last_area = gy - gtop, len(ys)
+                elif last_h is not None:
+                    gtop = gy - last_h
+                vis_frac = len(ys) / last_area if last_area else 1.0
             else:
                 mw = None
         # 2 running lines, painted on the turf: under both horses, the HUD and the lot caption
@@ -587,23 +600,23 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
-        panel(d, W, H, cmp, g["tau"], g["gap"], fonts, right=crest[0] - 16)
-        srow = None
-        if SDS is not None:
-            srow = stride_rows(SDS, g["tau"])
-            stride_box(d, H, cmp, srow, SDS["scale"], fonts[2])
+        srow = stride_rows(SDS, g["tau"]) if SDS is not None else None
+        panel(d, W, H, cmp, g["tau"], g["gap"], fonts, right=crest[0] - 16,
+              stats=None if srow is None else [stride_text(r) for r in srow],
+              stride_scale=1.0 if SDS is None else SDS["scale"])
         boxes = []
         if t in trA_all:
             r = trA_all[t]
             boxes.append(tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
                               f_tag, f_sub))
             boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
-        if not np.isnan(gx) and -50 < gx < W + 50:
+        if not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False):
             sub = cmp.ghost.label + ("" if g["gap"] is None else
                                      f"  -  {abs(g['gap']):.2f}s {'ahead' if g['gap'] < 0 else ('behind' if g['gap'] > 0 else 'level')}")
             tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
         elif out_of_shot.get(t, False) and not np.isnan(px):
-            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub)
+            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), g["gap"], f_tag, f_sub,
+                        state="out of shot" if vis_frac < 0.15 else "edge of shot")
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
         frame_out[crest[1]:crest[3], crest[0]:crest[2]] = fr[crest[1]:crest[3], crest[0]:crest[2]]
