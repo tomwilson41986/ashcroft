@@ -154,7 +154,9 @@ def test_ghost_gap_sign_convention():
 def test_hud_top_band_never_overlaps():
     """QA vast1: the gap figure ran under the broadcaster crest and 'ghost' ran into the clock. The band is laid out
     from measured text; with wide fallback fonts the legends stack. Checked for both font sets."""
+    import pytest
     from types import SimpleNamespace as N
+    pytest.importorskip("PIL"); pytest.importorskip("cv2")   # render deps: not in the CI image, run on the GPU hosts
     from PIL import Image, ImageDraw
     from breeze_ghost import gpu_render as R
     W = 1920
