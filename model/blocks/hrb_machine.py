@@ -28,6 +28,9 @@ weights of each set can be fitted (research/queries/hrb_machine_weights_1118.py)
           last run's and the last win's), hm_or_vs_top (less the race's top OR)
   market  hm_lr_lbsp (log BSP of the last run), hm_lr_fav_rank (its rank in that race's betting), hm_lr_field
 
+Under the 1130 switch (model/feature_fixes.py, off by default) hm_wt_vs_top reads the weight as the card prints it,
+before the jockey's claim (FA-02, as handicap_angles does): the table records it after the claim, the card before.
+
 Not rebuilt: the System Builder's early-odds moves (no early price in the results), owner (not held), H2H and
 draw (served blocks of their own), subsequent form (the later wins of a race's runners: kept out, as a run's
 reading must not change after its day).
@@ -38,6 +41,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.blocks import time_figure as _tf
 from model.blocks.draw_v2 import going_group
 from model.freshness_features import _Days, _col
@@ -63,6 +67,8 @@ READS = sorted(set(_tf.READS) | {"raceid", "race_date", "race_time", "track", "h
                                  "placing_numerical", "LB", "total_dst_bt", "dist_furlongs", "race_class", "prize_money",
                                  "official_rating", "pounds", "jockeys_claim", "jockey_name", "trainer", "stallion",
                                  "going_description", "race_type", "surface_type", "bfsp"})
+#: under the 1130 switch attach_as_trained passes the live path's mark of the card's rows (weight as printed)
+CARD_FLAG = feature_fixes.CARD_ROW
 LBS_CAP = 30.0
 DECAY = 0.85
 
@@ -123,6 +129,10 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     win_or = pd.Series(np.where(pos == 1, orr, np.nan)).groupby(race).transform("max").to_numpy(dtype=float)
     win_or = np.where(has_result, win_or, np.nan)
     pounds = _num(df, "pounds")
+    if feature_fixes.active():              # FA-02: the table's weight gets its claim back; the card's is as printed
+        claim = np.clip(np.nan_to_num(_num(df, "jockeys_claim")), 0.0, None)
+        on_card = np.nan_to_num(_num(df, CARD_FLAG)) > 0 if CARD_FLAG in df.columns else np.zeros(len(df), dtype=bool)
+        pounds = np.where(on_card, pounds, pounds + claim)
     top_wt = pd.Series(pounds).groupby(race).transform("max").to_numpy(dtype=float)
     bsp = _num(df, "bfsp")
     lbsp = np.where(bsp > 1, np.log(np.where(bsp > 1, bsp, np.nan)), np.nan)

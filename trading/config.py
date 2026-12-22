@@ -50,6 +50,8 @@ class TradingConfig:
     closing_model_novol: str = "data/models/closing_model_novol.json"  # ... for a race whose feed has no volume
     closing_volume: bool = True          # closing_clv: read each runner's matched money where the feed carries it (the
                                          # volume model, the GBP100 floor); False reads every race as the delayed feed
+    closing_spread: str | None = None    # closing_clv: the spread-aware forecast's file (data/models/closing_spread.json)
+                                         # in place of the no-volume closing model; None: the closing model as ever
     topups: bool = True                  # closing_clv: top a horse up to its target; False backs each horse once
     stake_floor: float = 0.0             # closing_clv: the least a horse is staked, whatever its price (0: none), £
     topup_to: str = "winnings"           # closing_clv top-ups: winnings (to win cfg.target at the prices matched) or
@@ -119,7 +121,7 @@ class TradingConfig:
 
 
 #: settings whose default is None, read from a TRADING_* variable by their own parser (a list as JSON)
-_PARSE = {"topup_clv_bar": float, "target_by_hours": json.loads}
+_PARSE = {"topup_clv_bar": float, "closing_spread": str, "target_by_hours": json.loads}
 
 
 def _coerce(value: str, like):

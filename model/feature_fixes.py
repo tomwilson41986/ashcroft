@@ -50,6 +50,27 @@ def active() -> bool:
     return setting() == VALUE
 
 
+def adopt(metas) -> str:
+    """Set the switch to the one the model being served was trained under (its metadata's "feature_fixes"; none for a
+    model from before 22 Dec 2026), so a model and its features always go together, forward and on a roll back. The
+    members of an averaged model must agree. A switch already set to another value is said and replaced. Called by
+    predict_bfsp_today.load_bfsp_model only: training and research set the switch themselves."""
+    want = {str(m.get("feature_fixes") or "") for m in metas}
+    if len(want) > 1:
+        raise ValueError(f"the model's members were trained under different feature fixes: {sorted(want)}")
+    v = next(iter(want), "")
+    if v not in _OFF and v != VALUE:
+        raise ValueError(f"the model was trained under feature fixes {v!r}, which this code does not have")
+    if setting() != ("" if v in _OFF else v):
+        import logging
+        logging.getLogger(__name__).info("feature fixes: %s, as the served model was trained", v or "off")
+    if v in _OFF:
+        os.environ.pop(FLAG, None)
+    else:
+        os.environ[FLAG] = v
+    return v
+
+
 def key_extra() -> str:
     """What the switch adds to the feature cache key: nothing when off, so the key is the one it always was."""
     v = setting()
