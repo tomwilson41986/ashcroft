@@ -25,7 +25,7 @@ from model import blocks
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MEMBERS = ["data/models", "data/models/members/dml", "data/models/members/rx"]
 #: served features the synthetic card of test_leakage leaves empty, so the flip test cannot see them move
-EMPTY_ON_THE_CARD = {"front_sustainability", "track_draw_bias", "horse_draw_pref", "fr_runs_since_break",
+EMPTY_ON_THE_CARD = {"front_sustainability", "horse_draw_pref", "fr_runs_since_break",
                      "fr_break_len"}
 
 
@@ -66,7 +66,7 @@ def deployed():
     return L._deployed_features_for(False), L._deployed_features_for(True)
 
 
-def test_the_served_features_empty_on_the_card_are_the_known_five(deployed):
+def test_the_served_features_empty_on_the_card_are_the_known_four(deployed):
     base, _ = deployed
     blockcols = _block_features()
     served = [c for c in _served("data/models") if c not in blockcols]

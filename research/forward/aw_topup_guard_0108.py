@@ -43,7 +43,7 @@ sys.path.insert(0, os.getcwd())
 from research.arms import core  # noqa: E402
 from trading.session import Session  # noqa: E402
 
-WINDOW = ("2026-12-09", "2027-01-07")
+WINDOW = ("2026-12-09", "2026-12-22")    # the correction was refitted after 22 Dec: later days are void (serve-fxhm-1222)
 SMOKE = os.environ.get("SMOKE") == "1"
 pd.set_option("display.width", 250)
 pd.set_option("display.max_rows", 200)

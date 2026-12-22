@@ -1,11 +1,11 @@
 {
-  "tag": "aw-member-fit-1207",
-  "source": "run 44715810929, artifact research-iter131-figure-member-171, oos_gate_stn.csv",
+  "tag": "aw-fit-1222",
+  "source": "run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv",
   "rows": 37957,
   "races": 4168,
   "date_from": "2024-12-28",
   "date_to": "2026-03-27",
-  "level_const_a": 0.07591272126478366,
+  "level_const_a": 0.0745095679402965,
   "params": {
     "objective": "l1",
     "learning_rate": 0.03,
@@ -81,10 +81,10 @@
   "target": "log(BSP / (served price x level factor))",
   "apply": "price = served price x exp(level a) x exp(member prediction), all-weather races only",
   "in_sample_error": {
-    "levelled": 0.3512679228956994,
-    "with_member": 0.3341939977030308
+    "levelled": 0.348503537196837,
+    "with_member": 0.3313300626989464
   },
   "model_file": "aw_member.txt",
-  "artifact": "research-query-777 (run 47789257266)",
-  "served_from": "the predictions of 8 Dec 2026 (the owner, 7 Dec: 'serve the all-weather correction'; ledger serve-aw-member-1207)"
+  "artifact": "research-query run 51065143409 (out/aw_fit_1222)",
+  "served_from": "the first predictions after 22 Dec 2026 (the owner, 22 Dec: 'Implement all model improvements'; ledger model-improvements-1222); aw-member-fit-1207 before it"
 }

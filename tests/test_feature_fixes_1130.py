@@ -459,3 +459,50 @@ def test_the_registered_loop_config_reads():
     assert es["gate_fx"]["against"] == "gate_stn"
     assert es["gate_fx"]["gate"] == {**es["gate_stn"]["gate"], "arm": "fx_" + es["gate_stn"]["gate"]["arm"]}
     assert es["gate_fx"]["arms"] == ["fx_" + a for a in es["gate_stn"]["arms"]]
+
+
+# ---------------------------------------------------------------------------
+# the ratings block's weight, and the switch travelling with the model (22 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def _hm(df, monkeypatch):
+    from model.blocks import hrb_machine
+    df = df.copy()
+    for c in hrb_machine.READS:
+        if c not in df.columns:
+            df[c] = np.nan
+    monkeypatch.setattr(hrb_machine._tf, "figures", lambda d: {"fig": np.full(len(d), np.nan)})
+    return hrb_machine.build(df)["hm_wt_vs_top"].tolist()
+
+
+def test_hrb_machine_reads_the_same_weight_from_the_table_and_the_card_under_the_switch(monkeypatch):
+    table = _hcap(ORS, [AT_MARK[0] - 7] + AT_MARK[1:], [7, 0, 0, 0])
+    card = _hcap(ORS, AT_MARK, [7, 0, 0, 0], card=1.0)
+    monkeypatch.setenv(FLAG, VALUE)
+    assert _hm(table, monkeypatch) == _hm(card, monkeypatch) == [0.0, -5.0, -10.0, -15.0]
+    monkeypatch.delenv(FLAG)
+    assert _hm(table, monkeypatch) == [-2.0, 0.0, -5.0, -10.0]        # as it was: the weight after the claim
+
+
+def test_the_served_model_sets_the_switch_it_was_trained_under(monkeypatch):
+    monkeypatch.delenv(FLAG, raising=False)
+    assert feature_fixes.adopt([{"feature_fixes": VALUE}, {"feature_fixes": VALUE}]) == VALUE
+    assert feature_fixes.active()
+    assert feature_fixes.adopt([{}, {}]) == "" and not feature_fixes.active()      # a roll back turns it off again
+    with pytest.raises(ValueError, match="different"):
+        feature_fixes.adopt([{"feature_fixes": VALUE}, {}])
+    with pytest.raises(ValueError, match="does not have"):
+        feature_fixes.adopt([{"feature_fixes": "9999"}])
+
+
+def test_loading_the_served_model_adopts_its_switch(monkeypatch, tmp_path):
+    import predict_bfsp_today as p
+    (tmp_path / "rx").mkdir()
+    for d in (tmp_path, tmp_path / "rx"):
+        (d / "bfsp_model_meta.json").write_text(json.dumps({"feature_fixes": VALUE}))
+    (tmp_path / p.ENSEMBLE_MANIFEST).write_text(json.dumps({"members": [{"dir": "."}, {"dir": "rx"}]}))
+    monkeypatch.setattr(p, "load_averaged_model", lambda *a: ("m", [], {}))
+    monkeypatch.delenv(FLAG, raising=False)
+    assert p.load_bfsp_model(str(tmp_path)) == ("m", [], {})
+    assert feature_fixes.active()
+    monkeypatch.delenv(FLAG)

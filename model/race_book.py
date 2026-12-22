@@ -446,3 +446,49 @@ def race_expected_clv(back, lay, model_price, matched, model: ClosingModel, n_dr
                           rng=np.random.default_rng(0) if rng is None else rng)
     inv = draws.mean(axis=0)
     return back * inv - 1.0, 1.0 / inv
+
+
+# ---------------------------------------------------------------------------
+# the spread-aware forecast (ledger second-stage-1221, spread-close-replay-1221, spread-close-forward-1222)
+# ---------------------------------------------------------------------------
+
+SPREAD_FEATURES = ("lq_market", "lq_model", "lq_mid", "lq_mid_x_spread", "lq_model_x_spread")
+SPREAD_NO_LAY = float(np.log(2.0))          # a runner with no lay offered reads as this spread, log(lay / back)
+SPREAD_MAX = 1.5
+
+
+def spread_inputs(back, lay, model_price, market) -> np.ndarray:
+    """One race's inputs: the market as the served model reads it (market_now), our price and the mid of the best back
+    and lay, each a race-normalised log probability, and the last two of them times the spread log(lay / back). A
+    runner with no back price is read at ``market``."""
+    back, lay, market = (np.asarray(x, float) for x in (back, lay, market))
+    g = np.zeros(len(market), dtype=int)
+    b = np.where(np.isfinite(back), back, market)
+    has_lay = np.isfinite(lay) & (lay > 1)
+    mid = np.sqrt(b * np.where(has_lay, lay, b))
+    spread = np.clip(np.where(has_lay, np.log(np.where(has_lay, lay, 1.0) / b), SPREAD_NO_LAY), 0.0, SPREAD_MAX)
+    lm = group_log_softmax(-np.log(market), g)
+    lf = group_log_softmax(-np.log(np.asarray(model_price, float)), g)
+    lmid = group_log_softmax(-np.log(mid), g)
+    return np.column_stack([lm, lf, lmid, lmid * spread, lf * spread])
+
+
+def load_spread_model(path) -> np.ndarray:
+    """The spread-aware forecast's weights, in SPREAD_FEATURES order; refused when the file names other inputs."""
+    import json
+    with open(path) as f:
+        d = json.load(f)
+    if tuple(d.get("features", ())) != SPREAD_FEATURES or len(d.get("beta", ())) != len(SPREAD_FEATURES):
+        raise ValueError(f"{path}: not a spread-aware closing model ({SPREAD_FEATURES})")
+    beta = np.asarray(d["beta"], float)
+    if not np.isfinite(beta).all():
+        raise ValueError(f"{path}: weights that are not numbers")
+    return beta
+
+
+def race_expected_clv_spread(back, lay, model_price, market, beta) -> tuple[np.ndarray, np.ndarray]:
+    """(expected CLV at the best back, the forecast BSP) of every runner of one race under the spread-aware forecast:
+    back x q - 1 and 1 / q, q its share of a book of 1. NaN where there is no back price."""
+    u = spread_inputs(back, lay, model_price, market) @ np.asarray(beta, float)
+    q = np.exp(group_log_softmax(u, np.zeros(len(u), dtype=int)))
+    return np.asarray(back, float) * q - 1.0, 1.0 / q

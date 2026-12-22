@@ -883,6 +883,7 @@ class BFSPTrainer:
         from model import blocks as drop_in
         meta["drop_in_blocks"] = drop_in.used_by(self.feature_cols)
         meta["dropped_features"] = self.dropped_features
+        meta["feature_fixes"] = feature_fixes.setting()      # the live path builds the features under the same switch
         if self.history_start:
             meta["history_start"] = self.history_start
         assert_meta_is_servable(meta)

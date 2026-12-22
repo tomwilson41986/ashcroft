@@ -2376,6 +2376,20 @@ fourteenth with the all-weather correction, the seventh with the morning models 
   -GBP590.84, the morning models -GBP13.81; -GBP4.40 in no trader's record (ledger `account-day-1221`).
 - **The record (the horse trader):** 73 days, +GBP9,929.58, 58 up.
 
+**22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
+"Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
+ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched
+on by the model's own metadata, so a roll back switches them off). Evidence, out of sample 28 Dec 2024 to 31 Mar 2026 on
+143,075 runners: the fixes -0.0009 in error against the BSP (-0.0012 to -0.0005; `feature-fixes-1130`), the ratings
+-0.0016 more (-0.0020 to -0.0013; `iter135-fx-hrb-machine`); Brier skill and concordance not resolved worse in either.
+The locked holdout was not read, so the evidence is from the window that has chosen the recipe before. The all-weather
+correction passed again on the new prices (-0.0026, -0.0034 to -0.0018; `aw-confirm-1222`) and is refitted
+(`aw-fit-1222`; the serving code matched exactly on 1,012 runners, `aw-parity-1222`). The refit ends the windows of
+`aw-served-reading-1209` and `aw-topup-guard-forward-1208` on 22 Dec, as they were registered; the 08:00 cutoff, top-up
+cap and spread-aware tests run on. The dry run priced 22 Dec's card, 167 runners in 23 races, in 26 minutes with no
+flag. The trader's closing model, rule and stakes are unchanged; the spread-aware forecast is built and off.
+Off: revert the merge (data/models as at e0868a48).
+
 **7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
 the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
 log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from

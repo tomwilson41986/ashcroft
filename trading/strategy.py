@@ -147,6 +147,16 @@ def _closing_model(path: str):
     return _MODELS[path]
 
 
+def _spread_model(path: str):
+    """The spread-aware forecast's weights at ``path`` (relative to the repository), read once."""
+    key = "spread:" + path
+    if key not in _MODELS:
+        from model import race_book as rb
+        p = Path(path)
+        _MODELS[key] = rb.load_spread_model(p if p.is_absolute() else ROOT / p)
+    return _MODELS[key]
+
+
 def _plan_closing_clv(live: list[RunnerView], cfg) -> list[Decision]:
     """The owner's rule on one race. Only a whole race is read: every runner still running priced by the model and
     by the market. A runner is backed where its expected CLV at the best back price is at least cfg.clv_bar and it
@@ -172,9 +182,13 @@ def _plan_closing_clv(live: list[RunnerView], cfg) -> list[Decision]:
     with np.errstate(invalid="ignore", divide="ignore"):
         market = np.where(np.isfinite(back), rb.market_now(back, lay), np.array(fallback, float))
     model_price = np.array([r.model_price for r in live], float)
-    rng = np.random.default_rng(sum(int(r.selection_id) for r in live) % (2 ** 32))   # the same race, the same draws
-    ev, exp_bsp = rb.race_expected_clv(back, lay, model_price, traded, model, n_draws=cfg.clv_draws, rng=rng,
-                                       market=market)
+    spread = getattr(cfg, "closing_spread", None) if blind else None      # fitted without volume, read without it
+    if spread:
+        ev, exp_bsp = rb.race_expected_clv_spread(back, lay, model_price, market, _spread_model(spread))
+    else:
+        rng = np.random.default_rng(sum(int(r.selection_id) for r in live) % (2 ** 32))   # same race, same draws
+        ev, exp_bsp = rb.race_expected_clv(back, lay, model_price, traded, model, n_draws=cfg.clv_draws, rng=rng,
+                                           market=market)
     lim = cfg.limits
     tradable = np.isfinite(back) & (back >= lim.min_price) & (back <= lim.max_price)
     enough = np.ones(len(live), bool) if blind else traded >= lim.min_runner_matched
@@ -194,6 +208,6 @@ def _plan_closing_clv(live: list[RunnerView], cfg) -> list[Decision]:
                             back_size=float(r.back_size), p_model=float(p_model[i]), p_market=float(p_mkt[i]),
                             p_pool=float(1.0 / exp_bsp[i]), edge=float(ev[i]),
                             move=float(np.log(back[i] / r.model_price)),
-                            reason="closing CLV" + (", feed without volume" if feed_blind
+                            reason="closing CLV" + (", spread-aware" if spread else "") + (", feed without volume" if feed_blind
                                                     else ", no-volume model" if blind else "")))
     return out

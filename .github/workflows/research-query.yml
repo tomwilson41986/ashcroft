@@ -76,6 +76,19 @@ jobs:
         with:
           path: .feature_cache
           key: features-${{ steps.fkey18.outputs.key }}
+      - name: Feature cache key (the matrix with the 1130 feature fixes), when a query names the switch
+        id: fkeyfx
+        run: |
+          shopt -s nullglob
+          if grep -lq "ASHCROFT_FEATURE_FIXES" /dev/null research/queries/*.py; then
+            echo "key=$(ASHCROFT_FEATURE_FIXES=1130 python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '2018-01-01'))")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore the matrix with the feature fixes (if one is cached for this code and data)
+        if: steps.fkeyfx.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkeyfx.outputs.key }}
       - name: Run the queries
         env:
           # read-only S3 for queries that need files beside the database (the 06:00 record)

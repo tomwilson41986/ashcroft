@@ -164,3 +164,55 @@ def test_the_to_win_selection_stakes_and_settles_as_the_owner_does():
     held = 250.0 - stakes[0]                                        # the 6.0 winner pays 250, the other stake lost
     assert g["result"].iat[0] == pytest.approx(held * 0.95)
     assert g["expected"].iat[0] == pytest.approx(stakes @ np.array([0.10, 0.03]))
+
+
+# ---------------------------------------------------------------------------
+# the spread-aware forecast (ledger spread-close-forward-1222): off in the live config, frozen weights
+# ---------------------------------------------------------------------------
+
+SPREAD_FILE = "data/models/closing_spread.json"
+BACK = [2.0, 4.0, np.nan, 20.0, 34.0]
+LAY = [2.04, 4.4, 9.0, 60.0, np.nan]
+OURS = [2.2, 3.9, 8.0, 40.0, 70.0]
+MARKET = [2.02, 4.2, 8.0, 20.0, 34.0]
+
+
+def test_the_spread_forecast_is_the_one_under_forward_test():
+    from research.forward import spread_close_0301 as fwd
+    beta = rb.load_spread_model(SPREAD_FILE)
+    assert beta.tolist() == fwd.BETA.tolist()
+    assert np.allclose(rb.spread_inputs(BACK, LAY, OURS, MARKET), fwd.design(BACK, LAY, OURS, np.array(MARKET)))
+    ev, bsp = rb.race_expected_clv_spread(BACK, LAY, OURS, MARKET, beta)
+    assert (1 / bsp).sum() == pytest.approx(1.0)
+    assert np.isnan(ev[2]) and np.allclose(np.delete(ev, 2), np.delete(np.array(BACK) / bsp - 1, 2))
+    # a long shot quoted 20 to back and 60 to lay is not read as a 20 chance
+    assert bsp[3] > 25
+
+
+def test_a_spread_file_with_other_inputs_is_refused(tmp_path):
+    import json
+    f = tmp_path / "x.json"
+    f.write_text(json.dumps({"features": ["lq_market"], "beta": [1.0]}))
+    with pytest.raises(ValueError):
+        rb.load_spread_model(f)
+
+
+def test_the_trader_reads_the_spread_only_when_the_config_names_the_file():
+    from trading.config import load_config
+    from trading.strategy import RunnerView, _plan_closing_clv
+    views = [RunnerView(selection_id=i + 1, name=f"h{i}", model_price=OURS[i], back=(None if i == 2 else BACK[i]),
+                        back_size=500.0, lay=(None if i == 4 else LAY[i]), last_traded=None, traded=0.0)
+             for i in (0, 1, 3, 4)]
+    live = load_config("trading/config_live.json", env={})
+    assert live.closing_spread is None                                   # the owner's word turns it on
+    on = load_config("trading/config_live.json", env={"TRADING_CLOSING_SPREAD": SPREAD_FILE})
+    assert on.closing_spread == SPREAD_FILE
+    on.clv_bar = live.clv_bar = on.min_move = live.min_move = -100.0
+    a, b = _plan_closing_clv(views, live), _plan_closing_clv(views, on)
+    assert not any("spread" in d.reason for d in a) and all("spread-aware" in d.reason for d in b)
+    ix = [0, 1, 3, 4]
+    mk = rb.market_now([BACK[i] for i in ix], [LAY[i] for i in ix])
+    ev, _ = rb.race_expected_clv_spread([BACK[i] for i in ix], [LAY[i] for i in ix], [OURS[i] for i in ix], mk,
+                                        rb.load_spread_model(SPREAD_FILE))
+    assert [d.edge for d in b] == pytest.approx(list(ev))
+    assert [d.target for d in a] == [d.target for d in b]                # the stakes are the rule's either way
