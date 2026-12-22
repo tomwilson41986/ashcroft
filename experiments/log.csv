@@ -1729,3 +1729,19 @@ spread-close-replay-1221,2026-12-21T21:13Z,preregistration,horse_racing,"The own
 spread-close-replay-1221,2026-12-21T22:01Z,result,horse_racing,,,,,,1728
 spread-close-forward-1222,2026-12-21T22:01Z,preregistration,horse_racing,"Does the spread-aware BSP forecast (spread-close-replay-1221 A2_30), frozen, beat the served closing model through the trader's code on days not yet raced?","research/forward/spread_close_0301.py: racing days 22 Dec 2026 to 28 Feb 2027 with a price file, books and predictions; weights frozen at 0.286, 0.191, 0.540, -0.351, 0.387; both arms the live rule pinned in research/strat100/data_b.RULE at the 3% bar; closed at the BSP after the non-runners' cuts, 2%. No day of the window had been raced when this line was written. Read once, on 1 or 2 Mar 2027.",,,"PASS if the paired GBP a day has its 90% day-bootstrap interval (seed 7, 10,000 draws) above zero. The deflated Sharpe with every ledger rule counted is printed; the owner's 0.95 rule stands, so a pass that misses it goes to the owner as a finding, not an adoption. Else FAIL and the idea is closed. No interim look.",1729
 model-review-1221,2026-12-21T22:01Z,note,horse_racing,,,,,,1730
+week-drop-1221,2026-12-21T22:50Z,query,horse_racing,,,,,,1731
+week-drop-1221,2026-12-21T22:54Z,result,horse_racing,,,,,,1732
+live-day-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1733
+account-day-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1734
+changes-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1735
+replay-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1736
+model-quality-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1737
+marks-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1738
+tote-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1739
+other-markets-1220,2026-12-22T01:53Z,result,horse_racing,,,,,,1740
+night-before-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1741
+aw-served-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1742
+morning-live-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1743
+results-load-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1744
+settle-email-result-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1745
+runner-guard-1221,2026-12-22T01:53Z,result,horse_racing,,,,,,1746
