@@ -23,6 +23,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.ndimage import median_filter
 from scipy.signal import medfilt
 
 from . import config as C
@@ -48,10 +49,12 @@ def _read_lines(p: Path):
     jraw = js.copy()
     cut = np.flatnonzero(np.diff(b) > 4) + 1
     for seg in np.split(np.arange(len(b)), cut):
-        if len(seg) >= 15:   # gait wobble: median 9 then Savitzky-Golay 15 (as the along path), inside the run
-            jraw[seg] = _savgol(medfilt(js[seg], 9), 15)
+        # gait wobble: median 9 then Savitzky-Golay 15, inside the run; edge-safe (scipy medfilt pads with zeros,
+        # which dragged the end of a run down: QA v18)
+        if len(seg) >= 15:
+            jraw[seg] = _savgol(median_filter(js[seg], 9, mode="nearest"), 15)
         elif len(seg) >= 5:
-            jraw[seg] = medfilt(js[seg], 5)
+            jraw[seg] = median_filter(js[seg], 5, mode="nearest")
     return dict(b=b, jraw=jraw, a=np.array([x["a"] for x in r]).astype(int), g=np.array([[x["gx"], x["gy"]] for x in r]),
                 j=jsm, lat=np.array([x.get("lateral_hh", np.nan) for x in r]),
                 lat_m=np.array([x.get("lateral_m", np.nan) for x in r]),
@@ -302,19 +305,20 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
     d.text((cx, 20), "CLOCK", font=f_cap, fill=MUTED + (255,))
     d.text((cx, 42), clk, font=f_big, fill=WHITE + (255,))
     d.text((cx, 94), sub, font=f_cap, fill=MUTED + (255,))
-    d.text((gx, 20), f"{g.name.upper()} GAP" + ("  (FOOTAGE)" if footage == "footage" else ("  (OFFICIAL)" if footage else "")), font=f_cap,
+    d.text((gx, 20), f"{g.name.upper()} GAP" + ("  (FOOTAGE)" if footage == "footage" else ("  (OFFICIAL)" if footage and tau <= total else "")), font=f_cap,
            fill=MUTED + (255,))
     if gap is None:
         d.text((gx, 52), "-", font=f_small, fill=MUTED + (255,))
     else:
         d.text((gx, 42), gap_words(gap), font=f_big, fill=BLUE + (255,))
     if footage and footage != "footage":
-        d.text((gx, 94), "no footage measurement", font=f_cap, fill=MUTED + (255,))
+        d.text((gx, 94), "after the timed run" if tau > total else "no footage measurement", font=f_cap,
+               fill=MUTED + (255,))
     elif footage:
         d.text((gx, 94), "official splits: " + ("-" if official_gap is None else gap_words(official_gap)),
                font=f_cap, fill=MUTED + (255,))
     y = H - 160
-    d.rectangle([0, y - 10, 560, H - 58], fill=INK + (190,))
+    d.rectangle([0, y - 10, 560, H - 48], fill=INK + (190,))
     d.text((20, y), "POINT", font=f_cap, fill=MUTED + (255,))
     d.text((190, y), b.name.split()[0].upper(), font=f_cap, fill=WHITE + (255,))
     d.text((370, y), g.name.split()[0].upper(), font=f_cap, fill=BLUE + (255,))
@@ -325,12 +329,12 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
         for x, sp, col in ((190, b.splits, WHITE), (370, g.splits, BLUE)):
             tk = float(sp.t_knots[k])
             d.text((x, yy), f"{tk:.2f}" if tau >= tk else "", font=f_cap, fill=col + (255,))
-    d.rectangle([0, H - 58, W, H], fill=INK + (205,))
-    d.text((34, H - 52), "Gap: official sale splits to the line (constant speed between timing points); after the line, measured on "
+    d.rectangle([0, H - 48, W, H], fill=INK + (205,))
+    d.text((34, H - 45), "Gap: official sale splits to the line (constant speed between timing points); after the line, measured on "
            "the footage. Horses, positions and running lines: the footage, on the official clock (clips synced at the post).", font=f_cap,
            fill=(230, 230, 225, 220))
     if stats is not None:
-        d.text((34, H - 30), f"Strides: hand-counted on each clip, rate over the last 3 strides, figures held at GO. "
+        d.text((34, H - 25), f"Strides: hand-counted on each clip, rate over the last 3 strides, figures held at GO. "
                f"* Stride length: section average, official distance x {stride_scale:.3f} (provisional, course not "
                "measured) / strides.", font=f_cap, fill=(230, 230, 225, 220))
 
@@ -421,12 +425,21 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     bx = int(np.clip(x - tw / 2, 12, W - tw - 12))
     lo, hi = 196, H - th - 180
     by = int(np.clip(y - 60 - th, lo, hi))
-    for (ax0, ay0, ax1, ay1) in avoid:
-        if bx < ax1 + 8 and bx + tw > ax0 - 8 and by < ay1 + 8 and by + th > ay0 - 8:
-            up, down = ay0 - th - 12, ay1 + 12
-            by = up if up >= lo else (down if down <= hi else by)
-            if by < ay1 + 8 and by + th > ay0 - 8:   # still overlapping: move sideways
-                bx = int(np.clip(ax0 - tw - 12 if x < (ax0 + ax1) / 2 else ax1 + 12, 12, W - tw - 12))
+    def clear(cx, cy):
+        return all(not (cx < ax1 + 8 and cx + tw > ax0 - 8 and cy < ay1 + 8 and cy + th > ay0 - 8)
+                   for (ax0, ay0, ax1, ay1) in avoid)
+
+    if not clear(bx, by):
+        # first clear spot: above / below each box at this x, then beside each box at the preferred height
+        cands = []
+        for (ax0, ay0, ax1, ay1) in sorted(avoid, key=lambda a: a[1]):
+            cands += [(bx, ay0 - th - 12), (bx, ay1 + 12)]
+        for (ax0, ay0, ax1, ay1) in avoid:
+            cands += [(int(np.clip(ax0 - tw - 12, 12, W - tw - 12)), by), (int(np.clip(ax1 + 12, 12, W - tw - 12)), by)]
+        for cx, cy in cands:
+            if lo <= cy <= hi and clear(cx, cy):
+                bx, by = cx, cy
+                break
     col = BLUE if ghost else WHITE
     if y - 6 > by + th:   # leader line only when the horse is below the tag (never up into the HUD)
         d.line([(x, by + th), (x, y - 6)], fill=col + (230,), width=3)
@@ -555,7 +568,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     hud = np.zeros((H, W), bool)
     hud[:132, :crest[0] - 4] = True
     hud[H - 170:, :560] = True
-    hud[H - 58:] = True
+    hud[H - 48:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
     last_h = last_area = None
     for t, fr in frames(bclip, f0, f1):
@@ -589,6 +602,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             if len(ys) > 50:
                 low = ys >= np.percentile(ys, 85)
                 gx, gy, gtop = float(xs[low].mean()), float(np.percentile(ys, 99)), float(ys.min())
+                gx0, gx1 = float(xs.min()), float(xs.max())
                 clipped = int(xs.min() <= 3 or xs.max() >= W - 4 or ys.max() >= H - 4)
                 # the picture is always drawn as far as it is in frame (no pop at the edge); the tag uses the last
                 # unclipped height so it does not jump when the edge eats the top of the ghost
@@ -651,7 +665,9 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
         if not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False):
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
-            tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub, avoid=boxes)
+            gbox = (gx0, gtop, gx1, gtop + 0.45 * (gy - gtop))   # the ghost's own head and rider: never under its tag
+            tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub,
+                 avoid=boxes + [gbox])
         elif out_of_shot.get(t, False) and not np.isnan(px):
             edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub,
                         state="out of shot" if vis_frac < 0.15 else "edge of shot")
