@@ -403,52 +403,113 @@ def stride_text(row, tau=0.0):
     return f"{f(n, '{:.1f}')} strides  -  {f(rate, '{:.2f}')}/s  -  {f(L, '{:.2f}')} m*"
 
 
-def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=16):
-    """Name tags in one row (y 196) above the horses: each centred on its horse, moved beside the horse when the
-    horse's top reaches the row, pushed apart sideways so they never overlap each other or a `fixed` box, and moved at
-    most `max_step` px a frame (prev: {key: x}). The leader goes from the tag to its horse (angled when they are apart).
-    items: dicts key, name, sub, ghost, x (horse centre), top, x0, x1. Returns {key: x}."""
+def _seg_hits_box(p, q, box, steps=24):
+    x0, y0, x1, y1 = box
+    for k in range(steps + 1):
+        u = k / steps
+        x, y = p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return True
+    return False
+
+
+def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=16, hold=8):
+    """Name tags in one row (y 196-274) above the horses, laid out left to right in the horses' own order (they swap
+    when the horses do), never over each other, a `fixed` box or a horse's head and rider. A tag goes beside its horse
+    while the horse's top reaches the row (in below 284, out above 310, held `hold` frames: no swinging), and slides at
+    most `max_step` px a frame. The leader runs from the tag to a point of its own horse that the other horse's head
+    does not cover; with no such point it is left out. items: dicts key, name, sub, ghost, x, top, h, x0, x1.
+    prev: the state this returns ({key: dict(bx, beside, n)}, plus "_order")."""
+    prev = dict(prev or {})
     th, by = 78, 196
+    heads = {it["key"]: (it["x0"], it["top"] - 8, it["x1"], it["top"] + 0.35 * it["h"]) for it in items}
     tags = []
     for it in items:
         tw = max(d.textlength(it["name"], font=f_tag), d.textlength(it["sub"], font=f_sub)) + 40
+        st = prev.get(it["key"], {})
+        beside, n = st.get("beside", False), st.get("n", hold)
+        want = it["top"] < by + th + 10 if not beside else it["top"] <= by + th + 36
+        if want != beside and n >= hold:
+            beside, n = want, 0
+        else:
+            n += 1
+        # the leader's end: the horse's top, or the nearest point of its upper body clear of the other head
+        others = [heads[k] for k in heads if k != it["key"]]
+        end = (it["x"], it["top"] - 6)
         cx = it["x"] - tw / 2
-        if it["top"] < by + th + 10:   # the horse reaches the row: beside its box, the side with room
+        if beside:
             left, right = it["x0"] - tw - 16, it["x1"] + 16
             cx = left if left >= 12 and (right + tw > W - 12 or it["x"] > W / 2) else right
-        tags.append(dict(it, tw=tw, bx=float(np.clip(cx, 12, W - tw - 12))))
-    if prev:
-        for tg in tags:
-            if tg["key"] in prev:
-                tg["bx"] = prev[tg["key"]] + float(np.clip(tg["bx"] - prev[tg["key"]], -max_step, max_step))
-    # push apart (left to right), then back inside the frame, a few passes
-    obst = [dict(bx=f[0], tw=f[2] - f[0], fixed=True) for f in fixed]
-    for _ in range(6):
-        allb = sorted(tags + obst, key=lambda b: b["bx"])
-        for a, b in zip(allb, allb[1:]):
-            over = a["bx"] + a["tw"] + gap - b["bx"]
+        tags.append(dict(it, tw=tw, bx=float(np.clip(cx, 12, W - tw - 12)), beside=beside, n=n, end=end,
+                         others=others))
+    # the horses' left-right order, with 80 px of hysteresis
+    order = prev.get("_order")
+    keys = [t["key"] for t in sorted(tags, key=lambda t: t["x"])]
+    if len(tags) == 2:
+        xs = {t["key"]: t["x"] for t in tags}
+        if order is None or set(order) != set(keys) or (keys != order and abs(xs[keys[0]] - xs[keys[1]]) > 80):
+            order = keys
+    else:
+        order = keys
+    tags.sort(key=lambda t: order.index(t["key"]) if t["key"] in order else 0)
+    obst = [(f[0], f[2]) for f in fixed]
+    for o in tags:   # a head or rider in the row is an obstacle to every tag
+        hx0, hy0, hx1, hy1 = heads[o["key"]]
+        if hy0 < by + th and hy1 > by:
+            obst.append((hx0, hx1))
+
+    def separate():
+        for a_, b_ in zip(tags, tags[1:]):
+            over = a_["bx"] + a_["tw"] + gap - b_["bx"]
             if over > 0:
-                if b.get("fixed"):
-                    a["bx"] -= over
-                elif a.get("fixed"):
-                    b["bx"] += over
-                else:
-                    a["bx"] -= over / 2
-                    b["bx"] += over / 2
+                a_["bx"] -= over / 2
+                b_["bx"] += over / 2
         for tg in tags:
             tg["bx"] = float(np.clip(tg["bx"], 12, W - tg["tw"] - 12))
-    out = {}
+
+    for _ in range(8):
+        separate()
+        for tg in tags:
+            ref = prev[tg["key"]]["bx"] if tg["key"] in prev else tg["bx"]
+            for ox0, ox1 in obst:
+                if tg["bx"] < ox1 + gap and tg["bx"] + tg["tw"] + gap > ox0:
+                    l, r = ox0 - gap - tg["tw"], ox1 + gap
+                    go_left = (ref + tg["tw"] / 2 < (ox0 + ox1) / 2) if l >= 12 else False
+                    tg["bx"] = l if go_left else r
+    swapped = prev.get("_order") not in (None, order)
+    for tg in tags:   # at most max_step a frame (a swap of order is the one jump)
+        if tg["key"] in prev and not swapped:
+            p0 = prev[tg["key"]]["bx"]
+            tg["bx"] = p0 + float(np.clip(tg["bx"] - p0, -max_step, max_step))
+    for _ in range(4):
+        separate()   # never over each other, whatever else gives
+    out = {"_order": order}
     for tg in tags:
         bx, tw = int(tg["bx"]), tg["tw"]
         col = BLUE if tg["ghost"] else WHITE
-        if tg["top"] - 6 > by + th:
-            lx = float(np.clip(tg["x"], bx + 12, bx + tw - 12))
-            d.line([(lx, by + th), (tg["x"], tg["top"] - 6)], fill=col + (230,), width=3)
+        # leader: from the tag's nearest point to a clear point of the horse
+        cands = [tg["end"]] + [(float(x), tg["top"] + 0.2 * tg["h"]) for x in
+                               sorted(np.linspace(tg["x0"] + 10, tg["x1"] - 10, 9), key=lambda x: abs(x - tg["x"]))]
+        lead = None
+        for ex, ey in cands:
+            if tg["beside"]:
+                right_of = bx + tw / 2 > tg["x"]
+                ex, ey = (tg["x1"] if right_of else tg["x0"]), max(tg["top"] + 0.15 * tg["h"], by + th / 2)
+                start = (bx if right_of else bx + tw, by + th / 2)
+            else:
+                start = (float(np.clip(ex, bx + 12, bx + tw - 12)), by + th)
+            if ey - start[1] < 4 and not tg["beside"]:
+                continue
+            if not any(_seg_hits_box(start, (ex, ey), o) for o in tg["others"]):
+                lead = (start, (ex, ey))
+                break
+        if lead is not None and np.hypot(lead[1][0] - lead[0][0], lead[1][1] - lead[0][1]) > 8:
+            d.line(list(lead), fill=col + (230,), width=3)
         d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
         d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
         d.text((bx + 20, by + 8), tg["name"], font=f_tag, fill=WHITE + (255,))
         d.text((bx + 20, by + 46), tg["sub"], font=f_sub, fill=(BLUE if tg["ghost"] else MUTED) + (255,))
-        out[tg["key"]] = tg["bx"]
+        out[tg["key"]] = dict(bx=tg["bx"], beside=tg["beside"], n=tg["n"])
     return out
 
 
@@ -739,19 +800,19 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         if t in trA_all:
             r = trA_all[t]
             items.append(dict(key="base", name=cmp.base.name.upper(), sub=cmp.base.label, ghost=False,
-                              x=(r["x0"] + r["x1"]) / 2, top=r["y0"], x0=r["x0"], x1=r["x1"]))
+                              x=(r["x0"] + r["x1"]) / 2, top=r["y0"], h=r["height"], x0=r["x0"], x1=r["x1"]))
         ghost_tag = not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False)
         if ghost_tag:
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
             items.append(dict(key="ghost", name=cmp.ghost.name.upper(), sub=sub, ghost=True,
-                              x=float(np.clip(gx, 20, W - 20)), top=gtop, x0=gx0, x1=gx1))
+                              x=float(np.clip(gx, 20, W - 20)), top=gtop, h=gy - gtop, x0=gx0, x1=gx1))
         edge_state = None
         if out_of_shot.get(t, False) and not np.isnan(px):
             edge_state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
             edge_hold = 8 if not np.isnan(gx) else edge_hold - 1   # 8-frame hold: no word flicker at a sliver
             fixed.append(edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, draw=False))
         prev_tags = tag_row(d, items, W, H, f_tag, f_sub, prev=prev_tags, fixed=fixed)
-        prev_gtag = (prev_tags["ghost"], 196) if "ghost" in prev_tags else None
+        prev_gtag = (prev_tags["ghost"]["bx"], 196) if "ghost" in prev_tags else None
         if edge_state is not None:
             edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, state=edge_state)
         img = Image.alpha_composite(img, ov).convert("RGB")
@@ -769,6 +830,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                         footage_gap_s="" if fgap is None else round(fgap, 4),
                         ghost_tag_x="" if prev_gtag is None else int(prev_gtag[0]),
                         ghost_tag_y="" if prev_gtag is None else int(prev_gtag[1]),
+                        base_tag_x=int(prev_tags["base"]["bx"]) if "base" in prev_tags else "",
                         ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
                         base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
