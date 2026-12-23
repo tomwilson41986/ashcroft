@@ -797,6 +797,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     last_h = last_area = None
     prev_gtag = None
     prev_tags, edge_hold = {}, 0
+    last_gap = None
     # one width for both fixed tags: the longest text they can carry
     _d = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
     _subs = [cmp.base.label, cmp.ghost.label + "  -  0.00s behind", "edge of shot  -  0.00s behind",
@@ -890,6 +891,11 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         after_line = g["tau"] >= float(cmp.base.splits.t_knots[cmp.base.splits.point_index("line")])
         fgap = footage_gap(cmp, L, g["tau"]) if after_line else None
         shown_gap = fgap if fgap is not None else g["gap"]
+        held = shown_gap is None and after_line and last_gap is not None
+        if held:
+            shown_gap, fgap = last_gap   # the clip's last frame past GO: hold the last figure and its source
+        elif shown_gap is not None:
+            last_gap = (shown_gap, fgap)
         gap_mode = "footage" if fgap is not None else ("official, no footage measurement" if after_line else None)
         panel(d, W, H, cmp, g["tau"], shown_gap, fonts, right=crest[0] - 16, official_gap=g["gap"], footage=gap_mode,
               stats=None if srow is None else [stride_text(r, g["tau"]) for r in srow],
@@ -900,8 +906,9 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             gsub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
             edge = None
             if out_of_shot.get(t, False) and not np.isnan(px):
-                state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
-                edge_hold = 8 if not np.isnan(gx) else edge_hold - 1
+                seen = not np.isnan(gx) and vis_frac >= 0.25   # a quarter of the ghost in the picture
+                state = "out of shot" if (not seen and edge_hold <= 0) else "edge of shot"
+                edge_hold = 8 if seen else edge_hold - 1
                 gsub = state + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
                 edge = "right" if px > W / 2 else "left"
             boxes = fixed_tags(d, (cmp.base.name.upper(), cmp.base.label), (cmp.ghost.name.upper(), gsub), fixed_tw,
@@ -951,7 +958,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             stills[t] = frame_out
         base_h = trA_all[t]["height"] if t in trA_all else np.nan
         log.append(dict(frame=t, tau=round(g["tau"], 4), ghost_frame=s, gap_s="" if g["gap"] is None else round(g["gap"], 4),
-                        footage_gap_s="" if fgap is None else round(fgap, 4),
+                        footage_gap_s="" if (fgap is None or held) else round(fgap, 4), gap_held=int(held),
                         ghost_tag_x="" if prev_gtag is None else int(prev_gtag[0]),
                         ghost_tag_y="" if prev_gtag is None else int(prev_gtag[1]),
                         base_tag_x=(FIXED_TAG_XY[0][0] if tags == "fixed" else
