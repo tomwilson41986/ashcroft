@@ -476,13 +476,19 @@ def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=
                     l, r = ox0 - gap - tg["tw"], ox1 + gap
                     go_left = (ref + tg["tw"] / 2 < (ox0 + ox1) / 2) if l >= 12 else False
                     tg["bx"] = l if go_left else r
-    swapped = prev.get("_order") not in (None, order)
+    po = prev.get("_order")
+    swapped = po is not None and set(po) == set(order) and po != order   # the same two tags changed places
     for tg in tags:   # at most max_step a frame (a swap of order is the one jump)
         if tg["key"] in prev and not swapped:
             p0 = prev[tg["key"]]["bx"]
             tg["bx"] = p0 + float(np.clip(tg["bx"] - p0, -max_step, max_step))
     for _ in range(4):
         separate()   # never over each other, whatever else gives
+        for tg in tags:   # and never under a fixed box (the edge marker): a hard limit
+            for f in fixed:
+                if tg["bx"] < f[2] + gap and tg["bx"] + tg["tw"] + gap > f[0]:
+                    l, r = f[0] - gap - tg["tw"], f[2] + gap
+                    tg["bx"] = r if (l < 12 or f[0] < W / 2) else l
     out = {"_order": order}
     for tg in tags:
         bx, tw = int(tg["bx"]), tg["tw"]
