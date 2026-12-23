@@ -2384,9 +2384,12 @@ the fifteenth and last with the first all-weather correction, the eighth with th
   all-weather backs CLV -4.71% on GBP520.53, its first day down. Its window is complete, read on 7-8 Jan.
 - **The morning models' eighth day** (ledger `morning-live-1222`): 9 backs, GBP151.01, each laid at the SP, +GBP2.60.
 - **The account.** GBP3,068.03 -> GBP3,086.37 (+GBP18.34): the horse trader +GBP39.79, the morning models +GBP2.60, the
-  greyhound lay at the SP no lays; -GBP24.05 not yet assigned, probably the US picks bettor, live at GBP2 a bet: the
-  evening query had read its ledger at the wrong path (ledger `account-day-1222`, `us-bettor-correction-1222`).
+  greyhound lay at the SP no lays; -GBP24.05 the US picks bettor, live at GBP2 a bet: the evening query had
+  read its ledger at the wrong path (ledger `us-bettor-correction-1222`, `account-day-1222-closed`).
 - **The record (the horse trader):** 74 days, +GBP9,969.37, 59 up.
+
+**23 Dec: no racing** (ledger `no-racing-1223`). The card page still showed 22 Dec's card, so the morning's prices were
+for races already run; Betfair had no markets and nothing was bet. The new price model's first racing day is still to come.
 
 **22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
 "Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
