@@ -314,7 +314,7 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
     if footage and footage != "footage":
         if tau <= total:
             d.text((gx, 94), "no footage measurement", font=f_cap, fill=MUTED + (255,))
-    elif footage:
+    elif footage and official_gap is not None:
         d.text((gx, 94), "official splits: " + ("-" if official_gap is None else gap_words(official_gap)),
                font=f_cap, fill=MUTED + (255,))
     y = H - 160
@@ -403,12 +403,63 @@ def stride_text(row, tau=0.0):
     return f"{f(n, '{:.1f}')} strides  -  {f(rate, '{:.2f}')}/s  -  {f(L, '{:.2f}')} m*"
 
 
-def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot"):
+def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=16):
+    """Name tags in one row (y 196) above the horses: each centred on its horse, moved beside the horse when the
+    horse's top reaches the row, pushed apart sideways so they never overlap each other or a `fixed` box, and moved at
+    most `max_step` px a frame (prev: {key: x}). The leader goes from the tag to its horse (angled when they are apart).
+    items: dicts key, name, sub, ghost, x (horse centre), top, x0, x1. Returns {key: x}."""
+    th, by = 78, 196
+    tags = []
+    for it in items:
+        tw = max(d.textlength(it["name"], font=f_tag), d.textlength(it["sub"], font=f_sub)) + 40
+        cx = it["x"] - tw / 2
+        if it["top"] < by + th + 10:   # the horse reaches the row: beside its box, the side with room
+            left, right = it["x0"] - tw - 16, it["x1"] + 16
+            cx = left if left >= 12 and (right + tw > W - 12 or it["x"] > W / 2) else right
+        tags.append(dict(it, tw=tw, bx=float(np.clip(cx, 12, W - tw - 12))))
+    if prev:
+        for tg in tags:
+            if tg["key"] in prev:
+                tg["bx"] = prev[tg["key"]] + float(np.clip(tg["bx"] - prev[tg["key"]], -max_step, max_step))
+    # push apart (left to right), then back inside the frame, a few passes
+    obst = [dict(bx=f[0], tw=f[2] - f[0], fixed=True) for f in fixed]
+    for _ in range(6):
+        allb = sorted(tags + obst, key=lambda b: b["bx"])
+        for a, b in zip(allb, allb[1:]):
+            over = a["bx"] + a["tw"] + gap - b["bx"]
+            if over > 0:
+                if b.get("fixed"):
+                    a["bx"] -= over
+                elif a.get("fixed"):
+                    b["bx"] += over
+                else:
+                    a["bx"] -= over / 2
+                    b["bx"] += over / 2
+        for tg in tags:
+            tg["bx"] = float(np.clip(tg["bx"], 12, W - tg["tw"] - 12))
+    out = {}
+    for tg in tags:
+        bx, tw = int(tg["bx"]), tg["tw"]
+        col = BLUE if tg["ghost"] else WHITE
+        if tg["top"] - 6 > by + th:
+            lx = float(np.clip(tg["x"], bx + 12, bx + tw - 12))
+            d.line([(lx, by + th), (tg["x"], tg["top"] - 6)], fill=col + (230,), width=3)
+        d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
+        d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
+        d.text((bx + 20, by + 8), tg["name"], font=f_tag, fill=WHITE + (255,))
+        d.text((bx + 20, by + 46), tg["sub"], font=f_sub, fill=(BLUE if tg["ghost"] else MUTED) + (255,))
+        out[tg["key"]] = tg["bx"]
+    return out
+
+
+def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot", draw=True):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
     sub = state + ("" if gap is None else "  -  " + gap_words(gap))
     tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 100
     th, by = 78, 196
     bx = W - tw - 12 if right else 12
+    if not draw:
+        return (bx, by, bx + tw, by + th)
     d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
     d.rectangle([bx, by, bx + 6, by + th], fill=BLUE + (255,))
     tx = bx + 20 if right else bx + 60   # clear of the arrow on the left
@@ -596,7 +647,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     hud[H - 48:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
     last_h = last_area = None
-    prev_gtag = prev_btag = None
+    prev_gtag = None
+    prev_tags, edge_hold = {}, 0
     for t, fr in frames(bclip, f0, f1):
         g = geo[t]
         canvas = fr.copy()
@@ -683,23 +735,25 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         panel(d, W, H, cmp, g["tau"], shown_gap, fonts, right=crest[0] - 16, official_gap=g["gap"], footage=gap_mode,
               stats=None if srow is None else [stride_text(r, g["tau"]) for r in srow],
               stride_scale=1.0 if SDS is None else SDS["scale"])
-        boxes = []
+        items, fixed = [], []
         if t in trA_all:
             r = trA_all[t]
-            prev_btag = tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
-                             f_tag, f_sub, prev=prev_btag, max_step=60, absolute=True)
-            boxes.append(prev_btag[:4])
-            boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
-        if not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False):
+            items.append(dict(key="base", name=cmp.base.name.upper(), sub=cmp.base.label, ghost=False,
+                              x=(r["x0"] + r["x1"]) / 2, top=r["y0"], x0=r["x0"], x1=r["x1"]))
+        ghost_tag = not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False)
+        if ghost_tag:
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
-            gbox = (gx0, gtop, gx1, gy)   # the whole ghost: never under its own tag
-            prev_gtag = tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag,
-                             f_sub, avoid=boxes[:1], soft=boxes[1:] + [gbox], prev=prev_gtag)
-        else:
-            prev_gtag = None
+            items.append(dict(key="ghost", name=cmp.ghost.name.upper(), sub=sub, ghost=True,
+                              x=float(np.clip(gx, 20, W - 20)), top=gtop, x0=gx0, x1=gx1))
+        edge_state = None
         if out_of_shot.get(t, False) and not np.isnan(px):
-            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub,
-                        state="out of shot" if np.isnan(gx) else "edge of shot")
+            edge_state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
+            edge_hold = 8 if not np.isnan(gx) else edge_hold - 1   # 8-frame hold: no word flicker at a sliver
+            fixed.append(edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, draw=False))
+        prev_tags = tag_row(d, items, W, H, f_tag, f_sub, prev=prev_tags, fixed=fixed)
+        prev_gtag = (prev_tags["ghost"], 196) if "ghost" in prev_tags else None
+        if edge_state is not None:
+            edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, state=edge_state)
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
         frame_out[crest[1]:crest[3], crest[0]:crest[2]] = fr[crest[1]:crest[3], crest[0]:crest[2]]
