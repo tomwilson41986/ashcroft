@@ -403,6 +403,57 @@ def stride_text(row, tau=0.0):
     return f"{f(n, '{:.1f}')} strides  -  {f(rate, '{:.2f}')}/s  -  {f(L, '{:.2f}')} m*"
 
 
+def helmet_point(mask):
+    """The rider's helmet: the top of the largest blob of a horse mask, as (x, y, blob height), or None."""
+    m = mask.astype(np.uint8)
+    if m.sum() < 200:
+        return None
+    nlab, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    if nlab < 2:
+        return None
+    big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    y0, h = st[big, cv2.CC_STAT_TOP], st[big, cv2.CC_STAT_HEIGHT]
+    band = lab[y0:y0 + max(4, int(0.05 * h))] == big
+    ys, xs = np.nonzero(band)
+    return float(xs.mean()), float(y0), float(h)
+
+
+def smooth_points(pts, frames_):
+    """{frame: (x, y)} smoothed within runs of frames (median 9, then Savitzky-Golay 15), never across a gap of more
+    than 4 frames: the helmet track the name tags hang from."""
+    fs = [f for f in frames_ if f in pts]
+    out = {}
+    runs, cur = [], []
+    for f in fs:
+        if cur and f - cur[-1] > 4:
+            runs.append(cur)
+            cur = []
+        cur.append(f)
+    if cur:
+        runs.append(cur)
+    for run in runs:
+        for k in (0, 1):
+            v = np.array([pts[f][k] for f in run], float)
+            v = median_filter(v, min(9, len(v)), mode="nearest")
+            if len(v) >= 15:
+                v = _savgol(v, 15)
+            for f, val in zip(run, v):
+                out.setdefault(f, [0.0, 0.0])[k] = float(val)
+    return {f: tuple(v) for f, v in out.items()}
+
+
+def body_points(ys, xs, top, h, n=12):
+    """Points on a horse's own mask in its upper half (for a leader that cannot reach the helmet), nearest the
+    helmet first is left to the caller."""
+    sel = (ys >= top) & (ys <= top + 0.5 * h)
+    if not sel.any():
+        return []
+    idx = np.nonzero(sel)[0]
+    idx = idx[np.linspace(0, len(idx) - 1, min(n * 20, len(idx))).astype(int)]
+    pts = [(float(xs[i]), float(ys[i])) for i in idx]
+    return pts[:: max(1, len(pts) // n)]
+
+
 def _seg_hits_box(p, q, box, steps=24):
     x0, y0, x1, y1 = box
     for k in range(steps + 1):
@@ -494,13 +545,12 @@ def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=
         bx, tw = int(tg["bx"]), tg["tw"]
         col = BLUE if tg["ghost"] else WHITE
         # leader: from the tag's nearest point to a clear point of the horse
-        cands = [tg["end"]] + [(float(x), tg["top"] + 0.2 * tg["h"]) for x in
-                               sorted(np.linspace(tg["x0"] + 10, tg["x1"] - 10, 9), key=lambda x: abs(x - tg["x"]))]
+        cands = [tg["end"]] + list(tg.get("pts", []))   # the helmet, then points on the horse's own outline
         lead = None
         for ex, ey in cands:
             if tg["beside"]:
                 right_of = bx + tw / 2 > tg["x"]
-                ex, ey = (tg["x1"] if right_of else tg["x0"]), max(tg["top"] + 0.15 * tg["h"], by + th / 2)
+                ex, ey = tg["x"] + (12 if right_of else -12), tg["top"] + 6   # beside the helmet: to the helmet
                 start = (bx if right_of else bx + tw, by + th / 2)
             else:
                 start = (float(np.clip(ex, bx + 12, bx + tw - 12)), by + th)
@@ -699,6 +749,15 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     need = {geo[t]["s"] for t in geo}
     gframes = {i: f for i, f in frames(gclip, min(need), max(need)) if i in need}
     gm_dir, bm_dir = scratch / "ghost" / "masks", scratch / "base" / "masks"
+    raw_helm = {}
+    for t in range(f0, f1 + 1):   # the base rider's helmet in every frame, smoothed: the tag hangs from it
+        bm0 = cv2.imread(str(mask_path(bm_dir, t)), 0)
+        if bm0 is not None and t in trA_all:
+            hp = helmet_point(bm0 > 127)
+            if hp is not None and hp[1] > 4:
+                raw_helm[t] = hp[:2]
+    base_helm = smooth_points(raw_helm, range(f0, f1 + 1))
+    ghost_hist = []
 
     out.parent.mkdir(parents=True, exist_ok=True)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
@@ -753,11 +812,16 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                 # unclipped height so it does not jump when the edge eats the top of the ghost
                 if not clipped:
                     last_h, last_area = gy - gtop, len(ys)
+                    hp = helmet_point(mw > 0.5)
+                    if hp is not None:
+                        ghost_hist = (ghost_hist + [hp[:2]])[-7:]
                 elif last_h is not None:
                     gtop = gy - last_h
                 vis_frac = len(ys) / last_area if last_area else 1.0
             else:
                 mw = None
+        if mw is None:
+            ghost_hist = []
         # 2 running lines, painted on the turf: under both horses, the HUD and the lot caption
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dl = ImageDraw.Draw(lay)
@@ -805,13 +869,21 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         items, fixed = [], []
         if t in trA_all:
             r = trA_all[t]
+            hx, hy = base_helm.get(t, ((r["x0"] + r["x1"]) / 2, r["y0"]))
+            bys, bxs = np.nonzero(bmask)
+            bpts = sorted(body_points(bys, bxs, hy, r["height"]), key=lambda q: np.hypot(q[0] - hx, q[1] - hy))
             items.append(dict(key="base", name=cmp.base.name.upper(), sub=cmp.base.label, ghost=False,
-                              x=(r["x0"] + r["x1"]) / 2, top=r["y0"], h=r["height"], x0=r["x0"], x1=r["x1"]))
+                              x=hx, top=hy, h=r["height"], x0=r["x0"], x1=r["x1"], pts=bpts))
+        if ghost_hist:   # the ghost rider's helmet, the median of its last 7 unclipped frames
+            ghx, ghy = (float(np.median([p_[k] for p_ in ghost_hist])) for k in (0, 1))
+        else:
+            ghx, ghy = gx, gtop
         ghost_tag = not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False)
         if ghost_tag:
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
             items.append(dict(key="ghost", name=cmp.ghost.name.upper(), sub=sub, ghost=True,
-                              x=float(np.clip(gx, 20, W - 20)), top=gtop, h=gy - gtop, x0=gx0, x1=gx1))
+                              x=float(np.clip(ghx, 20, W - 20)), top=ghy, h=gy - gtop, x0=gx0, x1=gx1,
+                              pts=sorted(body_points(ys, xs, ghy, gy - gtop), key=lambda q: np.hypot(q[0] - ghx, q[1] - ghy))))
         edge_state = None
         if out_of_shot.get(t, False) and not np.isnan(px):
             edge_state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
