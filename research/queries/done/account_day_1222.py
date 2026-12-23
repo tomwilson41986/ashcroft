@@ -105,7 +105,7 @@ print("\nthe account (the settle logs): 22 Nov GBP5,634.76 -> 23 Nov GBP6,300.40
 # the US bettor (us/bettor.py, live on the 'us' runner): its own ledger, one JSON line a bet (added 14 Dec 2026 to
 # reconcile the account; 14 Dec funds fell GBP1,946.25 more than the horse trader and the greyhound lay explain)
 for d in ("2026-12-21", DAY):
-    key = f"us/bets/{d}.jsonl"
+    key = f"sources/us/bets/{d}.jsonl"  # the store writes under sources/ (us/bettor.py; read without it until 22 Dec 2026: always empty)
     try:
         raw = s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode()
     except Exception as e:  # noqa: BLE001
