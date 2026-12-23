@@ -381,13 +381,17 @@ def _savgol(x, w):
     return savgol_filter(x, w, 2, axis=0) if w >= 5 else x
 
 
-def valid_track(tr: dict, W: int, H: int) -> dict:
-    """Drop detections touching the frame edge or the lot caption (ground point not seen)."""
+def valid_track(tr: dict, W: int, H: int, plate: bool = False) -> dict:
+    """Drop detections touching the frame edge or the lot caption (ground point not seen). plate=True uses the
+    caption plate's own top (0.815 H, right of 0.45 W) instead of the broad legacy box (0.80 H, right of 0.40 W)."""
     out = {}
     for i, r in tr.items():
         if r["x0"] <= 2 or r["x1"] >= W - 3 or r["y1"] >= H - 3 or r["y0"] <= 2 or r["height"] < 20:
             continue
-        if r["hoof_y"] > 0.80 * H and r["hoof_x"] > 0.40 * W:
+        # the legacy box also drops hooves visibly above the plate (Libertango's gallop out, ghost frames 642-678)
+        if plate and r["hoof_y"] > 0.815 * H - 4 and r["hoof_x"] > 0.45 * W:
+            continue
+        if not plate and r["hoof_y"] > 0.80 * H and r["hoof_x"] > 0.40 * W:
             continue
         out[i] = r
     return out
@@ -497,7 +501,8 @@ def project_cross(js, path, hs, geo, q, a_hint):
     f = []
     for i, j in enumerate(js):
         g = geo.get(int(round(j)))
-        f.append(np.nan if g is None else float(np.cross(q - path[i], g["c"])))
+        v = q - path[i]   # 2D cross product (numpy 2 refuses np.cross on 2-vectors)
+        f.append(np.nan if g is None else float(v[0] * g["c"][1] - v[1] * g["c"][0]))
     f = np.array(f)
     roots = []
     for i in range(len(js) - 1):
@@ -585,6 +590,10 @@ def main(argv=None):
     ap.add_argument("--cross-step", type=int, default=3)
     ap.add_argument("--weights", default="yolov8x-seg.pt")
     ap.add_argument("--force", default="", help="comma list of stages to redo")
+    ap.add_argument("--cold-from", type=int, help="lines: use gpu_cold direct registrations from this base frame on "
+                    "(the same registration gpu_render --cold-from draws the ghost with)")
+    ap.add_argument("--plate", action="store_true", help="lines: ghost hooves dropped only under the caption plate")
+    ap.add_argument("--lines-out", default="lines.csv", help="lines: output file name in the work dir")
     ap.add_argument("--fetch", nargs=3, metavar=("BASE_ZIP_ID", "BASE_MEMBER", "GHOST_ID"))
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
@@ -643,7 +652,8 @@ def main(argv=None):
     if "lines" in stages:
         CA, CB = FastChain(work / "base" / "camera.npz"), FastChain(work / "ghost" / "camera.npz")
         trA = valid_track(read_track(work / "base" / "track.csv"), W, H)
-        trB = valid_track(read_track(work / "ghost" / "track.csv"), W, H)
+        # ghost hooves: the plate's own top (base track and ground fit unchanged)
+        trB = valid_track(read_track(work / "ghost" / "track.csv"), W, H, plate=a.plate)
         X = Cross(work / "cross.npz", CA, CB, trA, W, H)
         rep["cross"] = X.report()
         with open(work / "cross.csv", "w", newline="") as f:
@@ -651,7 +661,11 @@ def main(argv=None):
             w.writerow(["a", "b", "inliers", "support", "neighbours", "accepted"])
             for m in range(len(X.a)):
                 w.writerow([int(X.a[m]), int(X.b[m]), int(X.inl[m]), int(X.support[m]), int(X.total[m]), int(X.acc[m])])
-        rep["lines"] = lines(cmp, CA, CB, X, trA, trB, nA, nB, work / "lines.csv")
+        X_used = X
+        if a.cold_from is not None and (work / "cold" / "cross.npz").exists():
+            Xc = Cross(work / "cold" / "cross.npz", CA, CB, trA, W, H, min_inliers=1500)
+            X_used = lambda b, aa, _X=X, _Xc=Xc, _f=a.cold_from: _Xc(b, aa) if aa >= _f else _X(b, aa)
+        rep["lines"] = lines(cmp, CA, CB, X_used, trA, trB, nA, nB, work / a.lines_out)
         print("cross", rep["cross"])
         print("lines", rep["lines"])
         save()

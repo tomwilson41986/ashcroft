@@ -312,8 +312,8 @@ def panel(d, W, H, cmp, tau, gap, fonts, right=None, stats=None, stride_scale=1.
     else:
         d.text((gx, 42), gap_words(gap), font=f_big, fill=BLUE + (255,))
     if footage and footage != "footage":
-        d.text((gx, 94), "after the timed run" if tau > total else "no footage measurement", font=f_cap,
-               fill=MUTED + (255,))
+        if tau <= total:
+            d.text((gx, 94), "no footage measurement", font=f_cap, fill=MUTED + (255,))
     elif footage:
         d.text((gx, 94), "official splits: " + ("-" if official_gap is None else gap_words(official_gap)),
                font=f_cap, fill=MUTED + (255,))
@@ -395,8 +395,10 @@ def stride_rows(S, tau):
     return rows
 
 
-def stride_text(row):
+def stride_text(row, tau=0.0):
     n, rate, L = row
+    if tau < 0:
+        return "pre-start"
     f = (lambda v, fmt: "-" if v is None or np.isnan(v) else fmt.format(v))
     return f"{f(n, '{:.1f}')} strides  -  {f(rate, '{:.2f}')}/s  -  {f(L, '{:.2f}')} m*"
 
@@ -418,28 +420,50 @@ def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot"):
     d.polygon([(ax + sgn * 16, cy), (ax - sgn * 6, cy - 16), (ax - sgn * 6, cy + 16)], fill=BLUE + (255,))
 
 
-def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
-    """Name tag above a horse, kept clear of the HUD, the logo and any box in `avoid`; returns its box."""
+def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=(), prev=None, max_step=40, soft=(), absolute=False):
+    """Name tag above a horse, kept clear of the HUD, the logo and any box in `avoid`; returns its box.
+    Placement: preferred spot, else the first clear spot above a box, beside a box, below a box. With `prev` (last
+    frame's box) the tag moves at most `max_step` px a frame while the path there is clear (no single-frame swaps)."""
     tw = max(d.textlength(name, font=f_tag), d.textlength(sub, font=f_sub)) + 40
     th = 78
     bx = int(np.clip(x - tw / 2, 12, W - tw - 12))
     lo, hi = 196, H - th - 180
     by = int(np.clip(y - 60 - th, lo, hi))
-    def clear(cx, cy):
-        return all(not (cx < ax1 + 8 and cx + tw > ax0 - 8 and cy < ay1 + 8 and cy + th > ay0 - 8)
-                   for (ax0, ay0, ax1, ay1) in avoid)
 
-    if not clear(bx, by):
-        # first clear spot: above / below each box at this x, then beside each box at the preferred height
-        cands = []
-        for (ax0, ay0, ax1, ay1) in sorted(avoid, key=lambda a: a[1]):
-            cands += [(bx, ay0 - th - 12), (bx, ay1 + 12)]
-        for (ax0, ay0, ax1, ay1) in avoid:
-            cands += [(int(np.clip(ax0 - tw - 12, 12, W - tw - 12)), by), (int(np.clip(ax1 + 12, 12, W - tw - 12)), by)]
-        for cx, cy in cands:
-            if lo <= cy <= hi and clear(cx, cy):
-                bx, by = cx, cy
-                break
+    def clear(cx, cy, boxes=None):
+        return all(not (cx < ax1 + 8 and cx + tw > ax0 - 8 and cy < ay1 + 8 and cy + th > ay0 - 8)
+                   for (ax0, ay0, ax1, ay1) in (list(avoid) + list(soft) if boxes is None else boxes))
+
+    hard = list(avoid)
+    avoid = hard + list(soft)
+    boxes_y = sorted(avoid, key=lambda a: a[1])
+    cands = [(bx, a[1] - th - 12) for a in boxes_y]
+    for (ax0, ay0, ax1, ay1) in avoid:
+        cands += [(int(np.clip(ax0 - tw - 12, 12, W - tw - 12)), by), (int(np.clip(ax1 + 12, 12, W - tw - 12)), by)]
+    cands += [(bx, a[3] + 12) for a in boxes_y]
+    ok = [(cx, cy) for cx, cy in cands if lo <= cy <= hi and clear(cx, cy)]
+    # rel: last frame's spot relative to its horse (the tag rides with the horse)
+    rel = None if prev is None else (int(np.clip(x + prev[4], 12, W - tw - 12)), int(np.clip(y + prev[5], lo, hi)))
+    if absolute and prev is not None:   # steps measured from last frame's tag itself (a noisy anchor does not shake it)
+        rel = (int(prev[0]), int(prev[1]))
+    if clear(bx, by):
+        target = (bx, by)
+    elif rel is not None and clear(*rel):
+        target = rel
+    elif ok:
+        target = ok[0] if rel is None else min(ok, key=lambda c: abs(c[0] - rel[0]) + abs(c[1] - rel[1]))
+    else:
+        target = (bx, by)
+    bx, by = target
+    if rel is not None:   # relative to the horse, the tag slides at most max_step px a frame; on the way it may pass
+        # over the soft boxes (the horses), never the hard ones (the other horse's tag)
+        sx = int(np.clip(bx - rel[0], -max_step, max_step)) + rel[0]
+        sy = int(np.clip(by - rel[1], -max_step, max_step)) + rel[1]
+        sx, sy = int(np.clip(sx, 12, W - tw - 12)), int(np.clip(sy, lo, hi))
+        if clear(sx, sy, hard):
+            bx, by = sx, sy
+        elif clear(rel[0], rel[1], hard):   # the slide is blocked: hold the tag with its horse rather than jump
+            bx, by = rel
     col = BLUE if ghost else WHITE
     if y - 6 > by + th:   # leader line only when the horse is below the tag (never up into the HUD)
         d.line([(x, by + th), (x, y - 6)], fill=col + (230,), width=3)
@@ -447,7 +471,7 @@ def tag2(d, x, y, name, sub, ghost, W, H, f_tag, f_sub, avoid=()):
     d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
     d.text((bx + 20, by + 8), name, font=f_tag, fill=WHITE + (255,))
     d.text((bx + 20, by + 46), sub, font=f_sub, fill=(BLUE if ghost else MUTED) + (255,))
-    return (bx, by, bx + tw, by + th)
+    return (bx, by, bx + tw, by + th, bx - x, by - y)
 
 
 def shot_state(geo, trB_all, W, edge=0.05, hold=8):
@@ -511,7 +535,8 @@ def read_along_table(path, ramp=25):
     return out
 
 
-def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None, cold_from=None):
+def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None, cold_from=None,
+           lines_file="lines.csv"):
     bclip, gclip = cmp.clip_path(cmp.base, clips), cmp.clip_path(cmp.ghost, clips)
     nA, W, H, _ = info(bclip)
     nB = info(gclip)[0]
@@ -530,7 +555,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         Xc = Cross(work / "cold" / "cross.npz", CA, CB, trA, W, H, min_inliers=1500)
         print("cold pairs accepted", len(Xc.acc_idx), "of", len(Xc.a))
         X_used = lambda b, a, _X=X, _Xc=Xc, _f=cold_from: _Xc(b, a) if a >= _f else _X(b, a)  # noqa: E731
-    L = _read_lines(work / "lines.csv")
+    L = _read_lines(work / lines_file)
     # along="official" moves the ghost along SB's path to the official split position. Not the default: in the
     # side-on pan (frames ~480-600) the base-path scale gives shifts of ~1000 px (v8) that push the ghost out of
     # shot where the footage already agrees with the official gap by eye; see PR notes.
@@ -571,6 +596,7 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     hud[H - 48:] = True
     hud[cap[1]:cap[3], cap[0]:cap[2]] = True
     last_h = last_area = None
+    prev_gtag = prev_btag = None
     for t, fr in frames(bclip, f0, f1):
         g = geo[t]
         canvas = fr.copy()
@@ -655,22 +681,25 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         shown_gap = fgap if fgap is not None else g["gap"]
         gap_mode = "footage" if fgap is not None else ("official, no footage measurement" if after_line else None)
         panel(d, W, H, cmp, g["tau"], shown_gap, fonts, right=crest[0] - 16, official_gap=g["gap"], footage=gap_mode,
-              stats=None if srow is None else [stride_text(r) for r in srow],
+              stats=None if srow is None else [stride_text(r, g["tau"]) for r in srow],
               stride_scale=1.0 if SDS is None else SDS["scale"])
         boxes = []
         if t in trA_all:
             r = trA_all[t]
-            boxes.append(tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
-                              f_tag, f_sub))
+            prev_btag = tag2(d, (r["x0"] + r["x1"]) / 2, r["y0"], cmp.base.name.upper(), cmp.base.label, False, W, H,
+                             f_tag, f_sub, prev=prev_btag, max_step=60, absolute=True)
+            boxes.append(prev_btag[:4])
             boxes.append((r["x0"], r["y0"], r["x1"], r["y0"] + 0.5 * r["height"]))   # base horse's head and rider
         if not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False):
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
-            gbox = (gx0, gtop, gx1, gtop + 0.45 * (gy - gtop))   # the ghost's own head and rider: never under its tag
-            tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag, f_sub,
-                 avoid=boxes + [gbox])
-        elif out_of_shot.get(t, False) and not np.isnan(px):
+            gbox = (gx0, gtop, gx1, gy)   # the whole ghost: never under its own tag
+            prev_gtag = tag2(d, float(np.clip(gx, 20, W - 20)), gtop, cmp.ghost.name.upper(), sub, True, W, H, f_tag,
+                             f_sub, avoid=boxes[:1], soft=boxes[1:] + [gbox], prev=prev_gtag)
+        else:
+            prev_gtag = None
+        if out_of_shot.get(t, False) and not np.isnan(px):
             edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub,
-                        state="out of shot" if vis_frac < 0.15 else "edge of shot")
+                        state="out of shot" if np.isnan(gx) else "edge of shot")
         img = Image.alpha_composite(img, ov).convert("RGB")
         frame_out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
         frame_out[crest[1]:crest[3], crest[0]:crest[2]] = fr[crest[1]:crest[3], crest[0]:crest[2]]
@@ -684,6 +713,8 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
         base_h = trA_all[t]["height"] if t in trA_all else np.nan
         log.append(dict(frame=t, tau=round(g["tau"], 4), ghost_frame=s, gap_s="" if g["gap"] is None else round(g["gap"], 4),
                         footage_gap_s="" if fgap is None else round(fgap, 4),
+                        ghost_tag_x="" if prev_gtag is None else int(prev_gtag[0]),
+                        ghost_tag_y="" if prev_gtag is None else int(prev_gtag[1]),
                         ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
                         base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
@@ -788,10 +819,12 @@ def main(argv=None):
     ap.add_argument("--frames", nargs=2, type=int)
     ap.add_argument("--along", choices=["footage", "official"], default="footage")
     ap.add_argument("--along-table", type=Path, help="sideon_gap CSV: rail-calibrated official along-track shifts")
+    ap.add_argument("--lines", default="lines.csv", help="lines file in the work dir (gpu_lines --lines-out)")
     ap.add_argument("--cold-from", type=int, help="use gpu_cold direct registrations from this base frame on")
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
-    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table, a.cold_from), indent=1))
+    print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table, a.cold_from,
+                                 a.lines), indent=1))
 
 
 if __name__ == "__main__":
