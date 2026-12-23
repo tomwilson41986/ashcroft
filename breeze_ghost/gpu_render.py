@@ -569,6 +569,28 @@ def tag_row(d, items, W, H, f_tag, f_sub, prev=None, fixed=(), max_step=50, gap=
     return out
 
 
+FIXED_TAG_XY = ((12, 140), (12, 224))   # base, ghost: left x, top y. Clear of both horses in every frame of the
+#                                         Craven 147 v 177 render (checked per frame: tag_overlap_px in the log)
+
+
+def fixed_tags(d, base, ghost, tw, f_tag, f_sub, edge=None):
+    """Both name tags at one place on screen in every frame, in the horses' colours (white strip: the solid horse;
+    blue strip: the ghost, whose outline is blue), no leader lines. base/ghost: (name, sub). edge: None, or
+    "left"/"right" when the ghost is beyond that edge of the picture (an arrow in its tag). Returns the boxes."""
+    th, boxes = 78, []
+    for (bx, by), (name, sub), col in zip(FIXED_TAG_XY, (base, ghost), (WHITE, BLUE)):
+        d.rectangle([bx, by, bx + tw, by + th], fill=INK + (225,))
+        d.rectangle([bx, by, bx + 6, by + th], fill=col + (255,))
+        d.text((bx + 20, by + 8), name, font=f_tag, fill=WHITE + (255,))
+        d.text((bx + 20, by + 46), sub, font=f_sub, fill=(BLUE if col == BLUE else MUTED) + (255,))
+        boxes.append((bx, by, bx + tw, by + th))
+    if edge is not None:
+        bx, by = FIXED_TAG_XY[1]
+        ax, cy, sgn = bx + tw - 30, by + th / 2, (1 if edge == "right" else -1)
+        d.polygon([(ax + sgn * 16, cy), (ax - sgn * 6, cy - 16), (ax - sgn * 6, cy + 16)], fill=BLUE + (255,))
+    return boxes
+
+
 def edge_marker(d, right, H, W, name, gap, f_tag, f_sub, state="out of shot", draw=True):
     """Ghost outside the picture: a tag pinned to that edge with an arrow, so the viewer knows where it is."""
     sub = state + ("" if gap is None else "  -  " + gap_words(gap))
@@ -704,7 +726,7 @@ def read_along_table(path, ramp=25):
 
 
 def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", along_table=None, cold_from=None,
-           lines_file="lines.csv"):
+           lines_file="lines.csv", tags="fixed"):
     bclip, gclip = cmp.clip_path(cmp.base, clips), cmp.clip_path(cmp.ghost, clips)
     nA, W, H, _ = info(bclip)
     nB = info(gclip)[0]
@@ -775,6 +797,12 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
     last_h = last_area = None
     prev_gtag = None
     prev_tags, edge_hold = {}, 0
+    # one width for both fixed tags: the longest text they can carry
+    _d = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    _subs = [cmp.base.label, cmp.ghost.label + "  -  0.00s behind", "edge of shot  -  0.00s behind",
+             "out of shot  -  0.00s behind"]
+    fixed_tw = int(max([_d.textlength(n_, font=f_tag) for n_ in (cmp.base.name.upper(), cmp.ghost.name.upper())] +
+                       [_d.textlength(s_, font=f_sub) for s_ in _subs]) + 80)
     for t, fr in frames(bclip, f0, f1):
         g = geo[t]
         canvas = fr.copy()
@@ -867,7 +895,24 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
               stats=None if srow is None else [stride_text(r, g["tau"]) for r in srow],
               stride_scale=1.0 if SDS is None else SDS["scale"])
         items, fixed = [], []
-        if t in trA_all:
+        tag_overlap = ""
+        if tags == "fixed":
+            gsub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
+            edge = None
+            if out_of_shot.get(t, False) and not np.isnan(px):
+                state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
+                edge_hold = 8 if not np.isnan(gx) else edge_hold - 1
+                gsub = state + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
+                edge = "right" if px > W / 2 else "left"
+            boxes = fixed_tags(d, (cmp.base.name.upper(), cmp.base.label), (cmp.ghost.name.upper(), gsub), fixed_tw,
+                               f_tag, f_sub, edge)
+            vis = bmask.copy()
+            if mw is not None:
+                vis |= mw > 0.5
+            vis &= ~hud
+            tag_overlap = int(sum(vis[y0:y1 + 1, x0:x1 + 1].sum() for x0, y0, x1, y1 in boxes))
+            prev_gtag = (FIXED_TAG_XY[1][0], FIXED_TAG_XY[1][1])
+        if tags != "fixed" and t in trA_all:
             r = trA_all[t]
             hx, hy = base_helm.get(t, ((r["x0"] + r["x1"]) / 2, r["y0"]))
             bys, bxs = np.nonzero(bmask)
@@ -878,19 +923,20 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
             ghx, ghy = (float(np.median([p_[k] for p_ in ghost_hist])) for k in (0, 1))
         else:
             ghx, ghy = gx, gtop
-        ghost_tag = not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False)
+        ghost_tag = tags != "fixed" and not np.isnan(gx) and -50 < gx < W + 50 and not out_of_shot.get(t, False)
         if ghost_tag:
             sub = cmp.ghost.label + ("" if shown_gap is None else "  -  " + gap_words(shown_gap))
             items.append(dict(key="ghost", name=cmp.ghost.name.upper(), sub=sub, ghost=True,
                               x=float(np.clip(ghx, 20, W - 20)), top=ghy, h=gy - gtop, x0=gx0, x1=gx1,
                               pts=sorted(body_points(ys, xs, ghy, gy - gtop), key=lambda q: np.hypot(q[0] - ghx, q[1] - ghy))))
         edge_state = None
-        if out_of_shot.get(t, False) and not np.isnan(px):
+        if tags != "fixed" and out_of_shot.get(t, False) and not np.isnan(px):
             edge_state = "out of shot" if (np.isnan(gx) and edge_hold <= 0) else "edge of shot"
             edge_hold = 8 if not np.isnan(gx) else edge_hold - 1   # 8-frame hold: no word flicker at a sliver
             fixed.append(edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, draw=False))
-        prev_tags = tag_row(d, items, W, H, f_tag, f_sub, prev=prev_tags, fixed=fixed)
-        prev_gtag = (prev_tags["ghost"]["bx"], 196) if "ghost" in prev_tags else None
+        if tags != "fixed":
+            prev_tags = tag_row(d, items, W, H, f_tag, f_sub, prev=prev_tags, fixed=fixed)
+            prev_gtag = (prev_tags["ghost"]["bx"], 196) if "ghost" in prev_tags else None
         if edge_state is not None:
             edge_marker(d, px > W / 2, H, W, cmp.ghost.name.upper(), shown_gap, f_tag, f_sub, state=edge_state)
         img = Image.alpha_composite(img, ov).convert("RGB")
@@ -908,7 +954,9 @@ def render(cmp, clips, work, scratch, out, frame_range=None, along="footage", al
                         footage_gap_s="" if fgap is None else round(fgap, 4),
                         ghost_tag_x="" if prev_gtag is None else int(prev_gtag[0]),
                         ghost_tag_y="" if prev_gtag is None else int(prev_gtag[1]),
-                        base_tag_x=int(prev_tags["base"]["bx"]) if "base" in prev_tags else "",
+                        base_tag_x=(FIXED_TAG_XY[0][0] if tags == "fixed" else
+                                    int(prev_tags["base"]["bx"]) if "base" in prev_tags else ""),
+                        tag_overlap_px=tag_overlap,
                         ghost_x=round(gx, 1), ghost_y=round(gy, 1), ghost_h_px=round(gy - gtop, 1) if not np.isnan(gx) else "",
                         base_x=round(trA_all[t]["hoof_x"], 1) if t in trA_all else "",
                         base_y=round(trA_all[t]["hoof_y"], 1) if t in trA_all else "", base_h_px=round(base_h, 1),
@@ -1014,11 +1062,13 @@ def main(argv=None):
     ap.add_argument("--along", choices=["footage", "official"], default="footage")
     ap.add_argument("--along-table", type=Path, help="sideon_gap CSV: rail-calibrated official along-track shifts")
     ap.add_argument("--lines", default="lines.csv", help="lines file in the work dir (gpu_lines --lines-out)")
+    ap.add_argument("--tags", choices=["fixed", "follow"], default="fixed",
+                    help="name tags fixed on screen (default) or following the horses with leader lines (v24)")
     ap.add_argument("--cold-from", type=int, help="use gpu_cold direct registrations from this base frame on")
     a = ap.parse_args(argv)
     cmp = C.load(a.config)
     print(json.dumps(render(cmp, a.clips, a.work / cmp.id, a.scratch, a.out, a.frames, a.along, a.along_table, a.cold_from,
-                                 a.lines), indent=1))
+                                 a.lines, a.tags), indent=1))
 
 
 if __name__ == "__main__":

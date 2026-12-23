@@ -188,3 +188,17 @@ def test_strides_reproduce_the_section_table():
     assert got == [(27.19, 6.81), (28.03, 7.04), (10.57, 6.67)]
     assert abs(st.rate(st.marks[3], 3) - 3 * 25 / (st.marks[3] - st.marks[0])) < 1e-9
     assert st.rate(st.marks[2], 3) != st.rate(st.marks[2], 3)   # NaN: fewer than 4 marks so far
+
+
+def test_fixed_tags_same_place_and_clear_of_header():
+    pytest.importorskip("PIL")
+    pytest.importorskip("cv2")
+    from PIL import Image, ImageDraw
+    from breeze_ghost import gpu_render as R
+    d = ImageDraw.Draw(Image.new("RGBA", (1920, 1080)))
+    f = R._font(["DejaVuSans-Bold.ttf"], 30)
+    a = R.fixed_tags(d, ("A", "a"), ("B", "b"), 400, f, f)
+    b = R.fixed_tags(d, ("A", "a"), ("B", "out of shot"), 400, f, f, edge="left")
+    assert a == b
+    (x0, y0, x1, y1), (u0, v0, u1, v1) = a
+    assert y0 > 132 and v0 > y1   # under the header band, stacked, not overlapping
