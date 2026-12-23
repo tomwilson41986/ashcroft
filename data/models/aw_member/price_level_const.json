@@ -1,13 +1,13 @@
 {
   "mode": "const",
-  "a": 0.07591272126478366,
+  "a": 0.0745095679402965,
   "b": 0.0,
   "centre": 2.302585092994046,
   "n": 141867,
-  "mae_before": 0.367156159153093,
-  "mae_after": 0.36143682905264995,
-  "median_log_ratio_before": -0.07591272126478366,
-  "source": "run 44715810929, artifact research-iter131-figure-member-171, oos_gate_stn.csv",
-  "tag": "aw-member-fit-1207",
-  "written_utc": "2026-12-07T09:25:53Z"
+  "mae_before": 0.3642582374247316,
+  "mae_after": 0.3587259478066026,
+  "median_log_ratio_before": -0.0745095679402965,
+  "source": "run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv",
+  "tag": "aw-fit-1222",
+  "written_utc": "2026-12-22T13:13:29Z"
 }

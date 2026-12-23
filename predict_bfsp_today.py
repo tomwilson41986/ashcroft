@@ -36,6 +36,7 @@ from model.bfsp_model import (
     attach_serving_rule,
     predict_prices,
 )
+from model import feature_fixes
 from model.bfsp_features import blocks_needed
 from model.custom_metrics import CustomMetricsEngine
 from train_bfsp import (
@@ -481,7 +482,15 @@ def load_bfsp_model(model_dir: str) -> tuple[lgb.Booster, list[str], dict]:
     (`load_averaged_model`); without one, the directory's single booster serves."""
     manifest = os.path.join(model_dir, ENSEMBLE_MANIFEST)
     if os.path.exists(manifest):
-        return load_averaged_model(model_dir, manifest)
+        with open(manifest) as f:
+            dirs = [m.get("dir", ".") for m in json.load(f).get("members", [])]
+        metas = []
+        for d in dirs:
+            with open(os.path.join(model_dir, d, "bfsp_model_meta.json")) as f:
+                metas.append(json.load(f))
+        out = load_averaged_model(model_dir, manifest)
+        feature_fixes.adopt(metas)
+        return out
     model_path = booster_path(model_dir)
     meta_path = os.path.join(model_dir, "bfsp_model_meta.json")
 
@@ -512,6 +521,7 @@ def load_bfsp_model(model_dir: str) -> tuple[lgb.Booster, list[str], dict]:
     # trip drops it -- so the rule for turning its output back into a price is
     # pinned here, at the one point every caller of this loader goes through.
     attach_serving_rule(model, meta)
+    feature_fixes.adopt([meta])
 
     log.info("Loaded BFSP model (%d features, objective=%s, target=%s, trained through %s)",
              len(feature_cols), _objective(model, meta),
@@ -681,7 +691,6 @@ def prepare_and_predict(
             changed = int((before.astype("string").fillna("") != target_runners["headgear"].astype("string").fillna("")).sum())
             if changed:
                 log.info(f"headgear: {changed} card runners rewritten to the results table's wording")
-        from model import feature_fixes
         if feature_fixes.active():
             # FA-02 (1130 switch, off by default): these rows are the card's, their weight as printed (before the
             # claim); a block trained on the card's weight reads them as they are and the table's rows with the

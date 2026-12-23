@@ -69,6 +69,11 @@ on:
         required: false
         default: ''
         type: string
+      feature_fixes:
+        description: "The feature fixes to train under (model/feature_fixes.py): 1130, or empty for none"
+        required: false
+        default: ''
+        type: string
       fast:
         description: 'Train from the cached feature matrix and skip the unused stage-2 win model'
         required: false
@@ -90,6 +95,8 @@ jobs:
     # 355 (GitHub's limit is 360): on 21 Nov the main and dml members (1,263 features, 12,000 fixed rounds) finished
     # fitting and were cancelled at 330 minutes in the steps after it (runs 44882515734, 44882521576)
     timeout-minutes: 355
+    env:
+      ASHCROFT_FEATURE_FIXES: ${{ inputs.feature_fixes }}      # the cache key, the fit and verify_model all read it
 
     steps:
       - name: Checkout repository

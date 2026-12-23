@@ -6,6 +6,7 @@
   "closing_model": "data/models/closing_model.json",
   "closing_model_novol": "data/models/closing_model_novol.json",
   "closing_volume": false,
+  "closing_spread": null,
   "topups": true,
   "stake_floor": 15.0,
   "topup_to": "stake",

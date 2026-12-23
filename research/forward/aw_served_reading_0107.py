@@ -39,7 +39,8 @@ from research import surface as sf  # noqa: E402
 bucket = os.environ.get("PRED_BUCKET") or "ashcroft"
 s3 = boto3.client("s3", region_name=os.environ.get("PRED_REGION") or "eu-west-2")
 K = ["market_id", "selection_id"]
-DAYS = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-12-08", "2027-01-06")]
+# the correction was refitted with the new blend, served after 22 Dec: later days are void (serve-fxhm-1222)
+DAYS = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-12-08", "2026-12-22")]
 pd.set_option("display.width", 250)
 con = sqlite3.connect("file:horse_racing.db?mode=ro", uri=True)
 _cols = {r[1] for r in con.execute("PRAGMA table_info(race_results)")}
