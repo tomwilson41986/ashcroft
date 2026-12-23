@@ -2376,6 +2376,18 @@ fourteenth with the all-weather correction, the seventh with the morning models 
   -GBP590.84, the morning models -GBP13.81; -GBP4.40 in no trader's record (ledger `account-day-1221`).
 - **The record (the horse trader):** 73 days, +GBP9,929.58, 58 up.
 
+**The eighty-third full day** (22 Dec, a Tuesday; ledger `live-day-1222`), the thirty-first and last priced by gate_stn,
+the fifteenth and last with the first all-weather correction, the eighth with the morning models live.
+- **+GBP39.79 after commission** on 235 fills, GBP1,759.14 matched, 23 markets (all settled), CLV -0.94% at the
+  settled price; 1 back refused (EXPIRED). The first run traded on ashcroft, from 05:17.
+- **The all-weather correction's fifteenth day** (ledger `aw-served-1222`): 76 of 176 runners corrected (median 1.065);
+  all-weather backs CLV -4.71% on GBP520.53, its first day down. Its window is complete, read on 7-8 Jan.
+- **The morning models' eighth day** (ledger `morning-live-1222`): 9 backs, GBP151.01, each laid at the SP, +GBP2.60.
+- **The account.** GBP3,068.03 -> GBP3,086.37 (+GBP18.34): the horse trader +GBP39.79, the morning models +GBP2.60, the
+  greyhound lay at the SP no lays; -GBP24.05 not yet assigned, probably the US picks bettor, live at GBP2 a bet: the
+  evening query had read its ledger at the wrong path (ledger `account-day-1222`, `us-bettor-correction-1222`).
+- **The record (the horse trader):** 74 days, +GBP9,969.37, 59 up.
+
 **22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
 "Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
 ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched

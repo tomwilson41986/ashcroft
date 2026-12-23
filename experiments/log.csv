@@ -1760,3 +1760,20 @@ serve-fxhm-1222,2026-12-22T13:49Z,live,horse_racing,,,,,"the retrained blend (ga
 aw-served-reading-1209,2026-12-22T13:49Z,amendment,horse_racing,,,,,,1759
 aw-topup-guard-forward-1208,2026-12-22T13:49Z,amendment,horse_racing,,,,,,1760
 spread-close-forward-1222,2026-12-22T13:49Z,amendment,horse_racing,,,,,,1761
+evening-1222,2026-12-22T22:39Z,query,horse_racing,,"The evening's read-only queries for 22 Dec 2026, copies of the 21 Dec ones with the day moved on: live_day, staking, changes, replay, model_quality_daily, marks_check, tote_vs_betfair, night_before_check, account_day, aw_served (the correction's fifteenth and last day before its refit) and other_markets_scan for 21 Dec. Descriptive: no rule is tested. 22 Dec is the last day priced by gate_stn (serve-fxhm-1222).",,,,1762
+live-day-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1763
+account-day-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1764
+us-bettor-correction-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1765
+changes-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1766
+replay-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1767
+model-quality-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1768
+marks-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1769
+tote-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1770
+other-markets-1221,2026-12-23T01:54Z,result,horse_racing,,,,,,1771
+night-before-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1772
+aw-served-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1773
+morning-live-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1774
+results-load-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1775
+settle-email-result-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1776
+runner-guard-1222,2026-12-23T01:54Z,result,horse_racing,,,,,,1777
+serve-fxhm-1222-first-run,2026-12-23T01:54Z,result,horse_racing,,,,,,1778
