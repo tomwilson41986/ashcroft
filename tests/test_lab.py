@@ -333,3 +333,20 @@ def test_an_older_price_is_read_from_its_zip(lab, monkeypatch):
     u = s2.earlier(lab, 1, "research-iter124b", "oos_stack_b.csv")
     ok = np.isfinite(u)
     assert np.allclose(u[ok], lab.y[ok], atol=1e-6) and not ok[lab.race == lab.race[m.index[5]]].any() and ok.sum() == len(m) - (lab.race == lab.race[m.index[5]]).sum()
+
+
+def test_the_plain_sum_learns_from_earlier_folds_only(lab, monkeypatch):
+    from research.lab import leftover as lo, linear as ln
+    monkeypatch.setattr(ln, "HOLD", 0)
+    monkeypatch.setattr(lo, "FEW", 500)
+    rows = np.flatnonzero(lab.fold >= 0)
+    u, every = lab.base("cx2")[rows], None
+    R = lo.Rows(lab, rows, lab.fold[rows])
+    every = np.ones(len(R.groups), bool)
+    c, v, w = lo.walk(R, u, every)
+    late = R.label > 2
+    R.y, R.ly = np.where(late, -R.y, R.y), np.where(late, np.random.default_rng(0).permutation(R.ly), R.ly)       # what comes later is changed
+    c2, v2, _ = lo.walk(R, u, every)
+    now = np.isfinite(v) & (R.label <= 3)
+    assert now.any() and np.isnan(v[R.label == 0]).all() and np.array_equal(v[now & ~late], v2[now & ~late]) and np.array_equal(v[R.label == 3], v2[R.label == 3])
+    assert len(w) == every.sum() and np.abs(v[now] - c[now]).max() > 0
