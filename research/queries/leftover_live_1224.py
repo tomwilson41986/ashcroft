@@ -55,7 +55,7 @@ from research.strat100 import core as sc, data_a, data_b  # noqa: E402
 sys.path.insert(0, str(core.ROOT / "research/queries/done"))
 import memory_as_served_1224 as mas  # noqa: E402  the day's books, the memory's price, the exchange: the code of the run it must repeat
 
-RUN = 0                                     # the lead: the research-lab run of part 1 (its artifact lab-leftover_export)
+RUN = 51686241102                                     # the lead: the research-lab run of part 1 (its artifact lab-leftover_export)
 TAG, OUT, START, LAST, DAYS = "leftover-live-1224", "out/leftover_live_1224", "2026-10-29", "2026-12-21", 54
 assert LAST < "2026-12-22" and mas.LAST.isoformat() == LAST, "days from 22 Dec 2026 belong to registered forward tests"
 AW_FROM, MODEL_FROM, AGAIN = "2026-12-08", "2026-11-22", "outputs/model_review_1224/second_stage/daily_all.csv"
