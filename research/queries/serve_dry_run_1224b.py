@@ -1,7 +1,7 @@
 """serve-dry-run-1224 (ledger; plumbing, not a test): the real predictions path with the miss memory in place of the price.
 
 predict_bfsp_today.py --from-db on 21 Dec 2026's runners, with MISS_MEMORY_FILE (data/models/miss_memory.json) serving and the all-weather
-correction refitted on its price (data/models/aw_member_memory/), exactly the settings predict.yml would carry. Writes out/ only:
+correction refitted on its price (data/models/aw_member_memory/, swapped in by miss_memory.aw_for), the settings predict.yml would carry. Writes out/ only:
 nothing goes to S3, nothing is served. Read: did both apply, are the prices whole, is each race's book kept, how far do prices move,
 the time and the memory it took. No outcome is read.
 """
@@ -14,14 +14,14 @@ import time
 import numpy as np
 import pandas as pd
 
-DAY, OUT = "2026-12-21", "out/serve_dry_run_1224"
+DAY, OUT = "2026-12-21", "out/serve_dry_run_1224b"
 os.makedirs(OUT, exist_ok=True)
 env = {**os.environ, "MISS_MEMORY_FILE": "data/models/miss_memory.json", "MISS_MEMORY_REPLACE": "yes",
-       "AW_MEMBER_FILE": "data/models/aw_member_memory/aw_member_meta.json", "CARD_AS_TABLE": "stall",
+       "AW_MEMBER_FILE": "data/models/aw_member/aw_member_meta.json", "CARD_AS_TABLE": "stall",      # miss_memory.aw_for swaps in its own
        "ULTRA_BETTING_S3_BUCKET": os.environ.get("PRED_BUCKET") or "ashcroft", "AWS_DEFAULT_REGION": os.environ.get("PRED_REGION") or "eu-west-2",
-       "PYTHONUNBUFFERED": "1"}
-pip = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", ".[pipeline]"], capture_output=True, text=True)       # as predict.yml does
-print(f"pipeline packages installed: exit {pip.returncode} {pip.stderr[-300:]}")
+       "PYTHONPATH": "src"}
+pip = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pyyaml"], capture_output=True, text=True)     # the package itself wants Python 3.12
+print(f"pyyaml: exit {pip.returncode}")
 tic = time.time()
 r = subprocess.run([sys.executable, "predict_bfsp_today.py", "--from-db", "--date", DAY, "--dry-run", "--output-csv", f"{OUT}/predictions.csv"],
                    capture_output=True, text=True, env=env)
