@@ -117,10 +117,10 @@ def _reach(request, monkeypatch):
     lag, card, order and READS tests then run the same code on a reach they can see. Its own tests
     check the real reach."""
     name = getattr(getattr(request.node, "callspec", None), "params", {}).get("name")
-    if name in BLOCKS:
-        mod = blocks.load(name)
+    for block in blocks.build_order([name]) if name in BLOCKS else ():      # and the blocks it reads (AFTER)
+        mod = blocks.load(block)
         for const, value in getattr(mod, "TEST_REACH", {}).items():
-            assert hasattr(mod, const), f"TEST_REACH names {const}, which {name} does not define"
+            assert hasattr(mod, const), f"TEST_REACH names {const}, which {block} does not define"
             monkeypatch.setattr(mod, const, value)
 
 

@@ -1,5 +1,5 @@
 {
-  "tag": "iter136-unserved-blocks",
+  "tag": "iter137-drop-composite-repeats",
   "recipe": "served",
   "replicate_base": false,
   "outcome": false,
@@ -28,8 +28,17 @@
       }
     },
     {
-      "name": "fxhm_rob",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+      "name": "fxhm_drop",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
+      "drop": "sire_runners,damsire_runners,track_draw_bias,EXP_RB10,EXP_RB3,EXP_RB5,LR10COUNT,LR10_ORR2,LR10wsum,LR3COUNT,LR3wsum,LR5COUNT,LR5wsum,LR_RACE_RB,OFS1,OFS10,OFS3,OFS5,RACE_RB,bk_jk_rides_on_horse,cl_links,cl_net,class_change,course_avg_nfp,course_experience,cr_jk_change,cr_tr_m_sd,dist_experience,draw_field_weight,draw_front_advantage,draw_holdup_effect,draw_nr_shift,draw_pref_match,draw_x_pace,et_inputs,ff_l1_n1_adj,ff_l1_n2_adj,ff_l1_n3_adj,ff_l1_n3_ae,ff_l1_n3_wr,ff_l3_n3_wr,fl_l3_ae,fv_lbc_l1,fv_lblog_l1,fv_nfp0_car,fv_nfp0_d365,fv_nfp0_e6,fv_nfp0_m3,fv_nfp0_m5,fw_mkt_l1,fw_nfp_car,fw_nfp_l1,fw_nfp_m3,fw_nfp_m5,fw_rsr_car,fw_rsr_l1,fw_rsr_m3,fw_rsr_m5,going_experience,gr_first_blnk,gr_first_ckpc,gr_first_hood,gr_first_tt,gr_tr_first_f,gr_tr_more_f,gr_tt_off,gr_tt_on,h2h_last_net,h2h_net,hca_days_since_lr,hca_lr_won,headgear_removed,hm_cls_m3,hm_cls_move,hm_dslw,hm_dsr,hm_fig_l1,hm_fig_m3,hm_h_n_dist,hm_h_n_going,hm_h_n_td,hm_h_win_car,hm_lr_fav_rank,hm_pr_l1,hm_pr_w10,hm_runs,horseNFPrank,horseRBrank,horseWOArank,horse_track_runs,horse_track_win_rate,im_n_track,is_declining,is_improving,it_ae_class_drop,it_ae_code_switch,it_debut,jockeyWOArank,jockeys_claim_num,keen_front_risk,lead_competition,or_off_peak,p2_race_n_forward,p2_rivals_ahead,pb_dam_m_sd,pb_dam_s_sd,pb_sire_m_sd,pb_sire_s_sd,pl_mark_d1,pl_prize_vs_last,pl_runs_since_win,pl_tr_prize_up_s,pl_tr_repeat_s,pred_back_pct,pred_n_front,pred_pace_pressure,pred_pace_scenario,preracehorsecareerRB,preracehorsecareerWOA,preracejockeycareerWOA,preracetrainercareerWOA,rConsistency,rDSLR,rDistApt,rDrawAdvComposite,rDrawBiasAlign,rDrawBiasEV,rEPF2_LR,rEXP_RB5,rFCS,rFSS,rGoingDrawAlign,rGoingPref,rHorseDrawPref,rLeadProb,rNFPAccel,rNFPLR5,rOFS10,rOFS3,rOFS5,rPaceAdvantage,rPaceSuit,rPredEarlyPos,rStyleConsistency,rTrackStyleFit,racepacescore,rail_move_yards,rr_OFS1_gap,rr_OFS1_z,rr_OFS3_gap,rr_OFS3_z,rr_OFS5_gap,rr_OFS5_z,rr_career_runs_gap,rw_EXP_RB5_gap,rw_EXP_RB5_z,rw_OFS10_gap,rw_OFS10_z,rw_horse_track_nfp_gap,rw_horse_track_nfp_z,rw_preracehorsecareerRB_gap,rw_preracehorsecareerRB_z,rw_preracehorsecareerRuns_gap,rw_preracehorsecareerWOA_gap,rw_preracehorsecareerWOA_z,rw_preracejockeycareerWOA_gap,rw_preracejockeycareerWOA_z,rw_preracetrainercareerWOA_gap,rw_preracetrainercareerWOA_z,surface_runs,tf_n,totaljockeyrides,trainerWOArank,trainerjockeyWOA,tv_n_meeting",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+      "env": {
+        "ASHCROFT_FEATURE_FIXES": "1130"
+      }
+    },
+    {
+      "name": "fxhm_cx",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,composite",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
       "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
       "env": {
@@ -37,8 +46,8 @@
       }
     },
     {
-      "name": "fxhm_cond",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,market_rating_cond,cond_form",
+      "name": "fxhm_rep",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,repeats",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
       "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
       "env": {
@@ -46,26 +55,76 @@
       }
     },
     {
-      "name": "fxhm_ir",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,inrunning",
+      "name": "fxhm_stn_s7",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32 --seed 7",
       "env": {
         "ASHCROFT_FEATURE_FIXES": "1130"
       }
     },
     {
-      "name": "fxhm_placebo",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,placebo",
+      "name": "fxhm_drop_s7",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
+      "drop": "sire_runners,damsire_runners,track_draw_bias,EXP_RB10,EXP_RB3,EXP_RB5,LR10COUNT,LR10_ORR2,LR10wsum,LR3COUNT,LR3wsum,LR5COUNT,LR5wsum,LR_RACE_RB,OFS1,OFS10,OFS3,OFS5,RACE_RB,bk_jk_rides_on_horse,cl_links,cl_net,class_change,course_avg_nfp,course_experience,cr_jk_change,cr_tr_m_sd,dist_experience,draw_field_weight,draw_front_advantage,draw_holdup_effect,draw_nr_shift,draw_pref_match,draw_x_pace,et_inputs,ff_l1_n1_adj,ff_l1_n2_adj,ff_l1_n3_adj,ff_l1_n3_ae,ff_l1_n3_wr,ff_l3_n3_wr,fl_l3_ae,fv_lbc_l1,fv_lblog_l1,fv_nfp0_car,fv_nfp0_d365,fv_nfp0_e6,fv_nfp0_m3,fv_nfp0_m5,fw_mkt_l1,fw_nfp_car,fw_nfp_l1,fw_nfp_m3,fw_nfp_m5,fw_rsr_car,fw_rsr_l1,fw_rsr_m3,fw_rsr_m5,going_experience,gr_first_blnk,gr_first_ckpc,gr_first_hood,gr_first_tt,gr_tr_first_f,gr_tr_more_f,gr_tt_off,gr_tt_on,h2h_last_net,h2h_net,hca_days_since_lr,hca_lr_won,headgear_removed,hm_cls_m3,hm_cls_move,hm_dslw,hm_dsr,hm_fig_l1,hm_fig_m3,hm_h_n_dist,hm_h_n_going,hm_h_n_td,hm_h_win_car,hm_lr_fav_rank,hm_pr_l1,hm_pr_w10,hm_runs,horseNFPrank,horseRBrank,horseWOArank,horse_track_runs,horse_track_win_rate,im_n_track,is_declining,is_improving,it_ae_class_drop,it_ae_code_switch,it_debut,jockeyWOArank,jockeys_claim_num,keen_front_risk,lead_competition,or_off_peak,p2_race_n_forward,p2_rivals_ahead,pb_dam_m_sd,pb_dam_s_sd,pb_sire_m_sd,pb_sire_s_sd,pl_mark_d1,pl_prize_vs_last,pl_runs_since_win,pl_tr_prize_up_s,pl_tr_repeat_s,pred_back_pct,pred_n_front,pred_pace_pressure,pred_pace_scenario,preracehorsecareerRB,preracehorsecareerWOA,preracejockeycareerWOA,preracetrainercareerWOA,rConsistency,rDSLR,rDistApt,rDrawAdvComposite,rDrawBiasAlign,rDrawBiasEV,rEPF2_LR,rEXP_RB5,rFCS,rFSS,rGoingDrawAlign,rGoingPref,rHorseDrawPref,rLeadProb,rNFPAccel,rNFPLR5,rOFS10,rOFS3,rOFS5,rPaceAdvantage,rPaceSuit,rPredEarlyPos,rStyleConsistency,rTrackStyleFit,racepacescore,rail_move_yards,rr_OFS1_gap,rr_OFS1_z,rr_OFS3_gap,rr_OFS3_z,rr_OFS5_gap,rr_OFS5_z,rr_career_runs_gap,rw_EXP_RB5_gap,rw_EXP_RB5_z,rw_OFS10_gap,rw_OFS10_z,rw_horse_track_nfp_gap,rw_horse_track_nfp_z,rw_preracehorsecareerRB_gap,rw_preracehorsecareerRB_z,rw_preracehorsecareerRuns_gap,rw_preracehorsecareerWOA_gap,rw_preracehorsecareerWOA_z,rw_preracejockeycareerWOA_gap,rw_preracejockeycareerWOA_z,rw_preracetrainercareerWOA_gap,rw_preracetrainercareerWOA_z,surface_runs,tf_n,totaljockeyrides,trainerWOArank,trainerjockeyWOA,tv_n_meeting",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32 --seed 7",
+      "env": {
+        "ASHCROFT_FEATURE_FIXES": "1130"
+      }
+    },
+    {
+      "name": "fxhm_cx_s7",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,composite",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32 --seed 7",
+      "env": {
+        "ASHCROFT_FEATURE_FIXES": "1130"
+      }
+    },
+    {
+      "name": "fxhm_rep_s7",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,repeats",
+      "drop": "sire_runners,damsire_runners,track_draw_bias",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32 --seed 7",
       "env": {
         "ASHCROFT_FEATURE_FIXES": "1130"
       }
     }
   ],
-  "ensembles": [],
-  "note": "Retest of the unserved blocks worth one more reading, on the served recipe's main member (fxhm_stn: gate_fxhm's Huber member, ASHCROFT_FEATURE_FIXES=1130). rob: the seven blocks registered in iter123-rob-blocks and never read. cond: market_rating_cond with cond_form, never fitted together. ir: in-running form alone. placebo: ten columns of noise, the floor. Each against fxhm_stn, paired by runner. Pass, each: error at least 0.0007 below fxhm_stn AND below the placebo, 90% race interval below zero, Brier skill and concordance not resolved worse; CLV reported, not a veto. The same comparison with the horse miss memory on both arms is made beside. A pass goes to all three members and the gate as its own registration. The loop's end date is now the holdout's first day, 2026-03-28 (it was 2026-04-01). Ledger iter136-unserved-blocks.",
+  "ensembles": [
+    {
+      "name": "stn2",
+      "arms": [
+        "fxhm_stn",
+        "fxhm_stn_s7"
+      ]
+    },
+    {
+      "name": "drop2",
+      "arms": [
+        "fxhm_drop",
+        "fxhm_drop_s7"
+      ],
+      "against": "stn2"
+    },
+    {
+      "name": "cx2",
+      "arms": [
+        "fxhm_cx",
+        "fxhm_cx_s7"
+      ],
+      "against": "stn2"
+    },
+    {
+      "name": "rep2",
+      "arms": [
+        "fxhm_rep",
+        "fxhm_rep_s7"
+      ],
+      "against": "stn2"
+    }
+  ],
+  "note": "The feature review's three changes on the served recipe's main member (fxhm_stn, ASHCROFT_FEATURE_FIXES=1130), each fitted at seeds 42 and 7 and read as the mean of the two against the mean of the unchanged member's two (stn2), because one refit alone moves the paired error by up to 0.001. drop2: 172 of the review's 183 copies, cuts of a kept column and no-gain inputs withheld (an equivalence test: the 90% race interval of the paired error inside +-0.0010, Brier skill and concordance not resolved worse; no gain promised). cx2: model/blocks/composite.py added (17 composites, one precision-weighted estimate a measure and the fitted sum). rep2: model/blocks/repeats.py added (the 60 strongest inputs offered twice, a second random cut under extra_trees). Pass, cx2 and rep2 each: error at least 0.0007 below stn2, 90% race interval below zero, Brier skill and concordance not resolved worse, each seed's own arm the same sign against its own seed's reference; CLV reported, not a veto. A pass goes to all three members and the gate as its own registration. Ledger iter137-drop-composite-repeats.",
   "bfsp_args": "",
   "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
   "start_date": "2018-01-01",
