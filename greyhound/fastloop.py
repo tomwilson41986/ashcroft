@@ -59,7 +59,9 @@ LABELS = ("won", "placed2", "position", "lbw", "beaten_lengths", "run_time", "ad
           "ppwap", "morningwap", "morning_vol", "pp_vol", "ipmax", "ipmin", "ip_vol", "win_lose")
 KEEP_FROM = "2020-06-01"
 BLOCKS = ("parity", "hrb", "lib", "times", "intent", "ability", "etime")   # F3, F5, F6 and the expected time
-PRICE_YEARS = "2018-2026"
+#: every price file from 2018 on: no last year (24 Dec 2026: the literal "2018-2026" would have left out every 2027 file,
+#: emptying the live residual's BSP history and dropping January from the monthly refit)
+PRICE_YEARS = "2018-2099"
 EXTRA_COLS = ("bsp", "bsp_p_norm", "weight_kg")     # the raw weight: the predicted weigh-in block (wpred)
 #: Betfair's price files beside each scored runner (the pre-off average price, the morning's, the money matched on
 #: each): joined AFTER the fit, to the saved predictions only - how thin was the market the price is scored against,
