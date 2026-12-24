@@ -1,0 +1,113 @@
+[0.0m] 1,460 features (612 the engine's, 37 blocks); reading 125 of 801 columns of features_50713fd4020a7a92be0a.parquet, 1,078,317 rows
+morning prices: 290,324 runner rows from 2024, 14 twice (first kept)
+rows: 1,078,317 in the matrix (2018-01-01 to 2026-12-22), 661,336 kept; left out 349,383 before 2021-01-01, 67,432 of the locked holdout, 166 after 2026-12-21; 0 scored runners there twice; races whose raceid is not one: 0
+folds: {-2: 27801, -1: 491668, 0: 23309, 1: 33385, 2: 32471, 3: 30064, 4: 22638}; the served recipe scored {0: 23309, 1: 33385, 2: 32471, 3: 30064, 4: 22638}: THE SAME
+   fold 0: 2024-12-28 to 2025-03-29 (exclusive), 483,017 training rows, 23,309 scored
+   fold 1: 2025-03-29 to 2025-06-28 (exclusive), 506,852 training rows, 33,385 scored
+   fold 2: 2025-06-28 to 2025-09-27 (exclusive), 537,076 training rows, 32,471 scored
+   fold 3: 2025-09-27 to 2025-12-27 (exclusive), 569,857 training rows, 30,064 scored
+   fold 4: 2025-12-27 to 2026-03-28 (exclusive), 602,483 training rows, 22,638 scored
+nulls: placing 40,406, lbsc 40,435, nfp 40,406, wap 378,159, wap_vol 371,427, wap_bsp 371,427 ; wap known on 0.977 of the scored rows and 0.998 of the live
+[0.2m] block race_relative: 60 features in 4s, mean null 0.093
+[0.2m] block time_figure: 13 features in 3s, mean null 0.082
+[0.4m] block form_variants: 77 features in 10s, mean null 0.071
+[0.6m] block race_relative_wide: 146 features in 14s, mean null 0.061
+[0.7m] block exposure: 12 features in 3s, mean null 0.206
+[0.8m] block head_to_head: 7 features in 7s, mean null 0.077
+[0.8m] block bookings: 6 features in 3s, mean null 0.025
+[0.9m] block form_lines: 10 features in 4s, mean null 0.073
+[0.9m] block connection_windows: 14 features in 2s, mean null 0.001
+[1.0m] block debut_market: 10 features in 3s, mean null 0.149
+[1.3m] block kalman: 7 features in 21s, mean null 0.045
+[1.4m] block handicap_angles: 9 features in 3s, mean null 0.443
+[1.5m] block travel: 9 features in 4s, mean null 0.014
+[1.5m] block sectionals: 13 features in 4s, mean null 0.818
+[1.6m] block market_rating: 11 features in 4s, mean null 0.058
+[1.7m] block connections_rating: 23 features in 9s, mean null 0.013
+[1.9m] block pace_v2: 24 features in 11s, mean null 0.022
+[2.8m] block expected_time: 8 features in 51s, mean null 0.010
+[2.9m] block placement: 18 features in 7s, mean null 0.427
+[3.0m] block gear: 22 features in 7s, mean null 0.046
+[3.2m] block market_metrics: 23 features in 11s, mean null 0.084
+[3.7m] block pedigree_bayes: 30 features in 30s, mean null 0.000
+[4.2m] block improvement: 11 features in 34s, mean null 0.036
+[4.5m] block debut: 5 features in 16s, mean null 0.318
+[4.8m] block collateral: 7 features in 18s, mean null 0.105
+[5.1m] block future_form: 64 features in 20s, mean null 0.084
+[5.2m] block nbl_rating: 11 features in 4s, mean null 0.096
+[5.7m] block hrb_machine: 73 features in 30s, mean null 0.149
+[5.8m] block schedule_strength: 16 features in 8s, mean null 0.066
+[8.3m] block mm_ratings: 12 features in 146s, mean null 0.034
+[11.5m] block closed_form: 28 features in 194s, mean null 0.011
+[11.9m] block class_move: 11 features in 25s, mean null 0.093
+[12.8m] block time_projection: 11 features in 51s, mean null 0.092
+[12.9m] block public_r2: 11 features in 4s, mean null 0.031
+[13.0m] block sire_season: 12 features in 8s, mean null 0.012
+[13.1m] block head_to_head_x: 7 features in 10s, mean null 0.001
+[13.8m] block composite: 17 features in 42s, mean null 0.000
+[14.0m] 1,460 features x 661,336 rows written, 0 infinities made missing, mean null 0.085, 0 empty: []
+                    size   mean    max
+bookings               6  0.025  0.073
+class_move            11  0.093  0.206
+closed_form           28  0.011  0.073
+collateral             7  0.105  0.245
+composite             17  0.000  0.000
+connection_windows    14  0.001  0.002
+connections_rating    23  0.013  0.074
+debut                  5  0.318  0.795
+debut_market          10  0.149  0.753
+engine               612  0.076  0.543
+expected_time          8  0.010  0.077
+exposure              12  0.206  0.439
+form_lines            10  0.073  0.073
+form_variants         77  0.071  0.087
+future_form           64  0.084  0.241
+gear                  22  0.046  0.133
+handicap_angles        9  0.443  0.997
+head_to_head           7  0.077  0.538
+head_to_head_x         7  0.001  0.001
+hrb_machine           73  0.149  0.660
+improvement           11  0.036  0.081
+kalman                 7  0.045  0.257
+market_metrics        23  0.084  0.245
+market_rating         11  0.058  0.223
+mm_ratings            12  0.034  0.404
+nbl_rating            11  0.096  0.217
+pace_v2               24  0.022  0.078
+pedigree_bayes        30  0.000  0.000
+placement             18  0.427  0.911
+public_r2             11  0.031  0.151
+race_relative         60  0.093  0.556
+race_relative_wide   146  0.061  0.556
+schedule_strength     16  0.066  0.085
+sectionals            13  0.818  0.945
+sire_season           12  0.012  0.091
+time_figure           13  0.082  0.137
+time_projection       11  0.092  0.104
+travel                 9  0.014  0.073
+the earlier runs (GITHUB_TOKEN)
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base gate_fxhm: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   gate_fxhm: error 0.3643 on 141,867
+   oos_fxhm_stn.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_fxhm_stn.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base fxhm_stn: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   fxhm_stn: error 0.3692 on 141,867
+   oos_fxhm_dml_stn.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_fxhm_dml_stn.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base fxhm_dml_stn: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   fxhm_dml_stn: error 0.3705 on 141,867
+   oos_fxhm_rx16_stn.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_fxhm_rx16_stn.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base fxhm_rx16_stn: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   fxhm_rx16_stn: error 0.3733 on 141,867
+   oos_fxhm_rob.csv: run 51552786201, artifact research-iter136-unserved-blocks-180, oos_fxhm_rob.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base fxhm_rob: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   fxhm_rob: error 0.3644 on 141,867
+   oos_fxrv_stn.csv: run 51585097199, artifact research-iter138-feature-repairs-1224-183, oos_fxrv_stn.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base fxrv_stn: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   fxrv_stn: error 0.3678 on 141,867
+   oos_stn2.csv: run 51574094428, artifact research-iter137-drop-composite-repeats-182, oos_stn2.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base stn2: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   stn2: error 0.3679 on 141,867
+   oos_cx2.csv: run 51574094428, artifact research-iter137-drop-composite-repeats-182, oos_cx2.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   base cx2: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+   cx2: error 0.3559 on 141,867
+[14.4m] done: /home/runner/work/ashcroft/ashcroft/.lab_cache, 3.92 GB, lab-94aed264183cc6b5d26d
