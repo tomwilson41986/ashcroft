@@ -263,6 +263,8 @@ def refit(past: pd.DataFrame, from_date: str, which=TERMS, rounds: int = 4, to_d
 FILE_ENV, REPLACE_ENV = "MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE"
 #: the first day whose served prices are on S3 as the live record reads them (predictions/<day>.csv)
 LIVE_FROM = "2026-10-01"
+#: the share of the past days with a result whose predictions may be missing before the memory is not applied
+UNREAD = 0.10
 #: the price before this layer, newest name first: what the misses are measured against
 PRICE_COLS = ("predicted_bfsp_pre_memory", "predicted_bfsp_pre_aw", "predicted_bfsp")
 _CODE_TYPE = {"chase": "Chase", "hurdle": "Hurdle", "nhflat": "NH Flat"}
@@ -307,10 +309,13 @@ def live_history(day: str, db: str = "horse_racing.db", reader=None, first: str 
         return pd.DataFrame(columns=NEED + ["bsp"])
     res["_day"], res["_h"] = res["race_date"].astype(str).str[:10], res["horse_name"].map(horse_key)
     res = res.drop_duplicates(["_day", "_h"], keep="last")
-    got = []
-    for d in sorted(res["_day"].unique()):
+    got, days, unread = [], sorted(res["_day"].unique()), 0
+    for d in days:
         p = reader(d)
         if p is None or p.empty or "runner_name" not in p.columns:
+            unread += 1                                       # the reader makes every S3 error an empty file: a few are a weaker
+            if unread > UNREAD * len(days):                   # memory, many are no memory, and a file that hangs takes minutes
+                raise ValueError(f"{unread} of {len(days)} days' predictions not read (the last {d})")
             continue
         price = pd.Series(np.nan, index=p.index)
         for c in PRICE_COLS:
@@ -370,7 +375,8 @@ def maybe_apply(target_df: pd.DataFrame, db: str = "horse_racing.db", file: str 
         new = raw.copy()
         new.loc[got.index] = got["price_mem"]
         new = new.where(whole, raw)
-        if not (np.isfinite(new[raw.notna()]).all() and (new[raw.notna()] > 1).all()):
+        priced = raw > 1                                                       # a runner alone in its race is priced 1.0 and stays so
+        if not (np.isfinite(new[priced]).all() and (new[priced] > 1).all()):
             raise ValueError("a price that is not a price")
         move = np.log(new / raw)
         out = target_df.copy()

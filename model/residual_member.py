@@ -207,7 +207,7 @@ def maybe_apply(target_df: pd.DataFrame, file: str | None = None, replace: bool 
             race=race, price=base.where(ok.groupby(race).transform("all")))        # a doubled or blank name keeps its race's prices
         got = apply(x, booster, meta)
         new = got["price_res"].where(x["price"].notna(), base)
-        had = base.notna()
+        had = base > 1                                                          # a runner alone in its race is priced 1.0
         if not (np.isfinite(new[had]).all() and (new[had] > 1).all()):
             raise ValueError("a price that is not a price")
         move, k = np.log(new / base), got["res_known"]

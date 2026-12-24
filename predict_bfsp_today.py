@@ -591,6 +591,8 @@ def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH,
             share[day] = len(names & set(h.map(horse_key))) / len(names)
         for back in (1, 2, 3):
             day = str(target_date - timedelta(days=back))
+            if day[5:] in ("12-24", "12-25"):     # no racing in Britain or Ireland: a card priced under it is Boxing Day's, shown early
+                continue
             try:
                 p = (reader or _s3_reader)(day)
                 share[day] = max(share.get(day, 0.0), len(names & set(p["runner_name"].map(horse_key))) / len(names))
