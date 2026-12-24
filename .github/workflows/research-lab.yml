@@ -5,8 +5,9 @@ name: Research lab
 # to research/lab/done/. With no experiment waiting nothing is built or run. An experiment with a line "# folds: 0 1 2 3 4"
 # is a job a fold (LAB_FOLD), named tag_f<fold>; the last job reads such folds together (research/lab/collect.py). A line "# parts: h1 h2"
 # (a letter but f, a digit or none) is a job a part, named tag_<part>, read by the experiment itself; a line "# live: yes" sets LAB_LIVE=1.
+# A line "# needs: books" gives the step that runs it the read-only S3 of research-query.yml (the trader's recorded books); without it that step sees no AWS secret.
 #
-# Read-only: S3 for the database, GitHub for earlier runs' price files; nothing reaches Betfair or HRB. The repository is
+# Read-only: S3 for the database and the recorded books, GitHub for earlier runs' price files; nothing reaches Betfair or HRB. The repository is
 # public and so are its artifacts: the matrix stays in the cache, only out/ (price files and text) is uploaded.
 #
 # No concurrency group, as research-loop.yml: a group cancels a queued run the moment a newer one is pushed.
@@ -51,7 +52,8 @@ jobs:
                   line = re.search(r"^# *folds: *([0-4][0-4, ]*)$", text, re.M)
                   part = re.search(r"^# *parts: *([a-eg-z][0-9]?(?: +[a-eg-z][0-9]?)*) *$", text, re.M)
                   each = [(k, f"_f{k}") for k in sorted(set(re.findall("[0-4]", line[1])))] if line else [(p, f"_{p}") for p in dict.fromkeys(part[1].split())] if part else [("", "")]
-                  jobs += [{"tag": tag, "fold": k, "name": tag + n} for k, n in each]
+                  books = {"books": True} if re.search(r"^# *needs: *books *$", text, re.M) else {}
+                  jobs += [{"tag": tag, "fold": k, "name": tag + n, **books} for k, n in each]
           print("exps=" + json.dumps(jobs))
           print("collect=" + json.dumps(any(re.fullmatch("[0-4]", j["fold"]) for j in jobs)))
           PY
@@ -223,6 +225,10 @@ jobs:
           TAG: ${{ matrix.exp.tag }}
           NAME: ${{ matrix.exp.name }}
           LAB_FOLD: ${{ matrix.exp.fold }}
+          AWS_ACCESS_KEY_ID: ${{ matrix.exp.books && secrets.AWS_ACCESS_KEY_ID || '' }}
+          AWS_SECRET_ACCESS_KEY: ${{ matrix.exp.books && secrets.AWS_SECRET_ACCESS_KEY || '' }}
+          PRED_BUCKET: ${{ matrix.exp.books && (vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft') || '' }}
+          PRED_REGION: ${{ matrix.exp.books && (vars.AWS_DEFAULT_REGION || 'eu-west-2') || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OMP_NUM_THREADS: '4'
           PYTHONPATH: '.'
