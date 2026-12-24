@@ -19,7 +19,9 @@ os.makedirs(OUT, exist_ok=True)
 env = {**os.environ, "MISS_MEMORY_FILE": "data/models/miss_memory.json", "MISS_MEMORY_REPLACE": "yes",
        "AW_MEMBER_FILE": "data/models/aw_member_memory/aw_member_meta.json", "CARD_AS_TABLE": "stall",
        "ULTRA_BETTING_S3_BUCKET": os.environ.get("PRED_BUCKET") or "ashcroft", "AWS_DEFAULT_REGION": os.environ.get("PRED_REGION") or "eu-west-2",
-       "PYTHONPATH": os.pathsep.join(["src", "."])}
+       "PYTHONUNBUFFERED": "1"}
+pip = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", ".[pipeline]"], capture_output=True, text=True)       # as predict.yml does
+print(f"pipeline packages installed: exit {pip.returncode} {pip.stderr[-300:]}")
 tic = time.time()
 r = subprocess.run([sys.executable, "predict_bfsp_today.py", "--from-db", "--date", DAY, "--dry-run", "--output-csv", f"{OUT}/predictions.csv"],
                    capture_output=True, text=True, env=env)
