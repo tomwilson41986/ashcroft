@@ -126,3 +126,11 @@ Ledger tags in brackets; every figure is from the run named, on races already lo
   against 2.32% (90% 1.83 to 2.80; 72,686 lays) for the win model. The report has no lay return by period.
 - Shuffled features gave no gain (-0.00011).
 - It allows a paper forward test only. Place lays stay on paper.
+
+**Tests 4 and 5, repaired columns and new signals** (`greyhound-residual-swaps-1224`, run 51639166712), 135,059 races,
+January 2024 to September 2026:
+
+- Dropping the 11 duplicate columns does no harm: +0.00004 a race (90% -0.0000002 to 0.00007). Passed.
+- Repairing the coded faults is no worse, and no better: +0.000004 (90% -0.00004 to 0.00005). Passed as "not worse", not
+  adopted: it was worse in both 2026 periods.
+- Decayed excess trouble (-0.00004), beaten-lengths surprise (-0.00002) and the two together (-0.00006) all failed.
