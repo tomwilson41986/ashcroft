@@ -56,7 +56,7 @@ in the fit, which cx2 and rx16 kept back to stop on: against those two that is a
 `final_long` (a fold a job) -> its run number into `runs` -> `cand_pool` (reads it on the folds, writes the frozen file and its ledger line to its artifact) ->
 `folds_2024` (two half-years no choice of the night was made on) -> `live_once`, which opens 1 October to 21 December 2026 only for a frozen, registered and
 unread text. A line `# parts: h1 h2` is a job a part (`LAB_FOLD`), named `<tag>_<part>`, which the experiment reads itself; `# live: yes` opens the live days
-and belongs to `live_once` and `stage2_live` alone (`tests/test_lab_candidate.py`).
+and belongs to `live_once`, `stage2_live` and `leftover_export` alone (`tests/test_lab_candidate.py`).
 
 ## The recorded books (`stage2_live`)
 
@@ -65,3 +65,10 @@ days: the market blend on every feature (stage2_all, stage2_long) frozen on the 
 21 December 2026. One read, registered as stage2-all-live-1224: it refuses without that line in the ledger, and after its result. Set `FORM` by stage2_long's
 verdict first. A runner the lab has no row for (one withdrawn since the morning) is held level in every arm. About 2.5 to 3 hours: the fit, then 244 days of an arm at the
 earlier replay's pace (second-stage-facts-1224: 250 in 127 minutes).
+
+## The sum on the live record (`leftover_export`)
+
+`leftover.py`'s sum on the price live from 26 December (leftover-live-1224), in two parts. Freeze `PRIMARY` and `SETS` in `next/leftover_export.py` and in the
+ledger's line (they must agree, or it refuses), move the file to `exp/`: it fits once on the rows to 27 March 2026 and writes the frozen form
+(`leftover_form_<set>.txt`, enough to make the numbers again) and one number a runner of 1 October to 21 December 2026. Then set its run in `RUN` of
+`research/queries/pending/leftover_live_1224.py` and move that to `research/queries/`: the price and the money, read once.

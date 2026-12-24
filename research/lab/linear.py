@@ -82,7 +82,8 @@ class Frame:
 def frame(lab, train, test, hinge=(), context=False) -> Frame:
     """hinge: features also given as their rank in the race and three hinges (training 20, 50 and 80% points).
     context: features constant within every race are kept too, over the training spread (for trees only).
-    d.groups: the block each column came from ('engine' for the engine's)."""
+    d.groups: the block each column came from ('engine' for the engine's). d.how: each column's (low, high, spread): what it is winsorised at (nan: a level
+    or a count, left as it is) and divided by."""
     meta, race = lab.meta, lab.meta["race"].to_numpy().astype(np.int64)
     race = np.unique(race, return_inverse=True)[1]
     m, train, test = race.max() + 1, np.sort(np.asarray(train)), np.sort(np.asarray(test))
@@ -92,7 +93,8 @@ def frame(lab, train, test, hinge=(), context=False) -> Frame:
     d.rows, d.n_tr = np.r_[train, test], len(train)
     hinge, groups = set(hinge), {}
     cap = len(lab.names) + 4 * len(hinge) + 128
-    d.Z, d.cols, d.groups, buf, at = np.empty((len(d.rows), cap), np.float32), [], [], [], 0
+    d.Z, d.cols, d.groups, d.how, buf, at = np.empty((len(d.rows), cap), np.float32), [], [], [], [], 0
+    cut = (np.nan, np.nan)
 
     def flush():
         nonlocal at, buf
@@ -114,6 +116,7 @@ def frame(lab, train, test, hinge=(), context=False) -> Frame:
         buf.append(np.nan_to_num(np.clip(z[d.rows] / sd, -CLIP, CLIP)).astype(np.float32))
         d.cols.append(label)
         d.groups.append(g)
+        d.how.append((*cut, float(sd)))
         if len(buf) == 64:
             flush()
         return True
@@ -136,16 +139,18 @@ def frame(lab, train, test, hinge=(), context=False) -> Frame:
             continue
         lo, a, b, c, hi = np.quantile(t, (0.005, 0.2, 0.5, 0.8, 0.995))
         if hi > lo:                             # a rare flag has no room between its points: left as it is
-            x = np.clip(x, lo, hi)
+            x, cut = np.clip(x, lo, hi), (float(lo), float(hi))
         if not add(nm, x) and context and t.std() > 0:
             buf.append(np.nan_to_num(np.clip((x[d.rows] - t.mean()) / t.std(), -CLIP, CLIP)).astype(np.float32))
             d.cols.append(f"race:{nm}")
             d.groups.append(g)
+            d.how.append((*cut, float(t.std())))
         if nm in hinge:
             add(f"{nm}|rank", _rank(x, race, m))
             for k in np.unique((a, b, c)):
                 if lo < k < hi:
                     add(f"{nm}|>{k:.4g}", np.maximum(x - k, 0.0))
+        cut = (np.nan, np.nan)
     for g, k in groups.items():
         add(f"missing:{g}", np.asarray(k, float))
     flush()
