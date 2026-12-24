@@ -927,6 +927,9 @@ jobs:
         run: |
           sudo swapoff -a || true
           sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Install the network's library
+        if: contains(matrix.arms, 'net')
+        run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - name: Fit the arms before one fold
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}

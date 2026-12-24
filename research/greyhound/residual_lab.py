@@ -67,6 +67,7 @@ KNOBS: dict[str, dict] = {
     "nfp": {"target": "nfp"},
     "ridge": {"model": "ridge"},
     "full": {"full": True},
+    "net": {"model": "net"},                           # a small network beside the BSP, on the ridge's own inputs
     # the seeds stopped together, where the loss of their MEAN is least on the early-stopping days: a single fit stops
     # when its own noise outgrows what it learns, a mean of six carries less noise and can learn for longer
     "ens": {"ens": 800},
@@ -97,10 +98,10 @@ def parse_arm(arm: str) -> dict:
                 if kk in into and into[kk] != vv:
                     raise SystemExit(f"arm {arm!r} sets {kk} twice")
                 into[kk] = vv
-    if out.get("model") == "ridge":
-        lost = [x for x in ("target", "full", "rounds", "ens", "constrain") if out.get(x)] + sorted(out["params"])
+    if out.get("model"):
+        lost = [x for x in ("target", "rounds", "ens", "constrain") if out.get(x)] + sorted(out["params"])
         if lost:
-            raise SystemExit(f"arm {arm!r}: the ridge has no {lost}")
+            raise SystemExit(f"arm {arm!r}: the {out['model']} has no {lost}")
     if out.get("constrain") and (out.get("rel") or out.get("top")):
         raise SystemExit(f"arm {arm!r}: a constraint names the matrix's own columns, all of them")
     if out.get("ens") and (out.get("target") == "nfp" or out.get("rounds")):
@@ -302,9 +303,12 @@ def ridge_matrix(X, st, n, sd=None) -> tuple[np.ndarray, np.ndarray]:
     return Z, new
 
 
-def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=(10.0, 3.0, 1.0, 0.3, 0.1, 0.03)):
+RIDGE_GRID = (10.0, 3.0, 1.0, 0.3, 0.1, 0.03)
+
+
+def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=RIDGE_GRID, last: bool = False):
     """A conditional logit on the race-centred features with the BSP's log chance as its offset; the penalty by the
-    early-stopping days' loss. Returns (coefficients, spreads, the grid's losses)."""
+    early-stopping days' loss, or with ``last`` the grid's last one. Returns (coefficients, spreads, the grid's losses)."""
     from scipy.optimize import minimize
     st, n = groups(race)
     ste, ne = groups(race_e)
@@ -324,9 +328,82 @@ def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=(10.0, 3.0,
         beta = minimize(f, beta, jac=True, method="L-BFGS-B", options={"maxiter": 60}).x
         es = float(win_nll(base_e + Ze @ beta.astype(np.float32), won_e, ste, ne).mean())
         tried.append([lam, round(es, 6)])
-        if best is None or es < best[0]:
+        if best is None or last or es < best[0]:
             best = (es, beta.copy())
     return best[1], sd, tried
+
+
+NET = {"hidden": 64, "drop_in": 0.2, "drop": 0.5, "lr": 3e-4, "decay": 1e-2, "epochs": 12, "races": 512}
+
+
+def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int | None = None):
+    """A linear term plus one hidden layer on the race-centred features, added to the BSP's log chance inside the
+    race's softmax; it starts at the BSP itself. One epoch count for all the seeds: where the loss of their mean is
+    least on the early-stopping days, or ``fixed``. Returns (a scorer of a matrix, the epochs, the curve)."""
+    import torch
+    from torch import nn
+    st, n = groups(race)
+    ste, ne = groups(race_e)
+    Z, sd = ridge_matrix(X, st, n)
+    Ze = None if fixed else ridge_matrix(Xe, ste, ne, sd)[0]
+    has = np.add.reduceat(won, st) == 1                # one winner: a dead heat or a void teaches nothing here
+    wr = np.ones(len(st), np.float32) if w is None else w[st].astype(np.float32)
+    width = int(n.max())
+    at = np.minimum(np.arange(width), n[:, None] - 1) + st[:, None]          # each race's rows, padded with its last
+    real = np.arange(width) < n[:, None]
+    win = np.where(real, won[at], 0).argmax(1)
+    use = np.flatnonzero(has)
+    base32 = np.asarray(base, np.float32)
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.lin = nn.Linear(Z.shape[1], 1, bias=False)
+            self.body = nn.Sequential(nn.Dropout(NET["drop_in"]), nn.Linear(Z.shape[1], NET["hidden"]), nn.SiLU(),
+                                      nn.Dropout(NET["drop"]), nn.Linear(NET["hidden"], 1, bias=False))
+            nn.init.zeros_(self.lin.weight)
+            nn.init.zeros_(self.body[-1].weight)
+
+        def forward(self, z):
+            return (self.lin(z) + self.body(z)).squeeze(-1)
+
+    def score(net, M):
+        net.eval()
+        with torch.no_grad():
+            return np.concatenate([net(torch.from_numpy(M[a:a + 65536])).numpy() for a in range(0, len(M), 65536)])
+    epochs = int(fixed or NET["epochs"])
+    f_e, nets = np.zeros((epochs, 0 if Ze is None else len(Ze))), []
+    for seed in seeds:
+        torch.manual_seed(int(seed))
+        rng = np.random.default_rng(int(seed))
+        net = Net()
+        opt = torch.optim.AdamW(net.parameters(), lr=NET["lr"], weight_decay=NET["decay"])
+        states = []
+        for e in range(epochs):
+            net.train()
+            order = rng.permutation(use)
+            for a in range(0, len(order), NET["races"]):
+                r = order[a:a + NET["races"]]
+                ix, ok = at[r], torch.from_numpy(real[r])
+                z = net(torch.from_numpy(Z[ix.ravel()])).view(ix.shape) + torch.from_numpy(base32[ix])
+                lp = torch.log_softmax(z.masked_fill(~ok, -1e9), 1)
+                pick = lp[torch.arange(len(r)), torch.from_numpy(win[r])]
+                loss = -(pick * torch.from_numpy(wr[r])).mean()
+                opt.zero_grad()
+                loss.backward()
+                opt.step()
+            if Ze is not None:
+                f_e[e] += score(net, Ze) / len(seeds)
+                states.append({k: v.clone() for k, v in net.state_dict().items()})
+        nets.append((net, states))
+    best, curve = epochs, []
+    if Ze is not None:
+        curve = [round(float(win_nll(base_e + f, won_e, ste, ne).mean()), 6) for f in f_e]
+        best = int(np.argmin(curve)) + 1
+        for net, states in nets:
+            net.load_state_dict(states[best - 1])
+    return (lambda x, r: np.mean([score(net, M) for M in [ridge_matrix(x, *groups(r), sd)[0]] for net, _ in nets],
+                                 axis=0)), best, curve
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -423,6 +500,26 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
         b, sd, tried = fit_ridge(Xtr, base[tr], won[tr], race[tr], w, Xe, base[es], won[es], race[es])
         f = [ridge_matrix(x, *groups(race[r]), sd)[0] @ b.astype(np.float32) for x, r in ((Xe, es), (Xt, te))]
         notes["penalty"] = tried
+        if k.get("full"):                               # every fit day, at the penalty the early stop chose
+            lam = min(tried, key=lambda t: t[1])[0]
+            al = np.r_[tr, es]
+            del Xtr
+            gc.collect()
+            b, sd, _ = fit_ridge(X(al), base[al], won[al], race[al], day_weights(day[al], str(day[al].max()),
+                                 k.get("weight")), Xe, base[es], won[es], race[es],
+                                 tuple(g for g in RIDGE_GRID if g >= lam)[-2:], last=True)
+            f[1] = ridge_matrix(Xt, *groups(race[te]), sd)[0] @ b.astype(np.float32)
+    elif k.get("model") == "net":
+        use, best, curve = fit_net(Xtr, base[tr], won[tr], race[tr], w, Xe, base[es], won[es], race[es], seeds)
+        notes.update({"epochs": best, "curve": curve})
+        f = [use(Xe, race[es]), use(Xt, race[te])]
+        if k.get("full"):
+            al = np.r_[tr, es]
+            del Xtr, use
+            gc.collect()
+            use, _, _ = fit_net(X(al), base[al], won[al], race[al], day_weights(day[al], str(day[al].max()),
+                                k.get("weight")), None, None, None, race[es], seeds, best)
+            f[1] = use(Xt, race[te])
     else:
         ms = fit_trees(Xtr, base[tr], won[tr], pos[tr], race[tr], w, Xe, base[es], won[es], pos[es], race[es], k, seeds)
         rounds = [int(b.best_iteration or 0) for b in ms]

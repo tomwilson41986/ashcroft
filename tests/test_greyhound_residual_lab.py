@@ -92,10 +92,13 @@ def test_relative_columns_leave_the_runner_out():
     assert np.isnan(r[3:]).all()
 
 
-@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full", "ens", "gam", "fam", "aa", "ens7+full"])
+@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full", "ens", "gam", "fam", "aa", "ens7+full", "ridge+full", "net", "net+full"])
 def test_every_kind_of_arm_finds_a_planted_signal(arm, monkeypatch):
     monkeypatch.setitem(rl.so.PARAMS, "min_child_samples", 50)
     monkeypatch.setitem(rl.so.PARAMS, "feature_fraction", 1.0)
+    if "net" in arm:
+        pytest.importorskip("torch")
+        monkeypatch.setitem(rl.NET, "lr", 3e-3)
     A, m = races(3000)
     rows, s, notes = rl.run_arm(arm, A, ["x", "n1", "n2"], m, "2023-09-01", "2023-10-27", (1, 2), None, ["a", "a", "b"])
     te = m.day.to_numpy()[rows] >= "2023-09-01"
@@ -142,7 +145,7 @@ def test_columns_by_source_and_the_ridge_refusals():
     assert rl.own_columns(rl.parse_arm("cur"), src).tolist() == [0, 1]
     assert rl.own_columns(rl.parse_arm("pit+rr"), src).tolist() == [0, 1, 2, 4]
     assert rl.own_columns(rl.parse_arm("fp+rr"), src).tolist() == [0, 1, 3, 4]
-    for bad in ("ridge+full", "ridge+ff03", "ens+nfp", "gam+rel"):
+    for bad in ("net+order", "net+l7", "ridge+ff03", "ens+nfp", "gam+rel"):
         with pytest.raises(SystemExit):
             rl.parse_arm(bad)
 
