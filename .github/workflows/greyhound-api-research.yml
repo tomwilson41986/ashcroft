@@ -11,7 +11,7 @@ on:
       task:
         description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace or residual-batch'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm, residual-lab]
         default: sectional-check
       artifacts:
         description: 'sp-lay-place-short-stream, sp-lay-equal-risk: the artifact ids to read (picks and stream marks), space-separated'
@@ -21,20 +21,24 @@ on:
         description: 'mem-trace: <UTC day>/<run id> of a greyhound-live.yml run, e.g. 2026-12-16/49763825693'
         type: string
         default: ''
+      lab:
+        description: 'residual-lab: {"arms": ["cur,lr02", "pit"], "seeds": "1-8"}, one job an entry a fold'
+        type: string
+        default: '{"arms": ["cur"], "seeds": "1-8"}'
 
 permissions:
   contents: read
   actions: read          # sp-lay-place-short reads an earlier run's artifact
 
 concurrency:
-  group: greyhound-api-research-${{ inputs.task }}
+  group: greyhound-api-research-${{ inputs.task }}${{ inputs.task == 'residual-lab' && github.run_id || '' }}
   cancel-in-progress: false
 
 jobs:
   study:
     # the multi-job tasks have their own jobs below
     if: >-
-      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm"]'), inputs.task) }}
+      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm", "residual-lab"]'), inputs.task) }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -892,6 +896,53 @@ jobs:
           name: place-residual-fold-${{ matrix.fold.lo }}-half${{ matrix.half }}-${{ github.run_number }}
           path: out/arms/
           if-no-files-found: error
+          retention-days: 90
+
+  # The residual lab (ledger greyhound-overnight-lab-1224; research/greyhound/residual_lab.py): arms of the live
+  # residual's recipe on the screen folds, to 31 May 2026. The module refuses a later fold; this job never asks for one.
+  residual-lab-fit:
+    if: inputs.task == 'residual-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        arms: ${{ fromJSON(inputs.lab).arms }}
+        fold: ['2024-01-01:2024-12-31', '2025-01-01:2025-12-31', '2026-01-01:2026-05-31']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit the arms before one fold
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ARMS: ${{ matrix.arms }}
+          FOLD: ${{ matrix.fold }}
+          SEEDS: ${{ fromJSON(inputs.lab).seeds }}
+        run: python -m research.greyhound.residual_lab --arms "$ARMS" --fold "$FOLD" --seeds "$SEEDS" --out out/arms
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: residual-lab-${{ strategy.job-index }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: warn
           retention-days: 90
 
   place-residual-read:
