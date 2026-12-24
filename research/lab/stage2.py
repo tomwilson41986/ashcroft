@@ -39,7 +39,7 @@ def earlier(lab, run, prefix, file, until="2024-12-28") -> np.ndarray:
     p = pd.Series(pd.to_numeric(o["predicted_bfsp"], errors="coerce").to_numpy(float), index=pd.MultiIndex.from_frame(o[KEY].astype(str)))
     ix = pd.MultiIndex.from_frame(lab.meta[KEY].astype(str))
     x = p.reindex(ix).to_numpy()
-    x[(ix.duplicated(keep="last")) | ~(x > 1)] = np.nan
+    x = np.where(~ix.duplicated(keep="last") & (x > 1), x, np.nan)
     whole = np.bincount(lab.race, ~np.isfinite(x), lab.R)[lab.race] == 0
     ln.say(f"{file} of run {run}: {len(o):,} rows before {until}, {int(whole.sum()):,} of the lab's runners in races priced whole, "
            f"error {np.abs(lab.race_softmax(np.where(whole, -np.log(np.where(whole, x, 2.0)), 0.0)) - lab.y)[whole].mean():.4f}")

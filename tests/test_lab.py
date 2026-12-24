@@ -316,3 +316,20 @@ def test_the_second_stage_reads_earlier_months_only(lab, monkeypatch, capsys):
     s = w[np.isfinite(u)].reset_index(drop=True)
     r = s2.read(s, "A", "L")
     assert np.isfinite(r["ce"]).all() and "bets" in s2.money(s, "A")
+
+
+def test_an_older_price_is_read_from_its_zip(lab, monkeypatch):
+    import io
+    import zipfile
+
+    from research.lab import stage2 as s2
+    from research.strat100 import data_a as da
+    m = lab.meta[lab.meta["race_date"] < "2024-12-28"]
+    o = m[core.KEY].assign(predicted_bfsp=np.exp(-lab.y[m.index]) * 1.1, won=0)
+    o = o.drop(index=o.index[5])                                    # a runner without a price: its race is left out
+    z = zipfile.ZipFile(io.BytesIO(), "w")
+    z.writestr("out/oos_stack_b.csv", o.to_csv(index=False))
+    monkeypatch.setattr(da, "_artifact_zips", lambda *a: [("research-iter124b-1", z)])
+    u = s2.earlier(lab, 1, "research-iter124b", "oos_stack_b.csv")
+    ok = np.isfinite(u)
+    assert np.allclose(u[ok], lab.y[ok], atol=1e-6) and not ok[lab.race == lab.race[m.index[5]]].any() and ok.sum() == len(m) - (lab.race == lab.race[m.index[5]]).sum()
