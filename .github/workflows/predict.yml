@@ -104,6 +104,10 @@ jobs:
           # the price goes back and the memory's is written beside it. Both prediction jobs carry the same two lines
           MISS_MEMORY_FILE: data/models/miss_memory.json
           MISS_MEMORY_REPLACE: 'yes'
+          # the residual member (model/residual_member.py; ledger residual-member-1224, residual-member-parity-1224): small trees on what the
+          # price with the memory still leaves, written beside it in predicted_bfsp_residual. A SHADOW: no served price and no bet
+          # changes. RESIDUAL_MEMBER_REPLACE is the owner's decision and is not set. Any failure changes nothing
+          RESIDUAL_MEMBER_FILE: data/models/residual_member/residual_member_meta.json
         run: python -m pipeline.predict
 
       - name: Serving checks
