@@ -340,6 +340,8 @@ class Bettor:
         self.lines: list[str] = []
         self.logged: set = set()                      # refs already in the ledger
         self.restored: dict[str, float] = {}         # ref -> the stake of a bet restored from the ledger (hardened)
+        self.seen_as: dict[str, dict] = {}           # ref -> why the last pass left a pick unbet (``unbet``; never read
+                                                     # by a betting decision)
 
     def _record(self, rec: dict) -> None:
         self.lines.append(json.dumps(rec, default=str))
@@ -511,6 +513,30 @@ class Bettor:
                             **(pick.get("_depth") or {}), **(pick.get("_decision") or {})}
         self._record(self.placed[ref])
 
+    def _left(self, ref: str, why: str, mins: float, now: datetime) -> None:
+        """Note why this pass left a pick alone. A pass well before the off, or after it, never hides what was seen at
+        the time a bet could have been made."""
+        old = self.seen_as.get(ref)
+        if old is None or mins <= TAKE_MINUTES or old["mins_to_off"] > TAKE_MINUTES:
+            if old is None or not (mins < 0 <= old["mins_to_off"] <= TAKE_MINUTES):
+                self.seen_as[ref] = {"why": why, "mins_to_off": round(mins, 2), "at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+    def unbet(self, picks: list[dict]) -> list[dict]:
+        """Every matched pick with no win bet on, and why (24 Dec 2026: on 23 Dec 31 of 71 matched picks were not bet and
+        the log gave no reason, all 16 at Turfway among them). A decision in the ledger gives its own words; a pick
+        never decided gives what the last pass near the off saw."""
+        out = []
+        for p in picks:
+            ref = refs(self.day, p["selection_id"])["win"]
+            rec = self.placed.get(ref)
+            if rec is not None and not str(rec.get("status") or "").startswith(("SKIPPED", "REFUSED", "NOT PLACED", "FAILURE")):
+                continue
+            left = self.seen_as.get(ref) or {}
+            why = str(rec.get("status")) if rec is not None else left.get("why") or "no pass read its market"
+            out.append({k: p.get(k) for k in ("track", "race", "program", "horse", "lines", "off", "market_id")}
+                       | {"why": why, "mins_to_off": left.get("mins_to_off"), "at_utc": left.get("at_utc")})
+        return out
+
     def _decision(self, ref: str, bb, mins: float, now: datetime) -> dict:
         """The best back as a bet is decided, and as the horse was first seen inside TAKE_MINUTES (the price the take
         mode acts on): logged beside every pick in every mode, for the BSP against the taken price on the same picks."""
@@ -550,17 +576,22 @@ class Bettor:
                 if not mid or r[kind] in self.placed:
                     continue
                 b = books.get(mid)
+                away = _minutes_to(p.get("off"), now)
                 if self.harden and b is not None and (b.inplay or b.status == "CLOSED"):
                     self.over.add(r[kind])                      # the race is off: nothing more to decide here
                 if b is None or b.inplay or b.status != "OPEN":
+                    self._left(r[kind], "no book returned" if b is None else "market in play" if b.inplay
+                               else f"market {b.status}", away, now)
                     continue
                 q = b.runners.get(p["selection_id"])
                 if self.harden and q is not None and q.status != "ACTIVE":
                     self.over.add(r[kind])                      # the horse is out
                 if q is None or q.status != "ACTIVE":
+                    self._left(r[kind], "horse not in the book" if q is None else f"horse {q.status}", away, now)
                     continue
-                mins = _minutes_to(p.get("off"), now)
+                mins = away
                 if mins > TAKE_MINUTES:                         # not yet: the price is taken from 2 minutes out
+                    self._left(r[kind], "never seen inside 2 minutes of the off", mins, now)
                     continue
                 bb = q.best_back
                 p["_depth"] = depth(q, b)                     # the book as the bet goes on (stake sizing later)
@@ -592,6 +623,8 @@ class Bettor:
                 elif mins <= LATE_MINUTES:  # no early price with GBP STAKE on it by the off
                     self._send(p, kind, bsp_instruction(p["selection_id"], r[kind]), None, market_id=mid)
                     sent += 1
+                if r[kind] not in self.placed:
+                    self._left(r[kind], "no money at the best back yet, or a stale book", mins, now)
                 if self.halted:
                     return sent
         return sent
@@ -784,6 +817,7 @@ def main(argv=None) -> int:
     if harden:                                        # with the ledger read: stake restored for a pick no longer in the
         bettor.max_stake = day_ceiling(found, bettor)  # picks file does not use up the ceiling of today's matches
     read_at = picks_at = time.monotonic()
+    failed: Counter = Counter()                       # passes that failed, by error: said once each and in the summary
     while datetime.now(timezone.utc) < until and not bettor.halted:
         if not a.picks and time.monotonic() - picks_at >= PICKS_RETRY_SECONDS:
             picks_at = time.monotonic()               # a track posted late joins the night: picks are only ever added
@@ -817,10 +851,20 @@ def main(argv=None) -> int:
             bettor.step(found, datetime.now(timezone.utc))
         except Exception as exc:                      # a failed read is retried next pass, never fatal
             log.warning("pass failed: %s", exc)
+            failed[str(exc)[:120]] += 1
         if loop_done(bettor, found, missed, datetime.now(timezone.utc)):
             break
         time.sleep(POLL_SECONDS)
+    left = bettor.unbet(found)
+    for x in left:
+        log.info("not bet %s R%s #%s %s: %s", x["track"], x["race"], x["program"], x["horse"], x["why"])
+    try:
+        store.put(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}{'' if live else '_paper'}_unbet.json", json.dumps(left, default=str).encode())
+    except Exception as exc:
+        log.warning("the unbet list was not written (%s)", exc)
     print(json.dumps({"day": str(day), "live": live, "order_mode": mode, "hardened": harden,
+                      "not_bet": dict(Counter(re.sub(r"[0-9]+(\.[0-9]+)?", "N", x["why"]) for x in left)),
+                      "failed_passes": dict(failed),
                       "picks": len(picks), "on_betfair": len(found),
                       "not_on_betfair": missed, "bets": len(bettor.placed), "staked": bettor.staked,
                       "halted": bettor.halted, "ledger_breaks": bettor.ledger_breaks}, indent=1, default=str))

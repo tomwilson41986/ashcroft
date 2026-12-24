@@ -74,8 +74,8 @@ FIXTURES = {"usdata": _usdata, "form": _form, "connections": _connections, "inte
 
 
 def test_the_registry_holds_usdata_and_every_merged_block():
-    # rating (24 Dec 2026) came after batches 1 and 2: registered, not in their export (tests/test_us_block_rating.py)
-    assert list(FC.BLOCKS) == BATCH + ["rating"]
+    # the 24 Dec 2026 blocks came after batches 1 and 2: registered, not in their export (test_us_block_v2.py)
+    assert list(FC.BLOCKS) == BATCH + ["rating", "card", "people"]
     prefixes = set()
     for name in BATCH:
         mod = FC.load_block(name)

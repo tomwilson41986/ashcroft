@@ -64,6 +64,10 @@ HERE = Path(__file__).resolve().parent
 INPUTS = HERE / "panel_inputs"
 PP_HISTORY = INPUTS / "power_picks_history.csv.gz"
 CRAMER_HISTORY = INPUTS / "cramer_history.csv.gz"
+#: Cramer files parsed in winchell_ea_ratings from 4 Dec 2026, each row stamped with the first commit that held it.
+#: Forward rows, apart from the history (us/panel_inputs/README.md): refreshed by --export-cramer-forward
+CRAMER_FORWARD = INPUTS / "cramer_forward.csv.gz"
+CRAMER_FORWARD_FROM = "2026-12-04"
 TRACK_MAP = HERE / "track_map.csv"
 
 PP_PARSED_PREFIX = "us/power_picks/parsed"
@@ -272,10 +276,12 @@ def _read_history(path) -> pd.DataFrame:
     return pd.read_csv(path, dtype=str, keep_default_na=False) if Path(path).exists() else pd.DataFrame()
 
 
-def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY, cramer_forward=None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Every Power Picks and Cramer row held: the store's parsed tables by date, and the history files for the
     (date, track) cards the store does not hold. Each row comes back stamped (stamp_rows)."""
     rep: dict = {"power_picks": {}, "cramer": {}}
+    if cramer_forward is None and Path(cramer_history) == CRAMER_HISTORY:       # the repository's two files go together
+        cramer_forward = CRAMER_FORWARD
     out = {}
     for name, prefix, raw_prefix, hist, track_col in (
             ("power_picks", PP_PARSED_PREFIX, PP_RAW_PREFIX, pp_history, "track_code"),
@@ -297,6 +303,8 @@ def load_inputs(store, pp_history=PP_HISTORY, cramer_history=CRAMER_HISTORY) -> 
             frames.append(d)
         s3 = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         h = _read_history(hist)
+        if name == "cramer" and cramer_forward is not None and Path(cramer_forward).exists():
+            h = pd.concat([h, _read_history(cramer_forward)], ignore_index=True)
         if len(h):
             h = stamp_rows(h, {}, ("", ""))
             h["source"] = "history"
@@ -673,6 +681,20 @@ def export_inputs(contests: str, inputs: Path = INPUTS) -> dict:
     return out
 
 
+def export_cramer_forward(contests: str, dst: Path = CRAMER_FORWARD) -> dict:
+    """The Cramer rows from CRAMER_FORWARD_FROM, stamped and written as export_inputs does, leaving the two history
+    files alone. A row held after its card's first post keeps its late stamp, and the stamp rule drops the card."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        rep = export_inputs(contests, Path(tmp))
+        d = _read_history(Path(tmp) / CRAMER_HISTORY.name)
+    d = d[d["date"] >= CRAMER_FORWARD_FROM].reset_index(drop=True)
+    _gz_csv(d, dst)
+    return {"source_commit": rep["source_commit"], "rows_out": int(len(d)), "dates": d.groupby("date").size().to_dict(),
+            "duplicates": int(d.duplicated(["date", "track", "race", "program"]).sum()),
+            "rows_without_a_stamp": int((d["stamp_utc"] == "").sum())}
+
+
 # ----------------------------------------------------------------------------------------------------------- the CLI
 
 def _targets(arg: str, columns) -> pd.DataFrame:
@@ -701,6 +723,7 @@ def main(argv=None) -> int:
     mode.add_argument("--counts", action="store_true", help="build the panel, print counts; no result is read")
     mode.add_argument("--read", action="store_true", help="the registered read of one block (needs --tag, --block)")
     mode.add_argument("--export-inputs", metavar="CONTESTS_DIR", help="rebuild us/panel_inputs/ from its source")
+    mode.add_argument("--export-cramer-forward", metavar="CONTESTS_DIR", help="rebuild cramer_forward.csv.gz only")
     ap.add_argument("--tag")
     ap.add_argument("--block", choices=sorted(benter.BLOCKS))
     ap.add_argument("--targets", default="s3", help="'s3' (sources/us/bsp_targets.parquet) or a local parquet")
@@ -713,6 +736,9 @@ def main(argv=None) -> int:
     now = datetime.now(timezone.utc).strftime(STAMP)
     if args.export_inputs:
         print(json.dumps(export_inputs(args.export_inputs), indent=1))
+        return 0
+    if args.export_cramer_forward:
+        print(json.dumps(export_cramer_forward(args.export_cramer_forward), indent=1))
         return 0
     spec = None
     if args.read:
