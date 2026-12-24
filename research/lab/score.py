@@ -286,12 +286,53 @@ def report(lab, tag, u, rows=None, against=("gate_fxhm", "cx2")) -> dict:
         say(f"  the miss memory was not read: {type(e).__name__}: {e}")
     say(f"  [{time.time() - t0:.0f}s]")
     try:
+        out["matched"] = _matched(lab, R, rows, tag, p)
+    except Exception as e:  # noqa: BLE001
+        say(f"  the curve-matched reading was not made: {type(e).__name__}: {e}")
+    say(f"  [{time.time() - t0:.0f}s]")
+    try:
         out["money"] = _money(R, tag, p, B, mixes)
     except Exception as e:  # noqa: BLE001
         say(f"  the money was not read: {type(e).__name__}: {e}")
     out["seconds"] = round(time.time() - t0, 1)
     (out_dir() / f"{tag}.json").write_text(json.dumps(out, indent=1, default=float) + "\n")
     say(f"=== {tag}: {out['seconds']:.0f}s, prices in {out_dir() / (tag + '.csv')} ===")
+    return out
+
+
+def _matched(lab, R, rows, tag, p) -> dict:
+    """The reading that decides (24 Dec 2026): each price with the miss memory (as the 03:00 run holds it: a miss two days old), then with its curve
+    redrawn on the earlier folds by the same freedom, because a redrawn curve lowers the error and earns nothing; and what the experiment adds to
+    the pool of two members (the composite's and the race cross-entropy one, weights by price, none below zero)."""
+    from research.lab import pool
+    fold = R.fold
+    if len(np.unique(fold)) < 2 or (fold < 0).any():
+        say("Curve matched: not read (it needs two scored folds)")
+        return {}
+    B = {n: R.soft(lab.base(n)[rows]) for n in ("gate_fxhm", "cx2", "fxhm_rx16_stn")}
+    if not all(np.isfinite(b).all() for b in B.values()):
+        raise ValueError("a member has no price on some of these rows")
+    M = pool.Memory(R.m, lag=2)
+    pos = lambda *m: pool.pool_smooth(np.column_stack(m), R.lb, R.g, fold, "pos", first=np.unique(fold)[1])[0]  # noqa: E731
+    two = pos(B["cx2"], B["fxhm_rx16_stn"])
+    prices = {tag: p, "gate_fxhm": B["gate_fxhm"], "cx2": B["cx2"], "half (gate, cx2)": R.soft((B["gate_fxhm"] + B["cx2"]) / 2), "pool (cx2, rx16)": two,
+              f"pool (cx2, rx16, {tag})": pos(B["cx2"], B["fxhm_rx16_stn"], p), f"pool (rx16, {tag})": pos(B["fxhm_rx16_stn"], p)}
+    late = np.flatnonzero(fold > np.unique(fold)[0])
+    Q = Races(lab, rows[late])
+    S = {}
+    for n, u in prices.items():
+        m = M.on(u)
+        S[n] = {"raw": Q.stats(Q.soft(u[late])), "memory": Q.stats(Q.soft(m[late])),
+                "curve": Q.stats(Q.soft(pool.curve(m, R.lb, R.g, fold, first=np.unique(fold)[1])[late]))}
+    out = {"runners": len(late), "level": {n: {k: Q.level(s) for k, s in v.items()} for n, v in S.items()}, "paired": {}}
+    say(f"Curve matched, {len(late):,} runners of folds {', '.join(str(int(f)) for f in np.unique(fold)[1:])}: error (cross-entropy) raw, with the memory, "
+        "and with its curve redrawn on the earlier folds")
+    for n, v in out["level"].items():
+        say(f"  {n:34s}" + "".join(f"  {k} {x['error']:.4f} ({x['ce']:.2f})" for k, x in v.items()))
+    for a, b in ((tag, "gate_fxhm"), (tag, "cx2"), (f"pool (cx2, rx16, {tag})", "pool (cx2, rx16)"), (f"pool (rx16, {tag})", "pool (cx2, rx16)"),
+                 ("pool (cx2, rx16)", "gate_fxhm")):
+        d = out["paired"][f"{a} less {b}"] = Q.paired(S[a]["curve"], S[b]["curve"])
+        say(_pair(f"{a} less {b}", d))
     return out
 
 

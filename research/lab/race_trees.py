@@ -24,12 +24,12 @@ RATE, ROUNDS, BINS = 0.06, 3000, 63
 class RaceLoss:
     """Gradient and hessian in the raw score u of rows whose races lie together."""
 
-    def __init__(self, race, ly, d=0.3, kl=10.0):
+    def __init__(self, race, ly, d=0.3, kl=10.0, absolute=1.0):
         self.st = np.flatnonzero(np.r_[True, race[1:] != race[:-1]])
         self.r = np.repeat(np.arange(len(self.st)), np.diff(np.r_[self.st, len(race)]))
         if len(np.unique(race)) != len(self.st):
             raise ValueError("a race's runners do not lie together")
-        self.ly, self.q, self.d, self.kl = ly, np.exp(ly), d, kl
+        self.ly, self.q, self.d, self.kl, self.a = ly, np.exp(ly), d, kl, absolute
 
     def parts(self, u):
         m = np.maximum.reduceat(u, self.st)[self.r]
@@ -39,19 +39,33 @@ class RaceLoss:
 
     def value(self, u) -> float:
         p, v = self.parts(np.asarray(u, float))
-        return float((self.d * (np.sqrt(1 + (v / self.d) ** 2) - 1) - self.kl * self.q * v).sum())
+        return float((self.a * self.d * (np.sqrt(1 + (v / self.d) ** 2) - 1) - self.kl * self.q * v).sum())
 
     def __call__(self, u, _=None):
         p, v = self.parts(np.asarray(u, float))
         c = np.sqrt(1 + (v / self.d) ** 2)
-        a = v / self.d / c
-        return a - p * np.add.reduceat(a, self.st)[self.r] + self.kl * (p - self.q), 1 / self.d / c + self.kl * p * (1 - p)
+        a = self.a * v / self.d / c
+        return a - p * np.add.reduceat(a, self.st)[self.r] + self.kl * (p - self.q), self.a / self.d / c + self.kl * p * (1 - p)
 
 
-def fit(lab, tag, kl=10.0, d=0.3, groups_out=(), extra=None, folds=range(5), params=None, rate=RATE, rounds=ROUNDS, bins=BINS, minutes=285.0,
-        report=True):
-    """kl None: the control, the runner-by-runner Huber on the same rows. extra(lab, k, rows, n_train) -> {name: column over those rows}, cross-fitted
-    on the training rows. Returns [(rows, u), ...]."""
+class RelLoss(RaceLoss):
+    """Squared error with the race's mean taken off the residual, not off the label: the trees never spend a split on the race's level."""
+
+    def _miss(self, u):
+        r = np.asarray(u, float) - self.ly
+        return r - (np.add.reduceat(r, self.st) / np.bincount(self.r))[self.r]
+
+    def value(self, u) -> float:
+        return float((self._miss(u) ** 2).sum() / 2)
+
+    def __call__(self, u, _=None):
+        return self._miss(u), np.ones(len(self.ly))
+
+
+def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), extra=None, folds=range(5), params=None, rate=RATE,
+        rounds=ROUNDS, bins=BINS, minutes=285.0, report=True):
+    """kl None: the control, the runner-by-runner Huber on the same rows. absolute 0: the race's cross-entropy alone. loss: RaceLoss or RelLoss.
+    extra(lab, k, rows, n_train) -> {name: column over those rows}, cross-fitted on the training rows. Returns [(rows, u), ...]."""
     import lightgbm as lgb
     clock, parts, names = ln.Clock(minutes), [], lab.names_of(groups_out=groups_out) if groups_out else lab.names
     ly, race, P = np.asarray(lab.y, float), lab.race, {**PARAMS, **(params or {})}
@@ -63,13 +77,13 @@ def fit(lab, tag, kl=10.0, d=0.3, groups_out=(), extra=None, folds=range(5), par
         more = extra(lab, k, np.r_[tr, te], len(tr)) if extra else {}
         X, Xt = lab.X(tr, names, fold=k), lab.X(te, names, fold=k)
         if more:
-            X = np.column_stack([X] + [c[:len(tr)] for c in more.values()]).astype(np.float32)
-            Xt = np.column_stack([Xt] + [c[len(tr):] for c in more.values()]).astype(np.float32)
+            # in single precision before they are joined: one double column makes the whole copy double (6.5 GB beside X's 3.3)
+            X = np.column_stack([X] + [c[:len(tr)].astype(np.float32) for c in more.values()])
+            Xt = np.column_stack([Xt] + [c[len(tr):].astype(np.float32) for c in more.values()])
         ds = lgb.Dataset(X, label=ly[tr], params={**ln.DATA, "max_bin": bins}, free_raw_data=True).construct()
         del X
         gc.collect()
-        loss = None if kl is None else RaceLoss(race[tr], ly[tr], d, kl)
-        p = {**P, "objective": P.get("objective") if kl is None else loss}
+        p = {**P, "objective": P.get("objective") if kl is None else loss(race[tr], ly[tr], d, kl, absolute)}
         t = time.time()
         lgb.train({**p, "learning_rate": rate}, ds, num_boost_round=20)
         pace = (time.time() - t) / 20
@@ -83,7 +97,7 @@ def fit(lab, tag, kl=10.0, d=0.3, groups_out=(), extra=None, folds=range(5), par
             g = b.feature_importance("gain")
             ln.say("    share of the gain of the added columns:", ", ".join(f"{c} {x / g.sum():.3f}" for c, x in zip(more, g[-len(more):])))
         parts.append((te, u))
-        del ds, b, Xt, loss
+        del ds, b, Xt, p
         gc.collect()
     if report:
         ln.report(lab, tag, parts)

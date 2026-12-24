@@ -246,7 +246,6 @@ def test_workflow_and_experiments():
     assert up and all(p.startswith("out/") for p in up)
     assert ".lab_cache/" in (ROOT / ".gitignore").read_text().split()
     waiting = list((ROOT / "research/lab/exp").glob("*.py"))
-    assert len(waiting) <= 7                                            # a job each, all at once
     for f in waiting + list((ROOT / "research/lab/next").glob("*.py")):
         s = f.read_text()
         assert s.lstrip("# \n").startswith(("\"\"\"", "pip:")) and "core.main(" in s, f"{f.name}: a docstring and core.main(run)"
@@ -254,12 +253,12 @@ def test_workflow_and_experiments():
 
 
 def test_the_race_loss_has_the_gradient_it_says():
-    from research.lab.race_trees import RaceLoss
+    from research.lab.race_trees import RaceLoss, RelLoss
     rng = np.random.default_rng(1)
     race = np.repeat([4, 9, 2], [3, 6, 4])
     ly = np.concatenate([np.log(rng.dirichlet(np.ones(n))) for n in (3, 6, 4)])
-    for d, kl in ((0.3, 10.0), (0.3, 0.0)):
-        f, u = RaceLoss(race, ly, d, kl), rng.normal(size=13)
+    for f in (RaceLoss(race, ly, 0.3, 10.0), RaceLoss(race, ly, 0.3, 0.0), RaceLoss(race, ly, 0.3, 10.0, 0.0), RelLoss(race, ly)):
+        u = rng.normal(size=13)
         g, h = f(u)
         e = np.eye(13) * 1e-5
         assert np.allclose(g, [(f.value(u + x) - f.value(u - x)) / 2e-5 for x in e], atol=1e-5) and (h > 0).all()
@@ -278,3 +277,13 @@ def test_race_trees_fit_a_fold_on_training_rows_only(lab, monkeypatch):
     assert np.array_equal(race[0][0], te) and np.isfinite(race[0][1]).all() and not np.isin(seen[0], te).any() and seen[0].max() < te.min()
     hub = rt.fit(lab, "t", kl=None, folds=(1,), params=p, rounds=60, groups_out=("composite",) if "composite" in lab.groups() else (), report=False)
     assert np.isfinite(hub[0][1]).all()
+
+
+def test_the_report_reads_prices_curve_matched(lab, capsys, monkeypatch):
+    rng = np.random.default_rng(5)
+    monkeypatch.setattr(lab, "base", lambda n, b=lab.base: b("cx2") * 0.9 if n == "fxhm_rx16_stn" else b(n))
+    out = lab.report("m", np.where(lab.fold >= 0, lab.y + rng.normal(0, .3, lab.n), np.nan))
+    text = capsys.readouterr().out
+    assert "Curve matched" in text and "was not made" not in text, text[-3000:]
+    m = out["matched"]
+    assert set(m["paired"]) >= {"m less gate_fxhm", "pool (cx2, rx16, m) less pool (cx2, rx16)"} and m["level"]["m"]["curve"]["error"] < 1

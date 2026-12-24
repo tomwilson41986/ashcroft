@@ -7,20 +7,29 @@ again, and move the next ones from `next/` to `exp/`. A push that changes nothin
 
 Read first, in the first run's `lab_matrix.txt`: the `folds:` line says THE SAME and gate_fxhm reads 0.3643 on 141,867.
 
-First wave, by what it is expected to add to cx2 (0.3559); prices in brackets, each a rule to be counted:
+First wave (`exp/`, seven files), by what it is expected to add to cx2 (0.3559); prices in brackets, each a rule to be counted.
+Minutes are estimates, none measured on a runner; "clock" is the limit the file keeps itself:
 
-| file | why here | minutes (estimate, not measured on a runner) |
+| file | why here | minutes |
 | --- | --- | --- |
-| `net_mlp` (1) | the first model of another kind; errs elsewhere, so it should blend | 180, set by the clock |
-| `tree_on_lin` (3) | the sums done by the ridge, bends and interactions by the served trees | 180, set by the clock |
-| `lin_ridge` (5) | cheap; says what a plain sum holds, with and without composite and class_move, under three losses | 70 to 100 |
-| `net_set` (1) | the runner read against its actual rivals | 180, set by the clock |
-| `net_on_cx` (1) | the composite's line and a line over everything, then the net | 180, set by the clock |
-| `lin_hinge` (2) | how far a sum gets once the strongest features may bend | 80 to 120 |
-| `tree_deep` (2) | are the served trees too stiff? | 180, set by the clock |
+| `tree_race` (1) | trees on the miss after the race is normalised, the error the owner reads | up to 285, clock |
+| `tree_hub` (0) | its control: the served loss at the same settings | up to 285, clock |
+| `net_mlp` (1) | the first model of another kind; errs elsewhere, so it should blend | 220, clock |
+| `tree_race_lin` (1) | the cross-fitted ridge of every feature as one column more | up to 285, clock |
+| `lin_ridge` (5) | cheap; what a plain sum holds, with and without composite and class_move, under three losses | 60 to 100 |
+| `tree_race_nocm` (1) | what class_move adds beside the composite | up to 285, clock |
+| `wf_history` (0) | raw material: a price of ours for every runner from July 2021 | 90 to 150 |
 
-Next, in `next/`: `tree_linear` (2: a round costs several times a plain tree's), `net_embed` (1: the matrix holds course, race type,
-surface, sex and headgear codes only).
+Next (`next/`), in this order:
 
-`LAB_MINUTES` moves the clock of the nets and the trees. The tree files read folds 2 and 4 only: compare them with cx2 on
-those rows, as the report does. Every price is saved in `out/lab/<tag>.csv` (the job's artifact) for a stack of the best.
+1. `net_on_cx` (1): the composite's line and a line over every column, then the net. 220, clock.
+2. `net_set` (1): the runner read against its actual rivals; twice net_mlp's time an epoch, so one or two seeds. 220, clock.
+3. `lin_hinge` (2): how far a sum gets once the 300 strongest features may bend; worth its slot if lin_ridge blends. 80 to 130.
+4. `tree_deep` (2): every cut searched, smaller leaves; folds 2 and 4. 180, clock.
+5. `tree_on_lin` (3): trees started from the ridge's forecast; folds 2 and 4. After tree_race_lin: a pilot had the ridge better as a column
+   than as the start. 180, clock.
+6. `tree_linear` (2): a line in every leaf; a round costs several times a plain tree's; folds 2 and 4. 180, clock.
+7. `net_embed` (1): the matrix holds course, race type, surface, sex and headgear codes only. 220, clock.
+
+`LAB_MINUTES` moves the clock of the nets and the trees. A file on folds 2 and 4 is compared with cx2 on those rows, as the report does.
+Every price is saved in `out/lab/<tag>.csv` (the job's artifact) for a stack of the best.
