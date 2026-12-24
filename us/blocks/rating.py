@@ -64,10 +64,12 @@ def _runs(h: pd.DataFrame) -> pd.DataFrame:
     return r.sort_values(["day", "market_id", "selection_id"], kind="mergesort").reset_index(drop=True)
 
 
-def _walk(day, horse, runs_day, runs_horse, market, lp, res, n_horses, tau, half):
-    """(rating, weight) for each asked row (sorted by day), then each day's runs folded in after it is priced."""
+def _walk(day, horse, runs_day, runs_horse, market, lp, res, n_horses, tau, half, residuals: bool = False):
+    """(rating, weight) for each asked row (sorted by day), then each day's runs folded in after it is priced. With
+    ``residuals``, also each run's (rating taken into it, its weight, performance less that rating)."""
     S, W, last = np.zeros(n_horses), np.zeros(n_horses), np.full(n_horses, -10**9)
     rate, weight = np.zeros(len(day)), np.zeros(len(day))
+    r_in, r_w, r_up = (np.zeros(len(runs_day)) for _ in range(3))
     decay = np.log(2.0) / half
 
     def state(h, t):
@@ -88,8 +90,9 @@ def _walk(day, horse, runs_day, runs_horse, market, lp, res, n_horses, tau, half
             c = w / (w + K0) + 1e-3
             x, r, k = lp[a:b], s / (w + K0), np.bincount(m, c)
             level = (np.bincount(m, c * r) - np.bincount(m, c * x)) / k
+            r_in[a:b], r_w[a:b], r_up[a:b] = r, w, x + level[m] - r
             S[h], W[h], last[h] = s * tau + x + level[m] + res[a:b], w * tau + 1.0, t
-    return rate, weight
+    return (rate, weight, (r_in, r_w, r_up)) if residuals else (rate, weight)
 
 
 def _track_ae(day, horse, track, runs: pd.DataFrame) -> np.ndarray:

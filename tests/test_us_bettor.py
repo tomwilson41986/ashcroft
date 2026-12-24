@@ -635,3 +635,44 @@ def test_the_start_up_read_goes_in_batches_and_counts_each_order_once():
     bt.sync(picks)
     assert sum(ex.sizes) == 2 * len(picks) and len(ex.sizes) == -(-len(picks) // b.SYNC_BATCH)
     assert list(bt.placed) == [first] and bt.staked == 2.0
+
+
+def test_every_matched_pick_left_unbet_says_why():
+    """24 Dec 2026: 31 of 71 matched picks went unbet on 23 Dec with no reason in the log."""
+    found, _ = b.match_picks(picks(), CAT)
+    near = datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc)
+    early = datetime(2026, 12, 2, 17, 50, tzinfo=timezone.utc)
+    late = datetime(2026, 12, 2, 18, 5, tzinfo=timezone.utc)
+
+    def left(books, *times, ex=None):
+        ex = ex or FakeEx()
+        if books is not None:
+            ex.books = lambda mids: books
+        bt = b.Bettor(ex, DAY, live=True)
+        for t in times:
+            bt.step(found, t)
+        return bt.unbet(found)
+    q = Quote(selection_id=7, back=[(4.0, 10.0)])
+    out = Quote(selection_id=7, back=[(4.0, 10.0)])
+    out.status = "REMOVED"
+    assert left(None, near) == []                                                    # bet: nothing to say
+    assert left(None, early)[0]["why"] == "never seen inside 2 minutes of the off"
+    assert left({}, near)[0]["why"] == "no book returned"
+    assert left({"1.10": Book("1.10", "SUSPENDED", False, 0.0, {7: q})}, near)[0]["why"] == "market SUSPENDED"
+    assert left({"1.10": Book("1.10", "OPEN", False, 0.0, {7: out})}, near)[0]["why"] == "horse REMOVED"
+    assert left({"1.10": Book("1.10", "OPEN", False, 0.0, {})}, near)[0]["why"] == "horse not in the book"
+    x = left(None, near, ex=FakeEx(back=(40.0, 10.0)))[0]
+    assert x["why"] == "SKIPPED: best back 40.0 over 30-1" and x["track"] == "PRX"
+    assert b.Bettor(FakeEx(), DAY, live=True).unbet(found)[0]["why"] == "no pass read its market"
+
+
+def test_what_was_seen_near_the_off_is_not_hidden_by_a_later_pass():
+    found, _ = b.match_picks(picks(), CAT)
+    ex, bt = FakeEx(), None
+    q = Quote(selection_id=7, back=[(4.0, 10.0)])
+    bt = b.Bettor(ex, DAY, live=True)
+    ex.books = lambda mids: {"1.10": Book("1.10", "SUSPENDED", False, 0.0, {7: q})}
+    bt.step(found, datetime(2026, 12, 2, 17, 58, 30, tzinfo=timezone.utc))
+    ex.books = lambda mids: {"1.10": Book("1.10", "CLOSED", False, 0.0, {7: q})}
+    bt.step(found, datetime(2026, 12, 2, 18, 30, tzinfo=timezone.utc))
+    assert bt.unbet(found)[0]["why"] == "market SUSPENDED" and ex.sent == []

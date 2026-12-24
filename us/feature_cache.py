@@ -84,6 +84,8 @@ BLOCKS: dict[str, str] = {
     "pedigree": "us.blocks.pedigree",
     "fresh_post": "us.blocks.fresh_post",
     "rating": "us.blocks.rating",
+    "card": "us.blocks.card",
+    "people": "us.blocks.people",
 }
 
 

@@ -42,7 +42,7 @@ It is built: `us/blocks/rating.py`, ten columns, tested, not yet used by any mod
 
 | Block | Problem | Fix |
 |---|---|---|
-| Speed (10) | 97-100% empty in every period. Tom has never learned from a speed figure | Allow the figure printed on that morning's card. It is there for 93% of runners |
+| Speed (10) | 97-100% empty in every period. Tom has never learned from a speed figure | Read the figure printed on that morning's card. It is there for 93% of runners, but only from 18 November 2026, so it goes in the second stage |
 | US_Data (10) | 99% empty since 17 July 2026, when the file ends, but full in training | Refresh the file, or drop the block and refit |
 | Owner (2) | 96% empty since 17 July | Drop |
 | Finishing position (3) | 69-94% empty since 17 July | Drop until we have a full chart feed |
@@ -154,13 +154,13 @@ It is built: `us/blocks/rating.py`, ten columns, tested, not yet used by any mod
 
 | Feature | Empty since 17 July | Verdict |
 |---|---:|---|
-| `sp_last`, `sp_best3`, `sp_mean4`, `sp_last_z`, `sp_best3_z`, `sp_mean4_z` | 97% | Keep the within-race versions once the same-morning figure is allowed |
+| `sp_last`, `sp_best3`, `sp_mean4`, `sp_last_z`, `sp_best3_z`, `sp_mean4_z` | 97% | Move to the second stage: HRN's stored evening pages do not carry the figure |
 | `sp_n_figs`, `sp_has_cramer` | 0% | Constants in practice. Drop |
 | `sp_psr`, `sp_psr_rank` | 100% | Move to the second stage: Cramer files start in December 2026 |
 | `ud_runs`, `ud_wins`, `ud_wr`, `ud_days`, `ud_debut`, `ud_odds3`, `ud_purse_chg` | 99% | Refresh or drop. `ud_odds3` has the same flaw as the raw prices |
 | `ud_tr_ae`, `ud_jk_ae`, `ud_sire_ae` | 99% | Drop: covered by connections and pedigree |
 
-The model drops from 126 columns to about 60.
+The model drops from 126 columns to 47, and three new blocks bring it to 77.
 
 ## 3. Blocks we are missing
 
@@ -282,14 +282,21 @@ Better chances have not yet shown better contest picks. Among 4-1 to 12-1 shots,
 |---:|---|---|---|
 | 1 | Fit `p_tom_plus` (registered 17 December, never run). It already carries the morning line | Most of the 69 | Your go to dispatch `us-tom-plus.yml` |
 | 2 | Merge the rating block, export it on the full history from 2012 | 15 on a short history | Your go to merge and dispatch `us-starters.yml` |
-| 3 | Refit the model as v2: rating, morning line, same-morning speed, about 60 columns, no isotonic step | About 75 together | A new registration, then one run |
+| 3 | Refit the model as v2: rating, morning line, jockey and trainer ratings, 77 columns, no isotonic step. Speed stays in `p_tom_plus` | About 71 together | A new registration, then one run |
 | 4 | Register a contest style line: shortest price in fields to 10, nearest 8-1 above 20. Paper only | Unproven | Your go to register |
 | 5 | Keep every line on paper until one passes. The rule test scores the same without paying | Saves the fees: $7,236 a line over 22 days if every contest were entered | Your decision |
 | 6 | Refresh US_Data, or drop its columns in v2 | Revives the empty columns | A newer file |
-| 7 | Log a reason for every skipped Betfair pick | None: finds missing bets | A small code change |
+| 7 | Log a reason for every skipped Betfair pick | None: finds missing bets | Built (`us/bettor.py`) |
 | 8 | Price a chart feed for beaten lengths and pace | The only route we can see to information the BSP may not hold | Your decision: costs money |
 
 Actions 1 to 3 make a better forecast. They do not make a bet: a better copy of the BSP still loses commission. Only 4, the maker test and 8 could lead to profit, and none has evidence behind it yet.
+
+## Corrections, later on 24 December
+
+- **Speed figure:** the first version of this report put the same-morning figure in the refit. We only hold it from 18 November 2026, so it cannot train a member. It is already in `p_tom_plus`.
+- **Morning line:** the line on HRN's evening page matches the morning page for all 23,418 runners held both ways, so the history from August 2024 is safe to train on.
+- **Cramer:** no file since 8 December had reached this repository. They are now in `us/panel_inputs/cramer_forward.csv.gz`, stamped by commit time.
+- **Skipped bets:** on 23 December none of the 16 Turfway picks was bet, although the markets were open. The old log cannot say why. The bettor now records a reason for every matched pick it leaves.
 
 ## Sources
 
