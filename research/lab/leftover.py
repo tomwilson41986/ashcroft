@@ -73,9 +73,9 @@ def fit(R: Rows, base, C, Z, tr) -> tuple:
     return bend, ln.solve(G + G2, g + g2, lam * len(tr)), lam, e
 
 
-def walk(R: Rows, u, columns, old=True, placebo=None, name="") -> tuple:
+def walk(R: Rows, u, columns, old=True, placebo=None, name="", teach=None) -> tuple:
     """(the control, the price with the sum, the last fold's weights), log shares over R's rows, NaN where unscored. columns: a mask over R.groups;
-    old: the rows before the folds teach too; placebo: another runner of the race whose columns each runner is given."""
+    old: the rows before the folds teach too (teach: a mask, only those of them); placebo: another runner of the race whose columns each is given."""
     p = pool.soft(u, R.s)
     base, C = pool.centre(p, R.s), R.curve(p)
     Z = R.Z if columns.all() else R.Z[:, columns]
@@ -83,7 +83,7 @@ def walk(R: Rows, u, columns, old=True, placebo=None, name="") -> tuple:
         Z = Z[placebo]
     ctl, out, w = np.full(len(p), np.nan), np.full(len(p), np.nan), None
     for k in np.unique(R.label[R.label >= 0]):
-        tr, te = np.flatnonzero((R.label < k) & ((R.label >= 0) | old)), np.flatnonzero(R.label == k)
+        tr, te = np.flatnonzero((R.label < k) & ((R.label >= 0) | (old if teach is None else teach))), np.flatnonzero(R.label == k)
         if len(tr) < FEW:
             continue
         bend, w, lam, e = fit(R, base, C, Z, tr)
