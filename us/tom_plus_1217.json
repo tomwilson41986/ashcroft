@@ -1,0 +1,74 @@
+{
+ "coef": {
+  "ln_tom": 0.45336095,
+  "ml_lp": 0.60965966,
+  "pp_r1": 0.00659137,
+  "pp_top4": 0.27507703,
+  "psr_z": 0.06408093,
+  "spd_last_z": 0.11924413,
+  "spd_none": -0.33690246
+ },
+ "columns": [
+  "ln_tom",
+  "ml_lp",
+  "spd_last_z",
+  "spd_none",
+  "pp_r1",
+  "pp_top4",
+  "psr_z"
+ ],
+ "converged": true,
+ "fit_from": "2026-12-09",
+ "form": "within-race conditional logit, ridge",
+ "in_sample_not_evidence": {
+  "winners_logloss_plus": 1.78385,
+  "winners_logloss_tom_blind": 1.84877
+ },
+ "inputs": {
+  "cramer": {
+   "path_name": "cramer.csv",
+   "sha256": "708292db9e4d2403734e442e509f3016a4389fbe68352f53ee7e318ab35b8e28"
+  },
+  "db": {
+   "path_name": "feed_days.sqlite",
+   "sha256": "519213797a6a24edbdde222bfa801887b420ee7dc48d77fe437ae800ba78fc62"
+  },
+  "pp": {
+   "path_name": "pp.csv",
+   "sha256": "ded3b3c941445d3bdb1a3958f625163bf93a8722979230f6cca1f819cec792be"
+  }
+ },
+ "lambda": 1.0,
+ "morning_by_utc": "16:30",
+ "sample": {
+  "by_date": {
+   "2026-12-11": 85,
+   "2026-12-12": 100,
+   "2026-12-13": 67,
+   "2026-12-14": 20,
+   "2026-12-15": 20,
+   "2026-12-16": 44,
+   "2026-12-17": 68
+  },
+  "dates": [
+   "2026-12-11",
+   "2026-12-17"
+  ],
+  "races": 404,
+  "races_with_cramer": 193,
+  "races_with_power_picks": 384,
+  "runners": 3268
+ },
+ "score_from": "2026-12-18",
+ "se": {
+  "ln_tom": 0.11845134,
+  "ml_lp": 0.13935488,
+  "pp_r1": 0.13779834,
+  "pp_top4": 0.14279396,
+  "psr_z": 0.1000353,
+  "spd_last_z": 0.06346028,
+  "spd_none": 0.28584529
+ },
+ "tag": "us-tom-plus-1217",
+ "train_cut": "2026-12-17"
+}

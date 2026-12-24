@@ -314,6 +314,7 @@ def test_the_power_figures():
 
 def _store(tmp_path, fx, monkeypatch):
     """FIXTURE files where the workflow's are: a store folder, the feed database and two empty CSVs."""
+    monkeypatch.setattr(M, "FROZEN", tmp_path / "no_repo_copy.json")      # the real frozen file is not the fixture's
     from sources.common import Store
     from us import config
     from us import panel as P
