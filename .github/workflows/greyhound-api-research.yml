@@ -906,7 +906,7 @@ jobs:
     timeout-minutes: 330
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: ${{ fromJSON(inputs.lab).parallel || 9 }}
       matrix:
         arms: ${{ fromJSON(inputs.lab).arms }}
         fold: ['2024-01-01:2024-12-31', '2025-01-01:2025-12-31', '2026-01-01:2026-05-31']
@@ -936,7 +936,17 @@ jobs:
           ARMS: ${{ matrix.arms }}
           FOLD: ${{ matrix.fold }}
           SEEDS: ${{ fromJSON(inputs.lab).seeds }}
-        run: python -m research.greyhound.residual_lab --arms "$ARMS" --fold "$FOLD" --seeds "$SEEDS" --out out/arms
+          GH_TOKEN: ${{ github.token }}
+          COLUMNS: ${{ fromJSON(inputs.lab).columns }}
+        run: |
+          # columns: the artifact ids of made blocks (columns_<block>.parquet), space-separated
+          case "$COLUMNS" in *[!0-9\ ]*) echo "columns: artifact ids, space-separated"; exit 1 ;; esac
+          mkdir -p made
+          for id in $COLUMNS; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "c_$id.zip"
+            mkdir -p "made/$id" && unzip -o -q "c_$id.zip" -d "made/$id"
+          done
+          python -m research.greyhound.residual_lab --arms "$ARMS" --fold "$FOLD" --seeds "$SEEDS" --columns made --out out/arms
       - uses: actions/upload-artifact@v4
         if: always()
         with:

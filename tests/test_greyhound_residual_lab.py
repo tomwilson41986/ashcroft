@@ -92,12 +92,12 @@ def test_relative_columns_leave_the_runner_out():
     assert np.isnan(r[3:]).all()
 
 
-@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full"])
+@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full", "ens", "gam", "fam", "aa", "ens7+full"])
 def test_every_kind_of_arm_finds_a_planted_signal(arm, monkeypatch):
     monkeypatch.setitem(rl.so.PARAMS, "min_child_samples", 50)
     monkeypatch.setitem(rl.so.PARAMS, "feature_fraction", 1.0)
     A, m = races(3000)
-    rows, s, notes = rl.run_arm(arm, A, ["x", "n1", "n2"], m, "2023-09-01", "2023-10-27", (1, 2))
+    rows, s, notes = rl.run_arm(arm, A, ["x", "n1", "n2"], m, "2023-09-01", "2023-10-27", (1, 2), None, ["a", "a", "b"])
     te = m.day.to_numpy()[rows] >= "2023-09-01"
     assert te.any() and (~te).any()
     assert np.corrcoef(s[te], A[rows][te, 0])[0, 1] > 0.6
@@ -105,9 +105,9 @@ def test_every_kind_of_arm_finds_a_planted_signal(arm, monkeypatch):
     assert np.allclose(np.add.reduceat(s, st), 0, atol=1e-6)
 
 
-def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path):
+def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path, monkeypatch):
     A, m = races(4000, days=400)
-    d = m.assign(fold=np.where(m.race_id < 2000, "2023-05-01", "2023-11-01"))
+    d = m.assign(fold=np.where(m.race_id < 2000, "2024-01-01", "2025-01-01"))
     d["part"] = np.where((d.race_id % 2000) < 600, "es", "test")
     d["s:cur"] = 0.0
     d["s:order"] = 0.5 * rl.centre(A[:, 0], *rl.groups(d.race_id.to_numpy()))
@@ -117,6 +117,61 @@ def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path):
     for f, x in d.groupby("fold"):
         x.to_parquet(tmp_path / f"runners_{f}.parquet", index=False)
     (tmp_path / "runners_x.parquet").unlink()
+    monkeypatch.setattr(rl, "SCREEN_FOLDS", (("2024-01-01", ""), ("2025-01-01", "")))
     res = rl.reading(rl.read_files(tmp_path), n_boot=300)["arms"]
     assert res["order"]["forward"] and res["order"]["finish_gain_e6"] > 0
     assert res["cur&nfp"]["forward"] and not res["l7"]["forward"]
+
+
+def test_constraints_hold_in_every_tree(monkeypatch):
+    monkeypatch.setitem(rl.so.PARAMS, "min_child_samples", 50)
+    import lightgbm as lgb
+    A, m = races(2000)
+    k = rl.parse_arm("gam")
+    k["params"]["interaction_constraints"] = rl.constraint("gam", ["x", "n1", "n2"], None)
+    race = m.race_id.to_numpy()
+    base, won, pos = np.log(m.bsp_p_norm.to_numpy()), m.won.to_numpy(), m.position.to_numpy()
+    b = rl.fit_trees(A, base, won, pos, race, None, A, base, won, pos, race, dict(k, rounds=30), (1,))[0]
+    t = b.trees_to_dataframe().dropna(subset=["split_feature"])
+    assert isinstance(b, lgb.Booster) and (t.groupby("tree_index").split_feature.nunique() == 1).all()
+    assert rl.constraint("fam", ["trap", "a1", "b1", "a2"], ["c", "a", "b", "a"]) == [[0, 1, 3], [0, 2], [0]]
+
+
+def test_columns_by_source_and_the_ridge_refusals():
+    src = ["engine", "engine", "pit", "fp", "rr"]
+    assert rl.own_columns(rl.parse_arm("cur"), src).tolist() == [0, 1]
+    assert rl.own_columns(rl.parse_arm("pit+rr"), src).tolist() == [0, 1, 2, 4]
+    assert rl.own_columns(rl.parse_arm("fp+rr"), src).tolist() == [0, 1, 3, 4]
+    for bad in ("ridge+full", "ridge+ff03", "ens+nfp", "gam+rel"):
+        with pytest.raises(SystemExit):
+            rl.parse_arm(bad)
+
+
+def test_a_block_is_joined_by_race_and_dog():
+    d = pd.DataFrame({"race_id": [1, 1, 2], "dog_id": [5, 6, 5]})
+    t = pd.DataFrame({"race_id": [2, 1], "dog_id": [5, 6], "fp_a": [3.0, 2.0]})
+    cols, share = rl.attach_block(d, t, "fp")
+    assert cols == ["fp_a"] and np.isnan(d.fp_a[0]) and d.fp_a.tolist()[1:] == [2.0, 3.0]
+    with pytest.raises(SystemExit):
+        rl.attach_block(d, pd.concat([t, t]), "fp")
+
+
+def test_a_lost_fold_is_named_and_never_goes_forward():
+    A, m = races(2000, days=400)
+    d = m.assign(fold="2024-01-01", part=np.where(m.race_id < 600, "es", "test"))
+    d["s:cur"] = 0.0
+    d["s:l7"] = 0.5 * rl.centre(A[:, 0], *rl.groups(d.race_id.to_numpy()))
+    d["s:l31"] = np.nan
+    res = rl.reading(d, n_boot=200)
+    assert res["arms_missing_folds"] == {"l31": ["2024-01-01"]} and not res["arms"]["l7"]["forward"]
+    with pytest.raises(SystemExit):
+        rl.reading(d, "cur&l31", n_boot=200)
+
+
+def test_a_small_scale_slope_is_found():
+    A, m = races(4000)
+    st, n = rl.groups(m.race_id.to_numpy())
+    x = rl.centre(A[:, 0], st, n)
+    base, won = np.log(m.bsp_p_norm.to_numpy()), m.won.to_numpy()
+    b = rl.fit_slopes(np.column_stack([x]), base, won, st, n)[0]
+    assert abs(rl.fit_slopes(np.column_stack([x * 0.002]), base, won, st, n)[0] * 0.002 - b) < 1e-4

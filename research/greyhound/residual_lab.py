@@ -67,7 +67,19 @@ KNOBS: dict[str, dict] = {
     "nfp": {"target": "nfp"},
     "ridge": {"model": "ridge"},
     "full": {"full": True},
+    # the seeds stopped together, where the loss of their MEAN is least on the early-stopping days: a single fit stops
+    # when its own noise outgrows what it learns, a mean of six carries less noise and can learn for longer
+    "ens": {"ens": 800},
+    "ens7": {"ens": 1200, "params": {"num_leaves": 7}},
+    "aa": {"seed_add": 6},                             # the live recipe on other seeds: the noise floor
+    # which features may meet in one tree: none (additive), or only those of one block with the race's context
+    "gam": {"constrain": "gam", "params": {"num_leaves": 4, "learning_rate": 0.03}, "rounds": 4000, "early": 250},
+    "fam": {"constrain": "fam"},
+    # columns made in a job of their own (research/greyhound/night_columns.py, seq_backfill.py)
+    "fp": {"cols": ("fp",)}, "rr": {"cols": ("rr",)}, "te": {"cols": ("te",)}, "sf": {"cols": ("sf",)},
 }
+#: what a family's features may always meet: the race's own shape (those the matrix holds)
+CONTEXT = ("trap", "field", "distance_m", "runs_before", "days_since", "grade_num")
 
 
 def parse_arm(arm: str) -> dict:
@@ -77,11 +89,22 @@ def parse_arm(arm: str) -> dict:
         if k not in KNOBS:
             raise SystemExit(f"unknown knob {k!r} in arm {arm!r}: {sorted(KNOBS)}")
         for a, v in KNOBS[k].items():
+            if a == "cols":
+                out["cols"] = out.get("cols", ()) + v
+                continue
             into, items = (out["params"], v.items()) if a == "params" else (out, [(a, v)])
             for kk, vv in items:
                 if kk in into and into[kk] != vv:
                     raise SystemExit(f"arm {arm!r} sets {kk} twice")
                 into[kk] = vv
+    if out.get("model") == "ridge":
+        lost = [x for x in ("target", "full", "rounds", "ens", "constrain") if out.get(x)] + sorted(out["params"])
+        if lost:
+            raise SystemExit(f"arm {arm!r}: the ridge has no {lost}")
+    if out.get("constrain") and (out.get("rel") or out.get("top")):
+        raise SystemExit(f"arm {arm!r}: a constraint names the matrix's own columns, all of them")
+    if out.get("ens") and (out.get("target") == "nfp" or out.get("rounds")):
+        raise SystemExit(f"arm {arm!r}: ens stops on the winner's loss, at its own rounds")
     return out
 
 
@@ -239,10 +262,27 @@ def fit_trees(X, base, won, pos, race, w, Xe, base_e, won_e, pos_e, race_e, k: d
         p = dict(params, seed=int(s))
         if rounds_each is not None:
             out.append(lgb.train(p, dtr, int(rounds_each[i])))
+        elif k.get("ens"):
+            out.append(lgb.train(p, dtr, int(k["ens"])))
         else:
             out.append(lgb.train(p, dtr, k.get("rounds", so.ROUNDS), valid_sets=[des], feval=feval,
                                  callbacks=[lgb.early_stopping(k.get("early", so.EARLY), verbose=False)]))
+    if k.get("ens") and rounds_each is None:
+        best, curve = common_round(out, Xe, base_e, won_e, race_e, int(k["ens"]))
+        log.info("common round %d of %d: %s", best, k["ens"], curve[:: max(1, len(curve) // 8)])
+        for b in out:
+            b.best_iteration = best
     return out
+
+
+def common_round(models, Xe, base_e, won_e, race_e, last: int, step: int = 20) -> tuple[int, list]:
+    """The round at which the models' mean loses least on the early-stopping days, and the curve."""
+    st, n = groups(race_e)
+    f, curve = np.zeros(len(base_e)), []
+    for a in range(0, last, step):
+        f += np.mean([b.predict(Xe, raw_score=True, start_iteration=a, num_iteration=step) for b in models], axis=0)
+        curve.append([a + step, round(float(win_nll(base_e + f, won_e, st, n).mean()), 7)])
+    return min(curve, key=lambda t: t[1])[0], curve
 
 
 def ridge_matrix(X, st, n, sd=None) -> tuple[np.ndarray, np.ndarray]:
@@ -262,7 +302,7 @@ def ridge_matrix(X, st, n, sd=None) -> tuple[np.ndarray, np.ndarray]:
     return Z, new
 
 
-def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=(0.3, 0.1, 0.03, 0.01, 0.003, 0.001)):
+def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=(10.0, 3.0, 1.0, 0.3, 0.1, 0.03)):
     """A conditional logit on the race-centred features with the BSP's log chance as its offset; the penalty by the
     early-stopping days' loss. Returns (coefficients, spreads, the grid's losses)."""
     from scipy.optimize import minimize
@@ -302,6 +342,17 @@ def split(day: np.ndarray, lo: str, hi: str) -> tuple[np.ndarray, np.ndarray, np
             np.flatnonzero((day >= lo) & (day <= hi)), str(cut))
 
 
+def constraint(kind: str, names: list[str], families: list[str] | None) -> list[list[int]]:
+    """LightGBM's interaction constraint over the matrix's columns: every column alone (``gam``), or each family with
+    the race's context (``fam``). Every column is in a group: one in none could not be used at all."""
+    if kind == "gam":
+        return [[j] for j in range(len(names))]
+    if families is None or len(families) != len(names):
+        raise ValueError("fam needs a family for every feature")
+    ctx = [j for j, c in enumerate(names) if c in CONTEXT]
+    return [sorted(set(ctx) | {j for j, f in enumerate(families) if f == g}) for g in sorted(set(families))]
+
+
 def rel_columns(X, race) -> np.ndarray:
     """Each column read against the race: less the mean of the other runners, and less the best of them."""
     st, n = groups(race)
@@ -327,11 +378,14 @@ def rel_columns(X, race) -> np.ndarray:
 
 
 def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str, hi: str, seeds,
-            ranked: dict | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+            ranked: dict | None = None, families: list[str] | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """(rows scored, their race-centred residual, notes): the early-stopping rows then the test rows. ``ranked``: a
     store of the feature ranking by feature count, shared by the arms of a job."""
     t0 = time.monotonic()
     k = parse_arm(arm)
+    seeds = tuple(int(s) + k.get("seed_add", 0) for s in seeds)
+    if k.get("constrain"):
+        k["params"] = dict(k["params"], interaction_constraints=constraint(k["constrain"], names, families))
     day = m.day.to_numpy()
     tr, es, te, cut = split(day, lo, hi)
     if k.get("window"):
@@ -346,12 +400,13 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
     notes: dict = {"arm": arm, "test": [lo, hi], "es_from": cut, "fit_rows": int(len(tr)), "features": len(names)}
     cols = np.arange(A.shape[1])
     if k.get("top") or k.get("rel"):
-        if len(names) not in ranked:                    # three seeds of the live recipe, inside the fit days
+        rank = (tuple(names), k.get("window"))          # the ranking's own features and days
+        if rank not in ranked:                          # unweighted; three seeds of the live recipe, inside the fit days
             q = {"params": {}}
             ms = fit_trees(A[tr], base[tr], won[tr], pos[tr], race[tr], None, A[es], base[es], won[es], pos[es],
                            race[es], q, (101, 102, 103))
-            ranked[len(names)] = np.argsort(-np.sum([b.feature_importance("gain") for b in ms], axis=0), kind="stable")
-        order = ranked[len(names)]
+            ranked[rank] = np.argsort(-np.sum([b.feature_importance("gain") for b in ms], axis=0), kind="stable")
+        order = ranked[rank]
         if k.get("top"):
             cols = np.sort(order[:k["top"]])
         notes["ranked"] = [names[i] for i in order[:40]]
@@ -392,8 +447,9 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
     return rows, s, notes
 
 
-def load(want_pit: bool):
-    """(matrix, names, engine count, rows, notes): the batch's rows, the live features first, the tables after."""
+def load(want_pit: bool, extra: Path | None = None, want: tuple[str, ...] = ()):
+    """(matrix, names, each name's source, each name's family, rows, notes). Sources: ``engine`` (the live features),
+    ``pit`` (the served tables), or a made block's prefix (``extra``: a folder of columns_*.parquet)."""
     from greyhound import fastloop as fl
     from research.greyhound import pit_confirm as pc
     from sources.common import Store
@@ -407,7 +463,8 @@ def load(want_pit: bool):
     gc.collect()
     notes = {"cache": {k: meta.get(k) for k in ("hash", "last_day")}, "touched_races_left_out": dropped,
              "rows": int(len(d)), "engine_features": len(feats)}
-    cols: list[str] = []
+    fam = {c: str(f) for f, cs in fl.families(feats, meta, {}).items() for c in cs}
+    source = {c: "engine" for c in feats}
     if want_pit:
         tables = pc.arm_tables("pit24")
         stale = fl._stale_tables([f"pit_{t}" for t in tables])
@@ -416,28 +473,65 @@ def load(want_pit: bool):
         cols, pn = rb.attach_pit(d, tables, meta, store)
         out = [c for c in cols if c in set(pc.DROP_COLUMNS)]
         cols = [c for c in cols if c not in set(pc.DROP_COLUMNS)]
-        notes["pit"] = {"columns": len(cols), "failed_card_check_left_out": out, "tables": pn["tables"]}
-    names = feats + cols
+        notes["pit"] = {"columns": len(cols), "failed_card_check_left_out": out, "tables": pn["tables"],
+                        "sum": float(np.nansum([d[c].astype(float).sum() for c in cols]))}
+        source.update({c: "pit" for c in cols})
+        fam.update({c: "pit_" + c.split("_")[0] for c in cols})
+    for b in want:
+        found = sorted(extra.rglob(f"columns_{b}.parquet")) if extra else []
+        if len(found) != 1:
+            raise SystemExit(f"no data found: {len(found)} files columns_{b}.parquet under {extra}")
+        cols, share = attach_block(d, pd.read_parquet(found[0]), b)
+        notes.setdefault("blocks", {})[b] = share
+        source.update({c: b for c in cols})
+        fam.update({c: b for c in cols})
+    names = list(source)
     m = d[[c for c in KEEP if c in d.columns]].reset_index(drop=True)
     A = np.empty((len(d), len(names)), np.float32)
     for j, c in enumerate(names):
         A[:, j] = d[c].to_numpy(np.float32, na_value=np.nan)
     del d
     gc.collect()
-    return A, names, len(feats), m, notes
+    return A, names, [source[c] for c in names], [fam.get(c, "other") for c in names], m, notes
 
 
-def fit(arms: list[str], fold: tuple[str, str], seeds, out: Path, holdout: bool) -> int:
+def attach_block(d: pd.DataFrame, t: pd.DataFrame, prefix: str) -> tuple[list[str], dict]:
+    """A made block joined on race and dog, in place; its columns and the share of rows each fills."""
+    key = ["race_id", "dog_id"]
+    cols = [c for c in t.columns if c not in key]
+    bad = [c for c in cols if not c.startswith(prefix + "_") or c in d.columns]
+    if bad or not cols:
+        raise SystemExit(f"block {prefix}: columns not its own {bad}")
+    if t.duplicated(key).any():
+        raise SystemExit(f"block {prefix}: a race and dog twice")
+    j = d[key].merge(t, on=key, how="left")
+    if len(j) != len(d) or not np.array_equal(j.race_id.to_numpy(), d.race_id.to_numpy()):
+        raise ValueError(f"block {prefix}: the join changed the rows")
+    for c in cols:
+        d[c] = j[c].to_numpy(np.float32)
+    return cols, {c: round(float(np.isfinite(d[c].to_numpy(float)).mean()), 4) for c in cols}
+
+
+def own_columns(k: dict, source: list[str]) -> np.ndarray:
+    """The matrix's columns an arm reads: the live features, the tables if asked, the blocks it names."""
+    take = {"engine", *(["pit"] if k.get("pit") else []), *k.get("cols", ())}
+    return np.array([j for j, s in enumerate(source) if s in take])
+
+
+def fit(arms: list[str], fold: tuple[str, str], seeds, out: Path, holdout: bool, extra: Path | None = None) -> int:
     check_fold(*fold, holdout)
     parsed = {a: parse_arm(a) for a in arms}
-    A, names, n_engine, m, notes = load(any(k.get("pit") for k in parsed.values()))
+    want = tuple(dict.fromkeys(b for k in parsed.values() for b in k.get("cols", ())))
+    A, names, source, fam, m, notes = load(any(k.get("pit") for k in parsed.values()), extra, want)
     out.mkdir(parents=True, exist_ok=True)
     notes.update({"seeds": [int(s) for s in seeds], "arms": []})
     ranked: dict = {}
     keep, stem = None, f"{fold[0]}__{'_'.join(arms).replace('+', '-')}"[:120]
     for a in arms:
-        n = len(names) if parsed[a].get("pit") else n_engine
-        rows, s, an = run_arm(a, A[:, :n], names[:n], m, *fold, seeds, ranked)
+        own = own_columns(parsed[a], source)
+        M = A if len(own) == A.shape[1] else (A[:, :len(own)] if np.array_equal(own, np.arange(len(own))) else A[:, own])
+        rows, s, an = run_arm(a, M, [names[j] for j in own], m, *fold, seeds, ranked, [fam[j] for j in own])
+        del M
         log.info("%s %s: %s", a, fold[0], {k: v for k, v in an.items() if k not in ("gain", "ranked")})
         if keep is None:
             keep = m.iloc[rows].reset_index(drop=True).assign(
@@ -481,11 +575,14 @@ def fit_slopes(S: np.ndarray, base, won, st, n) -> np.ndarray:
     """The slopes of the residuals in ``S`` (columns) on top of the BSP, by the winner's likelihood."""
     from scipy.optimize import minimize
     y = won / np.repeat(np.maximum(np.add.reduceat(won, st), 1), n)
+    has = np.repeat(np.add.reduceat(won, st) > 0, n)
+    sd = np.maximum(S.std(0), 1e-12)
+    Z = S / sd
 
     def f(b):
-        p = softmax(base + S @ b, st, n)
-        return -(y * np.log(np.clip(p, 1e-12, 1))).sum() / len(st), S.T @ (p - y) / len(st)
-    return minimize(f, np.zeros(S.shape[1]), jac=True, method="BFGS").x
+        p = softmax(base + Z @ b, st, n)
+        return -(y * np.log(np.clip(p, 1e-12, 1))).sum() / len(st), Z.T @ np.where(has, p - y, 0.0) / len(st)
+    return minimize(f, np.zeros(S.shape[1]), jac=True, method="BFGS", options={"gtol": 1e-8}).x / sd
 
 
 def interval(v, day, n_boot=10_000, seed=0) -> list[float]:
@@ -512,7 +609,13 @@ def combos(arms: list[str], extra: str = "") -> dict[str, tuple[list[str], bool]
 def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int = 10_000) -> dict:
     """Each combination's gain a race over the BSP and over ``against``, by fold and pooled, on the winner's log-loss;
     and beside it the squared error of the race-centred normalised finish, on slopes from the early-stopping days."""
-    arms = [c[2:] for c in d.columns if c.startswith("s:") and d[c].notna().all()]
+    fitted_arms = [c[2:] for c in d.columns if c.startswith("s:")]
+    lost = {a: sorted(d.fold[d[f"s:{a}"].isna()].unique().tolist()) for a in fitted_arms}
+    lost = {a: v for a, v in lost.items() if v}
+    arms = [a for a in fitted_arms if a not in lost]
+    unknown = sorted({a for x in stacks.split(",") if x for a in x.split("&")} - set(arms))
+    if unknown:
+        raise SystemExit(f"no reading: a stack names arms that are not fitted on every fold: {unknown}")
     if against not in arms:
         raise SystemExit(f"no reading: {against} is not fitted on every fold")
     todo = combos(arms, stacks)
@@ -538,7 +641,13 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
             row[f"f:{name}"] = sq(np.column_stack([De, Se]), np.column_stack([Dt, St]))
         parts.append(pd.DataFrame(row))
     r = pd.concat(parts, ignore_index=True)
-    out = {"tag": TAG, "against": against, "races": int(len(r)), "days": int(r.day.nunique()),
+    others = [a for a in todo if a != against]
+    test = d[d.part == "test"]
+    sds = {a: float(test[f"s:{a}"].std()) for a in arms}
+    whole = set(r.fold) == {f[0] for f in SCREEN_FOLDS} or len(set(r.fold)) == 1 and min(r.day) > SCREEN_TO
+    z = t_values(r, others, against, n_boot)
+    out = {"tag": TAG, "against": against, "arms_missing_folds": lost, "every_fold": bool(whole),
+           "max_t_90%": z["line"], "residual_sd": {a: round(v, 4) for a, v in sds.items()}, "races": int(len(r)), "days": int(r.day.nunique()),
            "from": str(r.day.min()), "to": str(r.day.max()), "arms": {}}
     for name in todo:
         gain = r[against] - r[name]
@@ -549,8 +658,24 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
             "gain": round(float(gain.mean()), 6), "90%": lo, "by_fold": {k: round(float(v), 6) for k, v in by.items()},
             "finish_gain_e6": round(1e6 * float((r[f"f:{against}"] - r[f"f:{name}"]).mean()), 2),
             "finish_90%_e6": [round(1e6 * v, 2) for v in interval((r[f"f:{against}"] - r[f"f:{name}"]) * 1.0, r.day, n_boot)],
-            "slopes": slopes[name], "forward": bool(lo[0] > 0 and (by > 0).sum() * 3 >= 2 * len(by))}
+            "slopes": slopes[name], "t": z["t"].get(name), "race_sd": round(float(gain.std()), 4),
+            "forward": bool(whole and lo[0] > 0 and (by > 0).sum() * 3 >= 2 * len(by)),
+            "strong": bool(whole and name in z["t"] and z["t"][name] > z["line"])}
     return out
+
+
+def t_values(r: pd.DataFrame, arms: list[str], against: str, n_boot: int) -> dict:
+    """Each arm's gain over its bootstrap error, and the line the best of this many useless arms stays under nine
+    times in ten (the largest of all on the same draws of the days). Only this table's arms are in it: the ledger's
+    count is larger, so the line is the least a gain must clear."""
+    if not arms:
+        return {"t": {}, "line": None}
+    g = pd.DataFrame({a: r[against] - r[a] for a in arms}).groupby(r.day.to_numpy())
+    num, den = g.sum().to_numpy(), np.repeat(g.size().to_numpy(float)[:, None], len(arms), 1)
+    b, est = rb.day_bootstrap(num, den, n_boot, 0), num.sum(0) / den.sum(0)
+    se = np.maximum(b.std(0), 1e-15)
+    return {"t": {a: round(float(v), 2) for a, v in zip(arms, est / se)},
+            "line": round(float(np.quantile(((b - est) / se).max(1), 0.90)), 2)}
 
 
 def markdown(res: dict) -> str:
@@ -558,10 +683,13 @@ def markdown(res: dict) -> str:
           f"{res['races']:,} races on {res['days']} days, {res['from']} to {res['to']}. The winner's log-loss gain a race "
           f"over the BSP and over `{res['against']}`, 90% by day (above 0 is better); the finish: the drop in squared "
           "error a race on the race-centred normalised finishing position, in millionths.", "",
-          "| Arm | Over the BSP | Over the base | 90% | By fold | Finish | 90% | Forward |", "|---|---|---|---|---|---|---|---|"]
+          "| Arm | Over the BSP | Over the base | 90% | By fold | t | Finish | 90% | Forward | Strong |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
     for a, x in sorted(res["arms"].items(), key=lambda t: -t[1]["gain"]):
-        md.append(f"| {a} | {x['over_bsp']} | {x['gain']} | {x['90%']} | {list(x['by_fold'].values())} | "
-                  f"{x['finish_gain_e6']} | {x['finish_90%_e6']} | {x['forward']} |")
+        md.append(f"| {a} | {x['over_bsp']} | {x['gain']} | {x['90%']} | {list(x['by_fold'].values())} | {x['t']} | "
+                  f"{x['finish_gain_e6']} | {x['finish_90%_e6']} | {x['forward']} | {x['strong']} |")
+    md += ["", f"Strong: t over {res['max_t_90%']}, the line the best of these arms would stay under nine times in ten if "
+           f"none had anything. Arms missing a fold, not read: {res['arms_missing_folds'] or 'none'}."]
     return "\n".join(md)
 
 
@@ -575,6 +703,7 @@ def main(argv=None) -> int:
     ap.add_argument("--read", default="", help="the folder of the fit jobs' files")
     ap.add_argument("--stacks", default="", help="stacks to read, comma-separated: cur&ridge")
     ap.add_argument("--against", default="cur")
+    ap.add_argument("--columns", default="", help="a folder of columns_<block>.parquet")
     ap.add_argument("--out", default="out/residual_lab")
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -587,7 +716,8 @@ def main(argv=None) -> int:
         return 0
     lo, hi = a.fold.split(":")
     s0, s1 = (int(v) for v in a.seeds.split("-"))
-    return fit([x for x in a.arms.split(",") if x], (lo, hi), tuple(range(s0, s1 + 1)), out, a.holdout)
+    return fit([x for x in a.arms.split(",") if x], (lo, hi), tuple(range(s0, s1 + 1)), out, a.holdout,
+               Path(a.columns) if a.columns else None)
 
 
 if __name__ == "__main__":
