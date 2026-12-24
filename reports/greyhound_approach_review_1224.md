@@ -115,3 +115,14 @@ Ledger tags in brackets; every figure is from the run named, on races already lo
 - Rebuilt with nothing after 2024 against tonight's (53,063 races of 2024): 487 of 503 agree, 13 do not, 3 had too few
   runners. The difference of 10 of them predicts the result: later history is reaching them, or constants fitted on it.
 - 54 columns fail in all, most of them in sectional times (22), breeding (12) and trial figures (8). They leave test 3.
+
+**Test 7, a place model against the place SP** (`greyhound-place-residual-1224`, run 51632064903): passed.
+
+- A model trained on placed or not, starting from the place SP, beats the place SP plus the win model by 0.00087 a race
+  in place log-loss (90% 0.00055 to 0.00118), on 134,446 races from January 2024 to September 2026.
+- It leads in all four periods, but June to September 2026 is not resolved: +0.00029 (90% -0.00054 to 0.00112).
+  Against the place SP alone that period is +0.00045 (90% -0.00077 to 0.00168).
+- Beside the rule, its bottom tenth laid at the place SP returned 3.15% of liability (90% 2.67 to 3.63; 73,705 lays),
+  against 2.32% (90% 1.83 to 2.80; 72,686 lays) for the win model. The report has no lay return by period.
+- Shuffled features gave no gain (-0.00011).
+- It allows a paper forward test only. Place lays stay on paper.
