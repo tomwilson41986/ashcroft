@@ -21,7 +21,8 @@ from tests.test_feature_blocks import FLIP_DAY, KEY, _blanked, _history, _scramb
 NAMES = ["connections_rating", "pedigree_bayes", "bookings", "placement", "gear", "market_metrics", "forgiveness",
          "form_state", "schedule_strength", "sire_season"]
 #: each feature's finite count and weighted sum on _history(), written by the code before the repairs (commit cb76bf89;
-#: the values were also compared with it byte for byte, off and at 1130, when the repairs were made)
+#: the values were also compared with it byte for byte, off and at 1130, when the repairs were made). ss_sos_*, ss_field_l1
+#: and ss_hp_sos are written again: schedule_strength, which no model reads, was repaired without the switch (24 Dec 2026)
 BEFORE = json.loads((Path(__file__).parent / "fixtures" / "feature_fixes_1224_people_off.json").read_text())
 
 

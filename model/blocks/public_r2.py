@@ -2,16 +2,17 @@
 
 R2 = 1 - sum ln(p_winner) / sum ln(1 / runners) over the winners of a set of races (the logarithmic public
 R-squared, as Benter used it): 0 when the price says no more than the field size. It differs by segment and the
-differences persist (ledger public-r2-1112: handicaps 0.134 against 0.313 for non-handicaps; the tracks' gaps
-correlate +0.61 between 2022-23 and 2024-26). A low figure means a race of this kind is less settled by the price:
-partly the race itself (a handicap is made to be close), partly the market. Either way it says how far a forecast
-of the price can lean on what is usually known.
+differences persist (ledger public-r2-1112: handicaps 0.134 against 0.313 for non-handicaps, the table's "Non-Handicap"
+races still counted with the handicaps there; the tracks' gaps correlate +0.61 between 2022-23 and 2024-26). A low
+figure means a race of this kind is less settled by the price: partly the race itself (a handicap is made to be
+close), partly the market. Either way it says how far a forecast of the price can lean on what is usually known.
 
 Over earlier days only, decayed with a half-life of HALF days, each as a gap to all races' figure on the same days:
 
     pr_all        all races' R2 (the baseline)
     pr_track  pr_code  pr_hcap  pr_class  pr_month  pr_field
-                  today's course, code, handicap or not, class, month and field-size band, less pr_all
+                  today's course, code, handicap or not, class, month and field-size band, less pr_all; the results
+                  table's race type "Non-Handicap" (conditions and pattern races) is with the non-handicaps
     pr_sum        the sum of the six gaps
     pr_tr  pr_jk  pr_sire
                   the same figure over the winners of today's trainer, jockey and sire (at least MIN_WINS), less
@@ -23,6 +24,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.freshness_features import _col
 from model.race_shape import asof_decayed_mean, day_index, race_code, race_key
 
@@ -61,9 +63,11 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
         lp = np.where(win, np.log(inv.to_numpy() / np.where(tot > 0, tot, 1.0)), np.nan)
         lf = np.where(win, np.log(1.0 / rows), np.nan)
     text = (_col(df, "race_type").fillna("").astype(str) + " " + _col(df, "race_name").fillna("").astype(str)).str.lower()
+    # D19, whatever the switch says: "Non-Handicap" names no handicap, though the word is in it
+    hcap = feature_fixes.says_handicap(text.str.replace(r"non.handicap", " ", regex=True), _HCAP_RX)
     seg = {"track": _codes(_col(df, "track")),
            "code": pd.factorize(race_code(df), sort=True)[0].astype(np.int64),
-           "hcap": text.str.contains(_HCAP_RX).to_numpy().astype(np.int64),
+           "hcap": hcap.to_numpy().astype(np.int64),
            "class": pd.to_numeric(_col(df, "race_class").astype(str).str.extract(r"(\d)")[0], errors="coerce").fillna(0)
            .to_numpy().astype(np.int64),
            "month": pd.to_datetime(df["race_date"], errors="coerce").dt.month.fillna(0).to_numpy().astype(np.int64),

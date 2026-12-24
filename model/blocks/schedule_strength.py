@@ -6,12 +6,14 @@ wrong as well as when they were right. None of these is in the blocks so far.
 
 1. Capped margins. Lengths beaten are squashed by LIMIT x tanh(lengths / LIMIT): a length is a length close to the
    winner and nothing counts beyond about LIMIT lengths (a horse beaten thirty has stopped trying; the margin is
-   noise). The run's capped figure is c = 1 - capped lengths / LIMIT (1 the winner, 0 at the limit; a non-finisher 0).
+   noise). The run's capped figure is c = 1 - capped lengths / LIMIT (1 the winner, 0 at the limit; a non-finisher 0;
+   a finisher whose margin is not known has none).
        ss_cap_l1  ss_cap_m3  ss_cap_dec     the last run, the last three, decayed over a year
 
 2. Strength of schedule. Each run's c is multiplied by the strength of the field it met: the field's mean market
-   rating before the race, as a share of all fields' (model/blocks/market_rating.py mr_field, ranked over earlier
-   days). q = sqrt(c x field strength).
+   rating before the race, as a share of its pool's fields (model/blocks/market_rating.py mr_field, ranked over
+   earlier days; the flat and jumps apart, as that block rates them: their levels do not compare).
+   q = sqrt(c x field strength).
        ss_sos_dec     the decayed mean of q: the record, credited for what it was run against
        ss_sos_gap     that less the best rival's; ss_sos_z it standardised within today's race
        ss_field_l1    the strength of the last race's field less today's (above zero: dropping in class, on the
@@ -31,6 +33,9 @@ wrong as well as when they were right. None of these is in the blocks so far.
 
 5. Rank as a chance. A rank r in a field of n is worth (1 / n) x (1/r + ... + 1/n) (the harmonic form).
        ss_hp_mr  ss_hp_sos     the market rating's and the schedule record's rank in today's race, as that chance
+                               (a market rating every runner has, at least a prior; a schedule record only those that
+                               have run, so they are ranked among themselves for their number's part of the race, and
+                               a runner without one is left an average chance: the only one to have run reads 1 / n)
 
 Earlier days only for every record; today's field, trip and going are the card's.
 """
@@ -41,8 +46,10 @@ import numpy as np
 import pandas as pd
 
 from model.blocks import _resid
+from model.blocks.closed_form import capped_margin, per_day
 from model.blocks.cond_form import GOING, classify_going
 from model.blocks.form_variants import _ladder
+from model.blocks.market_rating import _pool
 from model.freshness_features import _Days, _col
 from model.race_shape import DIST_BANDS, asof_decayed_mean, bands, day_index, race_key
 
@@ -51,7 +58,7 @@ FEATURES = ["ss_cap_l1", "ss_cap_m3", "ss_cap_dec", "ss_sos_dec", "ss_sos_gap", 
             "ss_hp_sos"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "placing_numerical", "number_of_runners", "bfsp",
-         "total_dst_bt", "dist_furlongs", "going_description", "career_runs", "mr_field", "mr_share", "mr_rating",
+         "LB", "total_dst_bt", "dist_furlongs", "going_description", "career_runs", "mr_field", "mr_share", "mr_rating",
          "race_type", "surface_type"]
 AFTER = ("market_rating",)
 LIMIT = 15.0
@@ -81,22 +88,19 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     prev = np.clip(np.arange(len(H.u)) - 1, 0, None)
     has_prev = H.valid & (H.pos >= 1)
     pos = pd.to_numeric(_col(df, "placing_numerical"), errors="coerce").to_numpy(float)
-    n = pd.to_numeric(_col(df, "number_of_runners"), errors="coerce").to_numpy(float)
-    lb = pd.to_numeric(_col(df, "total_dst_bt"), errors="coerce").to_numpy(float)
     fin = np.isfinite(pos) & (pos >= 1)
-    lb = np.where(pos == 1, 0.0, np.where(fin & np.isfinite(lb), np.maximum(lb, 0.0), np.nan))
-    c = np.where(fin, 1.0 - np.tanh(np.where(np.isfinite(lb), lb, LIMIT * 3) / LIMIT), np.where(n > 1, 0.0, np.nan))
+    c = capped_margin(df, LIMIT)
 
     cols: dict[str, np.ndarray] = {}
-    lad = _ladder(H, H.per_block(c))
+    lad = _ladder(H, per_day(H, c, race))
     cols["ss_cap_l1"], cols["ss_cap_m3"] = H.to_rows(lad["l1"]), H.to_rows(lad["m3"])
     cols["ss_cap_dec"], _ = asof_decayed_mean(horse, day, c, horse, day, halflife_days=365.0)
 
-    # the field's strength as a share of all fields' on earlier days: one key, an as-of mean of "weaker than this"
+    # the field's strength as a share of its pool's fields on earlier days: an as-of mean of "weaker than this"
     field = pd.to_numeric(_col(df, "mr_field"), errors="coerce").to_numpy(float)
-    one = np.zeros(len(df), dtype=np.int64)
-    mu, _ = asof_decayed_mean(one, day, field, one, day, halflife_days=730.0)
-    sq, _ = asof_decayed_mean(one, day, field ** 2, one, day, halflife_days=730.0)
+    pool = _pool(df)
+    mu, _ = asof_decayed_mean(pool, day, field, pool, day, halflife_days=730.0)
+    sq, _ = asof_decayed_mean(pool, day, field ** 2, pool, day, halflife_days=730.0)
     sd = np.sqrt(np.maximum(sq - mu ** 2, 1e-9))
     strength = 1.0 / (1.0 + np.exp(-(field - mu) / sd))                     # 0..1, a half for an average field
     q = np.sqrt(np.clip(c, 0.0, 1.0) * strength)
@@ -111,12 +115,12 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     with np.errstate(invalid="ignore", divide="ignore"):
         z = ((s - g.transform("mean")) / g.transform("std")).where(g.transform("count") >= 3)
     cols["ss_sos_z"] = z.replace([np.inf, -np.inf], np.nan).to_numpy(float)
-    sb = H.per_block(strength)
+    sb = per_day(H, strength, race)
     cols["ss_field_l1"] = H.to_rows(np.where(has_prev, sb[prev], np.nan)) - strength
     runs = pd.to_numeric(_col(df, "career_runs"), errors="coerce").to_numpy(float)
     unexp = pd.Series(np.where(np.isfinite(runs), (runs <= EXPOSED).astype(float), np.nan), index=df.index)
     share = unexp.groupby(race).transform("mean").to_numpy(float)
-    cols["ss_met_unexp"] = H.to_rows(_ladder(H, H.per_block(share))["m5"])
+    cols["ss_met_unexp"] = H.to_rows(_ladder(H, per_day(H, share, race))["m5"])
 
     # how formful each race was: Spearman of the BSP order and the finishing order, finishers with a price
     bsp = pd.to_numeric(_col(df, "bfsp"), errors="coerce").to_numpy(float)
@@ -127,7 +131,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     d2 = ((rb - rp) ** 2).groupby(race).transform("sum")
     with np.errstate(invalid="ignore", divide="ignore"):
         rho = np.where(k >= 4, 1.0 - 6.0 * d2 / (k * (k ** 2 - 1.0)), np.nan)
-    lad = _ladder(H, H.per_block(rho))
+    lad = _ladder(H, per_day(H, rho, race))
     cols["ss_formful_l1"], cols["ss_formful_m3"] = H.to_rows(lad["l1"]), H.to_rows(lad["m3"])
     res, nfp = _resid.price_residual(df, day, race)
     w = np.clip((np.nan_to_num(rho, nan=0.0) + 1.0) / 2.0, 0.05, 1.0)
@@ -159,7 +163,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
 
     rows = pd.Series(1.0, index=df.index).groupby(race).transform("sum").to_numpy()
     cols["ss_hp_mr"] = _harmonic(gs.rank(ascending=False, method="min").to_numpy(float), rows)
-    cols["ss_hp_sos"] = _harmonic(g.rank(ascending=False, method="min").to_numpy(float), rows)
+    ranked = g.transform("count").to_numpy(float)
+    cols["ss_hp_sos"] = _harmonic(g.rank(ascending=False, method="min").to_numpy(float), ranked) * ranked / rows
 
     new = pd.DataFrame(cols, index=df.index)[FEATURES]
     return pd.concat([df.drop(columns=[c2 for c2 in FEATURES if c2 in df.columns]), new], axis=1)

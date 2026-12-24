@@ -2605,3 +2605,12 @@ about GBP38 a day above the real account (`execution-fill-and-sizing-1224`), so 
 - **To take it off**, remove `MISS_MEMORY_REPLACE: 'yes'` from predict.yml and predict-evening.yml.
 - A day it fails, the prices are what they always were; the run's log says `miss memory NOT applied`.
 - `predict-now.yml`, the by-hand run, carries neither this nor the all-weather correction: its prices are the model's own.
+
+## The residual member, in shadow (24 Dec 2026)
+
+Both prediction jobs also write `predicted_bfsp_residual` (`model/residual_member.py`, `data/models/residual_member/`): small trees that
+read 118 of the model's own features and move the price, memory included, by what it still tends to get wrong. **It changes no served
+price and no bet.** On 29 Oct to 21 Dec: error 0.3899 to 0.3833, +GBP10.12 a day in the replay (90% 2.72 to 17.61), deflated Sharpe
+0.145, far under the 0.95 bar (`residual-live-1224`, `residual-money-check-1224`). On eight stored morning cards it reads as it did on the
+results table (`residual-member-parity-1224`: card less table -0.0005, the two shifts correlate 0.981). It belongs to the price model it was
+fitted on: a retrain needs a new one, and it refuses features built under another setting. To take it off, remove `RESIDUAL_MEMBER_FILE`.
