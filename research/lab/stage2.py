@@ -25,15 +25,36 @@ PARAMS = dict(learning_rate=0.03, num_leaves=15, min_data_in_leaf=300, min_sum_h
               verbosity=-1, seed=7, max_bin=63, force_col_wise=True, deterministic=True)
 
 
+def earlier(lab, run, prefix, file, until="2024-12-28") -> np.ndarray:
+    """An older out-of-sample price of ours as a log share over the lab's rows (before `until`; NaN elsewhere and in a race not priced whole)."""
+    import io
+    import os
+
+    from research.lab.core import KEY
+    from research.strat100 import data_a as da
+    z = [f for _, f in da._artifact_zips(run, prefix, {}) if any(os.path.basename(n) == file for n in f.namelist())][0]
+    o = pd.read_csv(io.BytesIO(z.read([n for n in z.namelist() if os.path.basename(n) == file][0])), dtype={"race_time": str})
+    o["race_date"] = o["race_date"].astype(str).str[:10]
+    o = o[o["race_date"] < until].drop_duplicates(KEY, keep="last")
+    p = pd.Series(pd.to_numeric(o["predicted_bfsp"], errors="coerce").to_numpy(float), index=pd.MultiIndex.from_frame(o[KEY].astype(str)))
+    ix = pd.MultiIndex.from_frame(lab.meta[KEY].astype(str))
+    x = p.reindex(ix).to_numpy()
+    x[(ix.duplicated(keep="last")) | ~(x > 1)] = np.nan
+    whole = np.bincount(lab.race, ~np.isfinite(x), lab.R)[lab.race] == 0
+    ln.say(f"{file} of run {run}: {len(o):,} rows before {until}, {int(whole.sum()):,} of the lab's runners in races priced whole, "
+           f"error {np.abs(lab.race_softmax(np.where(whole, -np.log(np.where(whole, x, 2.0)), 0.0)) - lab.y)[whole].mean():.4f}")
+    return np.where(whole, lab.race_softmax(np.where(whole, -np.log(np.where(whole, x, 2.0)), 0.0)), np.nan)
+
+
 def frame(lab, prices: dict) -> pd.DataFrame:
     """One row a runner of the whole races where every runner has a morning price, a BSP and every one of `prices` (name: log share over the
-    lab's rows); `at` its row in the lab."""
+    lab's rows, NaN where there is none); `at` its row in the lab."""
     from trading.exchange import tick_down
     m = lab.meta
     w = pd.DataFrame({c: m[c].to_numpy() for c in ("race_date", "track", "race_time", "horse_name", "won")})
     w["at"], w["race"], w["morningwap"], w["morning_vol"], w["bsp"] = np.arange(lab.n), lab.race, m["wap"].to_numpy(), m["wap_vol"].to_numpy(), m["wap_bsp"].to_numpy()
     field = w.groupby("race").size()
-    w = w[lab.fold >= 0]
+    w = w[(lab.fold >= -1) & np.isfinite(np.column_stack(list(prices.values()))).all(1)]
     for k, u in prices.items():
         w[k] = np.exp(-u[w["at"]])
     ok = w[["morningwap", "bsp", *prices]].gt(1).all(axis=1)
@@ -55,7 +76,7 @@ def shape(w, price) -> np.ndarray:
                             gap.where(rk == 1).groupby(r).transform("max")]).astype(np.float32)
 
 
-def grow(X, off, q, g, rounds, params, valid=None):
+def grow(X, off, q, g, rounds, params, valid=None, step=STEP):
     """Trees from the offset; with valid = (X, off, q, g) the number (0 among them) with the least cross-entropy there."""
     import lightgbm as lgb
 
@@ -67,15 +88,16 @@ def grow(X, off, q, g, rounds, params, valid=None):
         return b
     Xv, ov, qv, gv = valid
     ce, s = {}, np.zeros(len(ov))
-    for k in range(0, rounds + 1, STEP):
+    for k in range(0, rounds + 1, step):
         if k:
-            s = s + b.predict(Xv, start_iteration=k - STEP, num_iteration=STEP, raw_score=True)
+            s = s + b.predict(Xv, start_iteration=k - step, num_iteration=step, raw_score=True)
         ce[k] = -float((qv * rb.group_log_softmax(ov + s, gv)).sum())
     return min(ce, key=ce.get)
 
 
-def walk(w, price, X, name, params=None) -> tuple:
-    """(u the two-weight logit, f the trees' part), over w's rows, NaN before the first scored month; X None: no trees."""
+def walk(w, price, X, name, params=None, cap=None, step=STEP, first=None) -> tuple:
+    """(u the two-weight logit, f the trees' part, the book, the gain by column), over w's rows, NaN before the first scored month (`first`, or the
+    fifth); X None: no trees; cap, step: the most trees and the grid they are chosen on."""
     q, mo, months = rb.normalise_within(1 / w["bsp"].to_numpy(float), rb.race_codes(w["race"])), w["month"].to_numpy(), sorted(w["month"].unique())
     inp = rb.closing_inputs(w.assign(morning_vol=0.0), model_col=price)
     codes = lambda i: rb.race_codes(w["race"].to_numpy()[i])  # noqa: E731
@@ -84,7 +106,7 @@ def walk(w, price, X, name, params=None) -> tuple:
     u, f, book, used, gain = np.full(len(w), np.nan), np.zeros(len(w)), np.full(len(w), np.nan), {}, 0.0
     for k, m in enumerate(months):
         tr, te = np.flatnonzero(mo < m), np.flatnonzero(mo == m)
-        if k < MIN_MONTHS or w["race"].to_numpy()[tr].size == 0 or len(np.unique(w["race"].to_numpy()[tr])) < WARM:
+        if k < MIN_MONTHS or (first and m < first) or len(np.unique(w["race"].to_numpy()[tr])) < WARM:
             continue
         c = fit(tr)
         u[te], book[te] = lin(c, te), c.book
@@ -92,7 +114,7 @@ def walk(w, price, X, name, params=None) -> tuple:
             continue
         a, b = np.flatnonzero(mo < months[k - 2]), np.flatnonzero((mo >= months[k - 2]) & (mo < m))
         c0 = fit(a)
-        n = used[m] = grow(X[a], lin(c0, a), q[a], codes(a), MAX_TREES, params or {}, (X[b], lin(c0, b), q[b], codes(b)))
+        n = used[m] = grow(X[a], lin(c0, a), q[a], codes(a), cap or MAX_TREES, params or {}, (X[b], lin(c0, b), q[b], codes(b)), step)
         if n:
             t = grow(X[tr], lin(c, tr), q[tr], codes(tr), n, params or {})
             f[te] = t.predict(X[te], raw_score=True)

@@ -2,7 +2,8 @@ name: Research lab
 
 # The lab (research/lab, 24 Dec 2026): one shared feature matrix, built once and kept in the Actions cache, and every
 # experiment in research/lab/exp/ run on it side by side, a job each. An experiment is a commit; a finished one moves
-# to research/lab/done/. With no experiment waiting nothing is built or run.
+# to research/lab/done/. With no experiment waiting nothing is built or run. An experiment with a line "# folds: 0 1 2 3 4"
+# is a job a fold (LAB_FOLD), named tag_f<fold>; the last job reads such folds together (research/lab/collect.py).
 #
 # Read-only: S3 for the database, GitHub for earlier runs' price files; nothing reaches Betfair or HRB. The repository is
 # public and so are its artifacts: the matrix stays in the cache, only out/ (price files and text) is uploaded.
@@ -32,6 +33,7 @@ jobs:
     timeout-minutes: 340
     outputs:
       exps: ${{ steps.exps.outputs.exps }}
+      collect: ${{ steps.exps.outputs.collect }}
       key: ${{ steps.key.outputs.lab }}
     steps:
       - uses: actions/checkout@v4
@@ -40,8 +42,14 @@ jobs:
         run: |
           python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
           import glob, json, os, re
-          tags = sorted(os.path.basename(f)[:-3] for f in glob.glob("research/lab/exp/*.py"))
-          print("exps=" + json.dumps([t for t in tags if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_]*", t)]))
+          jobs = []
+          for f in sorted(glob.glob("research/lab/exp/*.py")):
+              tag = os.path.basename(f)[:-3]
+              if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_]*", tag):
+                  line = re.search(r"^# *folds: *([0-4][0-4, ]*)$", open(f).read(), re.M)
+                  jobs += [{"tag": tag, "fold": k, "name": f"{tag}_f{k}"} for k in sorted(set(re.findall("[0-4]", line[1])))] if line else [{"tag": tag, "fold": "", "name": tag}]
+          print("exps=" + json.dumps(jobs))
+          print("collect=" + json.dumps(any(j["fold"] for j in jobs)))
           PY
       - uses: actions/setup-python@v5
         if: steps.exps.outputs.exps != '[]'
@@ -142,6 +150,7 @@ jobs:
           retention-days: 90
 
   experiment:
+    name: experiment (${{ matrix.exp.name }})
     needs: matrix
     if: needs.matrix.outputs.exps != '[]'
     runs-on: ubuntu-latest
@@ -150,7 +159,7 @@ jobs:
       fail-fast: false
       max-parallel: 7          # the 03:00 predictions, the traders and the watchdogs always find a runner
       matrix:
-        tag: ${{ fromJSON(needs.matrix.outputs.exps) }}
+        exp: ${{ fromJSON(needs.matrix.outputs.exps) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -159,7 +168,7 @@ jobs:
           cache: 'pip'
       - name: Install dependencies
         env:
-          TAG: ${{ matrix.tag }}
+          TAG: ${{ matrix.exp.tag }}
         run: |
           pip install -r requirements.txt
           # "# pip: torch==2.9.1 xgboost" in the experiment: torch's packages from PyTorch's CPU index, the others from PyPI
@@ -189,11 +198,13 @@ jobs:
           path: .lab_cache
           key: lab-${{ needs.matrix.outputs.key }}
           fail-on-cache-miss: true
-      - name: Run ${{ matrix.tag }}
+      - name: Run ${{ matrix.exp.name }}
         # shorter than the job, so that what it printed is still uploaded when the time runs out
         timeout-minutes: 320
         env:
-          TAG: ${{ matrix.tag }}
+          TAG: ${{ matrix.exp.tag }}
+          NAME: ${{ matrix.exp.name }}
+          LAB_FOLD: ${{ matrix.exp.fold }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OMP_NUM_THREADS: '4'
           PYTHONPATH: '.'
@@ -202,21 +213,64 @@ jobs:
           mkdir -p out
           ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 300; done ) &
           MEMLOG=$!
-          CODE=0; python -W ignore "research/lab/exp/$TAG.py" 2>&1 | tee "out/$TAG.txt" || CODE=$?
+          CODE=0; python -W ignore "research/lab/exp/$TAG.py" 2>&1 | tee "out/$NAME.txt" || CODE=$?
           kill $MEMLOG 2>/dev/null || true
           exit $CODE
       - name: Summary, and nothing but prices and text goes out
         if: always()
         env:
-          TAG: ${{ matrix.tag }}
+          NAME: ${{ matrix.exp.name }}
         run: |
-          { echo "### $TAG"; echo '```'; tail -c 60000 "out/$TAG.txt" 2>/dev/null || echo "no output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### $NAME"; echo '```'; tail -c 60000 "out/$NAME.txt" 2>/dev/null || echo "no output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # the artifact is public: no array, table or model file, and no text file the size of a matrix
           find out -type f \( -not \( -name '*.txt' -o -name '*.csv' -o -name '*.json' -o -name '*.md' -o -name '*.png' \) -o -size +60M \) -print -delete 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lab-${{ matrix.tag }}
+          name: lab-${{ matrix.exp.name }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  collect:
+    # the fold files of this run as one price a tag, with the lab's own report; a fold that failed is left out and said
+    needs: [matrix, experiment]
+    if: ${{ !cancelled() && needs.matrix.result == 'success' && needs.matrix.outputs.collect == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Restore the lab's matrix
+        # where it has left the cache by now, the folds are read on the public price files, without the money
+        uses: actions/cache/restore@v4
+        with:
+          path: .lab_cache
+          key: lab-${{ needs.matrix.outputs.key }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-*_f[0-4]
+          path: folds
+          merge-multiple: true
+      - name: Read the folds together
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OMP_NUM_THREADS: '4'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          CODE=0; python -W ignore -m research.lab.collect --dir folds 2>&1 | tee out/collect.txt || CODE=$?
+          { echo '```'; tail -c 60000 out/collect.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $CODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-collect
           path: out/
           if-no-files-found: ignore
           retention-days: 90

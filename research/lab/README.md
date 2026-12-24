@@ -33,3 +33,20 @@ Next (`next/`), in this order:
 
 `LAB_MINUTES` moves the clock of the nets and the trees. A file on folds 2 and 4 is compared with cx2 on those rows, as the report does.
 Every price is saved in `out/lab/<tag>.csv` (the job's artifact) for a stack of the best.
+
+## A fold a job
+
+A line `# folds: 0 1 2 3 4` in an experiment makes it a job a fold (`LAB_FOLD`), named `<tag>_f<fold>`, each writing `out/lab/<tag>_f<fold>.csv`; the
+workflow's last job puts the folds together (`collect.py`; a fold or a tag that failed is said and the rest is read), and so does a laptop:
+`GITHUB_TOKEN=... python -m research.lab.collect --run <run id>`.
+
+`members.py` is the served recipe at learning rate 0.04 and 6,000 rounds (8,000 for `mem_rx`), one seed, its five files in `next/`. They ask at full length what
+`tree_hub`, `tree_rel`, `race_ce` and `tree_race_nocm` ask short, so read those first and start only what is still open: 25 jobs, seven at a time, take the
+night. In order: `mem_rel` and `mem_logit` (one reads the other), `mem_rx`, `mem_own`, `mem_logit_nocm`. Rounds are fixed and the last 60 training days are
+in the fit, which cx2 and rx16 kept back to stop on: against those two that is a small help, between the members none.
+
+| file | what | minutes a fold, typical and on the slowest runner seen (from runs 51574094428, 51585097199 and 50990998426) |
+| --- | --- | --- |
+| `mem_logit`, `mem_logit_nocm`, `mem_rel` | the main member; without class_move; squared error with the race's mean off the residual | 110, 155 |
+| `mem_rx` | the race cross-entropy member with the composite, the seven blocks and class_move | 100, 155 |
+| `mem_own` | mem_rel's rule on handicaps (65.5% of the scored runners) and on the rest apart | 120, 175 |
