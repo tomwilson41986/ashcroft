@@ -277,6 +277,9 @@ def _facts(df: pd.DataFrame, price, bsp=None) -> pd.DataFrame:
     """The input contract from rows in the results table's columns (race_results, or the card made to match it)."""
     from model.aw_member import code_of
     code = pd.Series(code_of(df), index=df.index).astype(str)
+    said = df.get("race_code", pd.Series("", index=df.index)).fillna("").astype(str).str.lower().str.contains("weather")
+    going = df.get("going_description", pd.Series("", index=df.index)).fillna("").astype(str).str.lower().str.contains("standard")
+    code = code.mask(code.eq("flat") & (said | going), "aw")          # the results name the code; the card the going
     day = pd.to_datetime(df["race_date"]).dt.strftime("%Y-%m-%d")
     out = pd.DataFrame({"date": day, "race": df["track"].astype(str).str.strip() + "|" + df["race_time"].astype(str).str.strip(),
                         "horse": df["horse_name"], "track": df["track"], "race_type": code.map(_CODE_TYPE).fillna(""), "code": code,
@@ -295,7 +298,7 @@ def live_history(day: str, db: str = "horse_racing.db", reader=None, first: str 
     con = sqlite3.connect(f"file:{os.path.abspath(db)}?mode=ro", uri=True)
     try:
         cols = {r[1] for r in con.execute("PRAGMA table_info(race_results)")}
-        use = [c for c in ("race_date", "race_time", "track", "horse_name", "jockey_name", "trainer", "race_type", "race_name", "surface_type",
+        use = [c for c in ("race_date", "race_time", "track", "horse_name", "jockey_name", "trainer", "race_type", "race_code", "race_name", "surface_type",
                            "going_description", "dist_furlongs", "bfsp") if c in cols]
         res = pd.read_sql_query(f"SELECT {', '.join(use)} FROM race_results WHERE race_date >= ? AND race_date < ?", con, params=(start, day))
     finally:

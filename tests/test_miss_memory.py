@@ -201,3 +201,10 @@ def test_a_doubled_horse_costs_its_race_only(tmp_path, monkeypatch):
     same = two.track == two.track.iloc[0]
     np.testing.assert_allclose(out.predicted_bfsp_memory[same], two.predicted_bfsp[same])
     assert (np.log(out.predicted_bfsp_memory[~same] / two.predicted_bfsp[~same]).abs() > 1e-6).any()
+
+
+def test_all_weather_is_read_from_the_code_or_the_going():
+    r = pd.DataFrame({"race_date": "2025-01-01", "track": ["Southwell", "Southwell", "Newcastle", "Newcastle"], "race_time": "2.00.", "horse_name": list("abcd"),
+                      "race_type": ["", "Hurdle", "", ""], "surface_type": "Undulating", "race_code": ["All Weather", "National Hunt", None, None],
+                      "going_description": ["", "Good", "Standard To Slow", "Good"], "dist_furlongs": 8.0})
+    assert list(mm._facts(r, 3.0)["code"]) == ["aw", "hurdle", "aw", "flat"]
