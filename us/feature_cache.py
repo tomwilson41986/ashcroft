@@ -83,6 +83,7 @@ BLOCKS: dict[str, str] = {
     "speed": "us.blocks.speed",
     "pedigree": "us.blocks.pedigree",
     "fresh_post": "us.blocks.fresh_post",
+    "rating": "us.blocks.rating",
 }
 
 
