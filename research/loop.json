@@ -1,5 +1,5 @@
 {
-  "tag": "iter135-fx-hrb-machine",
+  "tag": "iter136-unserved-blocks",
   "recipe": "served",
   "replicate_base": false,
   "outcome": false,
@@ -19,33 +19,6 @@
   "bfsp_base_withhold": "",
   "variants": [
     {
-      "name": "fx_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
-    },
-    {
-      "name": "fx_dml_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
-    },
-    {
-      "name": "fx_rx16_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating",
-      "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1130"
-      }
-    },
-    {
       "name": "fxhm_stn",
       "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
@@ -55,68 +28,44 @@
       }
     },
     {
-      "name": "fxhm_dml_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
+      "name": "fxhm_rob",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
       "env": {
         "ASHCROFT_FEATURE_FIXES": "1130"
       }
     },
     {
-      "name": "fxhm_rx16_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
+      "name": "fxhm_cond",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,market_rating_cond,cond_form",
       "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+      "env": {
+        "ASHCROFT_FEATURE_FIXES": "1130"
+      }
+    },
+    {
+      "name": "fxhm_ir",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,inrunning",
+      "drop": "sire_runners,damsire_runners,track_draw_bias",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+      "env": {
+        "ASHCROFT_FEATURE_FIXES": "1130"
+      }
+    },
+    {
+      "name": "fxhm_placebo",
+      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,placebo",
+      "drop": "sire_runners,damsire_runners,track_draw_bias",
+      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
       "env": {
         "ASHCROFT_FEATURE_FIXES": "1130"
       }
     }
   ],
-  "ensembles": [
-    {
-      "name": "gate_fx",
-      "arms": [
-        "fx_stn",
-        "fx_dml_stn"
-      ],
-      "gate": {
-        "arm": "fx_rx16_stn",
-        "weights": [
-          1,
-          1,
-          1,
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
-      "name": "gate_fxhm",
-      "arms": [
-        "fxhm_stn",
-        "fxhm_dml_stn"
-      ],
-      "gate": {
-        "arm": "fxhm_rx16_stn",
-        "weights": [
-          1,
-          1,
-          1,
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          0
-        ]
-      },
-      "against": "gate_fx"
-    }
-  ],
-  "note": "The HRB ratings block (model/blocks/hrb_machine.py) on top of the feature fixes that passed on 30 Nov (feature-fixes-1130), in all three gated members: gate_fxhm against gate_fx, both on the matrix built with ASHCROFT_FEATURE_FIXES=1130, on iteration 130's folds. Under the switch the block reads the weight before the claim, as the card prints it (FA-02). track_draw_bias, empty for every live runner every day, is withheld from every arm. Pass: paired error at least 0.0007 below gate_fx, the 90% race-bootstrap interval below zero, Brier skill and concordance not resolved worse; CLV reported, not a veto. Development window only; the locked holdout is not read. Ledger iter135-fx-hrb-machine.",
+  "ensembles": [],
+  "note": "Retest of the unserved blocks worth one more reading, on the served recipe's main member (fxhm_stn: gate_fxhm's Huber member, ASHCROFT_FEATURE_FIXES=1130). rob: the seven blocks registered in iter123-rob-blocks and never read. cond: market_rating_cond with cond_form, never fitted together. ir: in-running form alone. placebo: ten columns of noise, the floor. Each against fxhm_stn, paired by runner. Pass, each: error at least 0.0007 below fxhm_stn AND below the placebo, 90% race interval below zero, Brier skill and concordance not resolved worse; CLV reported, not a veto. The same comparison with the horse miss memory on both arms is made beside. A pass goes to all three members and the gate as its own registration. The loop's end date is now the holdout's first day, 2026-03-28 (it was 2026-04-01). Ledger iter136-unserved-blocks.",
   "bfsp_args": "",
   "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
   "start_date": "2018-01-01",
