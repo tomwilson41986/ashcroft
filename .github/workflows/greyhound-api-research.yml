@@ -11,7 +11,7 @@ on:
       task:
         description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace or residual-batch'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm, residual-lab]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm, residual-lab, lab-seq, lab-columns]
         default: sectional-check
       artifacts:
         description: 'sp-lay-place-short-stream, sp-lay-equal-risk: the artifact ids to read (picks and stream marks), space-separated'
@@ -38,7 +38,7 @@ jobs:
   study:
     # the multi-job tasks have their own jobs below
     if: >-
-      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm", "residual-lab"]'), inputs.task) }}
+      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm", "residual-lab", "lab-seq", "lab-columns"]'), inputs.task) }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -952,6 +952,115 @@ jobs:
         with:
           name: residual-lab-${{ strategy.job-index }}-${{ github.run_number }}
           path: out/arms/
+          if-no-files-found: warn
+          retention-days: 90
+
+  # Columns made for the lab, S3 read only, kept as artifacts: the sequence network's forecasts filled back to June 2020
+  # (research/greyhound/seq_backfill.py, one job a seed, then their mean) and the night's blocks (night_columns.py)
+  lab-seq-build:
+    if: inputs.task == 'lab-seq'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {seed: 0, check: '--check-cut 2022-08-15'}
+          - {seed: 1, check: ''}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Install the network's library
+        run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Refit the network walk-forward
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.seq_backfill --seed ${{ matrix.seed }} --last 2026-05-31 --out out/columns ${{ matrix.check }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-seq-seed${{ matrix.seed }}-${{ github.run_number }}
+          path: |
+            out/columns/*.parquet
+            out/columns/*.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  lab-seq-merge:
+    needs: lab-seq-build
+    if: inputs.task == 'lab-seq'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-seq-seed*-${{ github.run_number }}
+          path: seeds
+      - name: The seeds' mean
+        run: python -m research.greyhound.seq_backfill --merge seeds --out out/columns
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-columns-sf-${{ github.run_number }}
+          path: out/columns/
+          retention-days: 90
+
+  lab-columns-build:
+    if: inputs.task == 'lab-columns'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Make the blocks
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.night_columns --blocks fp,rr,te --last 2026-05-31 --out out/columns
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-columns-night-${{ github.run_number }}
+          path: out/columns/
           if-no-files-found: warn
           retention-days: 90
 
