@@ -79,7 +79,7 @@ KNOBS: dict[str, dict] = {
     "gam": {"constrain": "gam", "params": {"num_leaves": 4, "learning_rate": 0.03}, "rounds": 4000, "early": 250},
     "fam": {"constrain": "fam"},
     # columns made in a job of their own (research/greyhound/night_columns.py, seq_backfill.py)
-    "fp": {"cols": ("fp",)}, "rr": {"cols": ("rr",)}, "te": {"cols": ("te",)}, "sf": {"cols": ("sf",)},
+    "fp": {"cols": ("fp",)}, "rr": {"cols": ("rr",)}, "te": {"cols": ("te",)}, "sf": {"cols": ("sf",)}, "rn": {"cols": ("rn",)},
 }
 #: what a family's features may always meet: the race's own shape (those the matrix holds)
 CONTEXT = ("trap", "field", "distance_m", "runs_before", "days_since", "grade_num")

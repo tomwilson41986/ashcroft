@@ -966,6 +966,8 @@ jobs:
     if: inputs.task == 'lab-seq'
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    env:
+      MODULE: ${{ fromJSON(inputs.lab || '{}').module == 'seq_residual' && 'seq_residual' || 'seq_backfill' }}
     strategy:
       fail-fast: false
       matrix:
@@ -997,7 +999,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
-        run: python -m research.greyhound.seq_backfill --seed ${{ matrix.seed }} --last 2026-05-31 --out out/columns ${{ matrix.check }}
+        run: python -m "research.greyhound.$MODULE" --seed ${{ matrix.seed }} --last 2026-05-31 --out out/columns ${{ matrix.check }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -1005,6 +1007,7 @@ jobs:
           path: |
             out/columns/*.parquet
             out/columns/*.json
+            out/columns/networks_*/**
           if-no-files-found: warn
           retention-days: 90
 
@@ -1013,6 +1016,8 @@ jobs:
     if: inputs.task == 'lab-seq'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MODULE: ${{ fromJSON(inputs.lab || '{}').module == 'seq_residual' && 'seq_residual' || 'seq_backfill' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -1026,10 +1031,10 @@ jobs:
           pattern: lab-seq-seed*-${{ github.run_number }}
           path: seeds
       - name: The seeds' mean
-        run: python -m research.greyhound.seq_backfill --merge seeds --out out/columns
+        run: python -m "research.greyhound.$MODULE" --merge seeds --out out/columns
       - uses: actions/upload-artifact@v4
         with:
-          name: lab-columns-sf-${{ github.run_number }}
+          name: lab-columns-${{ env.MODULE }}-${{ github.run_number }}
           path: out/columns/
           retention-days: 90
 
