@@ -206,6 +206,33 @@ def test_a_doubled_horse_costs_its_race_only(tmp_path, monkeypatch):
     assert (np.log(out.predicted_bfsp_memory[~same] / two.predicted_bfsp[~same]).abs() > 1e-6).any()
 
 
+def test_a_runner_alone_in_its_race_costs_nobody_else_the_memory(tmp_path, monkeypatch):
+    """Its price is 1.0, a book of one: until 24 Dec 2026 that read as a broken price and switched the memory off for the card."""
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    first = card.track == card.track.iloc[0]
+    one = pd.concat([card[first].iloc[[0]].assign(predicted_bfsp=1.0), card[~first]], ignore_index=True)
+    out = mm.maybe_apply(one, db, f, replace=True, reader=rd)
+    assert out.predicted_bfsp.iloc[0] == 1.0
+    assert (np.log(out.predicted_bfsp[1:] / one.predicted_bfsp[1:]).abs() > 1e-6).any()
+
+
+def test_too_many_unread_days_is_no_memory(tmp_path, monkeypatch, caplog):
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    asked = []
+
+    def refused(n):
+        def reader(d):
+            asked.append(d)
+            return pd.DataFrame() if len(asked) <= n else rd(d)
+        asked.clear()
+        return reader
+    assert "predicted_bfsp_pre_memory" in mm.maybe_apply(card, db, f, replace=True, reader=refused(3)).columns       # 3 of 39 days: served
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, db, f, replace=True, reader=refused(20)), card)
+    assert "miss memory NOT applied" in caplog.text and len(asked) == 4                                              # and it stops asking
+
+
 def test_all_weather_is_read_from_the_code_or_the_going():
     r = pd.DataFrame({"race_date": "2025-01-01", "track": ["Southwell", "Southwell", "Newcastle", "Newcastle"], "race_time": "2.00.", "horse_name": list("abcd"),
                       "race_type": ["", "Hurdle", "", ""], "surface_type": "Undulating", "race_code": ["All Weather", "National Hunt", None, None],
