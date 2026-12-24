@@ -1,9 +1,9 @@
-"""research/miss_memory.py on toy frames (made up, for the code only)."""
+"""model/miss_memory.py on toy frames (made up, for the code only)."""
 import numpy as np
 import pandas as pd
 import pytest
 
-from research import miss_memory as mm
+from model import miss_memory as mm
 
 COEF = {"own": 0.8, "riv": 0.6, "jky": 0.5}
 
@@ -124,3 +124,80 @@ def test_refit_finds_a_horse_effect(data):
     _, _, x = data
     b = mm.refit(x, "2025-01-20", ("own",))
     assert 0.3 < b["own"] < 3
+
+
+# ---- serving
+
+def _live(tmp_path, days=40):
+    """A made-up results table and prediction files, for the serving code only."""
+    import sqlite3
+    x = toy(days, seed=3)
+    res = pd.DataFrame({"race_date": x.date, "race_time": "2.30.", "track": x.track + x.race.str[-1], "horse_name": x.horse, "jockey_name": x.jockey,
+                        "trainer": x.trainer, "race_type": x.race_type, "race_name": "", "surface_type": "", "going_description": "Good",
+                        "dist_furlongs": x.dist, "bfsp": x.bsp})
+    db = tmp_path / "h.db"
+    con = sqlite3.connect(db)
+    day = x.date.max()
+    res[res.race_date < day].to_sql("race_results", con, index=False)
+    con.close()
+    files = {d: pd.DataFrame({"runner_name": g.horse.str.replace(" (IRE)", "", regex=False), "predicted_bfsp": g.price * 1.1, "predicted_bfsp_pre_aw": g.price})
+             for d, g in x.groupby("date")}
+    card = res[res.race_date == day].drop(columns="bfsp").assign(predicted_bfsp=x[x.date == day].price.to_numpy())
+    card["predicted_win_prob_norm"] = (1 / card.predicted_bfsp) / (1 / card.predicted_bfsp).groupby(card.track).transform("sum")
+    f = tmp_path / "m.json"
+    f.write_text('{"tag": "toy", "coef": {"own": 0.8, "riv": 0.6, "jky": 0.5}}')
+    return card, str(db), str(f), (lambda d: files.get(d, pd.DataFrame()))
+
+
+def test_serving_is_off_unless_named(tmp_path, monkeypatch):
+    monkeypatch.delenv(mm.FILE_ENV, raising=False)
+    card, db, _f, rd = _live(tmp_path)
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, db, reader=rd), card)
+
+
+def test_the_shadow_changes_no_served_price(tmp_path, monkeypatch):
+    monkeypatch.delenv(mm.REPLACE_ENV, raising=False)
+    monkeypatch.setattr(mm, "LIVE_FROM", "2025-01-01")
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    out = mm.maybe_apply(card, db, f, reader=rd)
+    pd.testing.assert_frame_equal(out[card.columns], card)
+    assert (np.log(out.predicted_bfsp_memory / out.predicted_bfsp).abs() > 1e-6).any()
+    book = lambda c: (1 / out[c]).groupby(out.track).sum()  # noqa: E731
+    np.testing.assert_allclose(book("predicted_bfsp_memory"), book("predicted_bfsp"), rtol=1e-9)
+
+
+def test_replace_keeps_the_price_before_it(tmp_path, monkeypatch):
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    out = mm.maybe_apply(card, db, f, replace=True, reader=rd)
+    np.testing.assert_allclose(out.predicted_bfsp_pre_memory, card.predicted_bfsp)
+    np.testing.assert_allclose(out.predicted_bfsp, out.predicted_bfsp_memory)
+    np.testing.assert_allclose(out.groupby("track").predicted_win_prob_norm.sum(), 1.0)
+
+
+def test_the_misses_are_read_against_the_price_before_every_correction(tmp_path):
+    card, db, _f, rd = _live(tmp_path)
+    h = mm.live_history(card.race_date.iloc[0], db, rd, first="2025-01-01")
+    x = toy(40, seed=3)
+    m = h.merge(x[["date", "horse", "price", "bsp"]], on=["date", "horse"], suffixes=("", "_x"))
+    assert len(m) == len(h) == (x.date < x.date.max()).sum()
+    np.testing.assert_allclose(m.price, m.price_x)                         # not the all-weather corrected price
+    np.testing.assert_allclose(m.bsp, m.bsp_x)
+
+
+def test_any_failure_leaves_the_prices(tmp_path):
+    card, db, f, rd = _live(tmp_path)
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, db, str(tmp_path / "none.json"), replace=True, reader=rd), card)
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, str(tmp_path / "none.db"), f, replace=True, reader=rd), card)
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, db, f, replace=True, reader=lambda d: pd.DataFrame()), card)
+
+
+def test_a_doubled_horse_costs_its_race_only(tmp_path, monkeypatch):
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    two = pd.concat([card, card.iloc[[0]]], ignore_index=True)
+    out = mm.maybe_apply(two, db, f, reader=rd)
+    same = two.track == two.track.iloc[0]
+    np.testing.assert_allclose(out.predicted_bfsp_memory[same], two.predicted_bfsp[same])
+    assert (np.log(out.predicted_bfsp_memory[~same] / two.predicted_bfsp[~same]).abs() > 1e-6).any()

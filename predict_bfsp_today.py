@@ -778,6 +778,10 @@ def prepare_and_predict(
         log.warning(f"never-missing fill not made: {e}")
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
+    # the miss memory (model/miss_memory.py; ledger memory-layer-1224): OFF unless MISS_MEMORY_FILE names its
+    # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
+    from model import miss_memory
+    target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
     target_df = aw_member.maybe_apply(target_df, aw_prepared)
@@ -816,6 +820,7 @@ OUTPUT_COLS = [
     "actual_bfsp", "bfsp_diff_pct", "value_edge", "placing_numerical",
     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
     "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
+    "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
 ]
 
 #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,

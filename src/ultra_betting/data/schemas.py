@@ -28,6 +28,10 @@ class Prediction(BaseModel):
     # the all-weather correction (model/aw_member.py): the price before it and the factor applied; None off it
     predicted_bfsp_pre_aw: float | None = None
     aw_factor: float | None = None
+    # the miss memory (model/miss_memory.py): its price, before the all-weather correction, and, only when it is
+    # served, the price before it; None off it
+    predicted_bfsp_memory: float | None = None
+    predicted_bfsp_pre_memory: float | None = None
     predicted_at: datetime = Field(default_factory=datetime.utcnow)
     prediction_id: str = ""  # {date}_{market_id}_{selection_id}
 
