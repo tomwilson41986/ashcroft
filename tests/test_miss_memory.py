@@ -1,4 +1,7 @@
 """model/miss_memory.py on toy frames (made up, for the code only)."""
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -203,6 +206,33 @@ def test_a_doubled_horse_costs_its_race_only(tmp_path, monkeypatch):
     assert (np.log(out.predicted_bfsp_memory[~same] / two.predicted_bfsp[~same]).abs() > 1e-6).any()
 
 
+def test_a_runner_alone_in_its_race_costs_nobody_else_the_memory(tmp_path, monkeypatch):
+    """Its price is 1.0, a book of one: until 24 Dec 2026 that read as a broken price and switched the memory off for the card."""
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    first = card.track == card.track.iloc[0]
+    one = pd.concat([card[first].iloc[[0]].assign(predicted_bfsp=1.0), card[~first]], ignore_index=True)
+    out = mm.maybe_apply(one, db, f, replace=True, reader=rd)
+    assert out.predicted_bfsp.iloc[0] == 1.0
+    assert (np.log(out.predicted_bfsp[1:] / one.predicted_bfsp[1:]).abs() > 1e-6).any()
+
+
+def test_too_many_unread_days_is_no_memory(tmp_path, monkeypatch, caplog):
+    card, db, f, rd = _live(tmp_path)
+    monkeypatch.setattr(mm.live_history, "__defaults__", ("horse_racing.db", None, "2025-01-01"))
+    asked = []
+
+    def refused(n):
+        def reader(d):
+            asked.append(d)
+            return pd.DataFrame() if len(asked) <= n else rd(d)
+        asked.clear()
+        return reader
+    assert "predicted_bfsp_pre_memory" in mm.maybe_apply(card, db, f, replace=True, reader=refused(3)).columns       # 3 of 39 days: served
+    pd.testing.assert_frame_equal(mm.maybe_apply(card, db, f, replace=True, reader=refused(20)), card)
+    assert "miss memory NOT applied" in caplog.text and len(asked) == 4                                              # and it stops asking
+
+
 def test_all_weather_is_read_from_the_code_or_the_going():
     r = pd.DataFrame({"race_date": "2025-01-01", "track": ["Southwell", "Southwell", "Newcastle", "Newcastle"], "race_time": "2.00.", "horse_name": list("abcd"),
                       "race_type": ["", "Hurdle", "", ""], "surface_type": "Undulating", "race_code": ["All Weather", "National Hunt", None, None],
@@ -225,3 +255,19 @@ def test_the_all_weather_refit_goes_on_only_with_the_memory():
     assert mm.aw_for(shadow, given, file) is given                       # a shadow, or a day it failed: as it always was
     assert mm.aw_for(served, None, file) is None                         # the correction off stays off
     assert mm.aw_for(served, given, str(root / "no_such.json")) is given  # a refit that cannot be read: the usual one
+
+
+def test_both_prediction_jobs_serve_it_the_same_way():
+    """The owner, 24 Dec 2026: "Use it from 26 December". The evening and the morning run price the same card the same way."""
+    import yaml
+    root = Path(__file__).resolve().parent.parent
+    got = []
+    for f in ("predict.yml", "predict-evening.yml"):
+        jobs = yaml.safe_load((root / ".github" / "workflows" / f).read_text())["jobs"]
+        env = [s["env"] for j in jobs.values() for s in j["steps"] if "pipeline.predict" in str(s.get("run", ""))]
+        assert len(env) == 1
+        got.append({k: env[0].get(k) for k in ("MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE", "AW_MEMBER_FILE", "CARD_AS_TABLE")})
+    assert got[0] == got[1] and got[0]["MISS_MEMORY_REPLACE"] == "yes"
+    meta = root / got[0]["MISS_MEMORY_FILE"]
+    assert set(json.loads(meta.read_text())["coef"]) == {"own", "riv", "jky"}
+    assert (meta.parent / json.loads(meta.read_text())["aw_member_file"]).exists()

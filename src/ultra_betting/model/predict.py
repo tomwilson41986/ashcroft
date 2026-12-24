@@ -159,6 +159,8 @@ def run_predictions(
             aw_factor=_factor(row.get("aw_factor")),
             predicted_bfsp_memory=_price(row.get("predicted_bfsp_memory")),
             predicted_bfsp_pre_memory=_price(row.get("predicted_bfsp_pre_memory")),
+            predicted_bfsp_residual=_price(row.get("predicted_bfsp_residual")),
+            predicted_bfsp_pre_residual=_price(row.get("predicted_bfsp_pre_residual")),
             # The card's price at prediction time: the only early price there
             # is, and the one closing-line value will be measured against.
             racecard_odds=_price(row.get("odds")),

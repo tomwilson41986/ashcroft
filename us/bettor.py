@@ -10,7 +10,7 @@ s3://$CAPTURE_BUCKET/sources/us/picks/<YYYY-MM-DD>.csv: entries 1 and 2) (track 
           LAPSE, US review 7 Dec 2026 section 5; MARKET_ON_CLOSE until then, which took that part at the BSP with no cap);
   place   the same in the race's PLACE market, where Betfair has one.
 With no early price holding STAKE by LATE_MINUTES before the off, the bet goes on at the BSP. No bet over 30-1: no
-order is sent while the best back, Betfair's near SP or its far SP is above MAX_EARLY_PRICE (cap_ok; the three together
+order is sent while the best back or Betfair's near SP is above MAX_EARLY_PRICE (cap_ok; the two together
 from the US review of 7 Dec 2026, section 5).
 (The owner, 3 Dec 2026: "only win bets and place bets please", "bet early price", "record BFSP"; until then GBP2 at
 the early price and at the BSP in the WIN market.) Each settled bet's BSP is recorded by --settle.
@@ -69,7 +69,7 @@ log = logging.getLogger(__name__)
 STAKE = 2.0                       # GBP a bet (the owner, 5 Dec 2026: "Change stake to £2"; GBP5 3-4 Dec, GBP2 from 2 Dec)
 MAX_DAY_STAKE = None              # no money cap (the owner, 3 Dec 2026: "no cap"); the day's ceiling is structural:
                                   # two bets a matched pick (Bettor.max_stake = 2 x STAKE x picks), so no loop can run on
-MAX_EARLY_PRICE = 31.0            # no back over 30-1: the cap on the best back, the near SP and the far SP (cap_ok)
+MAX_EARLY_PRICE = 31.0            # no back over 30-1: the cap on the best back and the near SP (cap_ok)
 REF_PREFIX = "usp-"
 STOP_KEYS = ("us/STOP", "trading/STOP")
 LEDGER_PREFIX = "us/bets"         # under the capture bucket: one JSON line a bet a day
@@ -196,12 +196,13 @@ def _finite(x) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def cap_ok(best_back, spn=None, spf=None, cap: float = MAX_EARLY_PRICE) -> tuple[bool, str]:
-    """The 30-1 cap held on all three prices at the decision (US review, 7 Dec 2026, section 5): (ok, why). Not ok
-    when the best back, Betfair's near SP (spn) or its far SP (spf) is above ``cap``. A price Betfair does not give
-    (None, NaN, Infinity: no projection yet) is not known and does not refuse by itself; the best back is the one
-    the caller must hold (the sp mode waits for one)."""
-    for name, v in (("best back", best_back), ("near SP", spn), ("far SP", spf)):
+def cap_ok(best_back, spn=None, cap: float = MAX_EARLY_PRICE) -> tuple[bool, str]:
+    """The 30-1 cap at the decision: (ok, why). Not ok when the best back or Betfair's near SP (spn) is above ``cap``.
+    The far SP was held too from 7 Dec 2026 (US review, section 5) and dropped on 24 Dec 2026 (the owner: "Drop far SP"):
+    it prices the SP money alone, so in a thin market it can sit far over a horse's real price. It is still logged
+    beside every bet (decision_spf). A price Betfair does not give (None, NaN, Infinity: no projection yet) is not
+    known and does not refuse by itself; the best back is the one the caller must hold (the sp mode waits for one)."""
+    for name, v in (("best back", best_back), ("near SP", spn)):
         f = _finite(v)
         if f is not None and f > cap:
             return False, f"{name} {f} over 30-1"
@@ -598,13 +599,13 @@ class Bettor:
                 p["_decision"] = self._decision(r[kind], bb, mins, now)
                 spn, spf = (sp.get(mid) or {}).get(p["selection_id"], (None, None))
                 p["_decision"].update(decision_spn=spn, decision_spf=spf)
-                ok, why = cap_ok(bb[0] if bb else None, spn, spf)
+                ok, why = cap_ok(bb[0] if bb else None, spn)
                 if not ok:                                      # no 30-1 shots: not bet, and not asked again
                     self._skip(p, kind, r[kind], mid, why)
                     continue
                 if self.mode == "sp":
                     # the whole stake at the BSP. The cap cannot ride on the order (sp_instruction), so it is held
-                    # above (cap_ok) against the best back, whatever money is on it, and the near and far SP where
+                    # above (cap_ok) against the best back, whatever money is on it, and the near SP where
                     # Betfair gives them; with no back price at all the bet waits,
                     # and at LATE_MINUTES is not made: nothing is bet that the cap was never checked against.
                     # take_would: what the take mode would have done on this book (the paired read's other arm)

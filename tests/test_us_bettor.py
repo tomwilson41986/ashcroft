@@ -487,20 +487,19 @@ def test_with_no_picks_the_bettor_waits_for_a_late_file(monkeypatch, capsys):
 # ---- PR A (US review, 7 Dec 2026, sections 5, 6 row 1 and 8): the cap on three prices, LAPSE, the defects.
 # Fixture books and fixture SP projections only; no figure here is data ----
 
-def test_cap_ok_refuses_when_any_of_the_three_prices_is_over_31():
-    assert b.cap_ok(4.0, 4.2, 3.9) == (True, "")
-    assert b.cap_ok(31.0, 31.0, 31.0) == (True, "")                       # 30-1 itself is inside the cap
-    assert b.cap_ok(32.0, 4.0, 4.0) == (False, "best back 32.0 over 30-1")
-    assert b.cap_ok(4.0, 31.5, 4.0) == (False, "near SP 31.5 over 30-1")
-    assert b.cap_ok(4.0, 4.0, 40.0) == (False, "far SP 40.0 over 30-1")
+def test_cap_ok_refuses_when_the_best_back_or_the_near_sp_is_over_31():
+    assert b.cap_ok(4.0, 4.2) == (True, "")
+    assert b.cap_ok(31.0, 31.0) == (True, "")                       # 30-1 itself is inside the cap
+    assert b.cap_ok(32.0, 4.0) == (False, "best back 32.0 over 30-1")
+    assert b.cap_ok(4.0, 31.5) == (False, "near SP 31.5 over 30-1")
     # a projection Betfair does not give (None, "NaN", "Infinity") is not known and does not refuse by itself
-    assert b.cap_ok(4.0, None, None)[0] and b.cap_ok(4.0, "NaN", "Infinity")[0] and b.cap_ok(None, None, None)[0]
+    assert b.cap_ok(4.0, None)[0] and b.cap_ok(4.0, "NaN")[0] and b.cap_ok(4.0, "Infinity")[0] and b.cap_ok(None, None)[0]
     assert b.MAX_EARLY_PRICE == 31.0
 
 
 @pytest.mark.parametrize("mode", ["take", "sp"])
-@pytest.mark.parametrize("spn,spf,why", [(35.0, 6.0, "near SP 35.0 over 30-1"), (5.0, 33.0, "far SP 33.0 over 30-1")])
-def test_no_order_is_sent_when_the_near_or_far_sp_is_over_31(mode, spn, spf, why):
+@pytest.mark.parametrize("spn,spf,why", [(35.0, 6.0, "near SP 35.0 over 30-1"), (33.0, 90.0, "near SP 33.0 over 30-1")])
+def test_no_order_is_sent_when_the_near_sp_is_over_31(mode, spn, spf, why):
     found, _ = b.match_picks(picks(), CAT)
     put, asked = {}, []
     ex = Book2(back=(4.0, 10.0))                                 # the best back is inside the cap
@@ -515,7 +514,18 @@ def test_no_order_is_sent_when_the_near_or_far_sp_is_over_31(mode, spn, spf, why
     assert bt.step(found, T1) == 0 and ex.sent == []             # not asked again
 
 
-def test_inside_the_cap_on_all_three_the_bet_goes_on_with_the_sp_logged():
+@pytest.mark.parametrize("mode", ["take", "sp"])
+def test_a_far_sp_over_31_no_longer_stops_a_bet_and_is_still_logged(mode):
+    """The owner, 24 Dec 2026: "Drop far SP"."""
+    found, _ = b.match_picks(picks(), CAT)
+    put = {}
+    bt = b.Bettor(Book2(back=(4.0, 10.0)), DAY, live=True, mode=mode, put=lambda k, v: put.__setitem__(k, v),
+                  sp_reader=lambda mids: {m: {7: (4.1, 120.9)} for m in mids})
+    assert bt.step(found, T2) == 2 and bt.unbet(found) == []
+    assert {(x["decision_spn"], x["decision_spf"]) for x in _ledger(put)} == {(4.1, 120.9)}
+
+
+def test_inside_the_cap_the_bet_goes_on_with_the_sp_logged():
     found, _ = b.match_picks(picks(), CAT)
     put = {}
     ex = Book2(back=(4.0, 10.0))
