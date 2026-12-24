@@ -89,3 +89,21 @@ Each is written in the ledger before its run. Nothing here changes the live lay.
 6. Lay by net edge.
 7. A place model judged against the place SP.
 8. Which table family carries the gain (after 1 and 3).
+
+## 7. Results of the tests
+
+Ledger tags in brackets; every figure is from the run named, on races already looked at (development evidence).
+
+**Test 6, lay by net edge** (`greyhound-lay-net-edge-1224`, run 51558092289): passed. Daily Sharpe 0.334 against 0.274,
+1 April 2024 to 30 November 2026. It allows a paper forward test only.
+
+**Test 2, the August to October fade** (`greyhound-residual-fade-1224`, run 51559165167): both rules failed.
+
+- The trainer, sire, sex and age columns do not explain the older gain. Without them the residual keeps 71% of it
+  (90% 63 to 79; the bar was under 50).
+- The trainer columns stay in the refit. Without them it loses 0.000268 a race on July 2025 to November 2026
+  (90% 0.000114 to 0.000419 lost).
+- The fade is still there without them: -0.000492 a race in August to October 2026, against -0.000776 with them.
+- It is not localised by track, field, grade, price band, runs before or trap. The cause is not found.
+- The bottom tenth laid at the win SP, July to November 2026: 0.28% of liability (90% -0.58 to 1.15), 7,702 lays,
+  against 1.65% (90% 1.36 to 1.94) on January 2024 to June 2026.
