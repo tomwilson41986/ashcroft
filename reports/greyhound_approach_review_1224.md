@@ -107,3 +107,11 @@ Ledger tags in brackets; every figure is from the run named, on races already lo
 - It is not localised by track, field, grade, price band, runs before or trap. The cause is not found.
 - The bottom tenth laid at the win SP, July to November 2026: 0.28% of liability (90% -0.58 to 1.15), 7,702 lays,
   against 1.65% (90% 1.36 to 1.94) on January 2024 to June 2026.
+
+**Test 1, the tables before and after the race** (`greyhound-pit-card-check-1224`, run 51626754269): failed.
+
+- Saved before the race against rebuilt that night (3,452 races, 24 November to 23 December 2026): 276 of 326 columns
+  agree, 48 do not, 2 had too few runners. No difference predicts the result.
+- Rebuilt with nothing after 2024 against tonight's (53,063 races of 2024): 487 of 503 agree, 13 do not, 3 had too few
+  runners. The difference of 10 of them predicts the result: later history is reaching them, or constants fitted on it.
+- 54 columns fail in all, most of them in sectional times (22), breeding (12) and trial figures (8). They leave test 3.
