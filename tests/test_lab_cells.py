@@ -130,7 +130,7 @@ def test_a_start_by_hand_is_the_boosters_own_start(lab, monkeypatch):  # noqa: F
 
 def test_the_last_ridge_reads_earlier_folds_only(full, monkeypatch):
     monkeypatch.setattr(core, "main", lambda fn: None)
-    spec = importlib.util.spec_from_file_location("last_ridge", ROOT / "research/lab/next/last_ridge.py")
+    spec = importlib.util.spec_from_file_location("last_ridge", next((ROOT / "research/lab").glob("*/last_ridge.py")))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     monkeypatch.setattr(ln, "HOLD", 0)                                              # the made-up lab has under six months before its folds

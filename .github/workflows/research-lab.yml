@@ -3,7 +3,8 @@ name: Research lab
 # The lab (research/lab, 24 Dec 2026): one shared feature matrix, built once and kept in the Actions cache, and every
 # experiment in research/lab/exp/ run on it side by side, a job each. An experiment is a commit; a finished one moves
 # to research/lab/done/. With no experiment waiting nothing is built or run. An experiment with a line "# folds: 0 1 2 3 4"
-# is a job a fold (LAB_FOLD), named tag_f<fold>; the last job reads such folds together (research/lab/collect.py).
+# is a job a fold (LAB_FOLD), named tag_f<fold>; the last job reads such folds together (research/lab/collect.py). A line "# parts: h1 h2"
+# (a letter but f, a digit or none) is a job a part, named tag_<part>, read by the experiment itself; a line "# live: yes" sets LAB_LIVE=1.
 #
 # Read-only: S3 for the database, GitHub for earlier runs' price files; nothing reaches Betfair or HRB. The repository is
 # public and so are its artifacts: the matrix stays in the cache, only out/ (price files and text) is uploaded.
@@ -46,10 +47,13 @@ jobs:
           for f in sorted(glob.glob("research/lab/exp/*.py")):
               tag = os.path.basename(f)[:-3]
               if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_]*", tag):
-                  line = re.search(r"^# *folds: *([0-4][0-4, ]*)$", open(f).read(), re.M)
-                  jobs += [{"tag": tag, "fold": k, "name": f"{tag}_f{k}"} for k in sorted(set(re.findall("[0-4]", line[1])))] if line else [{"tag": tag, "fold": "", "name": tag}]
+                  text = open(f).read()
+                  line = re.search(r"^# *folds: *([0-4][0-4, ]*)$", text, re.M)
+                  part = re.search(r"^# *parts: *([a-eg-z][0-9]?(?: +[a-eg-z][0-9]?)*) *$", text, re.M)
+                  each = [(k, f"_f{k}") for k in sorted(set(re.findall("[0-4]", line[1])))] if line else [(p, f"_{p}") for p in dict.fromkeys(part[1].split())] if part else [("", "")]
+                  jobs += [{"tag": tag, "fold": k, "name": tag + n} for k, n in each]
           print("exps=" + json.dumps(jobs))
-          print("collect=" + json.dumps(any(j["fold"] for j in jobs)))
+          print("collect=" + json.dumps(any(re.fullmatch("[0-4]", j["fold"]) for j in jobs)))
           PY
       - uses: actions/setup-python@v5
         if: steps.exps.outputs.exps != '[]'
@@ -186,7 +190,7 @@ jobs:
         # a line "# needs: db" in the experiment's file (core.Lab.people, core.Lab.results)
         id: needs
         env:
-          TAG: ${{ matrix.exp.tag || matrix.tag }}
+          TAG: ${{ matrix.exp.tag }}
         run: |
           if grep -qE '^# *needs: *db *$' "research/lab/exp/${TAG%%-*}.py"; then echo "db=yes" | tee -a "$GITHUB_OUTPUT"; fi
       - name: Download historic database from S3
@@ -227,6 +231,7 @@ jobs:
           mkdir -p out
           ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 300; done ) &
           MEMLOG=$!
+          if grep -qE '^# *live: *yes *$' "research/lab/exp/$TAG.py"; then export LAB_LIVE=1; fi
           CODE=0; python -W ignore "research/lab/exp/$TAG.py" 2>&1 | tee "out/$NAME.txt" || CODE=$?
           kill $MEMLOG 2>/dev/null || true
           exit $CODE

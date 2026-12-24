@@ -50,3 +50,10 @@ in the fit, which cx2 and rx16 kept back to stop on: against those two that is a
 | `mem_logit`, `mem_logit_nocm`, `mem_rel` | the main member; without class_move; squared error with the race's mean off the residual | 110, 155 |
 | `mem_rx` | the race cross-entropy member with the composite, the seven blocks and class_move | 100, 155 |
 | `mem_own` | mem_rel's rule on handicaps (65.5% of the scored runners) and on the rest apart | 120, 175 |
+
+## The candidate (`candidate.json`, `candidate.py`)
+
+`final_long` (a fold a job) -> its run number into `runs` -> `cand_pool` (reads it on the folds, writes the frozen file and its ledger line to its artifact) ->
+`folds_2024` (two half-years no choice of the night was made on) -> `live_once`, which opens 1 October to 21 December 2026 only for a frozen, registered and
+unread text. A line `# parts: h1 h2` is a job a part (`LAB_FOLD`), named `<tag>_<part>`, which the experiment reads itself; `# live: yes` opens the live days
+and belongs to `live_once` alone (`tests/test_lab_candidate.py`).

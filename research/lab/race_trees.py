@@ -64,9 +64,11 @@ class RelLoss(RaceLoss):
 
 
 def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), extra=None, folds=range(5), params=None, rate=RATE,
-        rounds=ROUNDS, bins=BINS, minutes=285.0, report=True):
+        rounds=ROUNDS, bins=BINS, minutes=285.0, report=True, stretch=True, whole=False):
     """kl None: the control, the runner-by-runner Huber on the same rows. absolute 0: the race's cross-entropy alone. loss: RaceLoss or RelLoss.
-    extra(lab, k, rows, n_train) -> {name: column over those rows}, cross-fitted on the training rows. Returns [(rows, u), ...]."""
+    extra(lab, k, rows, n_train) -> {name: column over those rows}, cross-fitted on the training rows. Returns [(rows, u), ...].
+    stretch: fewer rounds at a higher rate when the clock is short; without it the rounds and rate stay and the clock only stops them;
+    whole: a fit the clock would cut is an error instead."""
     import lightgbm as lgb
     clock, parts, names = ln.Clock(minutes), [], lab.names_of(groups_out=groups_out) if groups_out else lab.names
     ly, race, P = np.asarray(lab.y, float), lab.race, {**PARAMS, **(params or {})}
@@ -92,9 +94,14 @@ def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), ex
         lgb.train({**p, "learning_rate": rate}, ds, num_boost_round=20)
         pace = (time.time() - t) / 20
         fits = int(60 * clock.share(len(todo) - i, overhead=6.0) / pace)
-        n, lr = (rounds, rate) if fits >= rounds else (fits, min(rate * rounds / fits, 0.12))
-        ln.say(f"fold {k}: {len(tr):,} training rows, {len(names) + len(more):,} columns, {pace:.3f} s a round: {n:,} rounds at rate {lr:.3f}")
-        b = lgb.train({**p, "learning_rate": lr}, ds, num_boost_round=n)
+        n, lr = (rounds, rate) if fits >= rounds or not stretch else (fits, min(rate * rounds / fits, 0.12))
+        ln.say(f"fold {k}: {len(tr):,} training rows, {len(names) + len(more):,} columns, {pace:.3f} s a round: {n:,} rounds at rate {lr:.3f}, {pace * n / 60:.0f} minutes")
+        b = lgb.train({**p, "learning_rate": lr}, ds, num_boost_round=n, callbacks=[ln._stop_at(clock.end - 60 * clock.after)])
+        if b.current_iteration() < n:
+            late = time.time() > clock.end - 60 * clock.after
+            ln.say(f"    {'NOT THE RULE: the clock stopped the fit' if late else 'no split left: the fit ended'} at {b.current_iteration():,} of {n:,} rounds")
+            if late and whole:
+                raise TimeoutError(f"{tag}: the clock cut a fit that has to be whole")
         u = b.predict(Xt, raw_score=True)
         ln.curve(b, Xt, st, race[te], ly[te])
         if more:
