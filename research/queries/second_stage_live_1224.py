@@ -22,12 +22,15 @@ READING 1: race cross-entropy against the BSP book at the first read from 05:16 
    zero, and the placebo's not below zero.
 READING 2: the live rule, ladder fills level by level, closed at the BSP after cuts: GBP a day, learned less served, day interval
    above zero and the last 20 days of the same sign; the deflated Sharpe is printed, 0.95 stands for adoption.
+Beside, descriptive (the attack on this script, 24 Dec, before any result): a shape arm (the same trees on the prices' shape alone: the facts are
+claimed only if learned beats it), reading 1 on the reads after the day's price file was written, money at equal stakes and from 25 Oct.
 Both: a forward shadow is built. Nothing here changes the trader, closing_model_novol.json or closing_spread.json. The locked
 holdout's rows (28 Mar to 30 Sep 2026) are history only (a horse's last run): no price or bet of those days is scored. Days
 from 22 Dec 2026 belong to spread-close-forward-1222 and are never opened. A replayed price is not a fill.
 """
 from __future__ import annotations
 
+import multiprocessing
 import os
 import sqlite3
 import sys
@@ -67,7 +70,7 @@ MAX_TREES, STEP, LAG = 1200, 50, 2
 PARAMS = dict(learning_rate=0.03, num_leaves=15, min_data_in_leaf=300, min_sum_hessian_in_leaf=1.0, lambda_l2=20.0,
               feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1, verbosity=-1, seed=7)
 ORIG = rb.race_expected_clv
-CUR = {"sel": None, "facts": None, "booster": None}
+CUR = {"sel": None, "facts": None, "booster": None, "shape": None}
 pd.set_option("display.width", 220)
 
 
@@ -270,6 +273,8 @@ def fit(h):
     s = pd.Series(m.feature_importance("gain"), index=X.columns)
     print("gain share: " + ", ".join(f"{k} {v:.3f}" for k, v in (s / s.sum()).sort_values(ascending=False).items()))
     m.save_model(f"{OUT}/booster.txt")
+    S = X[SHAPE]                                                              # beside: the prices' shape alone, its own number of trees
+    trees(S, off, q, g, max(trees(S.iloc[a], off[a], q[a], c(a), MAX_TREES, (S.iloc[b], off[b], q[b], c(b))), STEP)).save_model(f"{OUT}/booster_shape.txt")
     return X
 
 
@@ -284,7 +289,10 @@ def boosted(back, lay, model_price, matched, model, n_draws=50000, rng=None, mar
     return back * inv - 1.0, 1.0 / inv
 
 
-def second(q, now, price, sel):
+def second(q, now, price, sel, shape_only=False):
+    if shape_only:
+        u = np.log(q) + CUR["shape"].predict(shape(np.zeros(len(q), int), now, price).to_numpy(float), raw_score=True, num_threads=1)
+        return np.exp(rb.group_log_softmax(u, np.zeros(len(u), int)))
     empty = np.full(len(FACTS), np.nan)
     x = np.column_stack([shape(np.zeros(len(q), int), now, price).to_numpy(float), np.array([CUR["facts"].get(int(s), empty) for s in sel])])
     u = np.log(q) + CUR["booster"].predict(x, raw_score=True, num_threads=1)
@@ -327,23 +335,23 @@ def day_job(job):
         D, rem, written = load(day)
         if D is None:
             return day, None, None, "no data found"
-        CUR["booster"] = lgb.Booster(model_file=f"{OUT}/booster.txt")
+        CUR["booster"], CUR["shape"] = (lgb.Booster(model_file=f"{OUT}/{n}.txt") for n in ("booster", "booster_shape"))
         true = {int(s): v for s, v in zip(new["sel"], new[FACTS].to_numpy(float))}
         rng, shuf = np.random.default_rng(1224), {}
         for _, z in new.groupby("market"):
             shuf.update({int(s): v for s, v in zip(z["sel"], z[FACTS].to_numpy(float)[rng.permutation(len(z))])})
         price = {c: {(m, int(s)): float(p) for m, s, p in new[["market", "sel", c]].itertuples(index=False)} for c in ("p", "p_mem")}
         model, rows = rb.load_closing_model(MODEL), []
-        ways = {"served": ("p", None), "learned": ("p", true), "placebo": ("p", shuf), "layer": ("p_mem", None), "layer_learned": ("p_mem", true)}
+        ways = {"served": ("p", None), "learned": ("p", true), "placebo": ("p", shuf), "shape": ("p", "shape"), "layer": ("p_mem", None), "layer_learned": ("p_mem", true)}
         for m in D.markets:
             polls = [(t, b) for t, b in (D.polls.get(m.market_id) or []) if b.status != "CLOSED"]
             for hh in READS:
                 hr, mi = map(int, hh.split(":"))
                 at = datetime(D.day.year, D.day.month, D.day.day, hr, mi, tzinfo=UK).astimezone(timezone.utc)
-                z = [b for t, b in polls if at <= t <= at + timedelta(minutes=12)]
+                z = [(t, b) for t, b in polls if at <= t <= at + timedelta(minutes=12)]
                 if not z:
                     continue
-                r = [(s, v) for s, v in z[0].runners.items() if v.status == "ACTIVE"]        # the whole card as the trader saw it
+                r = [(s, v) for s, v in z[0][1].runners.items() if v.status == "ACTIVE"]        # the whole card as the trader saw it
                 if len(r) < 2 or any(not v.back or (m.market_id, s) not in price["p"] for s, v in r):
                     continue
                 now = rb.market_now([v.back[0][0] for _, v in r], [v.lay[0][0] if v.lay else np.nan for _, v in r])
@@ -356,10 +364,10 @@ def day_job(job):
                     q = [price[c][(m.market_id, s)] for s, _ in r]
                     e = model.predict(rb.closing_inputs(pd.DataFrame({"race": 0, "morningwap": now, "predicted_bfsp": q, "morning_vol": 0.0})), np.zeros(len(r), int))
                     if fx is not None:
-                        CUR["facts"] = fx
-                        e = second(e, now, q, [s for s, _ in r])
+                        CUR["facts"] = fx if isinstance(fx, dict) else true
+                        e = second(e, now, q, [s for s, _ in r], isinstance(fx, str))
                     out.append(float(-(tgt * np.log(e[ran] / e[ran].sum())).sum()))              # given the horses that ran
-                rows.append((day, m.market_id, hh, len(r), *out))
+                rows.append((day, m.market_id, hh, len(r), bool(z[0][0] >= pd.Timestamp(written)), *out))
         D2, bets, old, plan = SimpleNamespace(**vars(D)), [], ac.ReplayExchange, strategy._plan_closing_clv
         ps = D.preds.drop_duplicates(["market_id", "selection_id"]).copy()
         ps["predicted_bfsp"] = [price["p_mem"].get((str(m), int(s)), p) for m, s, p in ps[["market_id", "selection_id", "predicted_bfsp"]].itertuples(index=False)]
@@ -378,7 +386,7 @@ def day_job(job):
         finally:
             ac.ReplayExchange, strategy._plan_closing_clv, rb.race_expected_clv = old, plan, ORIG
         bets = [b for b in bets if len(b)]
-        return day, pd.DataFrame(rows, columns=["day", "market", "read", "n", *ways]), pd.concat(bets, ignore_index=True) if bets else None, ""
+        return day, pd.DataFrame(rows, columns=["day", "market", "read", "n", "after_file", *ways]), pd.concat(bets, ignore_index=True) if bets else None, ""
     except Exception:  # noqa: BLE001
         return day, None, None, traceback.format_exc(limit=5)
 
@@ -409,14 +417,14 @@ def main():
     d.to_csv(f"{OUT}/prices.csv.gz", index=False)
     start = (FIRST + timedelta(WARM)).isoformat()
     del h, X
-    with ProcessPoolExecutor(max_workers=w) as ex:
+    with ProcessPoolExecutor(max_workers=w, mp_context=multiprocessing.get_context("spawn")) as ex:       # LightGBM hangs in a fork after a fit
         res = list(ex.map(day_job, [(x, d[d["day"] == x], x >= start) for x in sorted(d["day"].unique())]))
     for x, _, _, n in res:
         if n:
             print(f"-- {x}: {n}")
     R = pd.concat([a for _, a, _, _ in res if a is not None], ignore_index=True)
     R.to_csv(f"{OUT}/reads.csv.gz", index=False)
-    pairs = (("learned", "served"), ("placebo", "served"), ("layer", "served"), ("layer_learned", "layer"), ("layer_learned", "served"))
+    pairs = (("learned", "served"), ("placebo", "served"), ("shape", "served"), ("learned", "shape"), ("layer", "served"), ("layer_learned", "layer"), ("layer_learned", "served"))
     print("\n1. THE CLOSING FORECAST, race cross-entropy against the BSP book x 1000")
     ce = {}
     for a, b in pairs:
@@ -424,6 +432,9 @@ def main():
             q = ce[(a, hh)] = np.array(ratio(x[a] - x[b], np.ones(len(x)), x["day"])) * 1e3
             print(f"   {a} less {b} at {hh}: {len(x):,} races, {q[0]:+.3f} ({q[1]:+.3f} to {q[2]:+.3f})")
     x = R[R["read"] == READS[0]]
+    for hh, z in R[R["after_file"]].groupby("read"):
+        q = np.array(ratio(z["learned"] - z["served"], np.ones(len(z)), z["day"])) * 1e3
+        print(f"   learned less served at {hh}, reads after the price file was written: {len(z):,} races, {q[0]:+.3f} ({q[1]:+.3f} to {q[2]:+.3f})")
     print("   learned less served at 05:16 by month:", ((x["learned"] - x["served"]) * 1e3).groupby(x["day"].str[:7]).mean().round(2).to_dict())
     print(f"   READING 1: {'PASS' if ce[('learned', READS[0])][2] < 0 and ce[('placebo', READS[0])][2] >= 0 else 'FAIL'}")
 
@@ -446,6 +457,11 @@ def main():
         x = (daily[p].loc[i] - daily[q].loc[i]).to_numpy(float)
         a, last = f(x), f(x[-20:])
         print(f"   {p} less {q}, GBP a day {a}; last 20 days {last}; ahead {int((x > 0).sum())} of {len(x)}; DSR {overfit.dsr_check(x, nt, None)['dsr']}")
+        st = {k: bets[(bets["id"] == k) & ~bets["void"].astype(bool)].groupby("race_date")["stake"].sum().reindex(i, fill_value=0.0).sum() for k in (p, q)}
+        eq = (daily[p].loc[i] * st[q] / st[p] - daily[q].loc[i]).to_numpy(float)
+        late = np.array([d >= "2026-10-25" for d in i])
+        print(f"      at equal stakes {f(eq)}; GBP per 100 staked {100 * daily[p].loc[i].sum() / st[p]:.2f} against {100 * daily[q].loc[i].sum() / st[q]:.2f}; "
+              f"from 25 Oct {f(x[late])}")
         if (p, q) == ("learned", "served"):
             print(f"   READING 2: {'PASS' if a[1] > 0 and last[0] > 0 else 'FAIL'}")
     pd.DataFrame(daily).to_csv(f"{OUT}/daily.csv")
