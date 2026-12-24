@@ -19,6 +19,7 @@ import inspect
 import io
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -42,6 +43,8 @@ BASES = {**{n: (50990998426, "research-iter135", f"oos_{n}.csv") for n in ("gate
          "stn2": (51574094428, "research-iter137", "oos_stn2.csv"), "cx2": (51574094428, "research-iter137", "oos_cx2.csv")}
 #: the same two from the run's own fold files (kept 7 days), averaged as research_loop.average_arms does, while it has no comparison yet
 PARTS = {"stn2": ("fit-182", ("fxhm_stn", "fxhm_stn_s7")), "cx2": ("fit-182", ("fxhm_cx", "fxhm_cx_s7"))}
+#: the run whose artifact lab-wf_history holds exp/wf_history.py's prices (begun 24 Dec 22:06 UTC; until its job ends "no data found")
+HISTORY_RUN = 51674840790
 GRID = np.linspace(0, 1, 21)                                # the blend's weight on the experiment
 BANDS = ((1, 4), (4, 8), (8, 16), (16, 40), (40, 1e9))      # by the BSP
 DRAWS, SEED, BAR = 1000, 7, 0.03
@@ -196,14 +199,51 @@ class Lab:
                 self._bases[name] = self._from_frame(_base_frame(name), name)
         return self._bases[name].copy()
 
-    def _from_frame(self, o, name) -> np.ndarray:
+    def earlier(self, run, tag) -> np.ndarray:
+        """The log share of an earlier lab experiment's saved prices on every scored runner (NaN elsewhere): lab/<tag>.csv of run `run`'s artifact
+        lab-<tag>, or <tag>.csv in LAB_EARLIER_DIR when set. Its matrix and rounds are printed: a pair fitted on another matrix is no pair."""
+        return self._from_frame(_lab_csv(run, tag, os.environ.get("LAB_EARLIER_DIR"), self.live, self.info.get("key")), tag)
+
+    def history(self) -> np.ndarray:
+        """exp/wf_history.py's walk-forward price of every runner from July 2021, a log share (NaN where none): HISTORY_RUN's, or LAB_HISTORY_FILE."""
+        if "wf_history" not in self._bases:
+            o = _lab_csv(HISTORY_RUN, "wf_history", os.environ.get("LAB_HISTORY_FILE"), self.live)
+            self._bases["wf_history"] = self._from_frame(o, "wf_history", every=True)
+        return self._bases["wf_history"].copy()
+
+    # -- the results table ---------------------------------------------------------------------------------------
+    def results(self, cols, db=None) -> pd.DataFrame:
+        """Columns of race_results as text, a row a runner of lab.meta in its order ('' where there is none), the opened days only. The experiment's
+        file needs a line "# needs: db": research-lab.yml then fetches the database."""
+        r = _db_rows(list(cols), TRAIN_FROM, self.live, db)
+        twice = int(r.duplicated(KEY).sum())
+        idx = pd.MultiIndex.from_frame(self.meta[KEY].astype(str))
+        r = r.drop_duplicates(KEY, keep="last").set_index(KEY)
+        found = idx.isin(r.index)
+        say(f"   race_results: {len(r):,} runners read ({twice} there twice), {found.sum():,} of the lab's {self.n:,} found")
+        if found.mean() < 0.98:                              # a key that does not join would leave every name blank and say nothing
+            raise ValueError("the results table's keys are not the matrix's")
+        return r.reindex(idx).fillna("").reset_index(drop=True)
+
+    def people(self, db=None) -> pd.DataFrame:
+        """jockey, trainer, stallion of every runner of lab.meta, as model/miss_memory.py keys a name (no claim marks, points or spaces); '' unknown."""
+        from model import miss_memory as mm
+        r = self.results(["jockey_name", "trainer", "stallion"], db)
+        out = pd.DataFrame({"jockey": r["jockey_name"].map(mm.name_key), "trainer": r["trainer"].map(mm.name_key), "stallion": r["stallion"].map(mm.horse_key)})
+        out["stallion"] = out["stallion"].where(~out["stallion"].isin(["nan", "none"]), "")
+        say("   people: " + ", ".join(f"{c} {out[c].nunique():,} names, {out[c].eq('').mean():.3f} blank" for c in out))
+        return out
+
+    def _from_frame(self, o, name, every=False) -> np.ndarray:
+        """`every`: all rows, not the scored ones alone."""
         o = o.drop_duplicates(KEY, keep="last")
         idx = pd.MultiIndex.from_frame(self.meta[KEY].astype(str))
-        first = (self.fold >= 0) & ~idx.duplicated(keep="last")
+        first = np.ones(self.n, bool) if every else (self.fold >= 0) & ~idx.duplicated(keep="last")
         price = pd.Series(pd.to_numeric(o["predicted_bfsp"], errors="coerce").to_numpy(float),
                           index=pd.MultiIndex.from_frame(o[KEY].astype(str))).reindex(idx).to_numpy()
         u = np.where(first & (price > 1), -np.log(np.where(price > 1, price, 2.0)), np.nan)
-        say(f"   base {name}: {len(o):,} rows in the file, {np.isfinite(u).sum():,} of the {int((self.fold >= 0).sum()):,} scored runners priced")
+        say(f"   base {name}: {len(o):,} rows in the file, {np.isfinite(u).sum():,} of the {self.n if every else int((self.fold >= 0).sum()):,} "
+            f"{'' if every else 'scored '}runners priced")
         return self.race_softmax(u)
 
     def report(self, tag, u, rows=None, against=("gate_fxhm", "cx2")) -> dict:
@@ -236,6 +276,48 @@ def _base_frame(name) -> pd.DataFrame:
     say(f"   {name}: averaged from run {run}'s fold files ({', '.join(arms)})")
     logs = pd.concat([np.log(g) for g in got], axis=1, join="inner")
     return np.exp(logs.mean(axis=1)).rename("predicted_bfsp").reset_index()
+
+
+def _lab_csv(run, tag, local, live=False, key=None) -> pd.DataFrame:
+    """An earlier lab run's price file, the opened days only. `local`: that file, or a folder holding <tag>.csv, read instead."""
+    if local:
+        f = Path(local) / f"{tag}.csv" if Path(local).is_dir() else Path(local)
+        src = str(f)
+    else:
+        from research.strat100 import data_a as da
+        if not run:
+            raise ValueError(f"no run named for {tag}'s prices: the lead sets it (core.HISTORY_RUN, or the experiment's own constant)")
+        got = [(z, n) for a, z in da._artifact_zips(run, f"lab-{tag}", _ZIPS) if a == f"lab-{tag}" for n in z.namelist() if os.path.basename(n) == f"{tag}.csv"]
+        if not got:
+            raise da.NoData(f"no data found: run {run} has no artifact lab-{tag} holding {tag}.csv")
+        z, n = got[0]
+        f, src = io.BytesIO(z.read(n)), f"run {run}, artifact lab-{tag}"
+        log = "".join(z.read(x).decode(errors="replace") for x in z.namelist() if os.path.basename(x) == f"{tag}.txt")
+        was = re.search(r"; matrix (\w+)\)", log)
+        if key and was and was[1] != key:
+            say(f"   WARNING: {tag} was fitted on matrix {was[1]}, this is {key}: the same rows and features?")
+        for line in re.findall(r"^.*rounds at rate.*$", log, re.M):
+            say(f"     {tag} then: {line.strip()}")
+    o = pd.read_csv(f, dtype={"race_time": str})             # "2.30" must not become 2.3
+    o["race_date"] = o["race_date"].astype(str).str[:10]
+    keep = (o["race_date"] < HOLDOUT) | (live & o["race_date"].between(LIVE_FROM, LAST))
+    say(f"   {tag}: {src}, {len(o):,} rows, {int((~keep).sum()):,} of days not opened dropped, {o.loc[keep, 'race_date'].min()} to {o.loc[keep, 'race_date'].max()}")
+    return o[keep]
+
+
+def _db_rows(cols, first, live=False, db=None) -> pd.DataFrame:
+    """KEY and `cols` of race_results as text from the day `first`: before the holdout, and the live days only when they are open."""
+    import sqlite3
+    db = Path(db or os.environ.get("LAB_DB") or "horse_racing.db")
+    if not db.exists():
+        raise FileNotFoundError(f"no data found: no database at {db} (the line '# needs: db' in the experiment's file has it fetched)")
+    sql, days = f"SELECT {', '.join(KEY + [c for c in cols if c not in KEY])} FROM race_results WHERE ((race_date >= ? AND race_date < ?)", [first, HOLDOUT]
+    if live:
+        sql, days = sql + " OR (race_date >= ? AND race_date <= ?)", days + [LIVE_FROM, LAST]
+    with sqlite3.connect(f"file:{db.resolve()}?mode=ro", uri=True) as c:
+        r = pd.read_sql_query(sql + ")", c, params=days)
+    r["race_date"] = r["race_date"].astype(str).str[:10]
+    return r.astype(object).where(r.notna(), "").astype(str)
 
 
 _ZIPS: dict = {}

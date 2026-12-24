@@ -126,7 +126,8 @@ def curve(u, lb, race, fold, first=1) -> np.ndarray:
 
 class Memory:
     """The miss memory (model/miss_memory.py) on any price of ours: the frozen coefficients, a miss used from `lag` days on
-    (2: what the 03:00 run holds; 1: as the module's own backtest reads). The jockey term needs m["jockey"]."""
+    (2: what the 03:00 run holds; 1: as the module's own backtest reads). `coef` says which terms were read: the jockey's needs names in
+    m["jockey"], and what is served has it."""
 
     def __init__(self, m: pd.DataFrame, lag=2, coef=None):
         import json
@@ -135,7 +136,8 @@ class Memory:
         from model import miss_memory as mm
         if coef is None:
             coef = json.loads((Path(__file__).resolve().parents[2] / "data/models/miss_memory.json").read_text())["coef"]
-        self.coef = {t: float(v) for t, v in coef.items() if t != "jky" or "jockey" in m}
+        rides = "jockey" in m and m["jockey"].map(mm.name_key).ne("").any()          # a column of blanks is no jockey: the term would be 0 in silence
+        self.coef = {t: float(v) for t, v in coef.items() if t != "jky" or rides}
 
         class Book(mm._Book):
             def links(self):                               # the last thing the book builds: the runs too fresh go first
@@ -202,7 +204,8 @@ def _iv(t, f="+.4f") -> str:
 def read(R, arms: dict, control: dict, show=None, cuts=True, base=None, say=print) -> dict:
     """Print each arm's level and its paired difference (90% race intervals: research/lab/score.Races) from its control.
     R: score.Races on the scored rows. arms: {name: log share on R's rows}; control: {name: the arm it is read against, or None}.
-    base: the price an arm's shift is measured from, for the winner beside the BSP. show: the arms printed (default all)."""
+    base: the price an arm's shift is measured from, for the winner beside the BSP; its shift from its control is read as well (a curve
+    alone is above zero: the BSP's own favourites and outsiders, no leak). show: the arms printed (default all)."""
     S, out = {k: R.stats(u) for k, u in arms.items()}, {}
     s, bsp, code = starts(R.g), np.exp(R.lb), R.m["code"].to_numpy()
     for k in show or arms:
@@ -213,10 +216,9 @@ def read(R, arms: dict, control: dict, show=None, cuts=True, base=None, say=prin
         if c:
             d = lv["less"] = R.paired(S[k], S[c])
             text += f"\n     less {c}: error {_iv(d['error'])}  CE {_iv(d['ce'], '+.2f')}  Brier skill {_iv(d['brier_skill'])}  concordance {_iv(d['concordance'])}"
-        if base is not None and k != base:
-            w, se = beside_bsp(R.won, R.lq, u - arms[base], s)
-            lv["winner"] = (w, se)
-            text += f"\n     the winner beside the BSP: weight on its shift from {base} {w:+.3f} (se {se:.3f}{', ABOVE ZERO' if w > 1.645 * se else ''})"
+        for o in dict.fromkeys(x for x in (base, c) if base and x and x != k):
+            w, se = lv.setdefault("winner", {})[o] = beside_bsp(R.won, R.lq, u - arms[o], s)
+            text += f"\n     the winner beside the BSP: weight on its shift from {o} {w:+.3f} (se {se:.3f}{', ABOVE ZERO' if w > 1.645 * se else ''})"
         say(text)
         if c and cuts:
             def row(ks):

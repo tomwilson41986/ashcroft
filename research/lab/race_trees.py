@@ -5,7 +5,8 @@ normalised first: v = u less the race's log-sum, less the log share of the BSP b
 the absolute error past d, plus kl x the race's cross-entropy to the BSP. Pilot (118 features, 110,000 rows): -0.0073 (-0.0086 to -0.0061) with
 kl 10 against the runner-by-runner Huber, cross-entropy better too; kl 2 took more off the error by stretching the curve.
 
-fit() is one arm over the folds: the settings and rounds fixed beforehand, the error by rounds printed to be read, never to choose by.
+fit() is one arm over the folds: the settings and rounds fixed beforehand, the error by rounds printed to be read, never to choose by. Its extra
+columns may hold one named "start": no column but the score the trees begin from, added inside the losses by hand and to the forecast.
 """
 from __future__ import annotations
 
@@ -75,15 +76,18 @@ def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), ex
     for i, (k, tr, te) in enumerate(todo):
         tr = tr[np.isfinite(ly[tr])]
         more = extra(lab, k, np.r_[tr, te], len(tr)) if extra else {}
+        s = np.asarray(more.pop("start", np.zeros(len(tr) + len(te))), float)
+        s, st = s[:len(tr)], s[len(tr):]
         X, Xt = lab.X(tr, names, fold=k), lab.X(te, names, fold=k)
         if more:
             # in single precision before they are joined: one double column makes the whole copy double (6.5 GB beside X's 3.3)
             X = np.column_stack([X] + [c[:len(tr)].astype(np.float32) for c in more.values()])
             Xt = np.column_stack([Xt] + [c[len(tr):].astype(np.float32) for c in more.values()])
-        ds = lgb.Dataset(X, label=ly[tr], params={**ln.DATA, "max_bin": bins}, free_raw_data=True).construct()
+        ds = lgb.Dataset(X, label=ly[tr] - s if kl is None else ly[tr], params={**ln.DATA, "max_bin": bins}, free_raw_data=True).construct()
         del X
         gc.collect()
-        p = {**P, "objective": P.get("objective") if kl is None else loss(race[tr], ly[tr], d, kl, absolute)}
+        L = None if kl is None else loss(race[tr], ly[tr], d, kl, absolute)
+        p = {**P, "objective": P.get("objective") if L is None else lambda u, _, L=L, s=s: L(u + s)}
         t = time.time()
         lgb.train({**p, "learning_rate": rate}, ds, num_boost_round=20)
         pace = (time.time() - t) / 20
@@ -92,12 +96,12 @@ def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), ex
         ln.say(f"fold {k}: {len(tr):,} training rows, {len(names) + len(more):,} columns, {pace:.3f} s a round: {n:,} rounds at rate {lr:.3f}")
         b = lgb.train({**p, "learning_rate": lr}, ds, num_boost_round=n)
         u = b.predict(Xt, raw_score=True)
-        ln.curve(b, Xt, 0.0, race[te], ly[te])
+        ln.curve(b, Xt, st, race[te], ly[te])
         if more:
             g = b.feature_importance("gain")
             ln.say("    share of the gain of the added columns:", ", ".join(f"{c} {x / g.sum():.3f}" for c, x in zip(more, g[-len(more):])))
-        parts.append((te, u))
-        del ds, b, Xt, p
+        parts.append((te, st + u))
+        del ds, b, Xt, p, L
         gc.collect()
     if report:
         ln.report(lab, tag, parts)
