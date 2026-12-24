@@ -17,7 +17,7 @@ CUTS = ["2021-07-01", "2022-01-01", "2022-07-01", "2023-01-01", "2023-07-01", "2
 
 def run(lab):
     import lightgbm as lgb
-    d, ly, u, block = lab.meta["race_date"].to_numpy(str), np.asarray(lab.y, float), np.full(lab.n, np.nan), np.full(lab.n, "", object)
+    d, ly, u, block = lab.meta["race_date"].astype(str).to_numpy(object), np.asarray(lab.y, float), np.full(lab.n, np.nan), np.full(lab.n, "", object)
     todo = [(a, np.flatnonzero((d < str(pd.Timestamp(a) - pd.Timedelta(days=30))[:10]) & np.isfinite(ly)), np.flatnonzero((d >= a) & (d < b)))
             for a, b in zip(CUTS, CUTS[1:] + ["2024-12-28"])] + [(f"fold {k}", tr[np.isfinite(ly[tr])], te) for k, tr, te in lab.folds()]
     for a, tr, te in todo:
