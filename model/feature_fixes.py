@@ -8,7 +8,7 @@ computed exactly as before, bit for bit (tests/test_feature_fixes_1130.py):
     ASHCROFT_FEATURE_FIXES=1130     on: the fixes below
     unset, empty or "0"             off: the features as served today (the default)
 
-Any other value is refused, so a typo never builds a matrix nobody asked for.
+Any other value than these two is refused, so a typo never builds a matrix nobody asked for.
 
     FA-01   model/blocks/handicap_angles.py  hca_wt_vs_mark against the race's mode of (weight - rating), not the
             top weight less the top rating taken from different runners
@@ -18,6 +18,24 @@ Any other value is refused, so a typo never builds a matrix nobody asked for.
     FS-1/CONN-1  model/race_shape.py         asof_decayed_mean exact past 1,000 half-lives (no silent cap)
     CMB-3   model/custom_metrics.py, model/bfsp_features.py  the going read by exact name, not substring order
     CMB-1   model/custom_metrics.py          the DSLR family in real days whatever the datetime unit
+
+    ASHCROFT_FEATURE_FIXES=1224     on: the 1130 fixes and the repairs of the feature review of 24 Dec 2026
+                                    (outputs/model_review_1224/feature_verdicts_1224.xlsx, sheet Faults), one bundle for one test
+
+    D2      model/custom_metrics.py          a run's worth is its prize against the usual for the code and country plus its beaten
+                                             margin, not raw pounds times position squared
+    D3      model/form_windows.py, model/blocks/nbl_rating.py  a run not finished reads as a poor run, a fall as no reading
+    D5      model/blocks/connections_rating.py  both halves centred on what a horse at that stage does
+    D6      model/blocks/handicap_angles.py  weight for age taken out before a penalty is read
+    D7      model/custom_metrics.py, model/blocks/expected_time.py  the weight before the claim, as the card prints it
+    D8      model/blocks/_resid.py           the price's expectation by code and handicap, not one for all
+    D9      model/blocks/pedigree_bayes.py   the prior by exposure and code, a horse's own runs out of its relations
+    D11     the marks and figures compared only within the flat and all-weather, or within jumps
+    D12     model/blocks/hrb_machine.py      the class ladder reads pattern races and Irish races
+    D13     model/blocks/bookings.py         a rider or yard with no record starts at its stage's average, not at 0
+    D14     model/blocks/kalman.py           a run not finished is a bad run, an unrated horse is not in the median
+    D16     model/custom_metrics.py          a winning time of 0 is missing
+    D18     model/custom_metrics.py          runs counted on earlier days, as wins are
 
 The switch is read where each feature is computed, so it reaches the feature build, a drop-in block built on the
 cached matrix, the trainer and the live path alike. The feature cache keys a matrix built with it on apart
@@ -31,6 +49,8 @@ import re
 
 FLAG = "ASHCROFT_FEATURE_FIXES"
 VALUE = "1130"
+REVIEW = "1224"                         # the review's repairs, on top of the 1130 fixes
+VALUES = (VALUE, REVIEW)
 _OFF = ("", "0")
 
 #: the column the live path sets on rows that come from the 06:00 card (not the results table): their weight is
@@ -40,14 +60,19 @@ CARD_ROW = "_card_row"
 
 def setting() -> str:
     v = os.environ.get(FLAG, "").strip()
-    if v not in _OFF and v != VALUE:
-        raise ValueError(f"{FLAG}={v!r}: set it to {VALUE!r} for the fixes, or leave it unset")
+    if v not in _OFF and v not in VALUES:
+        raise ValueError(f"{FLAG}={v!r}: set it to {VALUE!r} or {REVIEW!r} for the fixes, or leave it unset")
     return "" if v in _OFF else v
 
 
 def active() -> bool:
-    """True when the 1130 fixes are on."""
-    return setting() == VALUE
+    """True when the 1130 fixes are on (1224 holds them too)."""
+    return setting() in VALUES
+
+
+def review() -> bool:
+    """True when the repairs of the 24 Dec 2026 feature review are on."""
+    return setting() == REVIEW
 
 
 def adopt(metas) -> str:
@@ -59,7 +84,7 @@ def adopt(metas) -> str:
     if len(want) > 1:
         raise ValueError(f"the model's members were trained under different feature fixes: {sorted(want)}")
     v = next(iter(want), "")
-    if v not in _OFF and v != VALUE:
+    if v not in _OFF and v not in VALUES:
         raise ValueError(f"the model was trained under feature fixes {v!r}, which this code does not have")
     if setting() != ("" if v in _OFF else v):
         import logging
