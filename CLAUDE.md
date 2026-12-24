@@ -323,6 +323,10 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
 - `model/aw_member.py` — the all-weather correction (served from 8 Dec 2026, the owner; ledger `serve-aw-member-1207`):
   the price level x a fitted member on all-weather runners only, inputs built from the raw history before the engine;
   on with `AW_MEMBER_FILE` (predict.yml, predict-evening.yml), any failure leaves the prices unchanged
+- `model/miss_memory.py` — the miss memory (served from 26 Dec 2026, the owner; ledger `serve-miss-memory-1224`): the price moved
+  by our own past misses on the horse, its rivals and the jockey, read against the price before it (`predicted_bfsp_pre_memory`);
+  on with `MISS_MEMORY_FILE` and `MISS_MEMORY_REPLACE` (predict.yml, predict-evening.yml), its own refit of the all-weather
+  correction going on with it; any failure leaves the prices unchanged
 - `train_bfsp.py` — Walk-forward training with all custom metrics
 - `predict_bfsp_today.py` — Daily BFSP predictions
 - `model/trainer.py` — Win probability model (classification)

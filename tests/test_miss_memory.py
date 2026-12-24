@@ -1,4 +1,7 @@
 """model/miss_memory.py on toy frames (made up, for the code only)."""
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -225,3 +228,19 @@ def test_the_all_weather_refit_goes_on_only_with_the_memory():
     assert mm.aw_for(shadow, given, file) is given                       # a shadow, or a day it failed: as it always was
     assert mm.aw_for(served, None, file) is None                         # the correction off stays off
     assert mm.aw_for(served, given, str(root / "no_such.json")) is given  # a refit that cannot be read: the usual one
+
+
+def test_both_prediction_jobs_serve_it_the_same_way():
+    """The owner, 24 Dec 2026: "Use it from 26 December". The evening and the morning run price the same card the same way."""
+    import yaml
+    root = Path(__file__).resolve().parent.parent
+    got = []
+    for f in ("predict.yml", "predict-evening.yml"):
+        jobs = yaml.safe_load((root / ".github" / "workflows" / f).read_text())["jobs"]
+        env = [s["env"] for j in jobs.values() for s in j["steps"] if "pipeline.predict" in str(s.get("run", ""))]
+        assert len(env) == 1
+        got.append({k: env[0].get(k) for k in ("MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE", "AW_MEMBER_FILE", "CARD_AS_TABLE")})
+    assert got[0] == got[1] and got[0]["MISS_MEMORY_REPLACE"] == "yes"
+    meta = root / got[0]["MISS_MEMORY_FILE"]
+    assert set(json.loads(meta.read_text())["coef"]) == {"own", "riv", "jky"}
+    assert (meta.parent / json.loads(meta.read_text())["aw_member_file"]).exists()
