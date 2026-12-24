@@ -24,7 +24,7 @@ import os
 import re
 import sqlite3
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import lightgbm as lgb
 import numpy as np
@@ -557,6 +557,27 @@ def betfair_card_fallback(target_date: date, why: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH, days: int = 10) -> str | None:
+    """The earlier day whose horses these are, if the card is an old one shown again; None for a real card.
+
+    horseracebase.com's page is not dated by the scrape: on 23 Dec 2026, a day with no racing, it still showed 22 Dec's
+    card and both runs priced it under the 23rd's date (ledger no-racing-1223). Half of a card having run on one day of the
+    last ten cannot happen on a real one. Never a reason to stop: a failure here says so and keeps the card."""
+    try:
+        from model.miss_memory import horse_key
+        names = set(card["horse_name"].map(horse_key)) - {""}
+        with sqlite3.connect(db_path) as conn:
+            ran = pd.read_sql_query("SELECT race_date, horse_name FROM race_results WHERE race_date >= ? AND race_date < ?", conn,
+                                    params=(str(target_date - timedelta(days=days)), str(target_date)))
+        if not names or ran.empty:
+            return None
+        share = ran["horse_name"].map(horse_key).isin(names).groupby(ran["race_date"].astype(str).str[:10]).sum() / len(names)
+        return str(share.idxmax()) if share.max() >= 0.5 else None
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"repeated card not checked: {e}")
+        return None
+
+
 def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     """Fetch today's race card from horseracebase.com; Betfair's recorded catalogue when it gives none.
     CARD_SOURCE=betfair reads Betfair's card without asking horseracebase.com (the fallback's check run)."""
@@ -582,6 +603,9 @@ def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     runners = get_todays_runners(session, user_id, target_date)
     if runners is None or len(runners) == 0:
         return betfair_card_fallback(target_date, "no runners")
+    old = repeated_card(runners, target_date)
+    if old:
+        return betfair_card_fallback(target_date, f"the page still shows {old}'s card")
     return runners
 
 

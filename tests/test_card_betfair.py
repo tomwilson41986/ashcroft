@@ -194,6 +194,31 @@ def test_hrb_card_is_kept_when_it_comes(monkeypatch):
     assert list(p.fetch_racecard_from_hrb(date(2026, 11, 17)).horse_name) == ["B"]
 
 
+def test_a_card_that_repeats_an_earlier_day_is_refused(monkeypatch, tmp_path):
+    """23 Dec 2026: no racing, and the page still showed 22 Dec's card."""
+    import sqlite3
+    import daily_predictions
+    import predict_bfsp_today as p
+    db = str(tmp_path / "r.db")
+    with sqlite3.connect(db) as c:
+        pd.DataFrame({"race_date": ["2026-12-22"] * 3 + ["2026-12-21"], "horse_name": ["In Limbo (IRE)", "Beta", "Gamma", "Delta"]}).to_sql(
+            "race_results", c, index=False)
+    old = pd.DataFrame({"horse_name": ["In Limbo", "Beta", "Gamma", "A Non-Runner"]})
+    new = pd.DataFrame({"horse_name": ["Beta", "One", "Two", "Three"]})                 # one horse out again within the week
+    assert p.repeated_card(old, date(2026, 12, 23), db) == "2026-12-22"
+    assert p.repeated_card(old, date(2026, 12, 26), db) == "2026-12-22"                 # still up after the blank days
+    assert p.repeated_card(new, date(2026, 12, 26), db) is None
+    assert p.repeated_card(old, date(2026, 12, 26), str(tmp_path / "none.db")) is None  # no table: the card is kept
+    monkeypatch.setattr(daily_predictions, "create_session", lambda: object())
+    monkeypatch.setattr(daily_predictions, "login", lambda s: "u1")
+    monkeypatch.setattr(daily_predictions, "get_todays_runners", lambda s, u, d: old)
+    monkeypatch.setattr(p, "repeated_card", lambda card, day: "2026-12-22")
+    monkeypatch.setattr(cb, "fetch_card", lambda day, db_path=None: pd.DataFrame({"horse_name": ["B"]}))
+    monkeypatch.delenv("CARD_SOURCE", raising=False)
+    monkeypatch.setenv("CARD_FALLBACK", "on")
+    assert list(p.fetch_racecard_from_hrb(date(2026, 12, 23)).horse_name) == ["B"]
+
+
 def test_class_and_prize_from_the_course_s_like_races():
     races = pd.DataFrame({
         "track": ["Wolverhampton"] * 5 + ["Kempton"],
