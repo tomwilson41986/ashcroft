@@ -24,7 +24,7 @@ from research.lab import core, pool, score
 from research.lab.core import HOLDOUT, KEY, SCORED, out_dir, say
 
 #: what each tag has to beat (its docstring): another tag of the run, or an earlier run's price
-CONTROL = {"mem_logit": "mem_logit_nocm", "mem_rel": "mem_logit", "mem_own": "mem_rel", "mem_rx": "fxhm_rx16_stn"}
+CONTROL = {"long_ce": "fxhm_rx16_stn", "mem_logit": "mem_logit_nocm", "mem_rel": "mem_logit", "mem_own": "mem_rel", "mem_rx": "fxhm_rx16_stn"}
 FOLD = re.compile(r"(.+)_f([0-4])\.csv$")
 AGAINST = ("gate_fxhm", "cx2", "stn2")
 
