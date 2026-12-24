@@ -820,6 +820,10 @@ def prepare_and_predict(
     # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
     from model import miss_memory
     target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
+    # the residual member (model/residual_member.py; ledger residual-member-1224), on the price with the memory: OFF
+    # unless RESIDUAL_MEMBER_FILE names its meta file; it takes our price's place only with RESIDUAL_MEMBER_REPLACE=yes
+    from model import residual_member
+    target_df = residual_member.maybe_apply(target_df)
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
     target_df = aw_member.maybe_apply(target_df, miss_memory.aw_for(target_df, aw_prepared))
@@ -859,6 +863,7 @@ OUTPUT_COLS = [
     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
     "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
     "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
+    "predicted_bfsp_residual", "predicted_bfsp_pre_residual",    # only with the residual member (model/residual_member.py)
 ]
 
 #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
@@ -968,7 +973,8 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
             fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
             out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
             out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
-        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory"):      # the prices kept beside it: the book too
+        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory", "predicted_bfsp_residual",
+                    "predicted_bfsp_pre_residual"):                              # the prices kept beside it: the book too
             if col in out.columns:
                 q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
                 out.loc[hit, col] = q.groupby(r).transform("sum") / q
