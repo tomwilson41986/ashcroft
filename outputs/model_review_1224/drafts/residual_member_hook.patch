@@ -1,0 +1,57 @@
+--- a/predict_bfsp_today.py
++++ b/predict_bfsp_today.py
+@@ -806,6 +806,10 @@
+     # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
+     from model import miss_memory
+     target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
++    # the residual member (model/residual_member.py; ledger residual-member-1224), on the price with the memory: OFF
++    # unless RESIDUAL_MEMBER_FILE names its meta file; it takes our price's place only with RESIDUAL_MEMBER_REPLACE=yes
++    from model import residual_member
++    target_df = residual_member.maybe_apply(target_df)
+     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
+     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
+     target_df = aw_member.maybe_apply(target_df, aw_prepared)
+@@ -845,6 +849,7 @@
+     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
+     "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
+     "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
++    "predicted_bfsp_residual", "predicted_bfsp_pre_residual",    # only with the residual member (model/residual_member.py)
+ ]
+ 
+ #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
+@@ -954,6 +959,11 @@
+             fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
+             out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
+             out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
++        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory", "predicted_bfsp_residual",
++                    "predicted_bfsp_pre_residual"):       # the prices kept beside it: each race's book back to one too
++            if col in out.columns:
++                q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
++                out.loc[hit, col] = q.groupby(r).transform("sum") / q
+         for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
+             if col in out.columns:
+                 out.loc[hit, col] = np.nan
+--- a/src/ultra_betting/data/schemas.py
++++ b/src/ultra_betting/data/schemas.py
+@@ -32,6 +32,10 @@
+     # served, the price before it; None off it
+     predicted_bfsp_memory: float | None = None
+     predicted_bfsp_pre_memory: float | None = None
++    # the residual member (model/residual_member.py), the same way: its price, before the all-weather correction, and,
++    # only when it is served, the price before it
++    predicted_bfsp_residual: float | None = None
++    predicted_bfsp_pre_residual: float | None = None
+     predicted_at: datetime = Field(default_factory=datetime.utcnow)
+     prediction_id: str = ""  # {date}_{market_id}_{selection_id}
+ 
+--- a/src/ultra_betting/model/predict.py
++++ b/src/ultra_betting/model/predict.py
+@@ -159,6 +159,8 @@
+             aw_factor=_factor(row.get("aw_factor")),
+             predicted_bfsp_memory=_price(row.get("predicted_bfsp_memory")),
+             predicted_bfsp_pre_memory=_price(row.get("predicted_bfsp_pre_memory")),
++            predicted_bfsp_residual=_price(row.get("predicted_bfsp_residual")),
++            predicted_bfsp_pre_residual=_price(row.get("predicted_bfsp_pre_residual")),
+             # The card's price at prediction time: the only early price there
+             # is, and the one closing-line value will be measured against.
+             racecard_odds=_price(row.get("odds")),
