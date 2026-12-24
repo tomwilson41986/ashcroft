@@ -812,6 +812,9 @@ def prepare_and_predict(
     except Exception as e:  # noqa: BLE001 - never a reason not to serve
         log.warning(f"never-missing fill not made: {e}")
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
+    # the booster's own price, before the race's book: OUTPUT_COLS' predicted_bfsp_raw is the price level's column, and
+    # update_for_non_runners would read this one as that and put it in predicted_bfsp's place
+    target_df = target_df.drop(columns=["predicted_bfsp_raw"], errors="ignore")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
     # the miss memory (model/miss_memory.py; ledger memory-layer-1224): OFF unless MISS_MEMORY_FILE names its
     # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
@@ -965,6 +968,10 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
             fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
             out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
             out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
+        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory"):      # the prices kept beside it: the book too
+            if col in out.columns:
+                q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
+                out.loc[hit, col] = q.groupby(r).transform("sum") / q
         for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
             if col in out.columns:
                 out.loc[hit, col] = np.nan
