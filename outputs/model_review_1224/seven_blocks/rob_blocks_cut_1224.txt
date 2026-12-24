@@ -1,0 +1,302 @@
+seven blocks, 97 columns; 3 builds at a time on 4 processors
+matrix features_58fa9939b933793aa715.parquet: not cached, building it
+1,078,317 priced rows, 3,175 race days; 982,918 rows before 2026-03-28 are compared and counted, the rest are only later days. Columns the blocks read that the matrix lacks: none
+first priced day 2018-01-01 (419 rows): the same as 2018-01-01, where the repaired blocks count their snapshots from; first on or after it 2018-01-01
+   full time_projection: built in 1.6 min
+   full head_to_head_x: built in 0.3 min
+   full sire_season: built in 0.4 min
+   full schedule_strength: built in 0.3 min
+   full public_r2: built in 0.2 min
+   full mm_ratings: built in 3.4 min
+   full closed_form: built in 4.4 min
+
+(d) TIME AND MEMORY, the whole matrix, 1,078,317 rows, 3 builds at a time, after 33 min
+   mm_ratings                    3.3 min (3.3 of processor); peak 1.22 GB, 0.52 above what it was handed
+   closed_form                   4.4 min (4.4 of processor); peak 1.82 GB, 0.97 above what it was handed
+   time_projection               1.6 min (1.6 of processor); peak 1.15 GB, 0.46 above what it was handed
+   head_to_head_x                0.2 min (0.2 of processor); peak 0.91 GB, 0.35 above what it was handed
+     reads market_rating         0.2 min (0.2 of processor); peak 0.98 GB, 0.25 above what it was handed
+   sire_season                   0.2 min (0.2 of processor); peak 1.83 GB, 0.86 above what it was handed
+     reads market_rating         0.1 min (0.1 of processor); peak 0.94 GB, 0.28 above what it was handed
+   schedule_strength             0.2 min (0.2 of processor); peak 1.67 GB, 0.70 above what it was handed
+   public_r2                     0.1 min (0.1 of processor); peak 1.22 GB, 0.47 above what it was handed
+
+THE DAYS
+snapshots: phase [12] of 30 never falls inside two runs of one value (205,452 pairs); counted from the first priced day it would be 12, from 2018-01-01 it would be 12
+   cut_snapshot    2026-01-19:  0 days after a snapshot, 200 runners that day, 966,570 rows up to it
+   cut_day_before  2025-09-20: 29 days after a snapshot, 645 runners that day, 927,960 rows up to it
+   cut_mid         2025-06-08: 15 days after a snapshot, 227 runners that day, 891,102 rows up to it
+   cut_2021        2021-06-29: 15 days after a snapshot, 259 runners that day, 411,406 rows up to it
+   card_snapshot   2026-01-19:  0 days after a snapshot, 200 runners that day, 966,570 rows up to it
+   card_mid        2025-10-04: 13 days after a snapshot, 557 runners that day, 933,498 rows up to it
+control, public_r2 reading two days ahead: 2,377 cells of the last day moved by the cut, 5,990 on the card (557 runners)
+   cut_snapshot    2026-01-19 time_projection            0 of   10,632,270 cells moved, in 1.6 min
+   cut_snapshot    2026-01-19 head_to_head_x             0 of    6,765,990 cells moved, in 0.2 min
+   cut_snapshot    2026-01-19 sire_season                0 of   11,598,840 cells moved, in 0.2 min
+   cut_snapshot    2026-01-19 schedule_strength          0 of   15,465,120 cells moved, in 0.4 min
+   cut_snapshot    2026-01-19 public_r2                  0 of   10,632,270 cells moved, in 0.2 min
+   cut_snapshot    2026-01-19 mm_ratings                 0 of   11,598,840 cells moved, in 3.0 min
+   cut_snapshot    2026-01-19 closed_form                0 of   27,063,960 cells moved, in 4.3 min
+   cut_day_before  2025-09-20 time_projection            0 of   10,207,560 cells moved, in 1.5 min
+   cut_day_before  2025-09-20 head_to_head_x             0 of    6,495,720 cells moved, in 0.2 min
+   cut_day_before  2025-09-20 mm_ratings                 0 of   11,135,520 cells moved, in 3.2 min
+   cut_day_before  2025-09-20 sire_season                0 of   11,135,520 cells moved, in 0.3 min
+   cut_day_before  2025-09-20 public_r2                  0 of   10,207,560 cells moved, in 0.2 min
+   cut_day_before  2025-09-20 schedule_strength          0 of   14,847,360 cells moved, in 0.3 min
+   cut_day_before  2025-09-20 closed_form                0 of   25,982,880 cells moved, in 3.6 min
+   cut_mid         2025-06-08 time_projection            0 of    9,802,122 cells moved, in 1.9 min
+   cut_mid         2025-06-08 head_to_head_x             0 of    6,237,714 cells moved, in 0.3 min
+   cut_mid         2025-06-08 sire_season                0 of   10,693,224 cells moved, in 0.3 min
+   cut_mid         2025-06-08 schedule_strength          0 of   14,257,632 cells moved, in 0.2 min
+   cut_mid         2025-06-08 mm_ratings                 0 of   10,693,224 cells moved, in 2.9 min
+   cut_mid         2025-06-08 public_r2                  0 of    9,802,122 cells moved, in 0.1 min
+   cut_mid         2025-06-08 closed_form                0 of   24,950,856 cells moved, in 3.2 min
+   cut_2021        2021-06-29 mm_ratings                 0 of    4,936,872 cells moved, in 0.9 min
+   cut_2021        2021-06-29 time_projection            0 of    4,525,466 cells moved, in 0.7 min
+   cut_2021        2021-06-29 head_to_head_x             0 of    2,879,842 cells moved, in 0.1 min
+   cut_2021        2021-06-29 closed_form                0 of   11,519,368 cells moved, in 1.1 min
+   cut_2021        2021-06-29 sire_season                0 of    4,936,872 cells moved, in 0.2 min
+   cut_2021        2021-06-29 schedule_strength          0 of    6,582,496 cells moved, in 0.2 min
+   cut_2021        2021-06-29 public_r2                  0 of    4,525,466 cells moved, in 0.1 min
+   card_snapshot   2026-01-19 time_projection            0 of        2,200 cells moved, in 1.9 min
+   card_snapshot   2026-01-19 head_to_head_x             0 of        1,400 cells moved, in 0.2 min
+   card_snapshot   2026-01-19 sire_season                0 of        2,400 cells moved, in 0.4 min
+   card_snapshot   2026-01-19 mm_ratings                 0 of        2,400 cells moved, in 2.8 min
+   card_snapshot   2026-01-19 public_r2                  0 of        2,200 cells moved, in 0.1 min
+   card_snapshot   2026-01-19 schedule_strength          0 of        3,200 cells moved, in 0.4 min
+   card_snapshot   2026-01-19 closed_form                0 of        5,600 cells moved, in 4.4 min
+   card_mid        2025-10-04 mm_ratings                 0 of        6,684 cells moved, in 2.8 min
+   card_mid        2025-10-04 time_projection            0 of        6,127 cells moved, in 1.3 min
+   card_mid        2025-10-04 head_to_head_x             0 of        3,899 cells moved, in 0.3 min
+   card_mid        2025-10-04 sire_season                0 of        6,684 cells moved, in 0.4 min
+   card_mid        2025-10-04 schedule_strength          0 of        8,912 cells moved, in 0.3 min
+   card_mid        2025-10-04 public_r2                  0 of        6,127 cells moved, in 0.2 min
+   card_mid        2025-10-04 closed_form                0 of       15,596 cells moved, in 4.1 min
+
+READING 1, the cut (every row up to it): PASS. 0 of 310,112,686 cells moved; columns built {'cut_snapshot': 97, 'cut_day_before': 97, 'cut_mid': 97, 'cut_2021': 97} of 97; control moved (2,377)
+   not the same to the last bit 0, different once stored as float32 0; largest difference 0, relative 0
+
+READING 2, the card (the day's own rows): PASS. 0 of 73,429 cells moved; columns built {'card_snapshot': 97, 'card_mid': 97} of 97; control moved (5,990)
+   not the same to the last bit 0, different once stored as float32 0; largest difference 0, relative 0
+   beside it, the live path's rows of earlier days: 0 of 184,233,167 cells moved
+   beside it, market_rating (served, read by two of them): 0 of 56,068,166 cells moved
+
+rob-blocks-cut-1224: PASS (reading 1 PASS, reading 2 PASS), ['mm_ratings', 'closed_form', 'time_projection', 'head_to_head_x', 'market_rating', 'sire_season', 'schedule_strength', 'public_r2'] at 51 min
+
+(c) OPEN QUESTIONS, 982,918 priced rows 2018-01-01 to 2026-03-27
+1. total_dst_bt (stored as str) read as a number (schedule_strength, closed_form as built in iteration 136) or by parse_beaten_lengths
+   finishers behind the winner: 820,215; both read it 820,181 (and differ on 0), only the number 0, only the parser 0, neither 34; the matrix's LB is there on 820,181 (0 of them the number misses) and is not the parser's on 0
+   winners: 103,946; both read it 21 (and differ on 0), only the number 0, only the parser 0, neither 103,925; the matrix's LB is there on 103,946 (103,925 of them the number misses) and is not the parser's on 21
+   the texts that read one way only, most common first: none
+   finishers with no number, read as beaten 45 lengths, by year: {2018: 2, 2019: 2, 2020: 1, 2021: 14, 2022: 4, 2023: 0, 2024: 4, 2025: 6, 2026: 1} of {2018: 102785, 2019: 103197, 2020: 87077, 2021: 107261, 2022: 100916, 2023: 100587, 2024: 101997, 2025: 99849, 2026: 16546}
+2. races with a stall: 61,759; a stall above number_of_runners in 27,988 (45.3%); by code {'aw': 0.382, 'flat': 0.501, 'nhflat': 0.0}, races {'aw': 24829, 'flat': 36928, 'nhflat': 2}; by year {2018: 0.417, 2019: 0.476, 2020: 0.51, 2021: 0.466, 2022: 0.437, 2023: 0.463, 2024: 0.452, 2025: 0.433, 2026: 0.317}
+   runners whose third of the draw changes when the highest stall is the divisor: 36,278 of 592,159; number_of_runners is not the priced rows held in 26 of 103,796 races (fewer rows 26, more 0)
+3. horses with two rows on one day: 0 of 982,918 horse-days (0 inside one race, 0 in two races); by year none
+4. first priced day 2018-01-01, against 2018-01-01: the same, so counting from it changes no value
+5. the 97 columns by year (all of it in columns_by_year.csv): share filled a year, then 2025's mean and sd and the largest absolute value of any year
+   feature           2018 2019 2020 2021 2022 2023 2024 2025 2026      mean        sd   largest
+   mmr_h             0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.029     0.280      1.52
+   mmr_h_w           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    20.209    16.479       146
+   mmr_share         0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.109     0.051      0.81
+   mmr_lshare        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.023     0.215      1.63
+   mmr_z             0.94 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00    -0.000     0.944      4.33
+   mmr_field         0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.029     0.181     0.721
+   mmr_tr            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.018     0.139     0.916
+   mmr_jk            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.028     0.123         1
+   mmr_sire          0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.017     0.115      1.09
+   mmr_conn          0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.029     0.214      1.95
+   mmr_conn_z        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.000     0.944      4.08
+   mmr_draw          0.58 0.61 0.61 0.59 0.60 0.61 0.61 0.62 0.43    -0.004     0.105     0.995
+   cf_n_h            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.028     0.086     0.431
+   cf_n_tr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.039     0.102     0.421
+   cf_n_jk           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.023     0.074     0.376
+   cf_n_sr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.014     0.044     0.325
+   cf_c_h            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.024     0.079     0.501
+   cf_c_tr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.037     0.094     0.484
+   cf_c_jk           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.021     0.069     0.452
+   cf_c_sr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.013     0.042     0.411
+   cf_t_h            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.802     3.506      21.2
+   cf_t_tr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     1.686     4.624      23.9
+   cf_t_jk           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     1.195     4.531      21.6
+   cf_t_sr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.538     1.947      20.5
+   cf_x_h            0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.073     0.426      2.81
+   cf_x_tr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.282     0.769       3.5
+   cf_x_jk           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.147     0.575      2.88
+   cf_x_sr           0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.104     0.317      1.99
+   cf_n_h_z          0.94 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00     0.000     0.944      4.14
+   cf_c_h_z          0.94 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00    -0.000     0.944      4.36
+   cf_t_h_z          0.84 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00     0.000     0.944         6
+   cf_x_h_z          0.94 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00    -0.000     0.944      4.39
+   cf_n_field        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.028     0.058     0.296
+   cf_c_field        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.024     0.054     0.389
+   cf_t_field        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.802     2.502      12.7
+   cf_x_field        0.94 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.073     0.264      1.74
+   cf_n_field_l1     0.74 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95    -0.001     0.043     0.252
+   cf_c_field_l1     0.74 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95    -0.001     0.041     0.333
+   cf_t_field_l1     0.74 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95    -0.012     1.791      12.4
+   cf_x_field_l1     0.74 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95    -0.001     0.213      1.57
+   tp_h              0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     1.797     5.608      61.9
+   tp_h_n            0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     4.637     3.173      29.2
+   tp_l1             0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     2.073    14.792       403
+   tp_m3             0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     1.929    12.104       195
+   tp_best           0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92    14.201    14.781       403
+   tp_z              0.50 0.87 0.88 0.89 0.90 0.89 0.90 0.90 0.92    -0.000     0.940       4.4
+   tp_gap            0.52 0.87 0.88 0.89 0.90 0.90 0.90 0.90 0.92    -4.924     4.420      61.6
+   tp_field          0.84 0.99 0.99 0.99 0.99 0.99 0.99 0.99 1.00     1.656     4.359      22.4
+   tp_vs_tf          0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     6.066    15.122       375
+   tp_l1_race        0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92     0.012    12.348       336
+   tp_l1_meet        0.53 0.88 0.88 0.89 0.90 0.90 0.90 0.90 0.92    -1.468     7.053       134
+   hx_jk             1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.000     0.016     0.139
+   hx_tr             1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.000     0.016     0.114
+   hx_jk_n           1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00   143.689   147.551  1.46e+03
+   hx_tr_n           1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00   126.340   201.804  3.95e+03
+   hx_jk_min         1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.049     0.029     0.231
+   hx_tr_min         1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.049     0.027     0.248
+   hx_jk_raw         1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.000     0.043     0.265
+   ss2_season        1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     3.787     0.606         4
+   ss2_m             1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.319     0.078      1.78
+   ss2_s             1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.003     0.011     0.425
+   ss2_cohort_m      1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.316     0.032      1.78
+   ss2_cohort_s      1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.000     0.004     0.425
+   ss2_trend_s       0.00 0.91 0.89 0.91 0.91 0.91 0.91 0.92 0.78    -0.003     0.038     0.422
+   ss2_volume        0.00 0.95 0.94 0.94 0.95 0.96 0.96 0.96 0.94     0.092     0.510      5.08
+   ss2_class         0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.789     1.070       120
+   ss2_ds_class      0.98 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.756     0.896       120
+   ss2_opp           0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00   106.698    15.876       120
+   ss2_opp_share     0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.062     0.046         1
+   ss2_class_vs_opp  1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.969     0.257      2.86
+   ss_cap_l1         0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.533     0.351         1
+   ss_cap_m3         0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.536     0.275         1
+   ss_cap_dec        0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.536     0.234         1
+   ss_sos_dec        0.77 0.92 0.91 0.92 0.92 0.92 0.92 0.92 0.95     0.459     0.187     0.996
+   ss_sos_gap        0.77 0.92 0.91 0.92 0.92 0.92 0.92 0.92 0.94    -0.142     0.142     0.984
+   ss_sos_z          0.76 0.91 0.91 0.92 0.92 0.92 0.92 0.92 0.94    -0.000     0.941      4.29
+   ss_field_l1       0.77 0.92 0.91 0.92 0.92 0.92 0.92 0.92 0.95    -0.000     0.145     0.893
+   ss_met_unexp      0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.431     0.381         1
+   ss_formful_l1     0.79 0.91 0.91 0.91 0.91 0.92 0.92 0.92 0.93     0.468     0.319         1
+   ss_formful_m3     0.79 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.476     0.210         1
+   ss_form_w         0.79 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.032     0.127      0.96
+   ss_pyth_trip      0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.527     0.120      0.95
+   ss_pyth_going     0.80 0.92 0.92 0.92 0.93 0.93 0.93 0.93 0.95     0.516     0.124     0.955
+   ss_pyth_rating    1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.419     0.277         1
+   ss_hp_mr          1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.113     0.105      0.75
+   ss_hp_sos         0.77 0.92 0.91 0.92 0.92 0.92 0.92 0.92 0.95     0.109     0.103      0.75
+   pr_all            1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.188     0.001     0.245
+   pr_track          0.77 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.001     0.029     0.155
+   pr_code           0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.001     0.033     0.109
+   pr_hcap           0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.002     0.077      0.14
+   pr_class          0.98 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.001     0.026     0.139
+   pr_month          0.96 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00    -0.000     0.016     0.118
+   pr_field          0.99 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.000     0.004    0.0914
+   pr_sum            1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00     0.000     0.115     0.421
+   pr_tr             0.49 0.74 0.80 0.80 0.84 0.86 0.87 0.87 0.87    -0.016     0.112     0.552
+   pr_jk             0.58 0.82 0.88 0.87 0.87 0.89 0.91 0.90 0.88    -0.029     0.104     0.576
+   pr_sire           0.62 0.86 0.88 0.90 0.92 0.92 0.93 0.94 0.94     0.007     0.073      0.53
+   since 2021: yearly mean moves by over half an sd in ['pr_all', 'pr_month', 'ss2_cohort_m', 'ss2_cohort_s', 'ss2_volume', 'tp_field', 'tp_h']; under 5% filled in a year none; one value only none; infinite none
+
+(e) EACH COLUMN BESIDE OUR PRICE'S MISS, log(BSP / price): above zero, the horses high on it start longer than we said. Descriptive
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   gate: 141,867 of 141,867 runners found in the matrix, 15,549 races, 2024-12-28 to 2026-03-27; sd of the race-centred miss 0.4537; by chance one column's |r| stays under 0.0056 19 times in 20, the largest of 97 is near 0.0079
+   oos_fxhm_stn.csv: run 51552786201, artifact research-iter136-unserved-blocks-180, oos_fxhm_stn.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   main: 141,867 of 141,867 runners found in the matrix, 15,549 races, 2024-12-28 to 2026-03-27; sd of the race-centred miss 0.4605; by chance one column's |r| stays under 0.0056 19 times in 20, the largest of 97 is near 0.0079
+   sorted by the size of the first figure. within: both taken from their race's mean (none for a column with one value a race); race level: race means
+   feature           block              gate within  folds  race level | main within  folds  race level
+   cf_t_field_l1     closed_form            -0.0466      5     +0.0116 |     -0.0436      5     +0.0052
+   cf_c_field_l1     closed_form            -0.0447      5     +0.0293 |     -0.0395      5     +0.0200
+   cf_n_field_l1     closed_form            -0.0442      5     +0.0307 |     -0.0397      5     +0.0237
+   ss_hp_sos         schedule_strength      -0.0328      5     -0.1480 |     -0.0107      4     -0.0992
+   tp_h              time_projection        -0.0323      5     -0.0509 |     -0.0158      5     -0.0431
+   ss_sos_gap        schedule_strength      -0.0321      5     -0.1609 |     -0.0038      4     -0.0976
+   tp_gap            time_projection        -0.0317      5     -0.0180 |     -0.0147      5     -0.0166
+   tp_z              time_projection        -0.0312      5     +0.0136 |     -0.0147      5     +0.0104
+   ss_field_l1       schedule_strength      -0.0310      5     +0.0231 |     -0.0281      5     +0.0228
+   ss_sos_dec        schedule_strength      -0.0298      4     -0.0880 |     -0.0009      3     -0.0673
+   ss_sos_z          schedule_strength      -0.0293      5     -0.0053 |     -0.0050      3     -0.0060
+   cf_x_field_l1     closed_form            -0.0272      5     +0.0161 |     -0.0233      5     +0.0181
+   tp_best           time_projection        -0.0271      5     -0.1132 |     -0.0106      4     -0.0807
+   cf_c_h_z          closed_form            -0.0269      5     -0.0053 |     -0.0005      4     -0.0032
+   cf_c_h            closed_form            -0.0261      5     -0.0737 |     +0.0004      2     -0.0602
+   ss_pyth_going     schedule_strength      -0.0255      5     -0.0425 |     -0.0267      5     -0.0283
+   ss_cap_l1         schedule_strength      -0.0241      4     -0.0938 |     +0.0009      3     -0.0585
+   tp_m3             time_projection        -0.0232      4     -0.0607 |     -0.0049      3     -0.0474
+   cf_c_jk           closed_form            -0.0226      4     -0.0087 |     -0.0022      3     -0.0238
+   cf_t_h_z          closed_form            -0.0223      4     -0.0015 |     -0.0002      3     -0.0039
+   cf_t_h            closed_form            -0.0220      4     -0.0519 |     -0.0013      3     -0.0434
+   ss_pyth_rating    schedule_strength      -0.0215      4     -0.0863 |     +0.0112      2     -0.0306
+   mmr_conn          mm_ratings             -0.0205      5     -0.0455 |     -0.0191      5     -0.0286
+   mmr_jk            mm_ratings             -0.0194      5     -0.0177 |     -0.0208      5     -0.0040
+   mmr_draw          mm_ratings             -0.0193      5     -0.0230 |     -0.0191      5     -0.0251
+   mmr_z             mm_ratings             -0.0192      4     -0.0018 |     +0.0046      3     +0.0003
+   mmr_share         mm_ratings             -0.0189      4     -0.1475 |     +0.0064      3     -0.0988
+   tp_l1             time_projection        -0.0189      5     -0.0527 |     -0.0049      2     -0.0387
+   mmr_conn_z        mm_ratings             -0.0185      5     +0.0028 |     -0.0175      5     -0.0003
+   ss_hp_mr          schedule_strength      -0.0182      4     -0.0923 |     +0.0104      3     -0.0558
+   mmr_lshare        mm_ratings             -0.0175      4     +0.0633 |     +0.0062      3     +0.0592
+   mmr_h             mm_ratings             -0.0175      4     -0.0600 |     +0.0062      3     -0.0533
+   cf_x_jk           closed_form            -0.0166      4     -0.0036 |     +0.0040      2     -0.0204
+   cf_c_tr           closed_form            -0.0163      4     +0.0230 |     +0.0061      4     +0.0049
+   cf_n_jk           closed_form            -0.0161      4     -0.0140 |     +0.0033      2     -0.0259
+   tp_l1_meet        time_projection        +0.0159      5     +0.0417 |     +0.0197      5     +0.0318
+   ss_cap_dec        schedule_strength      -0.0156      4     -0.0975 |     +0.0170      4     -0.0699
+   cf_n_h_z          closed_form            -0.0156      4     +0.0060 |     +0.0117      3     +0.0089
+   cf_x_tr           closed_form            -0.0155      4     +0.0287 |     +0.0070      4     +0.0101
+   cf_t_tr           closed_form            -0.0153      4     +0.0226 |     +0.0062      4     +0.0054
+   ss_cap_m3         schedule_strength      -0.0152      4     -0.1007 |     +0.0153      3     -0.0703
+   ss_met_unexp      schedule_strength      +0.0147      4     +0.1671 |     +0.0084      3     +0.1124
+   cf_n_h            closed_form            -0.0146      4     -0.0803 |     +0.0126      3     -0.0658
+   tp_vs_tf          time_projection        +0.0142      4     +0.0348 |     -0.0015      3     +0.0242
+   hx_jk_raw         head_to_head_x         -0.0125      4     -0.0013 |     +0.0067      3     -0.0005
+   mmr_h_w           mm_ratings             -0.0121      4     -0.1600 |     -0.0049      4     -0.1061
+   cf_c_sr           closed_form            -0.0114      5     +0.0339 |     -0.0031      4     +0.0213
+   cf_n_tr           closed_form            -0.0110      4     +0.0247 |     +0.0107      4     +0.0079
+   cf_t_sr           closed_form            -0.0106      5     +0.0351 |     -0.0020      2     +0.0230
+   ss_pyth_trip      schedule_strength      -0.0103      5     -0.0644 |     -0.0080      4     -0.0440
+   cf_t_jk           closed_form            -0.0099      3     +0.0195 |     +0.0056      2     -0.0006
+   tp_h_n            time_projection        -0.0089      4     -0.1515 |     +0.0004      2     -0.1021
+   cf_n_sr           closed_form            -0.0087      5     +0.0289 |     -0.0003      1     +0.0179
+   cf_x_sr           closed_form            -0.0080      4     +0.0386 |     +0.0009      3     +0.0254
+   mmr_sire          mm_ratings             -0.0079      5     -0.0336 |     -0.0072      5     -0.0243
+   mmr_tr            mm_ratings             -0.0075      4     -0.0299 |     -0.0048      4     -0.0220
+   tp_l1_race        time_projection        -0.0068      4     -0.0414 |     -0.0075      4     -0.0301
+   pr_jk             public_r2              -0.0065      4     -0.0017 |     +0.0124      4     -0.0224
+   hx_tr             head_to_head_x         -0.0063      3     -0.0106 |     -0.0085      4     -0.0082
+   pr_sire           public_r2              -0.0057      4     +0.0690 |     +0.0014      4     +0.0480
+   ss2_m             sire_season            -0.0057      5     -0.0531 |     +0.0008      3     -0.0349
+   cf_x_h            closed_form            -0.0057      4     -0.0479 |     +0.0221      5     -0.0462
+   ss_formful_l1     schedule_strength      -0.0051      4     +0.1347 |     -0.0088      5     +0.0917
+   ss2_cohort_s      sire_season            -0.0047      4     +0.0445 |     -0.0042      3     +0.0288
+   cf_x_h_z          closed_form            -0.0046      4     -0.0135 |     +0.0222      5     -0.0101
+   pr_tr             public_r2              -0.0045      3     +0.0500 |     +0.0123      4     +0.0179
+   ss2_trend_s       sire_season            -0.0038      3     +0.0077 |     -0.0030      3     +0.0103
+   hx_jk             head_to_head_x         +0.0037      3     +0.0121 |     -0.0021      3     +0.0114
+   ss_form_w         schedule_strength      +0.0036      2     +0.0114 |     +0.0215      3     +0.0094
+   ss_formful_m3     schedule_strength      -0.0035      4     +0.1549 |     -0.0071      5     +0.1050
+   ss2_opp           sire_season            +0.0033      3     -0.0452 |     +0.0036      4     -0.0363
+   ss2_cohort_m      sire_season            +0.0029      3     -0.0386 |     +0.0021      3     -0.0231
+   ss2_class_vs_opp  sire_season            -0.0027      3     +0.0446 |     +0.0023      2     +0.0308
+   ss2_opp_share     sire_season            -0.0024      3     +0.0185 |     +0.0051      3     +0.0085
+   hx_tr_min         head_to_head_x         -0.0023      3     -0.0770 |     -0.0034      4     -0.0552
+   hx_tr_n           head_to_head_x         -0.0022      2     -0.0071 |     +0.0099      4     -0.0189
+   hx_jk_min         head_to_head_x         -0.0019      4     -0.0871 |     -0.0045      4     -0.0651
+   ss2_class         sire_season            -0.0017      3     +0.0141 |     +0.0048      3     +0.0034
+   ss2_season        sire_season            +0.0017      2     -0.0379 |     +0.0017      3     -0.0210
+   ss2_s             sire_season            -0.0015      4     +0.0753 |     -0.0001      2     +0.0549
+   hx_jk_n           head_to_head_x         +0.0012      3     +0.0089 |     +0.0072      4     -0.0004
+   ss2_ds_class      sire_season            -0.0008      2     +0.0260 |     +0.0018      4     +0.0122
+   ss2_volume        sire_season            -0.0005      2     +0.0591 |     +0.0010      3     +0.0341
+   cf_n_field        closed_form                  -      0     -0.0803 |           -      0     -0.0658
+   cf_c_field        closed_form                  -      0     -0.0737 |           -      0     -0.0602
+   cf_x_field        closed_form                  -      0     -0.0479 |           -      0     -0.0462
+   cf_t_field        closed_form                  -      0     -0.0519 |           -      0     -0.0434
+   pr_track          public_r2                    -      0     +0.1045 |           -      0     +0.0828
+   pr_class          public_r2                    -      0     +0.0865 |           -      0     +0.0584
+   mmr_field         mm_ratings                   -      0     -0.0600 |           -      0     -0.0533
+   pr_field          public_r2                    -      0     +0.1118 |           -      0     +0.0872
+   pr_month          public_r2                    -      0     +0.1161 |           -      0     +0.1052
+   pr_code           public_r2                    -      0     +0.1471 |           -      0     +0.1110
+   pr_hcap           public_r2                    -      0     +0.1936 |           -      0     +0.1257
+   pr_sum            public_r2                    -      0     +0.2406 |           -      0     +0.1695
+   pr_all            public_r2                    -      0     +0.0089 |           -      0     +0.0057
+   tp_field          time_projection              -      0     -0.0509 |           -      0     -0.0431
+   the two prices' columns of figures correlate 0.604; largest by block {'closed_form': 0.0466, 'schedule_strength': 0.0328, 'time_projection': 0.0323, 'mm_ratings': 0.0205, 'head_to_head_x': 0.0125, 'public_r2': 0.0065, 'sire_season': 0.0057}
+done in 51 min

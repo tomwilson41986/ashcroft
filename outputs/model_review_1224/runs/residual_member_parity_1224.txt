@@ -1,0 +1,164 @@
+blocks needed: ['collateral', 'market_rating', 'connections_rating', 'pedigree_bayes', 'debut_market', 'market_metrics', 'debut', 'expected_time', 'exposure', 'form_lines', 'form_variants', 'future_form', 'gear', 'handicap_angles', 'head_to_head', 'hrb_machine', 'improvement', 'kalman', 'placement', 'race_relative', 'race_relative_wide', 'sectionals', 'time_figure']
+matrix: 1,078,317 rows, 165 columns read
+top 118: ['mr_share', 'db_x', 'rPMW3', 'db_pred', 'et_win', 'im_level_z', 'hca_wt_vs_mark', 'fw_lbs_l1', 'fv_lbpf_l1', 'rr_PMW3_z', 'rPMW5', 'mr_gap', 'rw_fv_nfp_e3_gap', 'rPMW10', 'fw_lbsc_w3', 'db_x_vs_mr', 'cr_sum_m_z', 'rw_fv_nfp_s8_gap', 'rw_EXP_NFP5_gap', 'fw_lbsc_l1', 'rr_LRNFP_gap', 'fw_lbs_w3', 'rRWOLR3', 'rr_fw_nfp_w5_gap', 'draw_field_weight', 'rTJNFP', 'db_vs_mr', 'rw_PMW5_z', 'rr_LR_LB_z', 'rr_PMW3_gap', 'rORR2LR', 'fr_days_since_code', 'cr_sum_m', 'rr_PMW10_z', 'rNFPLR3', 'RPS', 'fv_lbrel_l1', 'rw_fv_nfp_e6_gap', 'LR_ORR2', 'et_rank', 'racepacescore', 'mm_m_l1', 'weight_vs_avg', 'jockeyWOArank', 'im_n_trainer', 'rEXP_NFP5', 'rr_LRNFP_z', 'fw_mkt_l1', 'rw_fv_nfp_fsw_e6_gap', 'rr_horse_age_z', 'mr_n', 'CIL10', 'race_type_cat', 'dm_race_unexposed_share', 'mr_read_share', 'hm_h_n_dist', 'days_since_lr_num', 'RACE_Wins', 'it_runs_for_yard', 'kr_sd', 'median_or_num', 'going_experience', 'fr_gap_rel_race', 'sc_runs', 'ff_l5_n5_nfp', 'gr_runs_at', 'unexposure_score', 'ff_l3_n5_nfp', 'LR10_ORR2', 'LR5COUNT', 'course_experience', 'ff_l5_n5_wr', 'surface_runs', 'im_level', 'ff_l3_n5_wr', 'cd_experience', 'rw_preracehorsecareerRSR_gap', 'hm_h_plc_hcap', 'ex_perf_best3', 'h2h_meetings', 'pred_pace_spread', 'hm_fig_avg_going', 'LR_RACE_Wins', 'hm_h_win_hcap', 'first_at_distance', 'hca_lr_handicap', 'fv_lbw_l1', 'mm_l_bayes', 'course_front_edge', 'rRSR', 'fl_l1_wins', 'rw_preracehorsecareerLB_gap', 'pl_first_trip', 'fv_lbw_d365', 'cl_rivals', 'fv_lbpp_l1', 'tf_w5_rel', 'preracehorsecareerWins', 'mm_m_bayes', 'ex_headroom_w5', 'is_debut', 'pb_ped_unexp_m', 'hm_h_plc_code', 'fr_gap_vs_usual', 'pb_sire_trip_m', 'draw_x_style', 'ff_l1_n5_nfp', 'fv_lbpp_w5', 'fl_l3_plc', 'fw_rsr_w10', 'first_at_going', 'hm_h_plc_going', 'rw_preracehorsecareerRSR_z', 'first_on_surface', 'cl_lbs', 'hm_h_win_going', 'hm_h_win_code', 'rWinDensity30d']
+[   26m] matrix rows kept 144,488: 141,867 to fit on, 2,621 on the card days; 118 features
+
+
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+[    0m] fit rows 141,867 (run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv); 2024-12-28 to 2026-03-27; error with the memory 0.3571; no features on 0.0000
+[    1m] all118: 118 features, 1200 trees, chosen on {'from': '2026-02-01', 'error_no_trees': 0.3349740981812451, 'error': 0.32657809974204266}, 141,832 rows, 0.6 min; gain {'lf': 0.126, 'rk': 0.021, 'fr_gap_rel_race': 0.017, 'LR_ORR2': 0.017, 'mm_m_l1': 0.016, 'draw_x_style': 0.016, 'db_x': 0.014, 'weight_vs_avg': 0.014, 'rr_LRNFP_z': 0.014, 'fr_gap_vs_usual': 0.014, 'hm_fig_avg_going': 0.013, 'fr_days_since_code': 0.013}
+[    1m] held85: 85 features, 1200 trees, chosen on {'from': '2026-02-01', 'error_no_trees': 0.3349740981812451, 'error': 0.32737601293464996}, 141,832 rows, 0.4 min; gain {'lf': 0.136, 'rk': 0.02, 'fr_gap_rel_race': 0.02, 'mm_m_l1': 0.019, 'fr_gap_vs_usual': 0.019, 'mr_share': 0.018, 'fw_mkt_l1': 0.018, 'ex_headroom_w5': 0.018, 'fr_days_since_code': 0.017, 'rr_LRNFP_z': 0.017, 'LR_ORR2': 0.017, 'ex_perf_best3': 0.016}
+
+
+[   27m] the file is made
+[   31m] sectionals refreshed: True l': '79.6%'}
+wrote /home/runner/work/ashcroft/ashcroft/residual_parity_tmp/sectionals.csv.gz.part: 182,656 runs, 4.5 MB 
+[   28m] 2026-12-21: a served price for 1.000 of 257 card runners
+[   28m] 2026-12-21: racecards/2026-12-21_0318.csv, 257 runners, 29 races; served features the card lacks []
+
+2026-12-24 17:01:00,870 [WARNING] SERVING CHECKS {"all_nan_features": ["hca_penalty_edge_lbs"], "features": 1335, "flags": ["1 served features NaN for every runner: hca_penalty_edge_lbs"], "freshness": {"gap_days": 2, "last_result_day": "2026-12-19", "runners": 257, "runners_in_gap": 0, "target": "2026-12-21"}, "missing_features": [], "nan_in_never_missing": {}, "out_of_range": {"LR10wsum": 132, "
+2026-12-24 17:01:00,870 [ERROR] SERVING CHECK: 1 served features NaN for every runner: hca_penalty_edge_lbs
+2026-12-24 17:01:11,843 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 27,339 priced runs 2026-10-01 to 2026-12-19 on 80 days; 215 of 257 runners seen before, jockeys seen before 1.00; |log move| median 0.058, largest 0.462
+2026-12-24 17:01:11,901 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 257 of 257 runners read, 0 kept their price; |log move| median 0.046, largest 0.363
+2026-12-24 17:01:11,953 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 257 of 257 runners read, 0 kept their price; |log move| median 0.043, largest 0.322
+[   60m] 2026-12-21 done
+[   27m] 2026-10-29: a served price for 1.000 of 412 card runners
+[   27m] 2026-10-29: racecards/2026-10-29_0411.csv, 412 runners, 38 races; served features the card lacks []
+
+2026-12-24 17:28:12,329 [WARNING] SERVING CHECKS {"all_nan_features": [], "features": 1335, "flags": ["10 features NaN on the card where the trees hold no missing direction (read as 0.0): cd_experience 30, dist_experience 30, dist_furlongs 30, et_lengths 30, hm_h_n_dist 30, hm_h_n_td 30, im_n_trip 30, pb_sire_trip_m 30, pb_sire_trip_s 30, pl_first_trip 30"], "freshness": {"gap_days": 2, "last_resu
+2026-12-24 17:28:12,329 [ERROR] SERVING CHECK: 10 features NaN on the card where the trees hold no missing direction (read as 0.0): cd_experience 30, dist_experience 30, dist_furlongs 30, et_lengths 30, hm_h_n_dist 30, hm_h_n_td 30, im_n_trip 30, pb_sire_trip_m 30, pb_sire_trip_s 30, pl_first_trip 30
+2026-12-24 17:28:20,443 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 10,256 priced runs 2026-10-01 to 2026-10-27 on 27 days; 217 of 412 runners seen before, jockeys seen before 0.99; |log move| median 0.056, largest 0.554
+2026-12-24 17:28:20,511 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 382 of 412 runners read, 30 kept their price; |log move| median 0.037, largest 0.436
+2026-12-24 17:28:20,573 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 382 of 412 runners read, 30 kept their price; |log move| median 0.035, largest 0.465
+[   87m] 2026-10-29 done
+[   27m] 2026-11-21: a served price for 1.000 of 459 card runners
+[   27m] 2026-11-21: racecards/2026-11-21_0315.csv, 459 runners, 46 races; served features the card lacks []
+
+2026-12-24 17:55:30,748 [INFO] SERVING CHECKS {"all_nan_features": [], "features": 1335, "flags": [], "freshness": {"gap_days": 2, "last_result_day": "2026-11-19", "runners": 459, "runners_in_gap": 1, "target": "2026-11-21"}, "missing_features": [], "nan_in_never_missing": {}, "out_of_range": {"LR10wsum": 238, "LR5wsum": 328, "LRPTotalScore": 58, "form_rsi_5": 2, "fv_lbc_e6": 1, "fv_lbw_e6": 1, "h
+2026-12-24 17:55:39,995 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 17,153 priced runs 2026-10-01 to 2026-11-19 on 50 days; 313 of 459 runners seen before, jockeys seen before 1.00; |log move| median 0.062, largest 0.349
+2026-12-24 17:55:40,062 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 459 of 459 runners read, 0 kept their price; |log move| median 0.052, largest 0.488
+2026-12-24 17:55:40,123 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 459 of 459 runners read, 0 kept their price; |log move| median 0.053, largest 0.514
+[  114m] 2026-11-21 done
+[   28m] 2026-12-06: a served price for 1.000 of 255 card runners
+[   28m] 2026-12-06: racecards/2026-12-06_0314.csv, 255 runners, 22 races; served features the card lacks []
+
+2026-12-24 18:23:11,484 [WARNING] SERVING CHECKS {"all_nan_features": ["going_draw_shift", "td_draw_bias", "td_draw_screen", "td_dsh_level", "td_high_stall_nfp", "td_low_stall_nfp", "tdg_draw_bias"], "features": 1335, "flags": ["7 served features NaN for every runner: going_draw_shift, td_draw_bias, td_draw_screen, td_dsh_level, td_high_stall_nfp, td_low_stall_nfp, tdg_draw_bias"], "freshness": {"
+2026-12-24 18:23:11,484 [ERROR] SERVING CHECK: 7 served features NaN for every runner: going_draw_shift, td_draw_bias, td_draw_screen, td_dsh_level, td_high_stall_nfp, td_low_stall_nfp, tdg_draw_bias
+2026-12-24 18:23:20,707 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 22,321 priced runs 2026-10-01 to 2026-12-04 on 65 days; 172 of 255 runners seen before, jockeys seen before 0.99; |log move| median 0.056, largest 0.564
+2026-12-24 18:23:20,788 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 255 of 255 runners read, 0 kept their price; |log move| median 0.051, largest 0.496
+2026-12-24 18:23:20,839 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 255 of 255 runners read, 0 kept their price; |log move| median 0.055, largest 0.498
+[  142m] 2026-12-06 done
+[   27m] 2026-11-05: a served price for 1.000 of 424 card runners
+[   27m] 2026-11-05: racecards/2026-11-05_0410.csv, 424 runners, 45 races; served features the card lacks []
+
+2026-12-24 18:50:31,996 [WARNING] SERVING CHECKS {"all_nan_features": [], "features": 1335, "flags": ["10 features NaN on the card where the trees hold no missing direction (read as 0.0): cd_experience 23, dist_experience 23, dist_furlongs 23, et_lengths 23, hm_h_n_dist 23, hm_h_n_td 23, im_n_trip 23, pb_sire_trip_m 23, pb_sire_trip_s 23, pl_first_trip 23"], "freshness": {"gap_days": 2, "last_resu
+2026-12-24 18:50:31,996 [ERROR] SERVING CHECK: 10 features NaN on the card where the trees hold no missing direction (read as 0.0): cd_experience 23, dist_experience 23, dist_furlongs 23, et_lengths 23, hm_h_n_dist 23, hm_h_n_td 23, im_n_trip 23, pb_sire_trip_m 23, pb_sire_trip_s 23, pl_first_trip 23
+2026-12-24 18:50:40,007 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 12,746 priced runs 2026-10-01 to 2026-11-03 on 34 days; 229 of 424 runners seen before, jockeys seen before 0.99; |log move| median 0.050, largest 0.365
+2026-12-24 18:50:40,069 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 401 of 424 runners read, 23 kept their price; |log move| median 0.042, largest 0.490
+2026-12-24 18:50:40,128 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 401 of 424 runners read, 23 kept their price; |log move| median 0.038, largest 0.478
+[  169m] 2026-11-05 done
+[   28m] 2026-12-13: a served price for 1.000 of 286 card runners
+[   28m] 2026-12-13: racecards/2026-12-13_0318.csv, 286 runners, 27 races; served features the card lacks []
+
+2026-12-24 19:18:31,443 [WARNING] SERVING CHECKS {"all_nan_features": ["draw_adj", "draw_bias_confident", "draw_bias_ev", "draw_bias_ev_adj", "draw_bias_ev_course", "draw_bias_ev_n_eff", "draw_bias_ev_stall", "draw_bias_gradient", "draw_bias_spread", "draw_bias_stall_n_eff", "draw_lead_fit", "draw_pos_fit", "draw_quartile", "draw_vacancy_inside", "hca_penalty_edge_lbs"], "features": 1335, "flags":
+2026-12-24 19:18:31,443 [ERROR] SERVING CHECK: 15 served features NaN for every runner: draw_adj, draw_bias_confident, draw_bias_ev, draw_bias_ev_adj, draw_bias_ev_course, draw_bias_ev_n_eff, draw_bias_ev_stall, draw_bias_gradient, draw_bias_spread, draw_bias_stall_n_eff
+2026-12-24 19:18:42,174 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 24,601 priced runs 2026-10-01 to 2026-12-11 on 72 days; 225 of 286 runners seen before, jockeys seen before 1.00; |log move| median 0.075, largest 0.591
+2026-12-24 19:18:42,232 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 286 of 286 runners read, 0 kept their price; |log move| median 0.043, largest 0.494
+2026-12-24 19:18:42,280 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 286 of 286 runners read, 0 kept their price; |log move| median 0.044, largest 0.498
+[  197m] 2026-12-13 done
+[   28m] 2026-11-13: a served price for 0.982 of 223 card runners
+[   28m] 2026-11-13: racecards/2026-11-13_0554.csv, 223 runners, 26 races; served features the card lacks []
+
+2026-12-24 19:46:22,825 [INFO] SERVING CHECKS {"all_nan_features": [], "features": 1335, "flags": [], "freshness": {"gap_days": 2, "last_result_day": "2026-11-11", "runners": 223, "runners_in_gap": 0, "target": "2026-11-13"}, "missing_features": [], "nan_in_never_missing": {}, "out_of_range": {"DSLR34diff": 1, "LR10wsum": 116, "LR5wsum": 170, "LRPTotalScore": 27, "cr_sum_m_z": 1, "fv_lbc_e6": 2, "
+2026-12-24 19:46:31,174 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 15,151 priced runs 2026-10-01 to 2026-11-11 on 42 days; 153 of 223 runners seen before, jockeys seen before 1.00; |log move| median 0.031, largest 0.394
+2026-12-24 19:46:31,230 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 173 of 223 runners read, 50 kept their price; |log move| median 0.029, largest 0.180
+2026-12-24 19:46:31,277 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 173 of 223 runners read, 50 kept their price; |log move| median 0.026, largest 0.187
+[  225m] 2026-11-13 done
+[   27m] 2026-11-28: a served price for 1.000 of 451 card runners
+[   27m] 2026-11-28: racecards/2026-11-28_0315.csv, 451 runners, 45 races; served features the card lacks []
+
+2026-12-24 20:13:12,067 [INFO] SERVING CHECKS {"all_nan_features": [], "features": 1335, "flags": [], "freshness": {"gap_days": 2, "last_result_day": "2026-11-26", "runners": 451, "runners_in_gap": 1, "target": "2026-11-28"}, "missing_features": [], "nan_in_never_missing": {}, "out_of_range": {"LR10wsum": 195, "LR5wsum": 289, "LRPTotalScore": 82, "career_nfp_std": 1, "ff_l3_n5_wr": 1, "fv_lbc_d365
+2026-12-24 20:13:21,357 [INFO] miss memory (memory-layer-1224, data/models/miss_memory.json) beside the served price (shadow): 19,725 priced runs 2026-10-01 to 2026-11-26 on 57 days; 293 of 451 runners seen before, jockeys seen before 0.99; |log move| median 0.054, largest 0.473
+2026-12-24 20:13:21,427 [INFO] residual member (residual-member-1224 all118, out/residual_member_parity_1224/all118/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 451 of 451 runners read, 0 kept their price; |log move| median 0.049, largest 0.477
+2026-12-24 20:13:21,488 [INFO] residual member (residual-member-1224 held85, out/residual_member_parity_1224/held85/residual_member_meta.json; fitted 2024-12-28 to 2026-03-27, 1200 trees) beside the served price (shadow): 451 of 451 runners read, 0 kept their price; |log move| median 0.049, largest 0.490
+[  252m] 2026-11-28 done
+[    0m] races with a horse on the day's card twice, left out: 0 (0 runners)
+[    0m] 8 days, 2,767 card runners, 2,614 ran in 278 races; with the table's features 0.984
+[    0m] card runners in a race with a served price missing, left out: 50
+[    0m] read on 2,572 runners in 274 races; error {'predicted_bfsp': 0.4025, 'p_mem': 0.3947, 'all118': 0.3842, 'held85': 0.3855, 'all118_table': 0.3847, 'held85_table': 0.3858}
+[    0m] the memory less the served price -0.0078 (-0.0115 to -0.0040)
+
+all118: on the card less the memory -0.0105 (-0.0158 to -0.0056); on the table less the memory -0.0101 (-0.0151 to -0.0052); card less table -0.0005 (-0.0010 to -0.0000); share of the gain kept 1.05; shifts correlate 0.981, their feature part 0.980, |difference| median 0.0056, 95% 0.0337; PARITY HOLDS
+   by day, card less the memory and card less table: {'2026-10-29': (-0.0042, -0.0003), '2026-11-05': (-0.0062, -0.0007), '2026-11-13': (-0.0061, -0.0008), '2026-11-21': (0.0047, 0.0008), '2026-11-28': (-0.0196, -0.0003), '2026-12-06': (-0.0357, -0.0022), '2026-12-13': (-0.0223, -0.0008), '2026-12-21': (-0.0039, -0.0007)}
+
+held85: on the card less the memory -0.0092 (-0.0141 to -0.0046); on the table less the memory -0.0089 (-0.0137 to -0.0043); card less table -0.0004 (-0.0007 to -0.0001); share of the gain kept 1.04; shifts correlate 0.985, their feature part 0.985, |difference| median 0.0009, 95% 0.0262; PARITY HOLDS
+   by day, card less the memory and card less table: {'2026-10-29': (-0.0014, -0.0001), '2026-11-05': (-0.0034, -0.0003), '2026-11-13': (-0.0053, -0.0), '2026-11-21': (0.0024, -0.0006), '2026-11-28': (-0.0154, 0.0006), '2026-12-06': (-0.0331, -0.0018), '2026-12-13': (-0.0221, -0.0006), '2026-12-21': (-0.0056, -0.0008)}
+[    0m] on the card, held85 less all118 +0.0013 (+0.0003 to +0.0023)
+
+FORM FOR THE SHADOW: all118 (sectionals refreshed for the card: True)
+
+inputs, the card against the table, share of runners that differ (gain-weighted 0.225):
+                     input   gain  differs  empty_card  empty_table  left_out_of_85
+                cr_sum_m_z 0.0117    0.992       0.000        0.000            True
+                    et_win 0.0074    0.976       0.000        0.000            True
+             weight_vs_avg 0.0141    0.879       0.000        0.000            True
+            pb_ped_unexp_m 0.0048    0.746       0.000        0.000           False
+                  cr_sum_m 0.0067    0.706       0.000        0.000            True
+          rw_fv_nfp_s8_gap 0.0095    0.674       0.000        0.000           False
+                      db_x 0.0143    0.657       0.000        0.000            True
+                im_level_z 0.0115    0.655       0.094        0.094            True
+            pb_sire_trip_m 0.0126    0.640       0.020        0.000           False
+            ex_headroom_w5 0.0123    0.505       0.378        0.351           False
+                  im_level 0.0095    0.479       0.093        0.093            True
+                   et_rank 0.0036    0.469       0.000        0.000            True
+                  mr_share 0.0103    0.463       0.000        0.000           False
+                       RPS 0.0075    0.439       0.000        0.000            True
+             racepacescore 0.0035    0.439       0.000        0.000            True
+          pred_pace_spread 0.0064    0.434       0.000        0.000            True
+         course_front_edge 0.0099    0.422       0.020        0.000           False
+rw_preracehorsecareerRSR_z 0.0082    0.404       0.088        0.088           False
+                 rw_PMW5_z 0.0089    0.404       0.088        0.088           False
+                 rr_PMW3_z 0.0122    0.404       0.088        0.088           False
+                rr_PMW10_z 0.0092    0.404       0.088        0.088           False
+           fr_gap_rel_race 0.0172    0.403       0.087        0.087           False
+         draw_field_weight 0.0022    0.377       0.000        0.000            True
+                     CIL10 0.0039    0.371       0.000        0.000            True
+                db_x_vs_mr 0.0048    0.369       0.000        0.000            True
+              draw_x_style 0.0156    0.368       0.087        0.087            True
+                 RACE_Wins 0.0079    0.368       0.012        0.012           False
+            rr_horse_age_z 0.0113    0.361       0.000        0.000           False
+                rr_LR_LB_z 0.0081    0.346       0.154        0.154           False
+                rr_LRNFP_z 0.0137    0.346       0.154        0.154           False
+                   sc_runs 0.0034    0.328       0.000        0.000            True
+               ff_l5_n5_wr 0.0070    0.317       0.087        0.087            True
+              ff_l5_n5_nfp 0.0084    0.300       0.087        0.087            True
+                    rTJNFP 0.0029    0.271       0.000        0.000            True
+               ff_l3_n5_wr 0.0079    0.267       0.087        0.087            True
+              ff_l3_n5_nfp 0.0056    0.252       0.087        0.087            True
+             jockeyWOArank 0.0039    0.250       0.000        0.000            True
+                     rPMW3 0.0016    0.236       0.000        0.000           False
+                 fl_l3_plc 0.0083    0.234       0.087        0.087            True
+                     rPMW5 0.0018    0.233       0.000        0.000           False
+                   rRWOLR3 0.0095    0.231       0.000        0.000           False
+                      rRSR 0.0028    0.231       0.000        0.000           False
+                 rEXP_NFP5 0.0015    0.228       0.000        0.000           False
+                   rORR2LR 0.0060    0.228       0.000        0.000           False
+                   rNFPLR3 0.0014    0.226       0.000        0.000           False
+                    rPMW10 0.0015    0.224       0.000        0.000           False
+             median_or_num 0.0098    0.212       0.162        0.152           False
+          going_experience 0.0039    0.204       0.000        0.000            True
+   dm_race_unexposed_share 0.0035    0.177       0.000        0.000           False
+                  db_vs_mr 0.0040    0.161       0.772        0.772            True
+                   db_pred 0.0056    0.158       0.772        0.772            True
+             mr_read_share 0.0081    0.149       0.000        0.000           False
+              ff_l1_n5_nfp 0.0071    0.143       0.087        0.087            True
+          hm_fig_avg_going 0.0133    0.121       0.206        0.177            True
+                    cl_lbs 0.0113    0.115       0.300        0.309           False
+                 cl_rivals 0.0047    0.113       0.000        0.000           False
+            hm_h_plc_going 0.0062    0.111       0.198        0.170            True
+            rWinDensity30d 0.0035    0.111       0.000        0.000           False
+          unexposure_score 0.0009    0.108       0.000        0.000            True
+            hm_h_win_going 0.0072    0.105       0.198        0.170            True
+
+
+[  252m] done

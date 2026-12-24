@@ -266,8 +266,10 @@ def test_both_prediction_jobs_serve_it_the_same_way():
         jobs = yaml.safe_load((root / ".github" / "workflows" / f).read_text())["jobs"]
         env = [s["env"] for j in jobs.values() for s in j["steps"] if "pipeline.predict" in str(s.get("run", ""))]
         assert len(env) == 1
-        got.append({k: env[0].get(k) for k in ("MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE", "AW_MEMBER_FILE", "CARD_AS_TABLE")})
+        got.append({k: env[0].get(k) for k in ("MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE", "AW_MEMBER_FILE", "CARD_AS_TABLE",
+                                               "RESIDUAL_MEMBER_FILE", "RESIDUAL_MEMBER_REPLACE")})
     assert got[0] == got[1] and got[0]["MISS_MEMORY_REPLACE"] == "yes"
+    assert got[0]["RESIDUAL_MEMBER_REPLACE"] is None and (root / got[0]["RESIDUAL_MEMBER_FILE"]).exists()      # beside the price only
     meta = root / got[0]["MISS_MEMORY_FILE"]
     assert set(json.loads(meta.read_text())["coef"]) == {"own", "riv", "jky"}
     assert (meta.parent / json.loads(meta.read_text())["aw_member_file"]).exists()

@@ -8,7 +8,8 @@ projection: set the allowance and judge the pace by what the field was entitled 
 
 A run's raw figure r is the time figure as it stands, but with the distance behind squashed (LIMIT x tanh(lengths /
 LIMIT): nothing counts beyond about LIMIT lengths). On the races of the WINDOW days before each snapshot (every
-SNAP_DAYS), three things are fitted together by alternating shrunk means until they settle:
+SNAP_DAYS from 1 January 2018, _origin.py), three things are fitted together by alternating shrunk means until they
+settle:
 
     r = the horse's level + the meeting's correction x the race's scale + the race's own effect + noise
 
@@ -36,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 from model.blocks import time_figure as _tf
+from model.blocks._origin import snapshots
 from model.freshness_features import _col
 from model.perf_figures import lbs_per_length
 from model.race_shape import asof_decayed_mean, day_index, race_key
@@ -50,7 +52,7 @@ HALF = 240.0
 K_H, K_M, K_R = 3.0, 20.0, 6.0
 ITERS = 15
 LIMIT = 15.0
-TEST_REACH = {"SNAP_DAYS": 5, "WINDOW": 60, "HALF": 30.0}
+TEST_REACH = {"SNAP_DAYS": 3, "WINDOW": 60, "HALF": 30.0}      # 3: see mm_ratings
 
 
 def _codes(s: pd.Series) -> np.ndarray:
@@ -114,8 +116,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     ok = day >= 0
     usable = ok & np.isfinite(r) & np.isfinite(s) & (horse >= 0) & (track >= 0)
     if usable.any():
-        d0, d1 = int(day[ok].min()), int(day[ok].max())
-        for snap in range(d0 + SNAP_DAYS, d1 + 1, SNAP_DAYS):
+        for snap in snapshots(day, SNAP_DAYS):
             tr = np.flatnonzero(usable & (day < snap) & (day >= snap - WINDOW))
             te = np.flatnonzero(ok & (day >= snap) & (day < snap + SNAP_DAYS))
             if len(tr) < 50 or not len(te):
@@ -126,7 +127,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
             w = np.power(2.0, -(snap - day[tr]) / HALF)
             theta, hw, delta, pi, _ = fit(h, m, rc, r[tr], s[tr], w)
             pf = r[tr] - delta[m] * s[tr] - pi[rc]
-            t = pd.DataFrame({"h": h, "d": day[tr], "pf": pf, "pi": pi[rc], "dm": delta[m] * s[tr]}).sort_values(["h", "d"])
+            t = pd.DataFrame({"h": h, "d": day[tr], "rc": rc, "pf": pf, "pi": pi[rc], "dm": delta[m] * s[tr]})
+            t = t.sort_values(["h", "d", "rc", "pf"])            # two runs on one day in race key order, not the rows'
             g = t.groupby("h", sort=True)
             last = g.tail(1).set_index("h")
             m3 = g["pf"].rolling(3, min_periods=1).mean().groupby(level=0).tail(1).droplevel(1)
