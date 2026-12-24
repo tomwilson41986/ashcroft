@@ -287,3 +287,32 @@ def test_the_report_reads_prices_curve_matched(lab, capsys, monkeypatch):
     assert "Curve matched" in text and "was not made" not in text, text[-3000:]
     m = out["matched"]
     assert set(m["paired"]) >= {"m less gate_fxhm", "pool (cx2, rx16, m) less pool (cx2, rx16)"} and m["level"]["m"]["curve"]["error"] < 1
+
+
+def test_the_second_stage_reads_earlier_months_only(lab, monkeypatch, capsys):
+    from research.lab import stage2 as s2
+    monkeypatch.setattr(s2, "WARM", 100)
+    monkeypatch.setattr(s2, "MAX_TREES", 50)
+    P = {"gate": lab.base("gate_fxhm")}
+    w = s2.frame(lab, P)
+    assert len(w) and (w.groupby("race").size() >= 3).all()
+    X = np.column_stack([s2.shape(w, "gate"), lab.X(w["at"].to_numpy())])
+    small = {"min_data_in_leaf": 20, "feature_fraction": 0.5}
+    u, f, book, _ = s2.walk(w, "gate", X, "A", small)
+    m = sorted(w["month"][np.isfinite(u)].unique())
+    cut = m[len(m) // 2]
+    v = w.copy()
+    late = (v["month"] > cut).to_numpy()
+    v.loc[late, "bsp"] = np.random.default_rng(2).permutation(v.loc[late, "bsp"].to_numpy())      # later prices changed: nothing before moves
+    u2, f2, _, _ = s2.walk(v, "gate", X, "A", small)
+    now = np.isfinite(u) & ~late
+    assert now.any() and np.array_equal(u[now], u2[now]) and np.array_equal(f[now], f2[now])
+    from model import race_book as rb
+    g = rb.race_codes(w["race"])
+    w["q"] = rb.normalise_within(1 / w["bsp"].to_numpy(float), g)
+    for a, z in (("L", u), ("A", u + f)):
+        w["lq_" + a] = np.where(np.isfinite(z), rb.group_log_softmax(np.nan_to_num(z), g), np.nan)
+        w["book_" + a], w["px_" + a] = book, w["gate"]
+    s = w[np.isfinite(u)].reset_index(drop=True)
+    r = s2.read(s, "A", "L")
+    assert np.isfinite(r["ce"]).all() and "bets" in s2.money(s, "A")
