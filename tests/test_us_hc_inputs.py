@@ -199,3 +199,12 @@ def test_the_workflow_builds_the_inputs_before_the_read():
     j = next(k for k, n in enumerate(names) if n.startswith("The Tom model"))
     assert i < j and steps[i].get("continue-on-error") is True
     assert "python -m us.hc_inputs" in steps[i]["run"] and '--env-file "$GITHUB_ENV"' in steps[i]["run"]
+
+
+def test_days_with_no_cramer_file_give_an_empty_file_read_inputs_takes(tmp_path):
+    """24 Dec 2026: the tom-plus fit stopped because no Cramer row was held for its days; none held reads as none."""
+    t, rep = I.to_cramer([("nothing", pd.DataFrame())], ["2031-01-01"])
+    assert rep["rows_out"] == 0
+    t.to_csv(tmp_path / "c.csv", index=False)
+    back = pd.read_csv(tmp_path / "c.csv", dtype=str, keep_default_na=False)
+    assert back.empty and set(I.CRAMER_NEEDS) <= set(back.columns)

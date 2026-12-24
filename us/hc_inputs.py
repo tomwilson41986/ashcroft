@@ -221,12 +221,13 @@ def gather(store, days: list[str], out_dir, feed_src=None) -> tuple[dict, dict]:
             ("pp", P.PP_PARSED_PREFIX, EXTRACT_PP, P.PP_HISTORY, to_pp),
             ("cramer", P.CRAMER_PARSED_PREFIX, EXTRACT_CRAMER, P.CRAMER_HISTORY, to_cramer)):
         s3, held = _s3_days(store, prefix, days) if store is not None else (pd.DataFrame(), [])
+        more = [(f"us/panel_inputs/{P.CRAMER_FORWARD.name}", _file(P.CRAMER_FORWARD))] if name == "cramer" else []
         srcs = [(f"s3 sources/{prefix}/<date>.csv", s3), (f"us/hc_extracts/{extract.name}", _file(extract)),
-                (f"us/panel_inputs/{Path(hist).name}", _file(hist))]
+                (f"us/panel_inputs/{Path(hist).name}", _file(hist)), *more]
         t, r = conv(srcs, days)
         r["s3_days_held"] = held
         rep[name] = r
-        if len(t):
+        if len(t) or name == "cramer":        # no Cramer file for the days is a file with no rows: every psr reads 0
             f = out_dir / f"{name}.csv"
             t.to_csv(f, index=False)
             paths[name] = str(f)

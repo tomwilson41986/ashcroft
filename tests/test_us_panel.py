@@ -433,6 +433,18 @@ def test_the_history_inputs_hold_no_outcome_and_every_row_a_stamp():
     assert cr.groupby(["date", "track", "race"]).ngroups == 125 and (cr["psr"] == "FTS").sum() == 55
 
 
+def test_the_forward_cramer_file_is_stamped_forward_rows_and_joins_the_default_inputs(tmp_path):
+    cr = pd.read_csv(panel.CRAMER_FORWARD, dtype=str, keep_default_na=False)
+    assert list(cr.columns) == [*panel.CRAMER_COLUMNS, "stamp_utc", "stamp_source"] and len(cr) >= 8244
+    assert not set(map(str.lower, cr.columns)) & panel.FORBIDDEN and cr["date"].min() == panel.CRAMER_FORWARD_FROM
+    assert cr["stamp_utc"].map(lambda s: panel._stamp(s) is not None).all()
+    assert not cr.duplicated(["date", "track", "race", "program"]).any()
+    old = pd.read_csv(panel.CRAMER_HISTORY, dtype=str, keep_default_na=False)
+    assert old["date"].max() < cr["date"].min()                          # the two files never hold one card twice
+    _, got, rep = panel.load_inputs(Store(root=str(tmp_path)))
+    assert rep["cramer"]["rows_from_history"] == len(got) == len(old) + len(cr)
+
+
 def test_the_track_map_gives_every_power_picks_code_one_row_and_no_fourth_map():
     from us.power_picks import TRACKS
     m = pd.read_csv(panel.TRACK_MAP, dtype=str, keep_default_na=False, comment="#")
