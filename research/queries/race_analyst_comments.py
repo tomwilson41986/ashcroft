@@ -19,26 +19,29 @@ CARDS = json.loads(r'''{"1637907":{"d":"2026-12-15","r":{"1":["Sapphire Steps","
 TAGS = {
  "worked_up": r"\bsweat|on (?:his|her|its) toes|\bcoltish\b|edgy|worked up|fractious|unruly|restless|upset in (?:the )?stalls",
  "reluctant_load": r"reluctant to (?:go|enter|load)|refused to enter|difficult to load|loaded with",
- "reared": r"\breared|\breared up", "slow_away": r"slowly away|\bdwelt\b|missed (?:the )?break|started slowly|slow(?:ly)? into stride|\bs(?:low)? start\b|lost ground start|always behind after slow",
- "awkward_start": r"awkward(?:ly)? (?:start|leaving|away|from)|stumbled (?:start|leaving)|whipped round|veered (?:left|right) (?:start|leaving)|jinked",
+ "hood_to_post": r"hood to (?:post|start)|hooded to post", "to_post_early": r"(?:to post early|early to post|taken down early|mounted (?:in chute|on course|outside))",
+ "reared": r"\breared|\breared up", "slow_away": r"slowly away|\bdwelt\b|missed (?:the )?break|started slowly|slow(?:ly)? into stride|\bs(?:low)? start\b|lost ground start|started (?:very )?slowly|slow to break|last to break|not recover",
+ "awkward_start": r"awkward(?:ly)? (?:start|leaving|away|from)|stumbled (?:start|leaving)|whipped round|went (?:left|right) start|veered (?:left|right) (?:start|leaving)|jinked",
  "broke_well": r"broke (?:well|smartly|fast|best|quickly)|(?:quickly|smartly|fast) away|away well",
  "sent_forward": r"pushed along to (?:lead|get|go)|driven to lead|ridden to lead early|soon led|bustled along|sent forward|rushed up",
- "taken_back": r"taken back|dropped in|steadied(?: start)?|restrained|held up|settled in (?:rear|last)",
+ "taken_back": r"taken back|dropped in|steadied(?: start)?|waited with|restrained|held up|settled in (?:rear|last)",
  "covered_up": r"\bcover\b|covered up", "settled": r"\bsettled\b",
  "led": r"\bled\b|made (?:all|most|virtually all|nearly all)|made running|in front|disputed? lead|joint led",
  "disputes_lead": r"disputed? (?:the )?lead|with (?:the )?leader|pressed (?:the )?leader|joined leader|vied for lead|every inch",
- "prominent": r"\bprominent|chased leaders?|tracked (?:leaders?|winner|pair)|close up|in touch|raced (?:in )?(?:2nd|second|3rd|third)",
- "midfield": r"mid-?field|mid-?division", "rear": r"\b(?:in|towards|toward) (?:the )?rear\b|\bbehind\b|always (?:in )?rear|in last|last pair",
- "raced_keenly": r"\bkeen|pulled hard|took (?:a )?(?:strong|keen|good|fierce) hold|raced freely|over-?raced|failed to settle",
+ "prominent": r"\bprominent|\bhandy\b|front rank|(?:chased|tracked|chasing|tracking) (?:the )?(?:leaders?|winner|(?:leading|front|clear) (?:pair|trio|leader))|tracked (?:leaders?|winner|pair)|close up|in touch|raced (?:in )?(?:2nd|second|3rd|third)",
+ "midfield": r"mid[- ]?field|mid[- ]?division", "rear": r"\b(?:in|towards|toward) (?:the )?rear\b|\bbehind\b|^rear|always (?:in )?rear|off the pace|lost touch|in last|last pair",
+ "raced_keenly": r"\bkeen|pulled hard|took (?:a )?(?:strong|keen|good|fierce) hold|raced freely|ran freely|over-?raced|failed to settle",
  "wide": r"\bwide\b|widest|no cover", "travelled": r"travell?ed (?:well|strongly|smoothly|easily|best|ok|powerfully)|going (?:well|easily)|on (?:the )?bridle|cantering",
  "headway": r"headway|progress|closed|crept|moved up|made (?:up )?ground|improved|went (?:2nd|second|3rd|third)", "pushed_along": r"pushed along|niggled|nudged|shaken up|pushed out|\bpushed\b",
- "ridden_along": r"\bridden\b|\brdn\b|\bdriven\b|hard ridden|under pressure|off (?:the )?bridle|scrubbed", "whip": r"\bwhip\b", "quickened": r"quickened|kicked (?:clear|on)|drew clear|burst clear|soon clear",
+ "ridden_along": r"\bridden\b|\brdn\b|\bdriven\b|hard ridden|under pressure|off (?:the )?bridle|scrubbed|\beffort\b", "whip": r"\bwhip\b", "quickened": r"(?<!not )quickened|kicked (?:clear|on)|drew clear|burst clear|soon clear",
  "short_of_room": r"short of room|no (?:clear )?run\b|not clear run|denied|no room|not much room|tightened|squeezed|blocked|nowhere to go|waited for", "hampered": r"hampered|checked|snatched up|interference|clipped heels|badly placed",
  "bumped": r"bump|barged|collided", "switched": r"switched|angled|manoeuvred", "carried": r"carried (?:left|right|wide)",
  "hung": r"\bhung\b|hanging|edged (?:left|right)|drifted|lugged|wandered|jumped (?:left|right)", "unbalanced": r"unbalanced|lost (?:its|his|her)? ?action|green|ran about|changed legs|head (?:high|carriage)",
- "took_lead": r"\bled (?:over |inside |entering |approaching |well inside |just over |close |towards |near |final |last |post|on line|\d)|soon led|regained lead|got up", "headed": r"\bheaded\b|collared|caught",
- "lost_place": r"lost (?:place|position)|dropped (?:to rear|back|away|out)|outpaced|lost pace", "outpaced": r"outpaced|tapped for (?:toe|speed)|lost pace",
- "stayed_on": r"(?:stayed|kept|ran|plugged|kept|battled) on|finished (?:well|strongly|fast|best)|never nearer|nearest finish", "one_pace": r"one[- ]paced?|same pace|no (?:further )?impression|no extra|unable to quicken|no more|\bheld\b(?! up)",
+ "took_lead": r"\bled (?:over |inside |entering |approaching |well inside |just over |close |towards |near |final |last |post|on line|\d)|soon led|regained lead|got up", "headed": r"\bheaded\b|collared|caught|just failed",
+ "lost_place": r"lost (?:place|position)|dropped (?:to rear|back|away|out)|outpaced|lost pace|lost (?:2nd|3rd|4th|second|third|fourth)", "outpaced": r"outpaced|tapped for (?:toe|speed)|lost pace",
+ "stayed_on": r"(?:stayed|kept|ran|plugged|kept|battled) on|finished (?:well|strongly|fast|best)|never nearer|nearest finish", "one_pace": r"one[- ]paced?|same pace|no (?:further )?impression|no extra|unable to quicken|no more|not quicken|\bheld\b(?! up)",
+ "never_involved": r"never (?:a |any )?(?:factor|threat|danger|on terms|involved|near|able to challenge|troubled|in contention|reached|showed|better|landed|going|pace)|no (?:threat|chance|match|telling)|not (?:trouble|reach|pace|match)",
+ "no_response": r"no response|found (?:little|nothing|less)|little response|not respond", "raced_side": r"(?:raced|towards|on|stayed) (?:the |towards )?(?:centre|far side|near side|stands?.? side|far rail|stands?.? rail)",
  "weakened": r"weakened|faded|tired|tailed off|\bbeaten\b|stopped quickly|no danger|struggling", "eased": r"\beased\b|heavily eased|not persevered", "rallied": r"rallied|came again|fought back|battled", "idled": r"\bidled|\bidling|pricked",
  "every_chance": r"every chance|ev ch|challenged|joined leader", "unlucky": r"unlucky|eyecatch|should have", "hands_heels": r"hands and heels|not knocked about|tenderly|not given a hard|easily|cosily|readily|comfortably|not hard ridden|in hand",
  "mistake": r"mistake|blunder|not fluent|hit (?:\d|fence|hurdle|the)|jumped (?:slowly|poorly|badly|awkwardly|big)|stumbled|pecked", "fell_or_stopped": r"\bfell\b|unseated|pulled up|brought down|slipped up|refused|ran out",
@@ -64,6 +67,7 @@ def main(db="horse_racing.db"):
     for k in ("race_code", "surface_type", "race_type"): print(y.groupby(y[k].fillna("<null>")).has.agg(["size", "sum"]).sort_values("size", ascending=False).head(14).to_string())
     d = d[has]; low = c[has].str.lower(); flat = ~(d.race_type.fillna("") + " " + d.race_code.fillna("")).str.contains("hurdle|chase|nh|jump|bumper|national hunt", case=False)
     print(f"flat comments {int(flat.sum()):,}, jumps and bumpers {int((~flat).sum()):,}; words a comment, quartiles {low.str.count(' ').add(1).quantile([.25, .5, .75]).tolist()} ({time.time()-t0:.0f}s)")
+    w = d[flat & d.track.fillna("").str.contains("wolverhampton", case=False)]; print(f"Wolverhampton flat comments {len(w):,}, races {len(w.drop_duplicates(['race_date', 'race_time'])):,}; from 2021 {int((w.race_date >= '2021').sum()):,}")
     # --- 2 and 3: flat comments only
     low = low[flat]; N = len(low); grams = collections.Counter(); place = collections.Counter(); left = collections.Counter(); rx = {k: re.compile(v) for k, v in TAGS.items()}
     seen = collections.Counter(); tplace = collections.Counter(); far = collections.defaultdict(collections.Counter); none = 0; clauses = covered = 0; cache = {}
@@ -87,9 +91,9 @@ def main(db="horse_racing.db"):
         if len(grams) > 6_000_000:                      # keep memory bounded: drop what has been said once or twice
             for x in [x for x, v in grams.items() if v < 3]: del grams[x], place[x]
     print(f"\n== 3. tags on {N:,} flat comments: {none:,} ({none/N:.1%}) with no tag; {covered:,} of {clauses:,} clauses ({covered/clauses:.1%}) covered ({time.time()-t0:.0f}s)")
-    print("tag|comments|share|mean place in comment|times with a distance|median furlongs out")
+    print("tag|comments|share|mean place in comment|times with a distance|median furlongs out|share of distances at 5f or more, 4, 3, 2, 1, under 1")
     for t, v in seen.most_common():
-        e = sorted(far[t].elements()); print(f"{t}|{v}|{v/N:.4f}|{tplace[t]/v:.2f}|{len(e)}|{e[len(e)//2] if len(e) >= MIN else '-'}")
+        e = sorted(far[t].elements()); print(f"{t}|{v}|{v/N:.4f}|{tplace[t]/v:.2f}|{len(e)}|{e[len(e)//2] if len(e) >= MIN else '-'}|" + ("-" if len(e) < MIN else ",".join(f"{sum(a <= z < b for z in e)/len(e):.2f}" for a, b in ((5, 99), (4, 5), (3, 4), (2, 3), (1, 2), (0, 1)))))
     print("never seen:", [t for t in TAGS if t not in seen]); print(f"\nclauses with no tag, {MIN}+ comments"); print("; ".join(f"{x}|{v}" for x, v in left.most_common(500) if v >= MIN))
     print(f"\n== 2. phrases, {MIN}+ comments: phrase|comments|mean place"); last = {}
     for m, top in ((1, 350), (2, 500), (3, 450), (4, 250)): print(f"-- {m} words"); print("; ".join(f"{x}|{v}|{place[x]/v:.2f}" for x, v in [z for z in grams.most_common() if z[0].count(' ') == m - 1][:top] if v >= MIN))
@@ -104,7 +108,9 @@ def context(conn):
     print(f"\n== 4. context: {len(names)} runners, {h.k.nunique()} found, {len(h):,} rows; last date in the database {conn.execute('SELECT max(race_date) FROM race_results').fetchone()[0]}")
     for race, v in CARDS.items():
         for cloth, (name, jockey) in v["r"].items():
-            a = h[h.k == norm(name)]; day = a[a.race_date == v["d"]]; p = a[a.race_date < v["d"]]; o = dict(race=race, cloth=cloth, spellings=sorted(set(a.horse_name)), sires=sorted({str(x) for x in a.stallion.dropna()}), runs_held=len(p))
+            a = h[h.k == norm(name)]; day = a[a.race_date == v["d"]]
+            if len(day): a = a[a.horse_name == day.horse_name.iloc[-1]]        # the exact spelling keeps an older namesake out
+            p = a[a.race_date < v["d"]]; o = dict(race=race, cloth=cloth, spellings=sorted(set(a.horse_name)), sires=sorted({str(x) for x in a.stallion.dropna()}), runs_held=len(p))
             if len(day): x = day.iloc[-1]; o["today"] = dict(sex=x.horse_sex, gear=x.headgear, trainer=x.trainer, jockey=x.jockey_name, runs_before=None if pd.isna(x.career_runs) else int(x.career_runs), days=None if pd.isna(x.days_since_lr) else int(x.days_since_lr), age=x.horse_age)
             if len(p):
                 l = p.iloc[-1]; o["last"] = dict(date=l.race_date, sex=l.horse_sex, gear=l.headgear, trainer=l.trainer, career_runs=None if pd.isna(l.career_runs) else int(l.career_runs))
