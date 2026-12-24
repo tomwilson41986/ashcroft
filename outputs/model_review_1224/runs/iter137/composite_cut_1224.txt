@@ -1,0 +1,101 @@
+seven blocks, 40 columns; 3 builds at a time on 4 processors
+matrix features_58fa9939b933793aa715.parquet: not cached, building it
+1,078,317 priced rows, 3,175 race days; 982,918 rows before 2026-03-28 are compared and counted, the rest are only later days. Columns the blocks read that the matrix lacks: none
+first priced day 2018-01-01 (419 rows): the same as 2018-01-01, where the repaired blocks count their snapshots from; first on or after it 2018-01-01
+   full public_r2: built in 0.1 min
+   full composite: built in 0.8 min
+   full mm_ratings: built in 2.3 min
+
+(d) TIME AND MEMORY, the whole matrix, 1,078,317 rows, 3 builds at a time, after 19 min
+   composite                     0.7 min (0.7 of processor); peak 3.49 GB, 2.50 above what it was handed
+   mm_ratings                    2.2 min (2.2 of processor); peak 1.25 GB, 0.53 above what it was handed
+   public_r2                     0.1 min (0.1 of processor); peak 1.22 GB, 0.45 above what it was handed
+
+THE DAYS
+snapshots: phase [12] of 30 never falls inside two runs of one value (205,452 pairs); counted from the first priced day it would be 12, from 2018-01-01 it would be 12
+   cut_snapshot    2026-01-19:  0 days after a snapshot, 200 runners that day, 966,570 rows up to it
+   cut_day_before  2025-09-20: 29 days after a snapshot, 645 runners that day, 927,960 rows up to it
+   cut_mid         2025-06-08: 15 days after a snapshot, 227 runners that day, 891,102 rows up to it
+   cut_2021        2021-06-29: 15 days after a snapshot, 259 runners that day, 411,406 rows up to it
+   card_snapshot   2026-01-19:  0 days after a snapshot, 200 runners that day, 966,570 rows up to it
+   card_mid        2025-10-04: 13 days after a snapshot, 557 runners that day, 933,498 rows up to it
+control, public_r2 reading two days ahead: 2,377 cells of the last day moved by the cut, 5,990 on the card (557 runners)
+   cut_snapshot    2026-01-19 public_r2                  0 of   10,632,270 cells moved, in 0.1 min
+   cut_snapshot    2026-01-19 composite                  0 of   16,431,690 cells moved, in 0.8 min
+   cut_day_before  2025-09-20 composite                  0 of   15,775,320 cells moved, in 0.7 min
+   cut_day_before  2025-09-20 public_r2                  0 of   10,207,560 cells moved, in 0.1 min
+   cut_mid         2025-06-08 composite                  0 of   15,148,734 cells moved, in 0.9 min
+   cut_day_before  2025-09-20 mm_ratings                 0 of   11,135,520 cells moved, in 2.1 min
+   cut_mid         2025-06-08 public_r2                  0 of    9,802,122 cells moved, in 0.1 min
+   cut_snapshot    2026-01-19 mm_ratings                 0 of   11,598,840 cells moved, in 3.0 min
+   cut_2021        2021-06-29 composite                  0 of    6,993,902 cells moved, in 0.4 min
+   cut_2021        2021-06-29 public_r2                  0 of    4,525,466 cells moved, in 0.1 min
+   cut_2021        2021-06-29 mm_ratings                 0 of    4,936,872 cells moved, in 0.9 min
+   card_snapshot   2026-01-19 composite                  0 of        3,400 cells moved, in 0.7 min
+   card_snapshot   2026-01-19 public_r2                  0 of        2,200 cells moved, in 0.1 min
+   cut_mid         2025-06-08 mm_ratings                 0 of   10,693,224 cells moved, in 2.5 min
+   card_mid        2025-10-04 composite                  0 of        9,469 cells moved, in 1.0 min
+   card_mid        2025-10-04 public_r2                  0 of        6,127 cells moved, in 0.1 min
+   card_snapshot   2026-01-19 mm_ratings                 0 of        2,400 cells moved, in 2.5 min
+   card_mid        2025-10-04 mm_ratings                 0 of        6,684 cells moved, in 2.0 min
+
+READING 1, the cut (every row up to it): PASS. 0 of 127,881,520 cells moved; columns built {'cut_snapshot': 40, 'cut_day_before': 40, 'cut_mid': 40, 'cut_2021': 40} of 40; control moved (2,377)
+   not the same to the last bit 0, different once stored as float32 0; largest difference 0, relative 0
+
+READING 2, the card (the day's own rows): PASS. 0 of 30,280 cells moved; columns built {'card_snapshot': 40, 'card_mid': 40} of 40; control moved (5,990)
+   not the same to the last bit 0, different once stored as float32 0; largest difference 0, relative 0
+   beside it, the live path's rows of earlier days: 0 of 75,972,440 cells moved
+   beside it, no other block (served, read by two of them): 0 of 0 cells moved
+
+rob-blocks-cut-1224: PASS (reading 1 PASS, reading 2 PASS), ['composite', 'mm_ratings', 'public_r2'] at 25 min
+
+
+(e) EACH COLUMN BESIDE OUR PRICE'S MISS, log(BSP / price): above zero, the horses high on it start longer than we said. Descriptive
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   gate: 141,867 of 141,867 runners found in the matrix, 15,549 races, 2024-12-28 to 2026-03-27; sd of the race-centred miss 0.4537; by chance one column's |r| stays under 0.0056 19 times in 20, the largest of 97 is near 0.0079
+   oos_fxhm_stn.csv: run 51552786201, artifact research-iter136-unserved-blocks-180, oos_fxhm_stn.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   main: 141,867 of 141,867 runners found in the matrix, 15,549 races, 2024-12-28 to 2026-03-27; sd of the race-centred miss 0.4605; by chance one column's |r| stays under 0.0056 19 times in 20, the largest of 97 is near 0.0079
+   sorted by the size of the first figure. within: both taken from their race's mean (none for a column with one value a race); race level: race means
+   feature           block              gate within  folds  race level | main within  folds  race level
+   cx_today          composite              -0.0950      5     -0.0070 |     -0.0988      5     -0.0063
+   cx_form           composite              -0.0887      5     -0.0051 |     -0.0870      5     -0.0071
+   cx_res            composite              -0.0719      5     +0.0082 |     -0.0340      4     +0.0097
+   cx_lshare         composite              -0.0679      5     -0.1506 |     -0.0315      4     -0.0997
+   cx_idx            composite              -0.0679      5     +0.0105 |     -0.0315      4     +0.0099
+   cx_gap            composite              -0.0678      5     -0.1960 |     -0.0343      4     -0.1388
+   cx_going          composite              -0.0566      5     +0.0022 |     -0.0563      5     +0.0026
+   cx_course         composite              -0.0423      5     +0.0006 |     -0.0424      5     +0.0005
+   cx_trip           composite              -0.0343      5     -0.0055 |     -0.0348      5     -0.0060
+   cx_abil           composite              -0.0274      4     +0.0045 |     +0.0089      3     +0.0031
+   cx_lb             composite              -0.0242      4     -0.0650 |     +0.0093      3     -0.0494
+   cx_mkt            composite              -0.0222      4     +0.0145 |     +0.0116      3     +0.0140
+   cx_n              composite              -0.0219      4     -0.2418 |     +0.0083      2     -0.1741
+   cx_conn           composite              -0.0212      4     -0.0031 |     -0.0081      4     +0.0017
+   cx_mv             composite              -0.0205      4     -0.1845 |     +0.0134      3     -0.1317
+   mmr_conn          mm_ratings             -0.0205      5     -0.0455 |     -0.0191      5     -0.0286
+   mmr_jk            mm_ratings             -0.0194      5     -0.0177 |     -0.0208      5     -0.0040
+   mmr_draw          mm_ratings             -0.0193      5     -0.0230 |     -0.0191      5     -0.0251
+   mmr_z             mm_ratings             -0.0192      4     -0.0009 |     +0.0046      3     -0.0019
+   mmr_share         mm_ratings             -0.0189      4     -0.1475 |     +0.0064      3     -0.0988
+   mmr_conn_z        mm_ratings             -0.0185      5     -0.0018 |     -0.0175      5     +0.0002
+   mmr_h             mm_ratings             -0.0175      4     -0.0600 |     +0.0062      3     -0.0533
+   mmr_lshare        mm_ratings             -0.0175      4     +0.0633 |     +0.0062      3     +0.0592
+   cx_pos            composite              -0.0157      4     -0.0745 |     +0.0200      3     -0.0587
+   mmr_h_w           mm_ratings             -0.0121      4     -0.1600 |     -0.0049      4     -0.1061
+   mmr_sire          mm_ratings             -0.0079      5     -0.0336 |     -0.0072      5     -0.0243
+   mmr_tr            mm_ratings             -0.0075      4     -0.0299 |     -0.0048      4     -0.0220
+   pr_jk             public_r2              -0.0065      4     -0.0017 |     +0.0124      4     -0.0224
+   pr_sire           public_r2              -0.0057      4     +0.0690 |     +0.0014      4     +0.0480
+   pr_tr             public_r2              -0.0045      3     +0.0500 |     +0.0123      4     +0.0179
+   cx_fresh          composite              +0.0036      3     -0.0069 |     -0.0100      3     -0.0026
+   mmr_field         mm_ratings                   -      0     -0.0600 |           -      0     -0.0533
+   pr_code           public_r2                    -      0     +0.1471 |           -      0     +0.1110
+   pr_class          public_r2                    -      0     +0.0865 |           -      0     +0.0584
+   pr_all            public_r2                    -      0     +0.0089 |           -      0     +0.0057
+   pr_field          public_r2                    -      0     +0.1118 |           -      0     +0.0872
+   pr_month          public_r2                    -      0     +0.1161 |           -      0     +0.1052
+   pr_hcap           public_r2                    -      0     +0.1936 |           -      0     +0.1257
+   pr_sum            public_r2                    -      0     +0.2406 |           -      0     +0.1695
+   pr_track          public_r2                    -      0     +0.1045 |           -      0     +0.0828
+   the two prices' columns of figures correlate 0.834; largest by block {'composite': 0.095, 'mm_ratings': 0.0205, 'public_r2': 0.0065}
+done in 25 min
