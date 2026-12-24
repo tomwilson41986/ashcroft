@@ -39,7 +39,7 @@ class Rows:
         d = ln.frame(lab, before, rows)
         if not np.array_equal(d.rows[d.n_tr:], rows):
             raise ValueError("the rows are not in the lab's order")
-        self.Z, self.groups = d.Z[d.n_tr:], np.asarray(d.groups)
+        self.Z, self.groups, self.cols = d.Z[d.n_tr:], np.asarray(d.groups), list(d.cols)
         self.rows, self.label, self.race, self.ly = rows, label, d.race[d.n_tr:], d.ly[d.n_tr:]
         self.s = pool.starts(self.race)
         self.y = pool.centre(self.ly, self.s)
