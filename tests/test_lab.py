@@ -251,3 +251,30 @@ def test_workflow_and_experiments():
         s = f.read_text()
         assert s.lstrip("# \n").startswith(("\"\"\"", "pip:")) and "core.main(" in s, f"{f.name}: a docstring and core.main(run)"
     assert "live" in inspect.signature(core.Lab.__init__).parameters
+
+
+def test_the_race_loss_has_the_gradient_it_says():
+    from research.lab.race_trees import RaceLoss
+    rng = np.random.default_rng(1)
+    race = np.repeat([4, 9, 2], [3, 6, 4])
+    ly = np.concatenate([np.log(rng.dirichlet(np.ones(n))) for n in (3, 6, 4)])
+    for d, kl in ((0.3, 10.0), (0.3, 0.0)):
+        f, u = RaceLoss(race, ly, d, kl), rng.normal(size=13)
+        g, h = f(u)
+        e = np.eye(13) * 1e-5
+        assert np.allclose(g, [(f.value(u + x) - f.value(u - x)) / 2e-5 for x in e], atol=1e-5) and (h > 0).all()
+        assert np.allclose(f(u + 3.7)[0], g)                      # a race's level is free
+    with pytest.raises(ValueError):
+        RaceLoss(np.array([1, 2, 1]), ly[:3])
+
+
+def test_race_trees_fit_a_fold_on_training_rows_only(lab, monkeypatch):
+    from research.lab import race_trees as rt
+    seen = []
+    monkeypatch.setattr(lab, "X", lambda rows, names=None, fold=None, X=lab.X: seen.append(np.asarray(rows)) or X(rows, names, fold))
+    p = dict(num_leaves=7, min_child_samples=20)
+    race = rt.fit(lab, "t", folds=(1,), params=p, rounds=60, extra=rt.ridge_columns, report=False)
+    k, tr, te = lab.folds()[1]
+    assert np.array_equal(race[0][0], te) and np.isfinite(race[0][1]).all() and not np.isin(seen[0], te).any() and seen[0].max() < te.min()
+    hub = rt.fit(lab, "t", kl=None, folds=(1,), params=p, rounds=60, groups_out=("composite",) if "composite" in lab.groups() else (), report=False)
+    assert np.isfinite(hub[0][1]).all()
