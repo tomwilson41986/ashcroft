@@ -1,0 +1,151 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+     tree_rel then: [   0.6m] fold 0: 483,017 training rows, 1,460 columns, 0.351 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  16.3m] fold 1: 506,852 training rows, 1,460 columns, 0.407 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  32.6m] fold 2: 537,076 training rows, 1,460 columns, 0.425 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  50.6m] fold 3: 569,857 training rows, 1,460 columns, 0.482 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  70.0m] fold 4: 602,483 training rows, 1,460 columns, 0.524 s a round: 3,000 rounds at rate 0.060
+   tree_rel: run 51673096434, artifact lab-tree_rel, 141,867 rows, 0 of days not opened dropped, 2024-12-28 to 2026-03-27
+   base tree_rel: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+571,059 rows from 2021-07-01, 429,192 before the folds; the memory reads own, riv, jky
+[   1.0m] frame: 120,885 training rows, 571,059 to score, 1,416 columns of 1,460 features
+[   1.0m]   H folds, fold 1: 23,309 rows teach it, penalty 1 (held-out 0.35514 -> 0.35232); scored 0.35344 -> 0.35453
+[   1.1m]   H folds, fold 2: 56,694 rows teach it, penalty 0.3 (held-out 0.35678 -> 0.35579); scored 0.33154 -> 0.33003
+[   1.1m]   H folds, fold 3: 89,165 rows teach it, penalty 1 (held-out 0.33313 -> 0.33152); scored 0.36245 -> 0.35949
+[   1.2m]   H folds, fold 4: 119,229 rows teach it, penalty 0.1 (held-out 0.35622 -> 0.35288); scored 0.35060 -> 0.34642
+[   1.2m]   H 2023, fold 0: 149,541 rows teach it, penalty 0.01 (held-out 0.35319 -> 0.34966); scored 0.36014 -> 0.35516
+[   1.3m]   H 2023, fold 1: 172,850 rows teach it, penalty 0.01 (held-out 0.36554 -> 0.36097); scored 0.35256 -> 0.34942
+[   1.4m]   H 2023, fold 2: 206,235 rows teach it, penalty 0.01 (held-out 0.36170 -> 0.35821); scored 0.33083 -> 0.32853
+[   1.5m]   H 2023, fold 3: 238,706 rows teach it, penalty 0.01 (held-out 0.34354 -> 0.34097); scored 0.36167 -> 0.35440
+[   1.7m]   H 2023, fold 4: 268,770 rows teach it, penalty 0.01 (held-out 0.34721 -> 0.34364); scored 0.34935 -> 0.34440
+[   1.9m]   H 2021, fold 0: 429,192 rows teach it, penalty 0.01 (held-out 0.34277 -> 0.33834); scored 0.36052 -> 0.35479
+[   2.1m]   H 2021, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34342 -> 0.33908); scored 0.35290 -> 0.34743
+[   2.4m]   H 2021, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.34418 -> 0.33972); scored 0.33105 -> 0.32723
+[   2.6m]   H 2021, fold 3: 518,357 rows teach it, penalty 0.01 (held-out 0.34180 -> 0.33772); scored 0.36197 -> 0.35431
+[   2.9m]   H 2021, fold 4: 548,421 rows teach it, penalty 0.01 (held-out 0.34774 -> 0.34315); scored 0.34949 -> 0.34402
+[   2.9m]   T folds, fold 1: 23,309 rows teach it, penalty 1 (held-out 0.35136 -> 0.34941); scored 0.34864 -> 0.34920
+[   2.9m]   T folds, fold 2: 56,694 rows teach it, penalty 1 (held-out 0.35125 -> 0.35017); scored 0.32728 -> 0.32619
+[   3.0m]   T folds, fold 3: 89,165 rows teach it, penalty 1 (held-out 0.32863 -> 0.32758); scored 0.35658 -> 0.35412
+[   3.0m]   T folds, fold 4: 119,229 rows teach it, penalty 0.1 (held-out 0.35037 -> 0.34811); scored 0.34457 -> 0.34130
+[   3.3m]   T 2021, fold 0: 429,192 rows teach it, penalty 0.01 (held-out 0.34277 -> 0.33834); scored 0.35765 -> 0.35324
+[   3.5m]   T 2021, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34294 -> 0.33886); scored 0.34880 -> 0.34544
+[   3.7m]   T 2021, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.34287 -> 0.33913); scored 0.32768 -> 0.32516
+[   3.9m]   T 2021, fold 3: 518,357 rows teach it, penalty 0.01 (held-out 0.33995 -> 0.33684); scored 0.35696 -> 0.35115
+[   4.2m]   T 2021, fold 4: 548,421 rows teach it, penalty 0.01 (held-out 0.34517 -> 0.34187); scored 0.34504 -> 0.34111
+[   4.2m]   P folds, fold 1: 23,309 rows teach it, penalty 1 (held-out 0.34444 -> 0.34208); scored 0.34079 -> 0.34148
+[   4.3m]   P folds, fold 2: 56,694 rows teach it, penalty 1 (held-out 0.34398 -> 0.34309); scored 0.32091 -> 0.31999
+[   4.3m]   P folds, fold 3: 89,165 rows teach it, penalty 0.3 (held-out 0.32234 -> 0.32100); scored 0.35154 -> 0.34887
+[   4.4m]   P folds, fold 4: 119,229 rows teach it, penalty 0.03 (held-out 0.34534 -> 0.34282); scored 0.33759 -> 0.33493
+[   4.6m]   P 2021, fold 0: 429,192 rows teach it, penalty 0.01 (held-out 0.34277 -> 0.33834); scored 0.34799 -> 0.34359
+[   4.8m]   P 2021, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34149 -> 0.33733); scored 0.34076 -> 0.33745
+[   5.1m]   P 2021, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.33989 -> 0.33610); scored 0.31960 -> 0.31715
+[   5.3m]   P 2021, fold 3: 518,357 rows teach it, penalty 0.01 (held-out 0.33556 -> 0.33250); scored 0.34938 -> 0.34282
+[   5.6m]   P 2021, fold 4: 548,421 rows teach it, penalty 0.01 (held-out 0.33969 -> 0.33626); scored 0.33486 -> 0.33126
+
+folds 1 to 4, 118,558 runners
+  live price                         error 0.3497  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  H                                  error 0.3473  CE  64.82  Brier skill -0.0234  concordance 0.6669
+     less live price: error -0.0024 (-0.0032 to -0.0015)  CE +0.84 (+0.47 to +1.21)  Brier skill +0.0001 (-0.0011 to +0.0013)  concordance +0.0005 (-0.0002 to +0.0011)
+     the winner beside the BSP: weight on its shift from live price -0.013 (se 0.058)
+  H curve folds                      error 0.3493  CE  63.72  Brier skill -0.0228  concordance 0.6669
+     less H: error +0.0020 (+0.0017 to +0.0023)  CE -1.10 (-1.19 to -1.01)  Brier skill +0.0005 (+0.0002 to +0.0008)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.024 (se 0.059)
+     the winner beside the BSP: weight on its shift from H -0.579 (se 0.431)
+  H folds                            error 0.3476  CE  63.28  Brier skill -0.0233  concordance 0.6668
+     less H curve folds: error -0.0016 (-0.0020 to -0.0013)  CE -0.44 (-0.58 to -0.30)  Brier skill -0.0005 (-0.0009 to -0.0000)  concordance -0.0002 (-0.0005 to +0.0002)
+     the winner beside the BSP: weight on its shift from live price -0.044 (se 0.055)
+     the winner beside the BSP: weight on its shift from H curve folds -0.165 (se 0.146)
+  H curve 2023                       error 0.3484  CE  63.92  Brier skill -0.0229  concordance 0.6669
+     less H: error +0.0011 (+0.0008 to +0.0014)  CE -0.90 (-0.97 to -0.81)  Brier skill +0.0005 (+0.0002 to +0.0008)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.019 (se 0.058)
+     the winner beside the BSP: weight on its shift from H -0.343 (se 0.432)
+  H 2023                             error 0.3441  CE  62.91  Brier skill -0.0225  concordance 0.6672
+     less H curve 2023: error -0.0043 (-0.0048 to -0.0038)  CE -1.01 (-1.20 to -0.83)  Brier skill +0.0003 (-0.0003 to +0.0009)  concordance +0.0003 (-0.0002 to +0.0007)
+     the winner beside the BSP: weight on its shift from live price +0.013 (se 0.054)
+     the winner beside the BSP: weight on its shift from H curve 2023 +0.133 (se 0.114)
+  H curve 2021                       error 0.3486  CE  63.83  Brier skill -0.0228  concordance 0.6669
+     less H: error +0.0014 (+0.0011 to +0.0017)  CE -0.99 (-1.08 to -0.89)  Brier skill +0.0006 (+0.0002 to +0.0009)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.020 (se 0.059)
+     the winner beside the BSP: weight on its shift from H -0.260 (se 0.372)
+  H 2021                             error 0.3431  CE  62.38  Brier skill -0.0223  concordance 0.6677
+     less H curve 2021: error -0.0055 (-0.0060 to -0.0051)  CE -1.45 (-1.64 to -1.28)  Brier skill +0.0005 (-0.0001 to +0.0011)  concordance +0.0007 (+0.0003 to +0.0011)
+     the winner beside the BSP: weight on its shift from live price +0.014 (se 0.054)
+     the winner beside the BSP: weight on its shift from H curve 2021 +0.158 (se 0.122)
+  T                                  error 0.3422  CE  62.92  Brier skill -0.0228  concordance 0.6674
+     less live price: error -0.0075 (-0.0083 to -0.0066)  CE -1.05 (-1.39 to -0.68)  Brier skill +0.0006 (-0.0006 to +0.0017)  concordance +0.0009 (+0.0003 to +0.0016)
+     the winner beside the BSP: weight on its shift from live price -0.007 (se 0.058)
+  T curve folds                      error 0.3441  CE  62.04  Brier skill -0.0224  concordance 0.6674
+     less T: error +0.0019 (+0.0016 to +0.0021)  CE -0.88 (-0.96 to -0.80)  Brier skill +0.0005 (+0.0002 to +0.0007)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.016 (se 0.059)
+     the winner beside the BSP: weight on its shift from T -0.495 (se 0.453)
+  T folds                            error 0.3427  CE  61.74  Brier skill -0.0228  concordance 0.6674
+     less T curve folds: error -0.0014 (-0.0017 to -0.0011)  CE -0.30 (-0.41 to -0.18)  Brier skill -0.0004 (-0.0008 to -0.0000)  concordance +0.0000 (-0.0003 to +0.0003)
+     the winner beside the BSP: weight on its shift from live price -0.029 (se 0.056)
+     the winner beside the BSP: weight on its shift from T curve folds -0.148 (se 0.174)
+  T curve 2021                       error 0.3444  CE  62.08  Brier skill -0.0223  concordance 0.6674
+     less T: error +0.0022 (+0.0019 to +0.0025)  CE -0.85 (-0.93 to -0.75)  Brier skill +0.0005 (+0.0001 to +0.0009)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.014 (se 0.059)
+     the winner beside the BSP: weight on its shift from T -0.248 (se 0.376)
+  T 2021                             error 0.3406  CE  61.32  Brier skill -0.0220  concordance 0.6677
+     less T curve 2021: error -0.0038 (-0.0042 to -0.0034)  CE -0.76 (-0.93 to -0.59)  Brier skill +0.0003 (-0.0002 to +0.0009)  concordance +0.0002 (-0.0001 to +0.0006)
+     the winner beside the BSP: weight on its shift from live price +0.020 (se 0.053)
+     the winner beside the BSP: weight on its shift from T curve 2021 +0.171 (se 0.125)
+  P                                  error 0.3346  CE  60.93  Brier skill -0.0219  concordance 0.6680
+     less live price: error -0.0151 (-0.0157 to -0.0143)  CE -3.04 (-3.27 to -2.80)  Brier skill +0.0015 (+0.0008 to +0.0022)  concordance +0.0015 (+0.0010 to +0.0020)
+     the winner beside the BSP: weight on its shift from live price +0.043 (se 0.091)
+  P curve folds                      error 0.3375  CE  59.65  Brier skill -0.0216  concordance 0.6680
+     less P: error +0.0029 (+0.0025 to +0.0033)  CE -1.28 (-1.36 to -1.21)  Brier skill +0.0004 (+0.0001 to +0.0006)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.004 (se 0.092)
+     the winner beside the BSP: weight on its shift from P -1.232 (se 0.511)
+  P folds                            error 0.3363  CE  59.01  Brier skill -0.0217  concordance 0.6679
+     less P curve folds: error -0.0013 (-0.0016 to -0.0010)  CE -0.64 (-0.77 to -0.51)  Brier skill -0.0001 (-0.0006 to +0.0003)  concordance -0.0001 (-0.0005 to +0.0002)
+     the winner beside the BSP: weight on its shift from live price -0.028 (se 0.075)
+     the winner beside the BSP: weight on its shift from P curve folds -0.124 (se 0.152)
+  P curve 2021                       error 0.3361  CE  60.14  Brier skill -0.0215  concordance 0.6680
+     less P: error +0.0015 (+0.0012 to +0.0018)  CE -0.79 (-0.87 to -0.70)  Brier skill +0.0004 (+0.0001 to +0.0007)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.025 (se 0.088)
+     the winner beside the BSP: weight on its shift from P -0.322 (se 0.412)
+  P 2021                             error 0.3322  CE  59.11  Brier skill -0.0210  concordance 0.6683
+     less P curve 2021: error -0.0039 (-0.0043 to -0.0035)  CE -1.03 (-1.21 to -0.88)  Brier skill +0.0005 (-0.0001 to +0.0011)  concordance +0.0004 (-0.0000 to +0.0007)
+     the winner beside the BSP: weight on its shift from live price +0.075 (se 0.073)
+     the winner beside the BSP: weight on its shift from P curve 2021 +0.169 (se 0.125)
+  H 2021 less H folds: error -0.00450 (-0.00489 to -0.00416), CE -0.90 (-1.05 to -0.75), Brier skill +0.00106 (+0.00060 to +0.00149), concordance +0.00089 (+0.00055 to +0.00123)
+  H 2021 less H 2023: error -0.00100 (-0.00119 to -0.00081), CE -0.53 (-0.61 to -0.46), Brier skill +0.00026 (+0.00003 to +0.00050), concordance +0.00047 (+0.00021 to +0.00074)
+  T 2021 less T folds: error -0.00209 (-0.00247 to -0.00174), CE -0.42 (-0.57 to -0.28), Brier skill +0.00076 (+0.00028 to +0.00124), concordance +0.00024 (-0.00014 to +0.00058)
+  P 2021 less P folds: error -0.00407 (-0.00454 to -0.00363), CE +0.10 (-0.05 to +0.24), Brier skill +0.00064 (+0.00016 to +0.00113), concordance +0.00047 (+0.00012 to +0.00083)
+  H 2021 less live price: error -0.00657 (-0.00746 to -0.00566), CE -1.60 (-1.99 to -1.20), Brier skill +0.00115 (-0.00014 to +0.00233), concordance +0.00120 (+0.00050 to +0.00188)
+  T 2021 less live price: error -0.00906 (-0.00999 to -0.00811), CE -2.65 (-3.04 to -2.25), Brier skill +0.00143 (+0.00002 to +0.00265), concordance +0.00119 (+0.00052 to +0.00186)
+  P 2021 less live price: error -0.01748 (-0.01823 to -0.01675), CE -4.86 (-5.15 to -4.58), Brier skill +0.00241 (+0.00144 to +0.00322), concordance +0.00186 (+0.00127 to +0.00240)
+  P 2021 less T 2021: error -0.00843 (-0.00892 to -0.00795), CE -2.21 (-2.38 to -2.05), Brier skill +0.00098 (+0.00047 to +0.00149), concordance +0.00066 (+0.00029 to +0.00104)
+
+MONEY, the 3% bar, GBP250 to win, at the morning average price
+  live price                   23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  H                            23,655 bets, turnover GBP1,105,906, net CLV GBP+106,512 (+9.63 (+9.32 to +9.93)%), GBP+327.73 a day; held GBP+87,564
+  H folds                      23,660 bets, turnover GBP1,126,091, net CLV GBP+107,559 (+9.55 (+9.22 to +9.85)%), GBP+330.95 a day; held GBP+87,302
+  H 2023                       24,029 bets, turnover GBP1,122,050, net CLV GBP+110,270 (+9.83 (+9.50 to +10.12)%), GBP+339.29 a day; held GBP+95,172
+  H 2021                       24,015 bets, turnover GBP1,122,780, net CLV GBP+110,310 (+9.82 (+9.50 to +10.13)%), GBP+339.42 a day; held GBP+88,108
+  H curve 2021                 23,681 bets, turnover GBP1,095,066, net CLV GBP+107,154 (+9.79 (+9.46 to +10.08)%), GBP+329.70 a day; held GBP+82,976
+  H less live price: GBP a day +18.23 (+10.52 to +25.28) as staked, +8.52 (+0.88 to +16.12) at its turnover
+  H folds less live price: GBP a day +21.45 (+13.78 to +28.39) as staked, +5.89 (-2.34 to +13.42) at its turnover
+  H 2023 less live price: GBP a day +29.79 (+21.57 to +36.73) as staked, +15.00 (+6.81 to +22.49) at its turnover
+  H 2021 less live price: GBP a day +29.92 (+22.12 to +37.07) as staked, +14.91 (+6.86 to +22.24) at its turnover
+  H curve 2021 less live price: GBP a day +20.20 (+12.55 to +27.24) as staked, +13.60 (+5.90 to +21.12) at its turnover
+  live price                   23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  T                            24,009 bets, turnover GBP1,127,140, net CLV GBP+110,252 (+9.78 (+9.46 to +10.08)%), GBP+339.24 a day; held GBP+85,233
+  T folds                      24,020 bets, turnover GBP1,145,582, net CLV GBP+112,098 (+9.79 (+9.45 to +10.09)%), GBP+344.92 a day; held GBP+95,886
+  T 2021                       24,208 bets, turnover GBP1,137,394, net CLV GBP+114,710 (+10.09 (+9.77 to +10.38)%), GBP+352.95 a day; held GBP+92,211
+  T less live price: GBP a day +29.74 (+21.93 to +36.77) as staked, +13.48 (+5.85 to +20.80) at its turnover
+  T folds less live price: GBP a day +35.42 (+27.81 to +42.78) as staked, +13.60 (+5.51 to +21.14) at its turnover
+  T 2021 less live price: GBP a day +43.45 (+35.55 to +50.75) as staked, +23.51 (+15.44 to +31.13) at its turnover
+  live price                   23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  P                            24,134 bets, turnover GBP1,106,153, net CLV GBP+109,740 (+9.92 (+9.58 to +10.23)%), GBP+337.66 a day; held GBP+94,498
+  P folds                      24,172 bets, turnover GBP1,144,727, net CLV GBP+115,330 (+10.07 (+9.76 to +10.39)%), GBP+354.86 a day; held GBP+90,384
+  P 2021                       24,406 bets, turnover GBP1,124,284, net CLV GBP+113,859 (+10.13 (+9.80 to +10.45)%), GBP+350.34 a day; held GBP+104,254
+  P less live price: GBP a day +28.16 (+22.29 to +34.06) as staked, +18.08 (+12.11 to +24.27) at its turnover
+  P folds less live price: GBP a day +45.36 (+38.67 to +52.06) as staked, +23.17 (+16.43 to +30.23) at its turnover
+  P 2021 less live price: GBP a day +40.84 (+33.99 to +47.25) as staked, +24.90 (+18.11 to +31.16) at its turnover
+
+leftover_hist: 8.1 minutes, peak memory 10.2 GB

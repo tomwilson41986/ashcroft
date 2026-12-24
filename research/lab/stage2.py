@@ -66,6 +66,27 @@ def frame(lab, prices: dict) -> pd.DataFrame:
     return w.reset_index(drop=True)
 
 
+def morning(lab, since, db=None) -> None:
+    """Betfair's morning average price, volume and BSP for the lab's rows from `since` to the end of 2023 too (the matrix holds them from 2024), put
+    into lab.meta. The experiment's file needs the line "# needs: db"."""
+    import os
+    import sqlite3
+
+    from research.lab.core import KEY, ROOT
+    from scripts.clv_betfair import EXTRACT_SQL
+    with sqlite3.connect(f"file:{db or os.environ.get('LAB_DB') or ROOT / 'horse_racing.db'}?mode=ro", uri=True) as c:
+        b = pd.read_sql_query(EXTRACT_SQL + " AND r.race_date >= ? AND r.race_date < '2024-01-01'", c, params=(since,))
+    b["race_date"] = b["race_date"].astype(str).str[:10]
+    b = b.drop_duplicates(KEY).set_index(KEY)
+    m, ix = lab.meta, pd.MultiIndex.from_frame(lab.meta[KEY].astype(str))
+    want = ((m["race_date"] >= since) & (m["race_date"] < "2024-01-01")).to_numpy()
+    for col, src in (("wap", "morningwap"), ("wap_vol", "morning_vol"), ("wap_bsp", "bsp")):
+        x = pd.to_numeric(b[src], errors="coerce").reindex(ix).to_numpy(float)
+        m[col] = np.where(want, np.where(x > 1, x, np.nan) if col != "wap_vol" else x, m[col].to_numpy(float))
+    y = m["race_date"].str[:4][(m["race_date"] >= since).to_numpy()]
+    ln.say(f"morning prices: {len(b):,} runners read from {since} to the end of 2023; known by year " + ", ".join(f"{k} {v:.3f}" for k, v in m["wap"].notna()[y.index].groupby(y).mean().items()))
+
+
 def shape(w, price) -> np.ndarray:
     """The two prices and the race's shape: what a redrawn reading of the prices can use."""
     r, im, io = w["race"], 1 / w["morningwap"], 1 / w[price]
@@ -95,31 +116,33 @@ def grow(X, off, q, g, rounds, params, valid=None, step=STEP):
     return min(ce, key=ce.get)
 
 
-def walk(w, price, X, name, params=None, cap=None, step=STEP, first=None) -> tuple:
+def walk(w, price, X, name, params=None, cap=None, step=STEP, first=None, every=1) -> tuple:
     """(u the two-weight logit, f the trees' part, the book, the gain by column), over w's rows, NaN before the first scored month (`first`, or the
-    fifth); X None: no trees; cap, step: the most trees and the grid they are chosen on."""
+    fifth); X None: no trees; cap, step: the most trees and the grid they are chosen on; every: the scored months one fit serves."""
     q, mo, months = rb.normalise_within(1 / w["bsp"].to_numpy(float), rb.race_codes(w["race"])), w["month"].to_numpy(), sorted(w["month"].unique())
     inp = rb.closing_inputs(w.assign(morning_vol=0.0), model_col=price)
     codes = lambda i: rb.race_codes(w["race"].to_numpy()[i])  # noqa: E731
     fit = lambda i: rb.fit_closing_model(inp.iloc[i], w["bsp"].to_numpy()[i], codes(i))  # noqa: E731
     lin = lambda m, i: m.design(inp.iloc[i]) @ m.beta  # noqa: E731
-    u, f, book, used, gain = np.full(len(w), np.nan), np.zeros(len(w)), np.full(len(w), np.nan), {}, 0.0
+    u, f, book, used, gain, c, t, done = np.full(len(w), np.nan), np.zeros(len(w)), np.full(len(w), np.nan), {}, 0.0, None, None, 0
     for k, m in enumerate(months):
         tr, te = np.flatnonzero(mo < m), np.flatnonzero(mo == m)
         if k < MIN_MONTHS or (first and m < first) or len(np.unique(w["race"].to_numpy()[tr])) < WARM:
             continue
-        c = fit(tr)
+        if done % every == 0:
+            c, t = fit(tr), None
+            if X is not None:
+                a, b = np.flatnonzero(mo < months[k - 2]), np.flatnonzero((mo >= months[k - 2]) & (mo < m))
+                c0 = fit(a)
+                n = used[m] = grow(X[a], lin(c0, a), q[a], codes(a), cap or MAX_TREES, params or {}, (X[b], lin(c0, b), q[b], codes(b)), step)
+                if n:
+                    t = grow(X[tr], lin(c, tr), q[tr], codes(tr), n, params or {})
+                    g = t.feature_importance("gain")
+                    gain = gain + g / max(g.sum(), 1e-9)
+        done += 1
         u[te], book[te] = lin(c, te), c.book
-        if X is None:
-            continue
-        a, b = np.flatnonzero(mo < months[k - 2]), np.flatnonzero((mo >= months[k - 2]) & (mo < m))
-        c0 = fit(a)
-        n = used[m] = grow(X[a], lin(c0, a), q[a], codes(a), cap or MAX_TREES, params or {}, (X[b], lin(c0, b), q[b], codes(b)), step)
-        if n:
-            t = grow(X[tr], lin(c, tr), q[tr], codes(tr), n, params or {})
+        if t is not None:
             f[te] = t.predict(X[te], raw_score=True)
-            g = t.feature_importance("gain")
-            gain = gain + g / max(g.sum(), 1e-9)
     if X is not None:
         ln.say(f"{name}: trees by month {used}")
     return u, f, book, gain
