@@ -357,11 +357,13 @@ def coverage(d: pd.DataFrame, by: list[str]) -> pd.DataFrame:
 
 def mix_shift(races: pd.DataFrame) -> dict:
     """The PSI of the race's track, grade and field size in the fade months against the same months a year earlier and
-    the placebo a year before (categories by name, one row a race)."""
+    the placebo a year before (categories by name, a missing one its own, one row a race)."""
     out = {}
     day = races.day.astype(str).to_numpy()
     for c in ("track", "grade", "field"):
-        code = pd.factorize(races[c].astype(str), sort=True)[0].astype(float)
+        # an open race has no grade: its own category (astype(str) leaves a missing value missing, coded -1)
+        named = races[c].astype(object).where(races[c].notna(), "none").astype(str)
+        code = pd.factorize(named, sort=True)[0].astype(float)
         n = int(code.max()) + 1 if len(code) else 0
         res = {}
         for k in ("year_on_year", "year_on_year_placebo"):

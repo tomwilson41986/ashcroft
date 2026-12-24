@@ -415,3 +415,13 @@ def test_a_runner_with_no_trap_does_not_lose_the_price_join(tmp_path, monkeypatc
     assert json.loads((tmp_path / "report.json").read_text())["price_files"].endswith("rows")
     m = pd.read_csv(tmp_path / "coverage_months.csv")
     assert (m.matched_median == 60).all() and (m.races_with_volume == 1).all() and m.races.sum() == cache.t.ge("2023-01-01").groupby(cache.race_id).first().sum()
+
+
+def test_a_race_without_a_grade_is_its_own_category():
+    """The first run stopped here (24 Dec 2026): an open race's missing grade was coded -1 (a unit check, not data)."""
+    from research.greyhound import residual_fade as rf
+    now, then = rf.SHIFTS["year_on_year"]
+    races = pd.DataFrame({"day": [then[0]] * 4 + [now[0]] * 4, "track": ["A", "B"] * 4, "field": [6] * 8,
+                          "grade": [3.0, np.nan, 4.0, 3.0, np.nan, np.nan, np.nan, 3.0]})
+    out = rf.mix_shift(races)
+    assert out["track"]["year_on_year"] == 0 and out["grade"]["year_on_year"] > 0
