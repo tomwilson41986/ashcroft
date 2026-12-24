@@ -298,6 +298,24 @@ Actions 1 to 3 make a better forecast. They do not make a bet: a better copy of 
 - **Cramer:** no file since 8 December had reached this repository. They are now in `us/panel_inputs/cramer_forward.csv.gz`, stamped by commit time.
 - **Skipped bets:** on 23 December none of the 16 Turfway picks was bet, although the markets were open. The old log cannot say why. The bettor now records a reason for every matched pick it leaves.
 
+## Version 2: the first read
+
+We fitted version 2 on 24 December and it passes its first test. On 60,589 races from July 2024 to 7 December 2026 the winner's log loss falls from 1.807 to 1.718, a gain of 89.6 mnats (90% 87.0 to 92.5). The BSP scores 1.585 on the same races, so version 2 closes 40% of the gap.
+
+| Half-year | Races | Version 1 | Version 2 | Gain (mnats) |
+|---|---:|---:|---:|---:|
+| 2024 H2 | 13,590 | 1.843 | 1.739 | 103.7 |
+| 2025 H1 | 11,914 | 1.807 | 1.725 | 82.2 |
+| 2025 H2 | 12,937 | 1.797 | 1.715 | 81.4 |
+| 2026 H1 | 10,978 | 1.798 | 1.705 | 93.1 |
+| 2026 H2 to 7 December | 11,170 | 1.786 | 1.700 | 86.3 |
+
+- **What earns it:** the morning line and card (41 to 44 mnats lost without them), then the market rating (21). Jockeys and trainers add 5 to 7.
+- **What does not:** connections and pedigree add under 1 each. Form and intent add nothing we can measure in the first half of 2026 and 1 to 2 in the second.
+- **Still no bet:** beside the BSP version 2 adds 0.2 mnats.
+- **Where it can improve:** every fit used all or nearly all of its 1,000 rounds, so a higher cap may help. Runners it gives under 1% win less than half as often as it says.
+- **What happens next:** we had already looked at these days, so this is an estimate. The confirmation starts on 26 December and is read at 1,600 races. Version 1 stays in use until then.
+
 ## Sources
 
-Model figures: `tom_oos.parquet` from us-tom-model.yml run 48313733267 (546,980 runners in 72,549 usable races, 1 January 2024 to 7 December 2026). Empty shares: us-review-diag.yml run 50067233552. Morning lines, speed figures and payoffs: `contests/data/morning_lines.sqlite` (winchell_ea_ratings, commit 933dbe9). Boards: HorseTourneys pages read once each, 17-23 December. Execution: us-review.yml runs 50308052620, 51358731346, 51358754642 and 51358773225. Morning-line coverage: us-starters.yml run 48281178670. Scripts and every feature score: `reports/us_review_1224/`.
+Model figures: `tom_oos.parquet` from us-tom-model.yml run 48313733267 (546,980 runners in 72,549 usable races, 1 January 2024 to 7 December 2026). Empty shares: us-review-diag.yml run 50067233552. Morning lines, speed figures and payoffs: `contests/data/morning_lines.sqlite` (winchell_ea_ratings, commit 933dbe9). Boards: HorseTourneys pages read once each, 17-23 December. Execution: us-review.yml runs 50308052620, 51358731346, 51358754642 and 51358773225. Morning-line coverage: us-starters.yml run 48281178670. Version 2: us-tom-v2.yml run 51596032449, checked by `tom_v2_read1_check.py`. Scripts and every feature score: `reports/us_review_1224/`.
