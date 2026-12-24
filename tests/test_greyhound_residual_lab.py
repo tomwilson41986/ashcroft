@@ -92,7 +92,7 @@ def test_relative_columns_leave_the_runner_out():
     assert np.isnan(r[3:]).all()
 
 
-@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full", "ens", "gam", "fam", "aa", "ens7+full", "ridge+full", "net", "net+full"])
+@pytest.mark.parametrize("arm", ["cur", "hl365+ff03", "order", "nfp", "ridge", "top40", "rel", "full", "ens", "gam", "fam", "aa", "ens7+full", "ridge+full", "net", "net+full", "netx+full"])
 def test_every_kind_of_arm_finds_a_planted_signal(arm, monkeypatch):
     monkeypatch.setitem(rl.so.PARAMS, "min_child_samples", 50)
     monkeypatch.setitem(rl.so.PARAMS, "feature_fraction", 1.0)
@@ -121,7 +121,8 @@ def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path, monkeypatch):
         x.to_parquet(tmp_path / f"runners_{f}.parquet", index=False)
     (tmp_path / "runners_x.parquet").unlink()
     monkeypatch.setattr(rl, "SCREEN_FOLDS", (("2024-01-01", ""), ("2025-01-01", "")))
-    res = rl.reading(rl.read_files(tmp_path), n_boot=300)["arms"]
+    res = rl.reading(rl.read_files(tmp_path), "cur&(order*l7)", n_boot=300)["arms"]
+    assert res["cur&(order*l7)"]["forward"]
     assert res["order"]["forward"] and res["order"]["finish_gain_e6"] > 0
     assert res["cur&nfp"]["forward"] and not res["l7"]["forward"]
 

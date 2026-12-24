@@ -68,6 +68,8 @@ KNOBS: dict[str, dict] = {
     "ridge": {"model": "ridge"},
     "full": {"full": True},
     "net": {"model": "net"},                           # a small network beside the BSP, on the ridge's own inputs
+    # the same, wider and held harder, scored by the running mean of its weights: net's loss jumps from epoch to epoch
+    "netx": {"model": "net", "net": {"hidden": 128, "decay": 0.05, "epochs": 16, "ema": 0.998}},
     # the seeds stopped together, where the loss of their MEAN is least on the early-stopping days: a single fit stops
     # when its own noise outgrows what it learns, a mean of six carries less noise and can learn for longer
     "ens": {"ens": 800},
@@ -333,15 +335,17 @@ def fit_ridge(X, base, won, race, w, Xe, base_e, won_e, race_e, grid=RIDGE_GRID,
     return best[1], sd, tried
 
 
-NET = {"hidden": 64, "drop_in": 0.2, "drop": 0.5, "lr": 3e-4, "decay": 1e-2, "epochs": 12, "races": 512}
+NET = {"hidden": 64, "drop_in": 0.2, "drop": 0.5, "lr": 3e-4, "decay": 1e-2, "epochs": 12, "races": 512, "ema": 0.0}
 
 
-def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int | None = None):
+def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int | None = None,
+            conf: dict | None = None):
     """A linear term plus one hidden layer on the race-centred features, added to the BSP's log chance inside the
     race's softmax; it starts at the BSP itself. One epoch count for all the seeds: where the loss of their mean is
     least on the early-stopping days, or ``fixed``. Returns (a scorer of a matrix, the epochs, the curve)."""
     import torch
     from torch import nn
+    C = {**NET, **(conf or {})}
     st, n = groups(race)
     ste, ne = groups(race_e)
     Z, sd = ridge_matrix(X, st, n)
@@ -359,8 +363,8 @@ def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int 
         def __init__(self):
             super().__init__()
             self.lin = nn.Linear(Z.shape[1], 1, bias=False)
-            self.body = nn.Sequential(nn.Dropout(NET["drop_in"]), nn.Linear(Z.shape[1], NET["hidden"]), nn.SiLU(),
-                                      nn.Dropout(NET["drop"]), nn.Linear(NET["hidden"], 1, bias=False))
+            self.body = nn.Sequential(nn.Dropout(C["drop_in"]), nn.Linear(Z.shape[1], C["hidden"]), nn.SiLU(),
+                                      nn.Dropout(C["drop"]), nn.Linear(C["hidden"], 1, bias=False))
             nn.init.zeros_(self.lin.weight)
             nn.init.zeros_(self.body[-1].weight)
 
@@ -371,19 +375,19 @@ def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int 
         net.eval()
         with torch.no_grad():
             return np.concatenate([net(torch.from_numpy(M[a:a + 65536])).numpy() for a in range(0, len(M), 65536)])
-    epochs = int(fixed or NET["epochs"])
+    epochs = int(fixed or C["epochs"])
     f_e, nets = np.zeros((epochs, 0 if Ze is None else len(Ze))), []
     for seed in seeds:
         torch.manual_seed(int(seed))
         rng = np.random.default_rng(int(seed))
         net = Net()
-        opt = torch.optim.AdamW(net.parameters(), lr=NET["lr"], weight_decay=NET["decay"])
-        states = []
+        opt = torch.optim.AdamW(net.parameters(), lr=C["lr"], weight_decay=C["decay"])
+        states, ema = [], {k: v.clone() for k, v in net.state_dict().items()} if C["ema"] else None
         for e in range(epochs):
             net.train()
             order = rng.permutation(use)
-            for a in range(0, len(order), NET["races"]):
-                r = order[a:a + NET["races"]]
+            for a in range(0, len(order), C["races"]):
+                r = order[a:a + C["races"]]
                 ix, ok = at[r], torch.from_numpy(real[r])
                 z = net(torch.from_numpy(Z[ix.ravel()])).view(ix.shape) + torch.from_numpy(base32[ix])
                 lp = torch.log_softmax(z.masked_fill(~ok, -1e9), 1)
@@ -392,9 +396,17 @@ def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int 
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
+                if ema is not None:
+                    for k, v in net.state_dict().items():
+                        ema[k].lerp_(v, 1 - C["ema"])
+            raw = {k: v.clone() for k, v in net.state_dict().items()} if ema is not None else None
+            if ema is not None and (Ze is not None or e == epochs - 1):
+                net.load_state_dict(ema)
             if Ze is not None:
                 f_e[e] += score(net, Ze) / len(seeds)
                 states.append({k: v.clone() for k, v in net.state_dict().items()})
+            if raw is not None and e < epochs - 1:
+                net.load_state_dict(raw)
         nets.append((net, states))
     best, curve = epochs, []
     if Ze is not None:
@@ -510,7 +522,8 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
                                  tuple(g for g in RIDGE_GRID if g >= lam)[-2:], last=True)
             f[1] = ridge_matrix(Xt, *groups(race[te]), sd)[0] @ b.astype(np.float32)
     elif k.get("model") == "net":
-        use, best, curve = fit_net(Xtr, base[tr], won[tr], race[tr], w, Xe, base[es], won[es], race[es], seeds)
+        use, best, curve = fit_net(Xtr, base[tr], won[tr], race[tr], w, Xe, base[es], won[es], race[es], seeds,
+                                   conf=k.get("net"))
         notes.update({"epochs": best, "curve": curve})
         f = [use(Xe, race[es]), use(Xt, race[te])]
         if k.get("full"):
@@ -518,7 +531,7 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
             del Xtr, use
             gc.collect()
             use, _, _ = fit_net(X(al), base[al], won[al], race[al], day_weights(day[al], str(day[al].max()),
-                                k.get("weight")), None, None, None, race[es], seeds, best)
+                                k.get("weight")), None, None, None, race[es], seeds, best, k.get("net"))
             f[1] = use(Xt, race[te])
     else:
         ms = fit_trees(Xtr, base[tr], won[tr], pos[tr], race[tr], w, Xe, base[es], won[es], pos[es], race[es], k, seeds)
@@ -700,7 +713,12 @@ def combos(arms: list[str], extra: str = "") -> dict[str, tuple[list[str], bool]
             out[a] = ([a], False)
     for x in filter(None, extra.split(",")):
         out[x] = (x.split("&"), True)
-    return {k: v for k, v in out.items() if all(a in arms for a in v[0])}
+    return {k: v for k, v in out.items() if all(a in arms for x in v[0] for a in members(x))}
+
+
+def members(x: str) -> list[str]:
+    """The arms of one stacked member: an arm, or ``(a*b)``, the plain mean of arms too alike to have a slope each."""
+    return x.strip("()").split("*")
 
 
 def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int = 10_000) -> dict:
@@ -710,7 +728,7 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
     lost = {a: sorted(d.fold[d[f"s:{a}"].isna()].unique().tolist()) for a in fitted_arms}
     lost = {a: v for a, v in lost.items() if v}
     arms = [a for a in fitted_arms if a not in lost]
-    unknown = sorted({a for x in stacks.split(",") if x for a in x.split("&")} - set(arms))
+    unknown = sorted({a for x in stacks.split(",") if x for y in x.split("&") for a in members(y)} - set(arms))
     if unknown:
         raise SystemExit(f"no reading: a stack names arms that are not fitted on every fold: {unknown}")
     if against not in arms:
@@ -731,7 +749,8 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
             return np.add.reduceat(np.where(okt, (np.where(okt, yt, 0) - Mt @ b) ** 2, 0.0), gt[0])
         row = {"day": te.day.to_numpy()[gt[0]], "fold": f, "bsp": win_nll(bt, wt, *gt), "f:bsp": sq(De, Dt)}
         for name, (cs, fitted) in todo.items():
-            Se, St = (v[[f"s:{c}" for c in cs]].to_numpy(float) for v in (es, te))
+            Se, St = (np.column_stack([v[[f"s:{a}" for a in members(c)]].to_numpy(float).mean(1) for c in cs])
+                      for v in (es, te))
             b = fit_slopes(Se, be, we, *ge) if fitted else np.ones(1)
             slopes.setdefault(name, {})[f] = [round(float(v), 3) for v in b]
             row[name] = win_nll(bt + St @ b, wt, *gt)
