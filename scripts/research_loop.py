@@ -82,8 +82,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-#: The locked holdout starts here and the loop never scores it.
-EVAL_UNTIL = "2026-04-01"
+#: The locked holdout starts here and the loop never scores it. 28 March, as model/price_level.py and
+#: research/strat100/core.py have it: until 24 Dec 2026 this said 1 April and the loop scored four holdout days
+#: (1,208 runners, a last fold of its own; ledger loop-end-date-1224).
+EVAL_UNTIL = "2026-03-28"
 START_DATE = os.environ.get("START_DATE", "2021-01-01")
 FEATURE_CACHE = ".feature_cache"
 FIT_DIR = "reports/fit"

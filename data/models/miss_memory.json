@@ -1,0 +1,17 @@
+{
+  "tag": "memory-layer-1224",
+  "coef": {
+    "own": 0.8099451107914821,
+    "riv": 0.7722498338740942,
+    "jky": 0.766751139624226
+  },
+  "source": "research-query 51552774592: least squares on the served recipe's out-of-sample folds (oos_gate_fxhm.csv, run 50990998426), 29 Mar 2025 to 27 Mar 2026; frozen before the unseen year and the live record were read",
+  "terms": {
+    "own": "the horse's own past misses",
+    "riv": "the later misses of the rivals of its recent races",
+    "jky": "the jockey's past misses"
+  },
+  "read": "memory-layer-1224, memory-layer-live-1224, memory-as-served-1224 (reports/research_ledger.jsonl)",
+  "aw_member_file": "aw_member_memory/aw_member_meta.json",
+  "aw_member_note": "aw-fit-1224: used in place of data/models/aw_member/ only where the memory takes the price's place (miss_memory.aw_for)"
+}

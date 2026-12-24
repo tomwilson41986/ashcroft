@@ -24,6 +24,10 @@ Features, from EARLIER DAYS only:
     nb_trend              nb_l1 - nb_m5
     nb_n                  figures held
     nb_m3_rel, nb_best5_rel   nb_m3 and nb_best5 less the mean of the rest of today's field (who have one)
+
+Under the 1224 switch (model/feature_fixes.py, off by default) a pulled-up run has a figure (D3): the usual rel / s(n)
+of a run that beat 10-20% of its field in that code (model/form_windows.fill_pulled_up) plus its own class term, a fall
+still none; and nb_trend is nb_l1 less the mean of the four figures before it (one figure: missing, not 0).
 """
 
 from __future__ import annotations
@@ -31,6 +35,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
+from model.form_windows import fill_pulled_up
 from model.freshness_features import _Days, _col
 from model.race_shape import _codes, day_index, race_code, race_key
 
@@ -38,7 +44,7 @@ FEATURES = ["nb_l1", "nb_l2", "nb_l3", "nb_m3", "nb_m5", "nb_w10", "nb_best5", "
             "nb_best5_rel"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "number_of_runners", "placing_numerical", "LB",
-         "total_dst_bt", "dist_furlongs", "prize_money", "race_type", "surface_type"]
+         "total_dst_bt", "dist_furlongs", "prize_money", "race_type", "surface_type", "comment"]
 FIT_UNTIL = "2023-01-01"
 GAMMAS = (0.0, 0.25, 0.5, 1.0, 1.5, 2.0)
 LBS_CAP = 30.0
@@ -95,6 +101,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     p = run_parts(df)
     s = _s_of(p["n"], spread_by_field(p["rel"], p["n"], p["race"], p["early"]))
     rel_s = p["rel"] / s
+    review = feature_fixes.review()
+    run = fill_pulled_up(df, {"rel_s": rel_s})["rel_s"] if review else rel_s       # D3; GAMMA still predicts finishers
     med = {j: np.nanmedian(p["prize"][p["early"] & (p["jumps"] == j)]) if (p["early"] & (p["jumps"] == j)).any()
            else np.nanmedian(p["prize"]) for j in (False, True)}
     cls = p["prize"] - np.where(p["jumps"], med[True], med[False])
@@ -120,7 +128,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     if early_races >= MIN_RACES_TO_FIT:
         best = -np.inf
         for g in GAMMAS:
-            fig = rel_s + g * cls
+            fig = run + g * cls
             m3 = np.nanmean(lags(fig, 3), axis=1) if len(df) else np.array([])
             d = pd.DataFrame({"race": p["race"], "m3": m3, "y": rel_s})[p["early"]].dropna()
             d = d[d.groupby("race").race.transform("size") >= 3]
@@ -130,7 +138,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
             score = d.m3.rank().corr(d.y.rank())
             if score > best:
                 best, gamma = score, g
-    fig = rel_s + gamma * cls
+    fig = run + gamma * cls
 
     L = lags(fig, 10)
     with np.errstate(invalid="ignore"):
@@ -140,6 +148,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
             m3 = np.nanmean(L[:, :3], axis=1)
             m5 = np.nanmean(L[:, :5], axis=1)
             b5 = np.nanmax(np.where(np.isfinite(L[:, :5]), L[:, :5], -np.inf), axis=1)
+            before = np.nanmean(L[:, 1:5], axis=1) if review else m5       # the trend's base: not the last run itself
     b5 = np.where(np.isfinite(b5), b5, np.nan)
     w = DECAY ** np.arange(1, 11)
     okL = np.isfinite(L)
@@ -159,7 +168,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
         return np.where(np.isfinite(v) & (cnt - np.isfinite(v) > 0), v - others, np.nan)
 
     cols = {"nb_l1": L[:, 0], "nb_l2": L[:, 1], "nb_l3": L[:, 2], "nb_m3": m3, "nb_m5": m5, "nb_w10": w10,
-            "nb_best5": b5, "nb_trend": L[:, 0] - m5,
+            "nb_best5": b5, "nb_trend": L[:, 0] - before,
             "nb_n": np.where(horse >= 0, H.to_rows(held_before), np.nan),
             "nb_m3_rel": rel_to_field(m3), "nb_best5_rel": rel_to_field(b5)}
     new = pd.DataFrame({k: np.asarray(v, dtype=float) for k, v in cols.items()}, index=df.index)[FEATURES]

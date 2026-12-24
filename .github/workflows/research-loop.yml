@@ -401,6 +401,8 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
+      # 24 Dec 2026: 30 fits at once held every hosted runner and the trading watchdog queued behind them for half an hour
+      max-parallel: 24
       matrix:
         arm: ${{ fromJSON(needs.prepare.outputs.arms) }}
         fold: ${{ fromJSON(needs.prepare.outputs.folds) }}

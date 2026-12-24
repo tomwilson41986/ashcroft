@@ -24,7 +24,7 @@ import os
 import re
 import sqlite3
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import lightgbm as lgb
 import numpy as np
@@ -557,6 +557,38 @@ def betfair_card_fallback(target_date: date, why: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH, days: int = 10, reader=None) -> str | None:
+    """The earlier day whose horses these are, if the card is an old one shown again; None for a real card.
+
+    horseracebase.com's page is not dated by the scrape: on 23 Dec 2026, a day with no racing, it still showed 22 Dec's
+    card and both runs priced it under the 23rd's date (ledger no-racing-1223). Half of a card having run on one day of the
+    last ten cannot happen on a real one. The results table is read, and for the last three days our own predictions too:
+    at 03:17 on the 23rd the table ended on the 21st. Never a reason to stop: a failure here says so and keeps the card."""
+    try:
+        from model.miss_memory import _s3_reader, horse_key
+        names = set(card["horse_name"].map(horse_key)) - {""}
+        if not names:
+            return None
+        share = {}
+        with sqlite3.connect(db_path) as conn:
+            ran = pd.read_sql_query("SELECT race_date, horse_name FROM race_results WHERE race_date >= ? AND race_date < ?", conn,
+                                    params=(str(target_date - timedelta(days=days)), str(target_date)))
+        for day, h in ran.groupby(ran["race_date"].astype(str).str[:10])["horse_name"]:
+            share[day] = len(names & set(h.map(horse_key))) / len(names)
+        for back in (1, 2, 3):
+            day = str(target_date - timedelta(days=back))
+            try:
+                p = (reader or _s3_reader)(day)
+                share[day] = max(share.get(day, 0.0), len(names & set(p["runner_name"].map(horse_key))) / len(names))
+            except Exception:  # noqa: BLE001 - no file that day, or no bucket: the results table alone is read
+                continue
+        # the first day it was shown: a card repeated for two days is in both days' predictions
+        return min((d for d, v in share.items() if v >= 0.5), default=None)
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"repeated card not checked: {e}")
+        return None
+
+
 def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     """Fetch today's race card from horseracebase.com; Betfair's recorded catalogue when it gives none.
     CARD_SOURCE=betfair reads Betfair's card without asking horseracebase.com (the fallback's check run)."""
@@ -582,6 +614,9 @@ def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     runners = get_todays_runners(session, user_id, target_date)
     if runners is None or len(runners) == 0:
         return betfair_card_fallback(target_date, "no runners")
+    old = repeated_card(runners, target_date)
+    if old:
+        return betfair_card_fallback(target_date, f"the page still shows {old}'s card")
     return runners
 
 
@@ -777,10 +812,17 @@ def prepare_and_predict(
     except Exception as e:  # noqa: BLE001 - never a reason not to serve
         log.warning(f"never-missing fill not made: {e}")
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
+    # the booster's own price, before the race's book: OUTPUT_COLS' predicted_bfsp_raw is the price level's column, and
+    # update_for_non_runners would read this one as that and put it in predicted_bfsp's place
+    target_df = target_df.drop(columns=["predicted_bfsp_raw"], errors="ignore")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
+    # the miss memory (model/miss_memory.py; ledger memory-layer-1224): OFF unless MISS_MEMORY_FILE names its
+    # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
+    from model import miss_memory
+    target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
-    target_df = aw_member.maybe_apply(target_df, aw_prepared)
+    target_df = aw_member.maybe_apply(target_df, miss_memory.aw_for(target_df, aw_prepared))
     if LAST_SERVING_CHECKS is not None:
         target_df.attrs["serving_checks"] = LAST_SERVING_CHECKS
 
@@ -816,6 +858,7 @@ OUTPUT_COLS = [
     "actual_bfsp", "bfsp_diff_pct", "value_edge", "placing_numerical",
     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
     "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
+    "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
 ]
 
 #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
@@ -925,6 +968,10 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
             fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
             out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
             out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
+        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory"):      # the prices kept beside it: the book too
+            if col in out.columns:
+                q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
+                out.loc[hit, col] = q.groupby(r).transform("sum") / q
         for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
             if col in out.columns:
                 out.loc[hit, col] = np.nan

@@ -2588,3 +2588,15 @@ results.
 The old `execute.yml` workflow (disabled by hand on 19 Aug) places live bets by default and has known
 faults (real bets never settle, the stop-loss never counts them, the timing window is unused, the
 certificate path is never expanded). It should stay disabled.
+
+## The miss memory, in shadow (24 Dec 2026)
+
+Both prediction jobs write a second price beside ours, `predicted_bfsp_memory` (`model/miss_memory.py`, `data/models/miss_memory.json`):
+our price moved by our own past misses on the horse, on the rivals it has met and on the jockey. **It changes no served price and no
+bet.** The evidence is in the ledger: `memory-layer-1224` (an unseen year), `memory-layer-live-1224` and `memory-as-served-1224` (the
+trader's own code on 29 Oct to 21 Dec: +GBP24.56 a day, 90% 14.51 to 35.24, deflated Sharpe 0.753, under the 0.95 bar). The replay runs
+about GBP38 a day above the real account (`execution-fill-and-sizing-1224`), so plan on less.
+
+To serve it, on the owner's word: `MISS_MEMORY_REPLACE: 'yes'` beside `MISS_MEMORY_FILE` in predict.yml and predict-evening.yml. The
+all-weather correction refitted on that price (`data/models/aw_member_memory/`) then goes on with it by itself. To take it off again,
+remove the line. A day it fails, the prices are what they always were.
