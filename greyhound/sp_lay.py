@@ -52,7 +52,8 @@ nothing else of the model: it never prices a race itself.
   those statuses, our ``spl-`` references only) no longer counts against the limit; before, only a SETTLED market
   freed it, so such a lay was held at its full liability all day (never a breach, only room lost).
 - **Stop**: the S3 objects ``greyhound/sp_lay/STOP`` and ``trading/STOP`` (greyhound-stop.yml trader sp_lay) stop new
-  lays within a poll and cancel the SP lays not yet matched (markets not yet off). An unreadable switch counts as
+  lays within a poll. It asks Betfair to cancel the SP lays not yet matched too, but do not count on it: all four
+  cancels of 21 Dec 2026 were refused and the lays stood, so a lay already placed runs. An unreadable switch counts as
   STOP. ``greyhound/STOP`` (the early lay's) does not stop this trader.
 - **Real orders** only with ``--live`` and ``GREYHOUND_SP_LAY=live``; otherwise the same decisions are logged and
   nothing is sent. Orders carry ``spl-<mmdd>-<market>-<selection>`` (win) and ``spl-p<mmdd>-...`` (place) references.
