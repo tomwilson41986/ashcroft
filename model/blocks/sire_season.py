@@ -44,7 +44,8 @@ FEATURES = ["ss2_season", "ss2_m", "ss2_s", "ss2_cohort_m", "ss2_cohort_s", "ss2
             "ss2_ds_class", "ss2_opp", "ss2_opp_share", "ss2_class_vs_opp"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "stallion", "dam_stallion", "placing_numerical",
-         "number_of_runners", "bfsp", "major", "race_name", "race_class", "mr_lshare"]
+         "number_of_runners", "bfsp", "major", "race_name", "race_class", "mr_lshare",
+         "race_type", "surface_type"]
 AFTER = ("market_rating",)
 FIT_UNTIL = "2022-01-01"
 GRID_K = (10.0, 30.0, 60.0, 120.0, 250.0)

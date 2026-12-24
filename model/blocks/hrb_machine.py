@@ -31,6 +31,12 @@ weights of each set can be fitted (research/queries/hrb_machine_weights_1118.py)
 Under the 1130 switch (model/feature_fixes.py, off by default) hm_wt_vs_top reads the weight as the card prints it,
 before the jockey's claim (FA-02, as handicap_angles does): the table records it after the claim, the card before.
 
+Under the 1224 switch (off by default) as well: pounds beaten read a pulled-up run as a poor run, not a missing one (D3,
+model/form_windows.fill_pulled_up); hm_topor_l1, hm_winor_l1, hm_or_chg_lr and hm_or_chg_lw take the last run and the
+last win from the horse's runs in today's pool only, the Flat with the all-weather or jumps, whose ratings are different
+scales (D11); and the class level reads the pattern from `major` and the race's name, and an Irish race without one at
+the usual level of British races of its code and prize (D12, class_ladder).
+
 Not rebuilt: the System Builder's early-odds moves (no early price in the results), owner (not held), H2H and
 draw (served blocks of their own), subsequent form (the later wins of a race's runners: kept out, as a run's
 reading must not change after its day).
@@ -44,6 +50,7 @@ import pandas as pd
 from model import feature_fixes
 from model.blocks import time_figure as _tf
 from model.blocks.draw_v2 import going_group
+from model.form_windows import FIT_UNTIL, fill_pulled_up, jumps_pool
 from model.freshness_features import _Days, _col
 from model.race_shape import DIST_BANDS, _codes, asof_decayed_mean, bands, day_index, race_code, race_key
 
@@ -66,11 +73,14 @@ POST_RACE: set[str] = set()
 READS = sorted(set(_tf.READS) | {"raceid", "race_date", "race_time", "track", "horse_name", "number_of_runners",
                                  "placing_numerical", "LB", "total_dst_bt", "dist_furlongs", "race_class", "prize_money",
                                  "official_rating", "pounds", "jockeys_claim", "jockey_name", "trainer", "stallion",
-                                 "going_description", "race_type", "surface_type", "bfsp"})
+                                 "going_description", "race_type", "surface_type", "bfsp", "comment", "major",
+                                 "race_name"})
 #: under the 1130 switch attach_as_trained passes the live path's mark of the card's rows (weight as printed)
 CARD_FLAG = feature_fixes.CARD_ROW
 LBS_CAP = 30.0
 DECAY = 0.85
+#: D12: British races before FIT_UNTIL in a tenth of log prize before its level is read (fewer: read across it)
+MIN_BAND_RACES = 5
 
 
 def _key(s: pd.Series) -> np.ndarray:
@@ -97,6 +107,35 @@ def class_level(text: pd.Series) -> np.ndarray:
     return pd.to_numeric(pd.Series(lvl), errors="coerce").to_numpy(dtype=float)
 
 
+def class_ladder(df: pd.DataFrame, race: np.ndarray, prize: np.ndarray) -> np.ndarray:
+    """D12: the class level with pattern races and Irish races in it. Group/Grade 1 = 10, 2 = 9, 3 = 8, Listed = 7,
+    from `major`, the race's name and its class (a race of Class 2 or below is never one, whatever its name says); any
+    other Class 1 = 6.5; Class 2 = 6 ... Class 7 = 1. A race with none of these, as every Irish race below Listed is
+    ('Irish'), takes the mean level of the races with a class number in its code and tenth of log prize before
+    FIT_UNTIL, read across the tenths with fewer than MIN_BAND_RACES. The prize is as recorded, euro unconverted."""
+    one = class_level(_col(df, "race_class"))
+    text = _col(df, "major").fillna("").astype(str)
+    for c in ("race_name", "race_class"):
+        text = text + " | " + _col(df, c).fillna("").astype(str)
+    text = text.str.lower()
+    g = pd.to_numeric(text.str.extract(r"\b(?:(?:group|grade)\s*|g)([123])\b", expand=False), errors="coerce").to_numpy(float)
+    lvl = np.where(np.isfinite(g), 11 - g, np.where(text.str.contains(r"\blisted\b").to_numpy(dtype=bool), 7.0, np.nan))
+    has_class = _col(df, "race_class").astype(str).str.contains(r"^\s*(?:class\s*)?[1-7](?:\.0)?\s*$", case=False)
+    has_class = has_class.to_numpy(dtype=bool)
+    below = has_class & (one <= 6)
+    lvl = np.where(below, one, np.where(np.isfinite(lvl), lvl, np.where(has_class, 6.5, np.nan)))
+    code, tenth = race_code(df).to_numpy(), np.round(prize * 10)
+    early = (pd.to_datetime(df["race_date"], errors="coerce") < pd.Timestamp(FIT_UNTIL)).to_numpy()
+    fit = pd.DataFrame({"race": race, "code": code, "tenth": tenth, "lvl": lvl})[
+        early & has_class & np.isfinite(tenth) & (prize > 0)].drop_duplicates("race")
+    bands_ = fit.groupby(["code", "tenth"])["lvl"].agg(["mean", "size"]).query("size >= @MIN_BAND_RACES")["mean"]
+    need = ~np.isfinite(lvl) & np.isfinite(tenth) & (prize > 0)
+    for c in bands_.index.get_level_values("code").unique():
+        at = need & (code == c)
+        lvl[at] = np.interp(tenth[at], bands_[c].index.to_numpy(float), bands_[c].to_numpy(float))
+    return lvl
+
+
 def _num(df, name) -> np.ndarray:
     return pd.to_numeric(_col(df, name), errors="coerce").to_numpy(dtype=float)
 
@@ -121,8 +160,11 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     dist = _num(df, "dist_furlongs")
     lbs = np.where(pos == 1, 0.0, np.where(fin, np.minimum(lb * lbs_per_length(np.nan_to_num(dist, nan=8.0)), LBS_CAP),
                                            np.nan))
-    cls = class_level(_col(df, "race_class"))
+    review = feature_fixes.review()
+    if review:                              # D3
+        lbs = fill_pulled_up(df, {"lbs": lbs})["lbs"]
     prize = np.log1p(np.clip(_num(df, "prize_money"), 0, None))
+    cls = class_ladder(df, race, prize) if review else class_level(_col(df, "race_class"))       # D12
     orr = _num(df, "official_rating")
     orr = np.where(orr > 0, orr, np.nan)
     top_or = pd.Series(orr).groupby(race).transform("max").to_numpy(dtype=float)
@@ -143,11 +185,14 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     H = _Days(horse, day)
     nb = len(H.u)
 
-    def lag(values, k):
+    def lag(values, k, H=H):
         b = H.per_block(values)
-        idx = np.arange(nb) - k
+        idx = np.arange(len(H.u)) - k
         ok = H.valid & (H.pos >= k)
         return H.to_rows(np.where(ok, b[np.clip(idx, 0, None)], np.nan))
+
+    # D11: the runs whose ratings today's can be set against, those in today's pool (every run without the switch)
+    M = _Days(np.where(horse >= 0, horse * 2 + jumps_pool(df), -1), day) if review else H
 
     def lags(values, k_max):
         return np.column_stack([lag(values, k) for k in range(1, k_max + 1)])
@@ -179,8 +224,9 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     lw = H.last_before(wb)
     lw_day = np.where(lw >= 0, H.day[np.clip(lw, 0, None)], np.nan)
     cols["hm_dslw"] = H.to_rows(np.where(lw >= 0, H.day - lw_day, np.nan))
-    or_b = H.per_block(orr)
-    cols["hm_or_chg_lw"] = orr - H.to_rows(np.where(lw >= 0, or_b[np.clip(lw, 0, None)], np.nan))
+    or_b = M.per_block(orr)
+    lw = M.last_before(M.per_block(np.nan_to_num(won), how="max") > 0) if review else lw
+    cols["hm_or_chg_lw"] = orr - M.to_rows(np.where(lw >= 0, or_b[np.clip(lw, 0, None)], np.nan))
 
     C = lags(cls, 3)
     cols["hm_cls_l1"] = C[:, 0]
@@ -196,8 +242,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     cols["hm_cls_move"] = cls - C[:, 0]
     cols["hm_prize_l1"] = PZ[:, 0]
     cols["hm_prize_move"] = prize - PZ[:, 0]
-    cols["hm_topor_l1"] = lag(top_or, 1)
-    cols["hm_winor_l1"] = lag(win_or, 1)
+    cols["hm_topor_l1"] = lag(top_or, 1, M)
+    cols["hm_winor_l1"] = lag(win_or, 1, M)
     cols["hm_fig_l1"], cols["hm_fig_l2"], cols["hm_fig_l3"] = F[:, 0], F[:, 1], F[:, 2]
 
     track = _key(_col(df, "track"))
@@ -205,9 +251,9 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     dband = np.where(np.isfinite(dband), dband, -1).astype(np.int64)
     going = pd.factorize(going_group(df))[0].astype(np.int64)
     code = pd.factorize(race_code(df))[0].astype(np.int64)
-    hcap = _col(df, "race_type").fillna("").astype(str).str.lower().str.contains("handicap|nursery").to_numpy()
+    hcap = feature_fixes.says_handicap(_col(df, "race_type").fillna("").astype(str).str.lower()).to_numpy()
     hcap = hcap.astype(np.int64)
-    clsk = np.where(np.isfinite(cls), cls, -1).astype(np.int64)
+    clsk = np.where(np.isfinite(cls), np.rint(cls * 2) if review else cls, -1).astype(np.int64)   # D12: half levels
 
     def mean(key, value, half=np.inf):
         return asof_decayed_mean(key, day, value, key, day, halflife_days=half)
@@ -240,7 +286,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
 
     cols["hm_wt_vs_top"] = pounds - top_wt
     cols["hm_claim"] = _num(df, "jockeys_claim")
-    cols["hm_or_chg_lr"] = orr - lag(orr, 1)
+    cols["hm_or_chg_lr"] = orr - lag(orr, 1, M)
     cols["hm_or_vs_top"] = orr - top_or
     cols["hm_lr_lbsp"] = lag(lbsp, 1)
     cols["hm_lr_fav_rank"] = lag(fav_rank, 1)

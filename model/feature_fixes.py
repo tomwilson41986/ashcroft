@@ -36,6 +36,10 @@ Any other value than these two is refused, so a typo never builds a matrix nobod
     D14     model/blocks/kalman.py           a run not finished is a bad run, an unrated horse is not in the median
     D16     model/custom_metrics.py          a winning time of 0 is missing
     D18     model/custom_metrics.py          runs counted on earlier days, as wins are
+    D19     model/intent_features.py, model/blocks/handicap_angles.py, model/blocks/hrb_machine.py  the results' race type
+                                             "Non-Handicap" (5% of runners) is not a handicap; the text test read it as one
+    rates   model/custom_metrics.py          the jockey's career WIV and WAX and the course strike rates pulled to their own
+                                             usual rate by their number of rides (the review's section 3)
 
 The switch is read where each feature is computed, so it reaches the feature build, a drop-in block built on the
 cached matrix, the trainer and the live path alike. The feature cache keys a matrix built with it on apart
@@ -100,6 +104,18 @@ def key_extra() -> str:
     """What the switch adds to the feature cache key: nothing when off, so the key is the one it always was."""
     v = setting()
     return f"{FLAG}={v}" if v else ""
+
+
+# ---------------------------------------------------------------------------
+# D19: which races are handicaps
+# ---------------------------------------------------------------------------
+
+def says_handicap(text, pattern: str = "handicap|nursery"):
+    """Which races' lower-case text names a handicap (a boolean Series). The results table's race type for conditions and
+    pattern races is "Non-Handicap": as first written the test found the word in it and took them for handicaps."""
+    if review():
+        text = text.str.replace(r"non.handicap", " ", regex=True)
+    return text.str.contains(pattern)
 
 
 # ---------------------------------------------------------------------------

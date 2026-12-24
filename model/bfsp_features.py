@@ -735,7 +735,12 @@ def build_context_features(df: pd.DataFrame, vocab: dict | None = None) -> pd.Da
         .pipe(pd.to_numeric, errors="coerce")
     )
     df["horse_age_num"] = pd.to_numeric(df["horse_age"], errors="coerce")
-    df["pounds_num"] = pd.to_numeric(df["pounds"], errors="coerce")
+    if feature_fixes.review():
+        # D7 (review 24 Dec): the weight before the claim, in training as on the card
+        from model.custom_metrics import published_weight
+        df["pounds_num"] = published_weight(df)
+    else:
+        df["pounds_num"] = pd.to_numeric(df["pounds"], errors="coerce")
     df["stall_num"] = pd.to_numeric(df["stall"], errors="coerce")
     df["days_since_lr_num"] = pd.to_numeric(
         df.get("days_since_lr", pd.Series(dtype=float)), errors="coerce"

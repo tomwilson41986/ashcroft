@@ -51,7 +51,8 @@ FEATURES = ["ss_cap_l1", "ss_cap_m3", "ss_cap_dec", "ss_sos_dec", "ss_sos_gap", 
             "ss_hp_sos"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "placing_numerical", "number_of_runners", "bfsp",
-         "total_dst_bt", "dist_furlongs", "going_description", "career_runs", "mr_field", "mr_share", "mr_rating"]
+         "total_dst_bt", "dist_furlongs", "going_description", "career_runs", "mr_field", "mr_share", "mr_rating",
+         "race_type", "surface_type"]
 AFTER = ("market_rating",)
 LIMIT = 15.0
 K_PYTH = 2.0

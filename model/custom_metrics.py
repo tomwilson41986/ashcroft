@@ -26,8 +26,9 @@ from model.form_windows import add_form_windows
 from model.freshness_features import add_freshness_features
 from model.intent_features import add_intent_features
 from model.pace_metrics import PaceMetricsEngine
-from model.race_shape import add_race_shape_features
+from model.race_shape import add_race_shape_features, asof_decayed_mean, day_index, race_code
 from model.shape_form import add_shape_form
+from model.shrinkage import shrunk_mean
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +181,108 @@ def _time_window_prior_stats(
     wins[no_prior] = np.nan
     runs[no_prior] = np.nan
     return wins, runs
+
+
+# ---------------------------------------------------------------------------
+# The repairs of the 24 Dec 2026 feature review: read under the 1224 switch only
+# (model/feature_fixes.py), never with it off or at 1130
+# ---------------------------------------------------------------------------
+
+#: a jockey's prior, in rides at a random runner's rate: fitted on the rides before FIT_UNTIL, the default where
+#: the frame holds fewer than MIN_FIT_RIDES of them
+FIT_UNTIL, MIN_FIT_RIDES = "2023-01-01", 3000
+JOCKEY_K, JOCKEY_K_BOUNDS, WINS_A_RIDE = 60.0, (10.0, 300.0), 0.1
+#: a strike rate's prior: 10% at 20 runs, half-life two years (model/blocks/shrunk_rates.py's constants)
+RATE_PRIOR, RATE_K, RATE_HALFLIFE = 0.1, 20.0, 730.0
+FORM_DELTA_K = 40.0             # runs at the usual rate added to a 14-day record
+LBS_CAP = 30.0                  # pounds beaten are capped here (model/blocks/nbl_rating.py)
+
+
+def published_weight(df: pd.DataFrame) -> pd.Series:
+    """D7: the weight as the card prints it. The results table's is after the jockey's claim, so its rows get the claim
+    back; the card's rows (feature_fixes.CARD_ROW, set by the live path) are read as printed (FA-02's rule)."""
+    wt = pd.to_numeric(df["pounds"], errors="coerce")
+    if "jockeys_claim" not in df.columns:
+        return wt
+    claim = pd.to_numeric(df["jockeys_claim"], errors="coerce").fillna(0.0).clip(lower=0.0)
+    if feature_fixes.CARD_ROW in df.columns:
+        claim = claim.where(~(pd.to_numeric(df[feature_fixes.CARD_ROW], errors="coerce") > 0), 0.0)
+    return wt + claim
+
+
+def _past_year(cell: np.ndarray, day: np.ndarray, value, least: int = 30) -> np.ndarray:
+    """The mean of `value` over the cell's rows of the 365 days before each row's own day (NaN under `least` of them)."""
+    m1, n1 = asof_decayed_mean(cell, day, value, cell, day)
+    m0, n0 = asof_decayed_mean(cell, day, value, cell, day - 365)
+    n = n1 - n0
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n >= least, (np.nan_to_num(m1) * n1 - np.nan_to_num(m0) * n0) / n, np.nan)
+
+
+def _run_worth(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """D2: each run's worth and its race's class, on scales that do not move with the year, the code or the currency.
+
+    class   log prize less the mean log prize of the races of its code and country over the 365 days before
+    worth   class + the run's pounds beaten against its race's average, over their usual size (root mean square, the
+            same cell and 365 days). A horse pulled up, refused, ran or carried out takes the mean of those finishing
+            80-90% down the field there (D3's rule); a fall, an unseat or a brought down says nothing of the form."""
+    from model.blocks.jumps_form import FALL_RX, PU_RX
+    from model.blocks.travel import COURSES, course_name
+    from model.perf_figures import lbs_per_length, parse_beaten_lengths
+    day, race = day_index(df), df["raceid"]
+    irish = course_name(df["track"]).map({c: v[2] for c, v in COURSES.items()}).fillna(0).astype(int)
+    cell = pd.factorize(race_code(df) + irish.astype(str), sort=True)[0].astype(np.int64)
+
+    prize = np.log(df["prize_money"].where(df["prize_money"] > 0))
+    once = prize.where(~race.where(prize.notna()).duplicated())                  # a race counts once
+    klass = prize.to_numpy(float) - _past_year(cell, day, once)
+
+    pos, n = df["placing_numerical"].where(df["placing_numerical"] >= 1), df["number_of_runners"]
+    beaten = df["total_dst_bt"] if "total_dst_bt" in df.columns else np.nan * pos
+    lengths = beaten.map({m: parse_beaten_lengths(m) for m in beaten.dropna().unique()}).astype(float)
+    lbs = (lengths * lbs_per_length(df["dist_furlongs"].fillna(8.0))).clip(upper=LBS_CAP).where(pos != 1, 0.0).where(pos.notna())
+    rel = (lbs.groupby(race).transform("mean") - lbs).to_numpy(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        perf = rel / np.sqrt(_past_year(cell, day, rel ** 2))
+        down = ((pos - 1) / (n - 1)).to_numpy(float)
+    perf[~np.isfinite(perf)] = np.nan
+    if "comment" in df.columns:
+        text = df["comment"].where(pos.isna()).fillna("").astype(str).str.lower()       # non-finishers' comments only
+        stopped = (text.str.contains(PU_RX, regex=True) & ~text.str.contains(FALL_RX, regex=True)).to_numpy(bool)
+        perf = np.where(stopped, _past_year(cell, day, np.where((down >= 0.8) & (down <= 0.9), perf, np.nan)), perf)
+    return klass + perf, klass
+
+
+def _jockey_prior(df: pd.DataFrame) -> tuple[float, float]:
+    """The jockeys' prior weight in rides, and the wins a random runner has a ride: the variance of (won - 1/N) within
+    jockeys over the variance between them (one-way ANOVA, by moments), on the rides before FIT_UNTIL."""
+    early = df[(df["race_date"] < pd.Timestamp(FIT_UNTIL)) & df["xWINRAND"].notna()]
+    if len(early) < MIN_FIT_RIDES:
+        return JOCKEY_K, WINS_A_RIDE
+    g = (early["won"] - early["xWINRAND"]).groupby(early["jockey_name"]).agg(["size", "mean", "var"])
+    g = g[g["size"] >= 2]
+    n, total, groups = g["size"].astype(float), float(g["size"].sum()), len(g)
+    within = float((g["var"] * (n - 1)).sum() / max(total - groups, 1.0))
+    ssb = float((n * (g["mean"] - (n * g["mean"]).sum() / total) ** 2).sum())
+    spread = total - float((n ** 2).sum()) / total
+    between = (ssb - (groups - 1) * within) / spread if spread > 0 else 0.0
+    k = within / between if between > 1e-9 else JOCKEY_K_BOUNDS[1]
+    return float(np.clip(k, *JOCKEY_K_BOUNDS)), float(early["xWINRAND"].mean())
+
+
+def _strike_rates(df: pd.DataFrame, name_col: str, place_col: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """A name's strike rate (won) over earlier days, half-life two years, pulled to RATE_PRIOR by RATE_K runs; with
+    `place_col`, its rate there, pulled to that rate by RATE_K runs. Returns the (decayed) runs and the rate they
+    make. A name with no earlier run has no rate."""
+    day, name = day_index(df), pd.factorize(df[name_col], sort=True)[0].astype(np.int64)
+    m, n = asof_decayed_mean(name, day, df["won"], name, day, halflife_days=RATE_HALFLIFE)
+    rate = np.where(n > 0, shrunk_mean(np.nan_to_num(m) * n, n, RATE_PRIOR, RATE_K), np.nan)
+    if place_col is None:
+        return n, rate
+    place = pd.factorize(df[place_col], sort=True)[0].astype(np.int64)
+    cell = np.where((name >= 0) & (place >= 0), name * (place.max() + 1) + place, -1)
+    m, n = asof_decayed_mean(cell, day, df["won"], cell, day, halflife_days=RATE_HALFLIFE)
+    return n, shrunk_mean(np.nan_to_num(m) * n, n, rate, RATE_K)
 
 
 # Harmonic recency weights for last 10 runs
@@ -527,7 +630,12 @@ class CustomMetricsEngine:
             # a row count gives a trainer credit for his other runners today.
             df[f"{prefix}Runs"] = _lag_race_runs(df, col)
             df[f"{prefix}Places"] = _lag_cumsum(df, col, "placed")
-            df[f"{prefix}WIV"] = cum_wins / cum_xwin.replace(0, np.nan)
+            if feature_fixes.review() and col == "jockey_name":
+                # 24 Dec review: pulled to 1, a random runner's rate; raw, one win from one ride in a field of 10 is 10
+                k, a_ride = _jockey_prior(df)
+                df[f"{prefix}WIV"] = (cum_wins + k * a_ride) / (cum_xwin + k * a_ride)
+            else:
+                df[f"{prefix}WIV"] = cum_wins / cum_xwin.replace(0, np.nan)
 
         return df
 
@@ -556,6 +664,11 @@ class CustomMetricsEngine:
             df[f"{prefix}WAX"] = _lag_expand_mean(df, col, "WAX_raw")
             df[f"{prefix}WOA"] = _lag_expand_mean(df, col, "WOA_raw")
             df[f"{prefix}CWO"] = _lag_cumsum(df, col, "WAX_raw")
+            if feature_fixes.review() and col == "jockey_name":
+                # 24 Dec review: pulled to 0 by the same rides as WIV; WOA is WAX's copy and stays its copy
+                rides = race_lagged_expanding_count(df, col, "WAX_raw")
+                df[f"{prefix}WAX"] = df[f"{prefix}CWO"] / (rides + _jockey_prior(df)[0])
+                df[f"{prefix}WOA"] = df[f"{prefix}WAX"]
 
         return df
 
@@ -760,10 +873,17 @@ class CustomMetricsEngine:
     # ------------------------------------------------------------------
     def _calc_prize_money(self, df: pd.DataFrame) -> pd.DataFrame:
         """WPMRF: recency-weighted prize money raced for. PMW: performance-adjusted."""
-        prize = df["prize_money"].fillna(0)
-        df["PMW_raw"] = (prize / 100.0) * (df["RB"].fillna(0) ** 2)
+        if feature_fixes.review():
+            # D2 (review 24 Dec): the race's class and the run's worth added on like-for-like scales, not raw pounds
+            # times position squared; today's race on the same scale, not its prize times its runners
+            df["PMW_raw"], df["RACE_WPMRF"] = _run_worth(df)
+            raced_for = "RACE_WPMRF"
+        else:
+            prize = df["prize_money"].fillna(0)
+            df["PMW_raw"] = (prize / 100.0) * (df["RB"].fillna(0) ** 2)
 
-        df["RACE_WPMRF"] = df.groupby("raceid")["prize_money"].transform("sum")
+            df["RACE_WPMRF"] = df.groupby("raceid")["prize_money"].transform("sum")
+            raced_for = "prize_money"
 
         df = df.sort_values(
             ["horse_name", "race_date", "race_time"]
@@ -776,7 +896,7 @@ class CustomMetricsEngine:
 
             # WPMRF
             lagged_prize = pd.DataFrame(
-                {f"lag{i}": grp["prize_money"].shift(i) for i in range(1, w + 1)}
+                {f"lag{i}": grp[raced_for].shift(i) for i in range(1, w + 1)}
             )
             ws = (lagged_prize.fillna(0) * weight_arr).sum(axis=1)
             wt = (lagged_prize.notna().astype(float) * weight_arr).sum(
@@ -901,7 +1021,9 @@ class CustomMetricsEngine:
         j_grp = df.groupby("jockey_name", group_keys=False)
 
         df["totaljockeyLRPscore"] = _lag_cumsum(df, "jockey_name", "LRPTotalScore")
-        df["totaljockeyrides"] = j_grp.cumcount()  # 0-indexed
+        # D18 (review 24 Dec): rides on earlier days, as the score is; a row count holds today's earlier rides
+        df["totaljockeyrides"] = (_lag_race_runs(df, "jockey_name") if feature_fixes.review()
+                                  else j_grp.cumcount())  # 0-indexed
         rides = df["totaljockeyrides"].replace(0, np.nan)
         df["totalLRPjockeyindex"] = (df["totaljockeyLRPscore"] / rides) * 10
 
@@ -932,7 +1054,9 @@ class CustomMetricsEngine:
             ).reset_index(drop=True)
             grp = df.groupby(entity_col, group_keys=False)
             cum_pace = _lag_cumsum(df, entity_col, "EPF")
-            cum_runs = grp.cumcount().replace(0, np.nan)
+            # D18 (review 24 Dec): runs on earlier days, as the sum is
+            cum_runs = (_lag_race_runs(df, entity_col) if feature_fixes.review()
+                        else grp.cumcount()).replace(0, np.nan)
             df[prefix] = cum_pace / cum_runs
 
         df = df.drop(columns=["_run_style"], errors="ignore")
@@ -1445,7 +1569,9 @@ class CustomMetricsEngine:
         What matters is relative weight (vs field) not absolute weight.
         Weight changes between runs also carry information.
         """
-        df["pounds_raw"] = pd.to_numeric(df["pounds"], errors="coerce")
+        # D7 (review 24 Dec): the weight before the claim, in training as on the card
+        df["pounds_raw"] = (published_weight(df) if feature_fixes.review()
+                            else pd.to_numeric(df["pounds"], errors="coerce"))
 
         # Weight relative to field
         race_avg_wt = df.groupby("raceid")["pounds_raw"].transform("mean")
@@ -1703,6 +1829,9 @@ class CustomMetricsEngine:
         df["_comptime"] = pd.to_numeric(
             df["comptime_numeric"], errors="coerce"
         )
+        if feature_fixes.review():
+            # D16 (review 24 Dec): a time of 0 is no time; read as one it is the fastest race ever run (RSR 100)
+            df["_comptime"] = df["_comptime"].where(df["_comptime"] > 0)
 
         # Standard time per (track, distance, going) — median of all times
         df["_going_lower"] = (
@@ -1930,7 +2059,11 @@ class CustomMetricsEngine:
         ht_grp = df.groupby(
             ["horse_name", "_track_clean"], group_keys=False
         )
-        df["horse_track_runs"] = ht_grp.cumcount()
+        # D18 (review 24 Dec), all three: runs on earlier days, as the wins are; a row count reads today's other
+        # runners as losers. The yard's and the rider's rates are pulled to their own two-year rate
+        review = feature_fixes.review()
+        df["horse_track_runs"] = (_lag_race_runs(df, ["horse_name", "_track_clean"]) if review
+                                  else ht_grp.cumcount())
         ht_n = df["horse_track_runs"].replace(0, np.nan)
         df["horse_track_nfp"] = _lag_expand_mean(
             df, ["horse_name", "_track_clean"], "NFP"
@@ -1945,10 +2078,13 @@ class CustomMetricsEngine:
         tt_grp = df.groupby(
             ["trainer", "_track_clean"], group_keys=False
         )
-        df["trainer_track_runs"] = tt_grp.cumcount()
-        tt_n = df["trainer_track_runs"].replace(0, np.nan)
-        tt_wins = _lag_cumsum(df, ["trainer", "_track_clean"], "won")
-        df["trainer_track_win_rate"] = tt_wins / tt_n
+        if review:
+            df["trainer_track_runs"], df["trainer_track_win_rate"] = _strike_rates(df, "trainer", "_track_clean")
+        else:
+            df["trainer_track_runs"] = tt_grp.cumcount()
+            tt_n = df["trainer_track_runs"].replace(0, np.nan)
+            tt_wins = _lag_cumsum(df, ["trainer", "_track_clean"], "won")
+            df["trainer_track_win_rate"] = tt_wins / tt_n
 
         # Jockey at track
         df = df.sort_values(
@@ -1957,10 +2093,13 @@ class CustomMetricsEngine:
         jt_grp = df.groupby(
             ["jockey_name", "_track_clean"], group_keys=False
         )
-        df["jockey_track_runs"] = jt_grp.cumcount()
-        jt_n = df["jockey_track_runs"].replace(0, np.nan)
-        jt_wins = _lag_cumsum(df, ["jockey_name", "_track_clean"], "won")
-        df["jockey_track_win_rate"] = jt_wins / jt_n
+        if review:
+            df["jockey_track_runs"], df["jockey_track_win_rate"] = _strike_rates(df, "jockey_name", "_track_clean")
+        else:
+            df["jockey_track_runs"] = jt_grp.cumcount()
+            jt_n = df["jockey_track_runs"].replace(0, np.nan)
+            jt_wins = _lag_cumsum(df, ["jockey_name", "_track_clean"], "won")
+            df["jockey_track_win_rate"] = jt_wins / jt_n
 
         df.drop(columns=["_track_clean"], errors="ignore", inplace=True)
 
@@ -2067,7 +2206,15 @@ class CustomMetricsEngine:
             else:
                 career_col = "preracejockeycareerWIV"
 
-            if career_col in df.columns:
+            if feature_fixes.review():
+                # D18 (review 24 Dec): the last 14 days' wins above the name's own long rate, a run; the line below
+                # takes a WIV (about 1) from a strike rate (about 0.1), so it read as minus the WIV
+                _, usual = _strike_rates(df, entity_col)
+                runs = df[f"{prefix}_runs_14d"].fillna(0)
+                df[f"{prefix}_form_delta"] = (
+                    (df[f"{prefix}_wins_14d"].fillna(0) - runs * usual) / (runs + FORM_DELTA_K)
+                )
+            elif career_col in df.columns:
                 df[f"{prefix}_form_delta"] = (
                     df[f"{prefix}_sr_14d"] - df[career_col]
                 )

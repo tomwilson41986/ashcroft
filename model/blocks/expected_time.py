@@ -33,6 +33,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.blocks import time_figure as _tf
 from model.blocks.cond_form import GOING, classify_going
 from model.blocks.form_variants import _ladder
@@ -44,7 +45,9 @@ FEATURES = ["et_pred", "et_gap", "et_z", "et_rank", "et_lengths", "et_win", "et_
 POST_RACE: set[str] = set()
 PACE = ["p2_pred", "p2_pred_rank", "p2_race_heat", "p2_contested_lead", "p2_closer_setup"]
 READS = sorted(set(_tf.READS) | {"trainer", "jockey_name", "stallion", "dam_stallion", "number_of_runners", "stall",
-                                 "horse_age", "official_rating"} | set(PACE))
+                                 "horse_age", "official_rating", "pounds", "jockeys_claim"} | set(PACE))
+#: under the switch the live path marks the card's rows, whose weight is as printed (model/feature_fixes.py)
+CARD_FLAG = feature_fixes.CARD_ROW
 AFTER = ("pace_v2",)
 FOLD_DAYS = 365
 TRAIN_DAYS = 4 * 365
@@ -123,6 +126,9 @@ def inputs(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     X["runners"], X["trip_band"], X["going"], X["code"] = n, tb.astype(float), gg.astype(float), code.astype(float)
     for c, name in (("pounds", "weight"), ("horse_age", "age"), ("official_rating", "mark")):
         X[name] = pd.to_numeric(_col(df, c), errors="coerce").to_numpy(float)
+    if feature_fixes.review():              # D7 (review 24 Dec): the weight before the claim, in training as on the card
+        from model.custom_metrics import published_weight
+        X["weight"] = published_weight(df).to_numpy(float)
     for c in PACE:
         X[c] = pd.to_numeric(_col(df, c), errors="coerce").to_numpy(float)
     return pd.DataFrame(X, index=df.index), np.asarray(fig, dtype=float), day

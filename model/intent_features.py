@@ -31,6 +31,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.lagsafe import race_minutes
 from model.race_shape import _codes, asof_decayed_mean, day_index, race_code, race_key, shrink
 
@@ -152,7 +153,7 @@ def add_intent_features(df: pd.DataFrame, halflife_days: float = INTENT_HALFLIFE
                                ((sex == "g") & np.isin(psex.astype(str), _ENTIRE)).astype(float), np.nan)
 
     text = (col("race_type").fillna("").astype(str) + " " + col("race_name").fillna("").astype(str)).str.lower()
-    hcap = text.str.contains(_HCAP_RX).to_numpy()
+    hcap = feature_fixes.says_handicap(text, _HCAP_RX).to_numpy()
     prior_hcaps = _prior_count(df, hcap.astype(float))
     df["it_hcap_debut"] = np.where(complete & has_prev, (hcap & (prior_hcaps == 0)).astype(float), np.nan)
 
