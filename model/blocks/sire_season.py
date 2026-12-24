@@ -7,8 +7,8 @@ Two ideas from the owner's reading of 12 Nov 2026 that the Bayesian pedigree blo
    residual is pulled toward the record of his cohort (sires in the same season of their careers, over earlier
    days), by a prior strength K chosen from GRID_K as the one that best predicts a sire's NEXT season from his
    seasons so far, on the seasons before FIT_UNTIL (the default where they are too few). A sire's first season is
-   the year of his first runner in the data held; a sire already running in the data's first year counts as
-   established (4+).
+   the year of his first runner in the data held, the years counted from 1 January 2018 (_origin.py) whatever day the
+   frame starts; a sire already running in the first of them on the frame counts as established (4+).
 
        ss2_season                  the sire's season: 1, 2, 3, or 4 for established
        ss2_m  ss2_s                his posterior on m (the price against the market rating) and s (finishing
@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 
 from model.blocks import _resid
+from model.blocks._origin import ORIGIN
 from model.connections import is_black_type
 from model.freshness_features import _col
 from model.race_shape import asof_decayed_mean, day_index, race_key
@@ -47,7 +48,7 @@ READS = ["raceid", "race_date", "race_time", "track", "horse_name", "stallion", 
          "number_of_runners", "bfsp", "major", "race_name", "race_class", "mr_lshare",
          "race_type", "surface_type"]
 AFTER = ("market_rating",)
-FIT_UNTIL = "2022-01-01"
+FIT_UNTIL = "2021-01-01"            # before the first row the price members are fitted on, as market_rating has it
 GRID_K = (10.0, 30.0, 60.0, 120.0, 250.0)
 K_DEFAULT = 60.0
 HALF = 4 * 365.0
@@ -63,9 +64,10 @@ def _codes(s: pd.Series) -> np.ndarray:
     return np.where(t.isin(["", "nan", "none"]).to_numpy(), -1, pd.factorize(t, sort=True)[0]).astype(np.int64)
 
 
-def _key(a, b):
-    bad = (a < 0) | (b < 0)
-    return np.where(bad, -1, pd.factorize(a.astype(np.int64) * 100003 + np.where(b < 0, 0, b), sort=True)[0]).astype(np.int64)
+def _key(sire, season):
+    """One number a sire's season, -1 where either is missing: the same whether it is his season now or the one being
+    looked up. Numbered apart, as first written, last season's look-up read another sire's."""
+    return np.where((sire < 0) | (season < 0), -1, sire * 4096 + season).astype(np.int64)
 
 
 def build(df: pd.DataFrame) -> pd.DataFrame:
@@ -73,8 +75,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     race = pd.Series(pd.factorize(race_key(df), sort=True)[0], index=df.index)
     sire, ds = _codes(_col(df, "stallion")), _codes(_col(df, "dam_stallion"))
     ok = day >= 0
-    d0 = int(day[ok].min()) if ok.any() else 0
-    yr = np.where(ok, (day - d0) // YEAR_DAYS, -1).astype(np.int64)        # seasons counted from the data's first day
+    yr = (day - ORIGIN) // YEAR_DAYS                                       # seasons counted from 1 January 2018 ...
+    yr = np.where(ok, yr - (yr[ok].min() if ok.any() else 0), -1).astype(np.int64)      # ... and 0 the frame's first
     first = pd.Series(np.where((sire >= 0) & ok, yr, np.nan)).groupby(sire).transform("min").to_numpy(float)
     season = np.where((sire >= 0) & ok, np.where(first == 0, 4.0, np.minimum(yr - first + 1, 4.0)), np.nan)
     sea = np.where(np.isfinite(season), season, -1).astype(np.int64)
