@@ -323,6 +323,26 @@ def live_history(day: str, db: str = "horse_racing.db", reader=None, first: str 
     return _facts(j, j["_price"], pd.to_numeric(j["bfsp"], errors="coerce"))
 
 
+def aw_for(target_df: pd.DataFrame, prepared, file: str | None = None):
+    """The all-weather correction that goes with the price just made (model/aw_member.prepare's tuple): the one refitted on
+    the memory's price where the memory took the price's place ("aw_member_file" beside the coefficients), else the one given.
+    So the two go on and off together, and a day the memory fails is corrected as it always was."""
+    if prepared is None or "predicted_bfsp_pre_memory" not in target_df.columns:
+        return prepared
+    file = file if file is not None else os.environ.get(FILE_ENV)
+    try:
+        from pathlib import Path
+
+        from model import aw_member
+        with open(file) as f:
+            path = Path(file).parent / json.load(f)["aw_member_file"]
+        booster, meta = aw_member.load(path)
+        return booster, meta, prepared[2], str(path)
+    except Exception:  # noqa: BLE001 - the correction as it was is a small level off, never a reason not to serve
+        log.warning(f"the all-weather correction refitted on the memory's price NOT loaded, the usual one used:\n{traceback.format_exc()}")
+        return prepared
+
+
 def maybe_apply(target_df: pd.DataFrame, db: str = "horse_racing.db", file: str | None = None, replace: bool | None = None,
                 reader=None) -> pd.DataFrame:
     """The day's predictions with the memory's column added (and, with ``replace``, in place of predicted_bfsp), or

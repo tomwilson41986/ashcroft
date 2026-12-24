@@ -12,5 +12,6 @@
     "jky": "the jockey's past misses"
   },
   "read": "memory-layer-1224, memory-layer-live-1224, memory-as-served-1224 (reports/research_ledger.jsonl)",
-  "all_weather": "in place of the price it needs data/models/aw_member_memory/ (aw-fit-1224), not data/models/aw_member/"
+  "aw_member_file": "aw_member_memory/aw_member_meta.json",
+  "aw_member_note": "aw-fit-1224: used in place of data/models/aw_member/ only where the memory takes the price's place (miss_memory.aw_for)"
 }

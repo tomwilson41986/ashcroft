@@ -557,22 +557,33 @@ def betfair_card_fallback(target_date: date, why: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH, days: int = 10) -> str | None:
+def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH, days: int = 10, reader=None) -> str | None:
     """The earlier day whose horses these are, if the card is an old one shown again; None for a real card.
 
     horseracebase.com's page is not dated by the scrape: on 23 Dec 2026, a day with no racing, it still showed 22 Dec's
     card and both runs priced it under the 23rd's date (ledger no-racing-1223). Half of a card having run on one day of the
-    last ten cannot happen on a real one. Never a reason to stop: a failure here says so and keeps the card."""
+    last ten cannot happen on a real one. The results table is read, and for the last three days our own predictions too:
+    at 03:17 on the 23rd the table ended on the 21st. Never a reason to stop: a failure here says so and keeps the card."""
     try:
-        from model.miss_memory import horse_key
+        from model.miss_memory import _s3_reader, horse_key
         names = set(card["horse_name"].map(horse_key)) - {""}
+        if not names:
+            return None
+        share = {}
         with sqlite3.connect(db_path) as conn:
             ran = pd.read_sql_query("SELECT race_date, horse_name FROM race_results WHERE race_date >= ? AND race_date < ?", conn,
                                     params=(str(target_date - timedelta(days=days)), str(target_date)))
-        if not names or ran.empty:
-            return None
-        share = ran["horse_name"].map(horse_key).isin(names).groupby(ran["race_date"].astype(str).str[:10]).sum() / len(names)
-        return str(share.idxmax()) if share.max() >= 0.5 else None
+        for day, h in ran.groupby(ran["race_date"].astype(str).str[:10])["horse_name"]:
+            share[day] = len(names & set(h.map(horse_key))) / len(names)
+        for back in (1, 2, 3):
+            day = str(target_date - timedelta(days=back))
+            try:
+                p = (reader or _s3_reader)(day)
+                share[day] = max(share.get(day, 0.0), len(names & set(p["runner_name"].map(horse_key))) / len(names))
+            except Exception:  # noqa: BLE001 - no file that day, or no bucket: the results table alone is read
+                continue
+        # the first day it was shown: a card repeated for two days is in both days' predictions
+        return min((d for d, v in share.items() if v >= 0.5), default=None)
     except Exception as e:  # noqa: BLE001
         log.warning(f"repeated card not checked: {e}")
         return None
@@ -808,7 +819,7 @@ def prepare_and_predict(
     target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
-    target_df = aw_member.maybe_apply(target_df, aw_prepared)
+    target_df = aw_member.maybe_apply(target_df, miss_memory.aw_for(target_df, aw_prepared))
     if LAST_SERVING_CHECKS is not None:
         target_df.attrs["serving_checks"] = LAST_SERVING_CHECKS
 

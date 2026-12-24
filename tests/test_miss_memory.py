@@ -208,3 +208,20 @@ def test_all_weather_is_read_from_the_code_or_the_going():
                       "race_type": ["", "Hurdle", "", ""], "surface_type": "Undulating", "race_code": ["All Weather", "National Hunt", None, None],
                       "going_description": ["", "Good", "Standard To Slow", "Good"], "dist_furlongs": 8.0})
     assert list(mm._facts(r, 3.0)["code"]) == ["aw", "hurdle", "aw", "flat"]
+
+
+def test_the_all_weather_refit_goes_on_only_with_the_memory():
+    """The served files: the correction refitted on the memory's price is used where the memory took the price's place."""
+    from pathlib import Path
+
+    from model import aw_member
+    root = Path(__file__).resolve().parents[1] / "data" / "models"
+    given = (*aw_member.load(root / "aw_member" / "aw_member_meta.json"), "inputs", "given")
+    served, shadow = pd.DataFrame({"predicted_bfsp_pre_memory": [3.0]}), pd.DataFrame({"predicted_bfsp_memory": [3.0]})
+    file = str(root / "miss_memory.json")
+    got = mm.aw_for(served, given, file)
+    assert got[1]["tag"] == "aw-fit-1224" and got[2] == "inputs" and got[1]["numeric"] == given[1]["numeric"]
+    assert got[1]["categorical"] == given[1]["categorical"]
+    assert mm.aw_for(shadow, given, file) is given                       # a shadow, or a day it failed: as it always was
+    assert mm.aw_for(served, None, file) is None                         # the correction off stays off
+    assert mm.aw_for(served, given, str(root / "no_such.json")) is given  # a refit that cannot be read: the usual one

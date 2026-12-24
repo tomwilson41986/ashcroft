@@ -205,10 +205,19 @@ def test_a_card_that_repeats_an_earlier_day_is_refused(monkeypatch, tmp_path):
             "race_results", c, index=False)
     old = pd.DataFrame({"horse_name": ["In Limbo", "Beta", "Gamma", "A Non-Runner"]})
     new = pd.DataFrame({"horse_name": ["Beta", "One", "Two", "Three"]})                 # one horse out again within the week
-    assert p.repeated_card(old, date(2026, 12, 23), db) == "2026-12-22"
-    assert p.repeated_card(old, date(2026, 12, 26), db) == "2026-12-22"                 # still up after the blank days
-    assert p.repeated_card(new, date(2026, 12, 26), db) is None
-    assert p.repeated_card(old, date(2026, 12, 26), str(tmp_path / "none.db")) is None  # no table: the card is kept
+    none = lambda day: pd.DataFrame()  # noqa: E731
+    assert p.repeated_card(old, date(2026, 12, 23), db, reader=none) == "2026-12-22"
+    assert p.repeated_card(old, date(2026, 12, 26), db, reader=none) == "2026-12-22"         # still up after the blank days
+    assert p.repeated_card(new, date(2026, 12, 26), db, reader=none) is None
+    assert p.repeated_card(old, date(2026, 12, 26), str(tmp_path / "none.db"), reader=none) is None  # no table: the card is kept
+    with sqlite3.connect(db) as c:                              # as at 03:17 on the 23rd: the results end on the 21st
+        c.execute("DELETE FROM race_results WHERE race_date = '2026-12-22'")
+    priced = {"2026-12-22": pd.DataFrame({"runner_name": ["IN LIMBO", "Beta (GB)", "Gamma"]}), "2026-12-23": pd.DataFrame({"runner_name": list(old.horse_name)})}
+    mine = lambda day: priced.get(day, pd.DataFrame())  # noqa: E731
+    assert p.repeated_card(old, date(2026, 12, 23), db, reader=none) is None
+    assert p.repeated_card(old, date(2026, 12, 23), db, reader=mine) == "2026-12-22"
+    assert p.repeated_card(old, date(2026, 12, 24), db, reader=mine) == "2026-12-22"         # and not the 23rd, the repeat
+    assert p.repeated_card(new, date(2026, 12, 24), db, reader=mine) is None
     monkeypatch.setattr(daily_predictions, "create_session", lambda: object())
     monkeypatch.setattr(daily_predictions, "login", lambda s: "u1")
     monkeypatch.setattr(daily_predictions, "get_todays_runners", lambda s, u, d: old)
