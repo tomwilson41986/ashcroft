@@ -32,6 +32,10 @@ class Prediction(BaseModel):
     # served, the price before it; None off it
     predicted_bfsp_memory: float | None = None
     predicted_bfsp_pre_memory: float | None = None
+    # the residual member (model/residual_member.py), the same way: its price, before the all-weather correction, and,
+    # only when it is served, the price before it
+    predicted_bfsp_residual: float | None = None
+    predicted_bfsp_pre_residual: float | None = None
     predicted_at: datetime = Field(default_factory=datetime.utcnow)
     prediction_id: str = ""  # {date}_{market_id}_{selection_id}
 

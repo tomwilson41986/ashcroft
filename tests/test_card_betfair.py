@@ -218,6 +218,8 @@ def test_a_card_that_repeats_an_earlier_day_is_refused(monkeypatch, tmp_path):
     assert p.repeated_card(old, date(2026, 12, 23), db, reader=mine) == "2026-12-22"
     assert p.repeated_card(old, date(2026, 12, 24), db, reader=mine) == "2026-12-22"         # and not the 23rd, the repeat
     assert p.repeated_card(new, date(2026, 12, 24), db, reader=mine) is None
+    early = {"2026-12-25": pd.DataFrame({"runner_name": list(new.horse_name)})}                # Boxing Day's card already up on Christmas Day
+    assert p.repeated_card(new, date(2026, 12, 26), db, reader=lambda day: early.get(day, pd.DataFrame())) is None
     monkeypatch.setattr(daily_predictions, "create_session", lambda: object())
     monkeypatch.setattr(daily_predictions, "login", lambda s: "u1")
     monkeypatch.setattr(daily_predictions, "get_todays_runners", lambda s, u, d: old)

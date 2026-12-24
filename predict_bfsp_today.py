@@ -410,6 +410,20 @@ def report_serving_checks(checks: dict, target_date, path: str | None = None, su
         log.warning(f"serving checks not reported: {e}")
 
 
+def _say_memory_missing(target_df: pd.DataFrame, target_date) -> None:
+    """The miss memory is meant to be in the served price and is not: the prices are the ones before it, which is safe, but it
+    is said where the alert job reads (the serving checks' flags), not only in the log. Changes no price, never stops a run."""
+    try:
+        on = os.environ.get("MISS_MEMORY_FILE") and os.environ.get("MISS_MEMORY_REPLACE", "").strip().lower() == "yes"
+        if not on or "predicted_bfsp_pre_memory" in target_df.columns or LAST_SERVING_CHECKS is None:
+            return
+        LAST_SERVING_CHECKS.setdefault("flags", []).append("miss memory NOT applied: the card is priced without it (see the log)")
+        path = os.environ.get(SERVING_CHECKS_ENV) or None
+        report_serving_checks(LAST_SERVING_CHECKS, target_date, path, os.environ.get("GITHUB_STEP_SUMMARY") if path else None)
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"the missing miss memory not reported: {e}")
+
+
 def _objective(booster: lgb.Booster, meta: dict) -> str:
     """The loss the booster was fitted with, from its own parameters. The metadata's
     "objective" is the training config's label ("l2" for any loss set through --param
@@ -577,6 +591,8 @@ def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH,
             share[day] = len(names & set(h.map(horse_key))) / len(names)
         for back in (1, 2, 3):
             day = str(target_date - timedelta(days=back))
+            if day[5:] in ("12-24", "12-25"):     # no racing in Britain or Ireland: a card priced under it is Boxing Day's, shown early
+                continue
             try:
                 p = (reader or _s3_reader)(day)
                 share[day] = max(share.get(day, 0.0), len(names & set(p["runner_name"].map(horse_key))) / len(names))
@@ -820,6 +836,11 @@ def prepare_and_predict(
     # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
     from model import miss_memory
     target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
+    _say_memory_missing(target_df, target_date)
+    # the residual member (model/residual_member.py; ledger residual-member-1224), on the price with the memory: OFF
+    # unless RESIDUAL_MEMBER_FILE names its meta file; it takes our price's place only with RESIDUAL_MEMBER_REPLACE=yes
+    from model import residual_member
+    target_df = residual_member.maybe_apply(target_df)
     # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
     # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
     target_df = aw_member.maybe_apply(target_df, miss_memory.aw_for(target_df, aw_prepared))
@@ -859,6 +880,7 @@ OUTPUT_COLS = [
     "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
     "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
     "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
+    "predicted_bfsp_residual", "predicted_bfsp_pre_residual",    # only with the residual member (model/residual_member.py)
 ]
 
 #: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
@@ -968,7 +990,8 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
             fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
             out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
             out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
-        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory"):      # the prices kept beside it: the book too
+        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory", "predicted_bfsp_residual",
+                    "predicted_bfsp_pre_residual"):                              # the prices kept beside it: the book too
             if col in out.columns:
                 q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
                 out.loc[hit, col] = q.groupby(r).transform("sum") / q
@@ -978,7 +1001,7 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
         if "number_of_runners" in out.columns:
             out.loc[hit, "number_of_runners"] = r.map(r.value_counts())
         if "model_rank" in out.columns:
-            out.loc[hit, "model_rank"] = (1.0 / p).groupby(r).rank(method="min").astype(int)
+            out.loc[hit, "model_rank"] = out.loc[hit, "predicted_bfsp"].groupby(r).rank(method="min").astype(int)      # the final price, as with_model_rank
     return out.reset_index(drop=True), non_runners, unpriced.reset_index(drop=True)
 
 

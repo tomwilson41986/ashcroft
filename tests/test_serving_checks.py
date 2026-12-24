@@ -124,3 +124,22 @@ def test_the_cards_headgear_is_written_as_the_results_table_writes_it():
     assert out[8] == "Unknown" and out[9] == "CkPcXX"                # not all known words: left as it came
     assert set(normalise_headgear(pd.Series(HEADGEAR_LEVELS))) == set(HEADGEAR_LEVELS)   # the table's own: unchanged
     assert normalise_headgear(pd.Series(["CkPcTT"]), ["", "CkPc"]).tolist() == ["CkPcTT"]  # no such level: left
+
+
+def test_a_day_without_the_miss_memory_is_flagged(tmp_path, monkeypatch):
+    """The memory is in the served price from 26 Dec 2026: a day it fails is priced as before, and the alert job is told."""
+    path = tmp_path / "checks.json"
+    monkeypatch.setenv(P.SERVING_CHECKS_ENV, str(path))
+    monkeypatch.setenv("MISS_MEMORY_FILE", "data/models/miss_memory.json")
+    without, applied = pd.DataFrame({"predicted_bfsp": [3.0]}), pd.DataFrame({"predicted_bfsp": [3.0], "predicted_bfsp_pre_memory": [3.1]})
+
+    def flags(card, replace):
+        monkeypatch.setattr(P, "LAST_SERVING_CHECKS", {"flags": []})
+        monkeypatch.setenv("MISS_MEMORY_REPLACE", replace)
+        path.unlink(missing_ok=True)
+        P._say_memory_missing(card, "2026-12-26")
+        return json.loads(path.read_text())["flags"] if path.exists() else []
+    assert any("miss memory NOT applied" in f for f in flags(without, "yes"))
+    assert flags(applied, "yes") == [] and flags(without, "") == []
+    monkeypatch.setattr(P, "LAST_SERVING_CHECKS", None)                  # no checks were made: silent, never an error
+    P._say_memory_missing(without, "2026-12-26")

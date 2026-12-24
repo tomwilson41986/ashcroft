@@ -128,11 +128,13 @@ jobs:
           # ledger serve-aw-member-1207): all-weather runners only, the price level x the fitted member; any failure
           # leaves every price as it was. Unset it to switch the correction off
           AW_MEMBER_FILE: data/models/aw_member/aw_member_meta.json
-          # the miss memory (model/miss_memory.py; ledger memory-layer-1224, memory-as-served-1224): our price moved by our own
-          # past misses on the horse, its rivals and the jockey, written beside the price in predicted_bfsp_memory. A SHADOW:
-          # no served price changes. MISS_MEMORY_REPLACE: 'yes' would put it in the price's place, with the all-weather
-          # correction refitted on it (data/models/aw_member_memory/): the owner's decision. Any failure changes nothing
+          # the miss memory (model/miss_memory.py; the owner, 24 Dec 2026: "Use it from 26 December"; ledger serve-miss-memory-1224,
+          # memory-as-served-1224): our price moved by our own past misses on the horse, its rivals and the jockey, IN the served price
+          # (predicted_bfsp; the price before it is kept in predicted_bfsp_pre_memory), with the all-weather correction refitted on it
+          # (data/models/aw_member_memory/). Any failure leaves the price as it was. To take it off, remove MISS_MEMORY_REPLACE:
+          # the price goes back and the memory's is written beside it. Both prediction jobs carry the same two lines
           MISS_MEMORY_FILE: data/models/miss_memory.json
+          MISS_MEMORY_REPLACE: 'yes'
           DAY_IN: ${{ inputs.date }}
         run: |
           # the racing day just begun: today in the UK at 00:10 UK (the one-day card has turned over at midnight)

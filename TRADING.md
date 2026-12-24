@@ -2589,14 +2589,19 @@ The old `execute.yml` workflow (disabled by hand on 19 Aug) places live bets by 
 faults (real bets never settle, the stop-loss never counts them, the timing window is unused, the
 certificate path is never expanded). It should stay disabled.
 
-## The miss memory, in shadow (24 Dec 2026)
+## The miss memory, in the served price from 26 December 2026
 
-Both prediction jobs write a second price beside ours, `predicted_bfsp_memory` (`model/miss_memory.py`, `data/models/miss_memory.json`):
-our price moved by our own past misses on the horse, on the rivals it has met and on the jockey. **It changes no served price and no
-bet.** The evidence is in the ledger: `memory-layer-1224` (an unseen year), `memory-layer-live-1224` and `memory-as-served-1224` (the
+The owner, 24 Dec 2026: "Use it from 26 December". Both prediction jobs now move our price by our own past misses on the horse, on the
+rivals it has met and on the jockey (`model/miss_memory.py`, `data/models/miss_memory.json`), and the trader reads that price
+(`predicted_bfsp`). There is no racing on 25 December, so 26 December's card is the first it prices. The price before it is kept in
+`predicted_bfsp_pre_memory`, and the misses are always read against that one, so the correction never learns from itself.
+
+The evidence is in the ledger: `memory-layer-1224` (an unseen year), `memory-layer-live-1224` and `memory-as-served-1224` (the
 trader's own code on 29 Oct to 21 Dec: +GBP24.56 a day, 90% 14.51 to 35.24, deflated Sharpe 0.753, under the 0.95 bar). The replay runs
 about GBP38 a day above the real account (`execution-fill-and-sizing-1224`), so plan on less.
 
-To serve it, on the owner's word: `MISS_MEMORY_REPLACE: 'yes'` beside `MISS_MEMORY_FILE` in predict.yml and predict-evening.yml. The
-all-weather correction refitted on that price (`data/models/aw_member_memory/`) then goes on with it by itself. To take it off again,
-remove the line. A day it fails, the prices are what they always were.
+- The all-weather correction refitted on this price (`data/models/aw_member_memory/`) goes on with it by itself.
+- The trader's rule is unchanged: the same window, 3% bar, guard, cap, stakes and SP lay. The guard now reads the new price.
+- **To take it off**, remove `MISS_MEMORY_REPLACE: 'yes'` from predict.yml and predict-evening.yml.
+- A day it fails, the prices are what they always were; the run's log says `miss memory NOT applied`.
+- `predict-now.yml`, the by-hand run, carries neither this nor the all-weather correction: its prices are the model's own.
