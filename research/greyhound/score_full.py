@@ -53,7 +53,7 @@ log = logging.getLogger(__name__)
 VARIANT = "all+lib-card:softmax"
 BLOCKS = ("parity", "hrb", "lib")
 FIT_FROM = "2019-01-01"
-PRICE_YEARS = "2018-2026"
+PRICE_YEARS = "2018-2099"
 
 
 def _log(msg: str) -> None:

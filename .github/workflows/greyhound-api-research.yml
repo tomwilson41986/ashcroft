@@ -11,7 +11,7 @@ on:
       task:
         description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace or residual-batch'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm]
         default: sectional-check
       artifacts:
         description: 'sp-lay-place-short-stream, sp-lay-equal-risk: the artifact ids to read (picks and stream marks), space-separated'
@@ -32,7 +32,9 @@ concurrency:
 
 jobs:
   study:
-    if: inputs.task != 'residual-batch'
+    # the multi-job tasks have their own jobs below
+    if: >-
+      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm"]'), inputs.task) }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -236,5 +238,830 @@ jobs:
         with:
           name: greyhound-api-research-residual-batch-${{ github.run_number }}
           path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # The six tests of the approach review (the owner, 24 Dec 2026; reports/greyhound_approach_review_1224.md; ledger
+  # greyhound-*-1224): S3 reads only (pit-confirm also writes its own research prefix); nothing reaches Betfair. The
+  # fits are capped at a few at a time, so the scheduled jobs of the live traders are never left waiting.
+
+  # Add 'pit-card-check' to the task description and options, and leave the study job out for it:
+  #   study: if: inputs.task != 'residual-batch' && inputs.task != 'pit-card-check'
+  #
+  # The point-in-time tables before and after the race (ledger greyhound-pit-card-check-1224;
+  # research/greyhound/pit_card_check.py): the rows the price run saved before racing against tonight's tables (card), and
+  # the tables built again from what was dated to 31 Dec 2024 only (asof, in memory, four jobs), then the one reading.
+  # Reads S3 only: the store the study is given refuses every write. Run it after greyhound-pit.yml has finished.
+  pit-card-plan:
+    if: inputs.task == 'pit-card-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Plan the as-of groups
+        id: plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          G=$(python -m research.greyhound.pit_card_check --plan 4 | tail -1)
+          echo "groups: $G"
+          echo "groups=$G" >> "$GITHUB_OUTPUT"
+
+  pit-card-saved:
+    if: inputs.task == 'pit-card-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                   # the code a saved file was built with is read from the default branch's history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The rows saved before the race against the nightly tables
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.pit_card_check --card --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pit-card-check-card-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  pit-card-asof:
+    if: inputs.task == 'pit-card-check'
+    needs: pit-card-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        tables: ${{ fromJSON(needs.pit-card-plan.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 32G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Build the tables to the cut and compare
+        id: build
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TABLES: ${{ matrix.tables }}
+        run: |
+          if ! [[ "$TABLES" =~ ^[a-z0-9_,]+$ ]]; then echo "tables must be names"; exit 1; fi
+          echo "name=${TABLES%%,*}" >> "$GITHUB_OUTPUT"
+          python -m research.greyhound.pit_card_check --asof 2024-12-31 --tables "$TABLES" --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pit-card-check-asof-${{ steps.build.outputs.name }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  pit-card-read:
+    if: inputs.task == 'pit-card-check'
+    needs: [pit-card-saved, pit-card-asof]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pit-card-check-*-${{ github.run_number }}
+          path: arms
+      - name: The one reading
+        run: python -m research.greyhound.pit_card_check --read arms --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-pit-card-check-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # Shared edits this block needs in greyhound-api-research.yml: 'residual-fade' in the task input's options (and its
+  # description), and the study job's condition to leave it out:
+  #   if: inputs.task != 'residual-batch' && inputs.task != 'residual-fade'
+  # `actions: read` (already granted) lets the held run's artifacts be downloaded.
+  #
+  # The residual's fade (ledger greyhound-residual-fade-1224; research/greyhound/residual_fade.py): first the diagnostic,
+  # no fit (features, coverage, mix, where the lost gain sits, and whether the held full arm of run 50046514508 can be
+  # used); then the two arms without the trainer columns, and without the sire, sex and age columns too, each half year in
+  # its own job (5 seeds, monthly refits, the full recipe); the full arm again only for the parts that do not match; then
+  # the paired reading once every fit has run. Reads S3 only; nothing reaches Betfair.
+  residual-fade-diagnose:
+    if: inputs.task == 'residual-fade'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      refit: ${{ steps.reuse.outputs.refit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The held full arm (greyhound-refit-cadence.yml run 50046514508)
+        continue-on-error: true        # without it every part of the full arm is fitted again
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 50046514508
+          github-token: ${{ github.token }}
+          pattern: recipe-20*
+          path: held
+      - name: The diagnostic
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.residual_fade --diagnose --held held --out out/diagnose
+      - name: The parts of the full arm to fit again
+        id: reuse
+        run: echo "refit=$(jq -c '.refit_parts' out/diagnose/reuse.json)" >> "$GITHUB_OUTPUT"
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/diagnose/report.md ] && cat out/diagnose/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: residual-fade-diagnose-${{ github.run_number }}
+          path: out/diagnose/
+          if-no-files-found: error
+          retention-days: 90
+
+  residual-fade-fit:
+    if: inputs.task == 'residual-fade'
+    needs: residual-fade-diagnose
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        arm: [no_trainer, no_attributes]
+        year: [2024, 2025, 2026]
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit one arm on one half year
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ARM: ${{ matrix.arm }}
+          YEAR: ${{ matrix.year }}
+          HALF: ${{ matrix.half }}
+        run: python -m research.greyhound.residual_fade --arm "$ARM" --year "$YEAR" --half "$HALF" --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: residual-fade-arm-${{ matrix.arm }}-${{ matrix.year }}-${{ matrix.half }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  residual-fade-full:
+    if: inputs.task == 'residual-fade' && needs.residual-fade-diagnose.outputs.refit != '[]'
+    needs: residual-fade-diagnose
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(needs.residual-fade-diagnose.outputs.refit) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit one arm on one half year
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ARM: full
+          YEAR: ${{ matrix.part.year }}
+          HALF: ${{ matrix.part.half }}
+        run: python -m research.greyhound.residual_fade --arm "$ARM" --year "$YEAR" --half "$HALF" --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: residual-fade-arm-full-${{ matrix.part.year }}-${{ matrix.part.half }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  residual-fade-read:
+    if: >-
+      always() && inputs.task == 'residual-fade' && needs.residual-fade-diagnose.result == 'success'
+      && needs.residual-fade-fit.result == 'success'
+      && (needs.residual-fade-full.result == 'success' || needs.residual-fade-full.result == 'skipped')
+    needs: [residual-fade-diagnose, residual-fade-fit, residual-fade-full]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: The held full arm (greyhound-refit-cadence.yml run 50046514508)
+        continue-on-error: true        # without it every part of the full arm is fitted again
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 50046514508
+          github-token: ${{ github.token }}
+          pattern: recipe-20*
+          path: held
+      - uses: actions/download-artifact@v4
+        with:
+          name: residual-fade-diagnose-${{ github.run_number }}
+          path: diagnose
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: residual-fade-arm-*-${{ github.run_number }}
+          path: arms
+      - name: The paired reading
+        run: python -m research.greyhound.residual_fade --read arms --held held --diagnosis diagnose --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-residual-fade-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+# To add to .github/workflows/greyhound-api-research.yml for the task lay-net-edge. Shared changes beside this block:
+#   1. inputs.task: add lay-net-edge to `options` and to the description;
+#   2. the study job's guard: leave lay-net-edge out of it, as residual-batch is
+#      (if: inputs.task != 'residual-batch' && inputs.task != 'lay-net-edge').
+# The workflow already has actions: read. No fit and no matrix: the one job downloads the artifacts and reads.
+
+  # Lay by net edge against the live rule (ledger greyhound-lay-net-edge-1224; research/greyhound/lay_net_edge.py): the
+  # stored full-recipe residuals of greyhound-refit-cadence.yml run 50046514508 (its six recipe-<year>-<half>
+  # artifacts, kept to 17 Mar 2027), the off times from the feature cache that run read. Reads only; nothing reaches
+  # Betfair, nothing is written to S3.
+  lay-net-edge-read:
+    if: inputs.task == 'lay-net-edge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The refit recipe's residuals (run 50046514508)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # recipe-2024-1, 2024-2, 2025-1, 2025-2, 2026-1, 2026-2
+          for id in 17118279134 17124751081 17126258108 17123508268 17125386970 17124668391; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "a_$id.zip"
+            mkdir -p "art/$id" && unzip -o -q "a_$id.zip" -d "art/$id"
+          done
+          test "$(find art -name 'runners_*.parquet' | wc -l)" -eq 6
+      - name: The reading
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.lay_net_edge --recipe art --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-lay-net-edge-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # The residual swaps (ledger greyhound-residual-swaps-1224; research/greyhound/residual_swaps.py): the live residual's
+  # recipe (current) against the duplicates dropped, the engine's faults repaired under new names, and two new signals,
+  # swapped or added. The new columns once (files, never S3), each arm on each fold in its own job (20 seeds), then the
+  # paired reading once every fit has run. Reads S3 only; nothing reaches Betfair.
+  # ALSO NEEDED in this file: residual-swaps among inputs.task's options (and its description), and the study job's
+  # condition widened so it does not run for this task: if: inputs.task != 'residual-batch' && inputs.task != 'residual-swaps'
+  residual-swaps-columns:
+    if: inputs.task == 'residual-swaps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The new columns, constants, maps and discounts
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.residual_swaps --build --out out/columns
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: residual-swaps-columns-${{ github.run_number }}
+          path: out/columns/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+
+  residual-swaps-fit:
+    if: inputs.task == 'residual-swaps'
+    needs: residual-swaps-columns
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        arm: [current, dedup, repair, trouble, surprise, both]
+        fold:
+          - {lo: '2024-01-01', hi: '2024-12-31'}
+          - {lo: '2025-01-01', hi: '2025-12-31'}
+          - {lo: '2026-01-01', hi: '2026-05-31'}
+          - {lo: '2026-06-01', hi: '2026-09-30'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: residual-swaps-columns-${{ github.run_number }}
+          path: columns
+      - name: Fit one arm on one fold
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ARM: ${{ matrix.arm }}
+          FOLD: ${{ matrix.fold.lo }}:${{ matrix.fold.hi }}
+        run: python -m research.greyhound.residual_swaps --arm "$ARM" --folds "$FOLD" --columns columns --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: residual-swaps-fit-${{ matrix.arm }}-${{ matrix.fold.lo }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  residual-swaps-read:
+    if: inputs.task == 'residual-swaps'
+    needs: [residual-swaps-columns, residual-swaps-fit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: residual-swaps-columns-${{ github.run_number }}
+          path: columns
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: residual-swaps-fit-*-${{ github.run_number }}
+          path: arms
+      - name: The registered reading
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.residual_swaps --read arms --columns columns --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-residual-swaps-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+
+  # To add beside: 'place-residual' in the task input's description and options, and to the study job's condition:
+  #   if: inputs.task != 'residual-batch' && inputs.task != 'place-residual'
+  #
+  # Test 7 (ledger greyhound-place-residual-1224; research/greyhound/place_residual.py): a residual trained on placed or
+  # not from the place SP, against the place SP plus the win residual at a fitted slope. The place prices are counted
+  # first: under the registered stop rule the count's report ("not enough data") is the outcome and nothing is fitted.
+  # Then each fold in two jobs (both residuals, ten of the 20 seeds each), then the paired reading. Reads S3 only;
+  # paper only; nothing reaches Betfair.
+  place-residual-count:
+    if: inputs.task == 'place-residual'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      enough: ${{ steps.gate.outputs.enough }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Count the place prices by year and fold
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.place_residual --count --out out/study
+      - name: The stop rule
+        id: gate
+        run: python -c "import json; print('enough=' + str(json.load(open('out/study/report.json'))['enough']).lower())" >> "$GITHUB_OUTPUT"
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-place-residual-count-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  place-residual-fit:
+    needs: place-residual-count
+    if: inputs.task == 'place-residual' && needs.place-residual-count.outputs.enough == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        fold:
+          - {lo: '2024-01-01', hi: '2024-12-31'}
+          - {lo: '2025-01-01', hi: '2025-12-31'}
+          - {lo: '2026-01-01', hi: '2026-05-31'}
+          - {lo: '2026-06-01', hi: '2026-09-30'}
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit both residuals before one fold
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          FOLD: ${{ matrix.fold.lo }}:${{ matrix.fold.hi }}
+          HALF: ${{ matrix.half }}
+        run: python -m research.greyhound.place_residual --fold "$FOLD" --half "$HALF" --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: place-residual-fold-${{ matrix.fold.lo }}-half${{ matrix.half }}-${{ github.run_number }}
+          path: out/arms/
+          if-no-files-found: error
+          retention-days: 90
+
+  place-residual-read:
+    needs: place-residual-fit
+    if: inputs.task == 'place-residual'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: place-residual-fold-*-${{ github.run_number }}
+          path: arms
+      - name: The paired reading
+        run: python -m research.greyhound.place_residual --read arms --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-place-residual-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+# Task pit-confirm (research/greyhound/pit_confirm.py; ledger greyhound-pit-confirm-1224), for greyhound-api-research.yml.
+# Also needed there:
+#   1. on.workflow_dispatch.inputs.task.options: add pit-confirm (and name it in the description)
+#   2. jobs.study.if: leave the task out, e.g. inputs.task != 'residual-batch' && inputs.task != 'pit-confirm'
+# No user input reaches a shell line: the run's name is github.run_id. A failed fit is re-run with "re-run failed jobs"
+# (the same run id: the same snapshot). The snapshot goes to S3 under sources/greyhound/research/pit_confirm/<run id>/ and
+# not to an artifact: the repository is public. Writes nothing else; holds no Betfair key.
+
+  pit-confirm-data:
+    if: inputs.task == 'pit-confirm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The rows to 23 Dec, under the run's own prefix
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.pit_confirm --build --run "$GITHUB_RUN_ID" --out out/data
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/data/report.md ] && cat out/data/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pit-confirm-data-${{ github.run_number }}
+          path: out/data/
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 90
+
+  pit-confirm-fit:
+    if: inputs.task == 'pit-confirm'
+    needs: pit-confirm-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        # the 37-table fits of 20 seeds took 2h29 to 3h49 a fold (run 50047390916): the table arms in two halves
+        include:
+          - {arm: current, seeds: '1-20'}
+          - {arm: pit24, seeds: '1-10'}
+          - {arm: pit24, seeds: '11-20'}
+          - {arm: pit37, seeds: '1-10'}
+          - {arm: pit37, seeds: '11-20'}
+          - {arm: placebo, seeds: '1-10'}
+          - {arm: placebo, seeds: '11-20'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit one arm on its seeds
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ARM: ${{ matrix.arm }}
+          SEEDS: ${{ matrix.seeds }}
+        run: python -m research.greyhound.pit_confirm --fit --arm "$ARM" --seeds "$SEEDS" --run "$GITHUB_RUN_ID" --out out/arms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pit-confirm-fit-${{ matrix.arm }}-${{ matrix.seeds }}-${{ github.run_number }}
+          path: out/arms/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 90
+
+  pit-confirm-read:
+    if: inputs.task == 'pit-confirm'
+    needs: pit-confirm-fit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pit-confirm-fit-*-${{ github.run_number }}
+          path: arms
+      - name: The reading, once
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: python -m research.greyhound.pit_confirm --read arms --run "$GITHUB_RUN_ID" --out out/study
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/study/report.md ] && cat out/study/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-api-research-pit-confirm-${{ github.run_number }}
+          path: out/
+          overwrite: true
           if-no-files-found: ignore
           retention-days: 90

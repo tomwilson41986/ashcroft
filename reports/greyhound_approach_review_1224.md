@@ -1,0 +1,91 @@
+# racing² - The greyhound approach reviewed, 24 Dec 2026
+
+The owner, 24 Dec 2026: review every feature (calculation, data, robustness, combining), the feature blocks and the big
+ones missing, the distribution of the predictions, and execution, blending with the market a la Benter included.
+
+Ten reviewers read the code, the ledger and the held run artifacts. Three more tried to refute each finding, and one
+checked coverage. The per-column tables and every verdict are in `reports/greyhound_approach_review_1224/`
+(`verdicts.md` first). Figures marked "post hoc" were computed on races already read and prove nothing by themselves.
+
+## 1. Results
+
+1. **A fault with a deadline, fixed here.** The price loader's years were the literal 2018-2026. From 1 Jan 2027 the
+   live model would have read no new Betfair SP: 14 of its 406 inputs go stale, and the 1 Feb refit gets no January
+   races. Nothing would have raised an error. (`greyhound/fastloop.py`, `tests/test_greyhound_price_years.py`)
+2. **The backtested edge was absent from August to October 2026.** July to November together: gain over the BSP -0.000156
+   a race (90% -0.000613 to +0.000301), lay return about +0.3% of liability, against 1.4% to 1.9% in each earlier half
+   year. November alone was positive (+0.00067). The cause is not known. The break date was picked by looking.
+   Artifacts of run 50046514508.
+3. **The predictions are the right shape.** On out-of-sample scores the residual moves the true log-odds by 0.925 of
+   what it says (0.826 to 1.025) and the weight on log BSP is 0.998 (0.990 to 1.006). Twelve reshapes (slope, power, spline, price
+   bands, field, track, trap) added nothing walk-forward. There is no curve to fix.
+4. **The Benter stage is already in place.** The live model starts from the BSP and learns a correction to it. Fitted
+   freely, the market takes 1.000 (se 0.005) and the residual 1.037 (se 0.058). Adding the price model as a third
+   input failed: its weight was 0.21 in Jun-Aug and -0.04 from September.
+5. **The biggest lever is a block already built.** The live model reads none of the 37 point-in-time tables. Adding them
+   gained +0.0025 a race on 17 Dec, but failed on place and was suspected of a leak. The review found:
+   - no look-ahead in the code of the 35 tables run (synthetic data; `irish` and `seq` were read, not run);
+   - the place failure came from the yardstick. Plain Harville is wrong for second place (true power about 0.63).
+     With that corrected, the tables are +0.0024 a race better on place (post hoc);
+   - the forward reading that seemed to contradict it compared a loss a runner with a gain a race.
+   The registered fail stands. It needs a clean confirmation.
+6. **The best execution idea is to pick by edge.** Lay the bottom 30% and scale liability to the edge less commission,
+   in place of a flat GBP50 on the bottom 10%. Daily Sharpe 0.350 against 0.276 (post hoc, development evidence), with
+   no gain in Jul-Nov 2026.
+
+## 2. Features
+
+406 columns reach the live model; all are covered, some by family name. No same-race or same-day leak was found.
+
+| What | Where it stands |
+|---|---|
+| Trouble counts (1st, 2nd and 10th by gain) | Raw overlapping counts. No allowance for trap or track; a blank comment reads as a clean run. Replace with a decayed excess over expected |
+| Market surprise | Wins only against the BSP. A beaten-lengths version uses every finishing position |
+| Sire rate (top 10) | Includes the dog's own runs, no decay, unknown sires pooled as one |
+| Trainer columns | GBGB serves today's trainer on old runs. The 7 Dec drop test missed 13 trainer-dependent columns |
+| `times.py` meeting variant | Reads a low-grade card as slow going (fixed in `metrics.py` on 11 Nov, not here). Feeds most of 41 columns |
+| `ab_p_best`, `et_p_fastest` | The same random draws in every race: six equal dogs read 0.115 to 0.195, not 0.167 |
+| Handicap runs | Enter flat form uncorrected, about 2.6% of 2026 runs |
+| Trials | Invisible to the live model, so a dog that trialled last week reads as a long layoff |
+| Lightly raced dogs | The residual is worth about half as much under 3 runs (approximate) |
+| Duplicates | 11 exact copies |
+
+## 3. Blocks
+
+- **Missing from the live model:** the point-in-time tables (above), trials, corrected figures.
+- **Closed on the reviewers' checks:** vacant boxes, race-level temper.
+- **Tonight's track bias:** real but small (SD 0.12 to 0.14 in log-odds a night), under the stop line set for it.
+- **Price path before the off:** best new data idea, but a traded price 10 minutes out exists on 24.4% of lay picks
+  (ledger greyhound-sp-lay-equal-risk-1217). Count coverage first.
+- **Nothing to gain on the price model:** its recent rebuilds moved RMSE by under 0.0008.
+
+## 4. Predictions: the gaps
+
+| Gap | Size | Money on it |
+|---|---|---|
+| BSP 50 and over | A/E 0.867 (0.767 to 0.966) | little |
+| Price model at 25 and over | priced about 10% too short, RMSE 0.43 against 0.13 at 1-2 | none |
+| Price model, first-time runners | about 12% too short against the BSP | none |
+| Place chances | plain Harville used throughout research; needs a power of about 0.63 | place is on paper |
+
+## 5. Execution
+
+- **A stop does not recall a lay already sent.** All four cancels on 21 Dec were refused. The code's text is corrected.
+- **Laying nearer the off** (120 to 180 seconds, not 600) leaves less stranded by a stop or a withdrawal. Paper test.
+- **Keep** the market-on-close lay with no price cap, and flat liability across prices.
+- **Backs at the SP** lost in Jul-Nov 2026: stay on paper.
+- **No size step** until the August to October gap is explained. The registered bar for GBP100 compares a price move with
+  a return on liability, and needs rewriting.
+
+## 6. The tests
+
+Each is written in the ledger before its run. Nothing here changes the live lay. `critique.md` has the designs.
+
+1. Are the point-in-time tables the same before the race as after it?
+2. Why did the live model fail in Aug-Oct 2026?
+3. The tables confirmed on 1 Oct to 23 Dec 2026, which the residual has not been read on.
+4. Repaired columns, as swaps.
+5. Excess trouble and beaten-lengths surprise.
+6. Lay by net edge.
+7. A place model judged against the place SP.
+8. Which table family carries the gain (after 1 and 3).
