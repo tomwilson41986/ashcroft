@@ -89,3 +89,137 @@ Each is written in the ledger before its run. Nothing here changes the live lay.
 6. Lay by net edge.
 7. A place model judged against the place SP.
 8. Which table family carries the gain (after 1 and 3).
+
+## 7. Results of the tests
+
+Ledger tags in brackets; every figure is from the run named, on races already looked at (development evidence).
+
+**Test 6, lay by net edge** (`greyhound-lay-net-edge-1224`, run 51558092289): passed. Daily Sharpe 0.334 against 0.274,
+1 April 2024 to 30 November 2026. It allows a paper forward test only.
+
+**Test 2, the August to October fade** (`greyhound-residual-fade-1224`, run 51559165167): both rules failed.
+
+- The trainer, sire, sex and age columns do not explain the older gain. Without them the residual keeps 71% of it
+  (90% 63 to 79; the bar was under 50).
+- The trainer columns stay in the refit. Without them it loses 0.000268 a race on July 2025 to November 2026
+  (90% 0.000114 to 0.000419 lost).
+- The fade is still there without them: -0.000492 a race in August to October 2026, against -0.000776 with them.
+- It is not localised by track, field, grade, price band, runs before or trap. The cause is not found.
+- The bottom tenth laid at the win SP, July to November 2026: 0.28% of liability (90% -0.58 to 1.15), 7,702 lays,
+  against 1.65% (90% 1.36 to 1.94) on January 2024 to June 2026.
+
+**Test 1, the tables before and after the race** (`greyhound-pit-card-check-1224`, run 51626754269): failed.
+
+- Saved before the race against rebuilt that night (3,452 races, 24 November to 23 December 2026): 276 of 326 columns
+  agree, 48 do not, 2 had too few runners. No difference predicts the result.
+- Rebuilt with nothing after 2024 against tonight's (53,063 races of 2024): 487 of 503 agree, 13 do not, 3 had too few
+  runners. The difference of 10 of them predicts the result: later history is reaching them, or constants fitted on it.
+- 54 columns fail in all, most of them in sectional times (22), breeding (12) and trial figures (8). They leave test 3.
+
+**Test 7, a place model against the place SP** (`greyhound-place-residual-1224`, run 51632064903): passed.
+
+- A model trained on placed or not, starting from the place SP, beats the place SP plus the win model by 0.00087 a race
+  in place log-loss (90% 0.00055 to 0.00118), on 134,446 races from January 2024 to September 2026.
+- It leads in all four periods, but June to September 2026 is not resolved: +0.00029 (90% -0.00054 to 0.00112).
+  Against the place SP alone that period is +0.00045 (90% -0.00077 to 0.00168).
+- Beside the rule, its bottom tenth laid at the place SP returned 3.15% of liability (90% 2.67 to 3.63; 73,705 lays),
+  against 2.32% (90% 1.83 to 2.80; 72,686 lays) for the win model. The report has no lay return by period.
+- Shuffled features gave no gain (-0.00011).
+- It allows a paper forward test only. Place lays stay on paper.
+
+**Tests 4 and 5, repaired columns and new signals** (`greyhound-residual-swaps-1224`, run 51639166712), 135,059 races,
+January 2024 to September 2026:
+
+- Dropping the 11 duplicate columns does no harm: +0.00004 a race (90% -0.0000002 to 0.00007). Passed.
+- Repairing the coded faults is no worse, and no better: +0.000004 (90% -0.00004 to 0.00005). Passed as "not worse", not
+  adopted: it was worse in both 2026 periods.
+- Decayed excess trouble (-0.00004), beaten-lengths surprise (-0.00002) and the two together (-0.00006) all failed.
+
+**The overnight lab, 24 to 25 December** (`greyhound-overnight-lab-1224` and its rounds r1 to r11 in the ledger). The
+owner's ask: keep improving the residual model until 07:56 on 25 December. Every idea was written in the ledger before it
+ran, and read on 120,038 races from January 2024 to May 2026. June to 6 December 2026 was kept back for one reading.
+Gain is the winner's log-loss a race over the Betfair SP.
+
+| Model | Gain over the SP | Lays of the lowest tenth at the SP, % of liability | Run |
+|---|---|---|---|
+| The live recipe | 0.00096 | +1.20 (90% 0.91 to 1.50; 64,796 lays) | 51662741213 |
+| + the point-in-time tables, refitted on every fit day | 0.00222 | not read | 51711656109 |
+| + a linear and a neural model averaged beside the trees | 0.00248 | +1.87 (1.60 to 2.13; 63,675) | 51711656109 |
+| + the sequence network that starts from the SP (**the frozen blend**) | **0.00273** | **+2.03 (1.74 to 2.32; 63,092)** | 51711656109 |
+
+The last three rows are on seeds 7 to 12, which no choice was made on. The races are the ones searched all night, so the
+gains are flattered. Lays risk 1 each, after 2% commission (`greyhound/costs.py`).
+
+What added:
+
+- **The point-in-time tables** (272 columns, less the 54 that failed test 1): +0.00099 a race over the live recipe.
+- **Refitting on the last tenth of the days too**, once they have chosen the number of rounds: +0.00031.
+- **A second kind of model beside the trees** (the mean of a ridge and a small neural network): +0.00026 to +0.00032.
+- **A sequence network that starts from the SP** and learns only what it misses (`research/greyhound/seq_residual.py`):
+  +0.0002 to +0.0003 in every place it was put. In the blend with six networks it is above zero in all three years, but
+  under the line for the best of several tries (t 1.82 against 2.15, then 1.97 against 1.98 on new seeds).
+
+What did not: every single tree setting on the live features (rate, depth, sampling, constraints, recency weights,
+shorter windows, fewer features), targets other than the winner, race-relative forms of the features, three new feature
+blocks (`fp`, `rr`, `te`), and older sequence forecasts filled back in time (`sf`). Randomised split points gained on the
+tables (+0.00017) and nothing once the network was in.
+
+The network's design was searched on 2020 to 2023 only (173,058 races): six designs, and the widest, with 24 past runs
+and three times the weight on finish and lengths, gained 0.00196 a race against 0.00153 for the design in the blend.
+
+**The final test, read once** (`greyhound-overnight-lab-1224-holdout`; runs 51720573645 and 51726861669): passed. 23,408
+races on 188 days, 1 June to 5 December 2026, which no choice of the night had used. The live recipe is refitted here to
+May 2026 like the rest, so these are its test figures and not the account's.
+
+| Model | Gain over the SP (90%) | Gain over the live recipe (90%) | Lays of the lowest tenth, % of liability (90%) |
+|---|---|---|---|
+| The live recipe | -0.00004 (-0.00055 to 0.00047) | - | +0.36 (-0.31 to 1.04) |
+| Tables, trees and the averaged member | +0.00158 (0.00081 to 0.00236) | +0.00162 (0.00109 to 0.00215) | +1.86 (1.25 to 2.47) |
+| **The frozen blend** | **+0.00184 (0.00103 to 0.00265)** | **+0.00187 (0.00128 to 0.00247)** | **+2.09 (1.41 to 2.77)** |
+
+What tempers it:
+
+- **The frozen blend cannot be computed before a race** (corrected 25 December). Its sequence network reads the SP of
+  every runner in the race it scores, and the SP is not known until the off. Its lays above could not have been placed.
+  The middle row reads no price of the race and can be served; the network's own part was not proven in any case.
+- **It was not a clean test of the tables.** The 24 tables were chosen on data to 11 November 2026, inside this window.
+  On the days after that (12 November to 5 December, 3,065 races) the blend's lead over the live recipe is +0.00065 (90%
+  -0.00096 to 0.00220), and its lays returned +0.50% (90% -1.59 to 2.58): neither is resolved. Test 3 below failed.
+- **It weakened after July.** Over the SP the blend gained 0.0038 a race in June and July and 0.0009 from August
+  (90% 0.0001 to 0.0019); October alone was 0.0001. The live recipe was below the SP from August (-0.0005, 90% -0.0011 to
+  0.0001). The blend's lead over the live recipe held in every month. A fit of the same age did not fade on the search
+  years, so its age is not the cause. The split at August was chosen after seeing the months.
+- **Its lays from August** returned +1.55% (90% 0.71 to 2.40; 8,343 lays), against -0.05% for the live recipe.
+- **The lays fall short of the house line for many tests**: deflated Sharpe 0.755 against 0.95, counting 38,169 trials.
+- **The network's own part is not proven**: +0.00025 over the blend without it (90% -0.00010 to 0.00060). Without the
+  tables the same blend gains nothing (+0.00019 over the SP).
+- These are lays at the final SP of races already run. Whether the residual can be computed in time, and the liability
+  taken, is for a paper forward test (below).
+
+**The wider sequence network in the blend** (`greyhound-overnight-lab-1224-wide`, run 51739090656): no verdict. It
+was built too late for the final test. On 2024 and 2025 (100,580 races) it adds 0.00019 a race to the frozen blend (90%
+0.00005 to 0.00034): 0.00037 in 2024 and 0.00001 in 2025. The 2026 fold was lost with its GitHub runner
+twice, about 50 minutes in each time (runs 51739090656 and 51745813900), so the registered rule was not applied. The
+frozen blend keeps the smaller network.
+
+**Test 3, the tables on 1 October to 23 December 2026** (`greyhound-pit-confirm-1224`, run 51745211161): failed.
+
+- The 24 tables a card can be built with gained 0.00045 a race over the live recipe (90% -0.00008 to 0.00097; 10,675
+  races). The rule needed the lower end above zero. Shuffled tables gained nothing, as they should.
+- By month: +0.0009 in October, +0.0011 in November and -0.0010 in December to the 23rd (90% -0.0019 to -0.0001).
+- From 12 November, after the tables were chosen, they gained nothing: -0.0001 (90% -0.0008 to 0.0006; 5,353 races).
+- They read the finishing order worse than the live recipe did.
+- All 37 nightly tables did better (+0.0011, 90% 0.0004 to 0.0018) but could not pass by the rule, and also gained
+  nothing from 12 November (+0.0001, 90% -0.0009 to 0.0010).
+- This is one fit of the tables with the trees alone, not the overnight blend.
+
+**The paper forward test** (`greyhound-blend-forward-1225`; the owner, 25 December: "Build blend paper test";
+`research/greyhound/blend_forward.py`). The middle row, tables, trees and the averaged member, is served before each race
+and settled at the SP beside the monthly refit the live lay bets from. No Betfair key and no order.
+
+- After the tables were chosen (12 November to 5 December, 3,065 races) this blend led the live recipe by +0.00183 a race
+  (90% 0.00058 to 0.00309) and the SP by +0.00212 (0.00046 to 0.00376); its lays returned +1.59% (-0.30 to 3.48). These
+  were read after the fact, beside the primary.
+- It is read once, on the first 120 complete days, and must pass four checks: better than the live recipe, better than the
+  SP, lays that earn (each with its 90% interval above zero), and a deflated Sharpe of at least 0.95 with the holdout's
+  days. One look at 45 days, for futility only. A pass changes nothing live.
