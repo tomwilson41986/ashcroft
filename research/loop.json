@@ -1,54 +1,124 @@
 {
-  "tag": "iter138-feature-repairs-1224",
-  "recipe": "served",
-  "replicate_base": false,
-  "outcome": false,
-  "screen": false,
-  "blocks": "",
-  "drop": "",
-  "keep": "",
-  "mode": "offset",
-  "fold_months": 3,
-  "first_fold": "2023-01-01",
-  "until": "",
-  "params": "",
-  "bfsp": true,
-  "bfsp_from": "2024-10-01",
-  "final": false,
-  "bfsp_base_blocks": "race_relative,time_figure,race_relative_wide,exposure,head_to_head,bookings,form_lines,form_variants,connection_windows,debut_market,kalman,handicap_angles,travel,sectionals",
-  "bfsp_base_withhold": "",
-  "variants": [
-    {
-      "name": "fxrv_stn",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
-      "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1224"
-      }
-    },
-    {
-      "name": "fxrv_stn_s7",
-      "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine",
-      "drop": "sire_runners,damsire_runners,track_draw_bias",
-      "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32 --seed 7",
-      "env": {
-        "ASHCROFT_FEATURE_FIXES": "1224"
-      }
-    }
-  ],
-  "ensembles": [
-    {
-      "name": "rv2",
-      "arms": [
-        "fxrv_stn",
-        "fxrv_stn_s7"
-      ]
-    }
-  ],
-  "note": "The feature review's correctness repairs as one bundle: the served recipe's main member on a matrix built with ASHCROFT_FEATURE_FIXES=1224 (the 1130 fixes and D2, D3, D5-D9, D11-D14, D16, D18, D19 and the connection rates' shrinkage, model/feature_fixes.py), at seeds 42 and 7. The loop builds one switched matrix a run, so the reference is iteration 137's unchanged member at the same two seeds (fxhm_stn, fxhm_stn_s7: 1130), paired by runner with scripts/compare_oos_runs.py from the two runs' files. Reading, on the mean of two seeds against the mean of two: a gain is error at least 0.0007 lower, 90% race interval below zero, Brier skill and concordance not resolved worse, each seed the same sign; no harm is the interval below +0.0010 with neither resolved worse: then the repairs are adoptable for correctness at the owner's word at the next retrain. Flat and jumps read apart. CLV reported, not a veto. Ledger iter138-feature-repairs-1224.",
-  "bfsp_args": "",
-  "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
-  "start_date": "2018-01-01",
-  "fold_anchor": "2021-01-01"
+ "tag": "iter139-repairs-seven-composite",
+ "recipe": "served",
+ "replicate_base": false,
+ "outcome": false,
+ "screen": false,
+ "blocks": "",
+ "drop": "",
+ "keep": "",
+ "mode": "offset",
+ "fold_months": 3,
+ "first_fold": "2023-01-01",
+ "until": "",
+ "params": "",
+ "bfsp": true,
+ "bfsp_from": "2024-10-01",
+ "final": false,
+ "bfsp_base_blocks": "race_relative,time_figure,race_relative_wide,exposure,head_to_head,bookings,form_lines,form_variants,connection_windows,debut_market,kalman,handicap_angles,travel,sectionals",
+ "bfsp_base_withhold": "",
+ "variants": [
+  {
+   "name": "all_rx16_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x,composite",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "all_dml_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x,composite",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "all_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x,composite",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "rob_rx16_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "rob_dml_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "rob_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  }
+ ],
+ "ensembles": [
+  {
+   "name": "gate_rob",
+   "arms": [
+    "rob_stn",
+    "rob_dml_stn"
+   ],
+   "gate": {
+    "arm": "rob_rx16_stn",
+    "weights": [
+     1,
+     1,
+     1,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0
+    ]
+   }
+  },
+  {
+   "name": "gate_all",
+   "arms": [
+    "all_stn",
+    "all_dml_stn"
+   ],
+   "gate": {
+    "arm": "all_rx16_stn",
+    "weights": [
+     1,
+     1,
+     1,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0
+    ]
+   },
+   "against": "gate_rob"
+  }
+ ],
+ "note": "The three gains of 24 Dec 2026 together, in all three served members and the served gate: the feature repairs (ASHCROFT_FEATURE_FIXES=1224, iter138 -0.0013), the seven blocks as repaired (iter136 -0.0046, rob-blocks-cut-1224 PASS) and, in the all_ arms only, model/blocks/composite.py (iter137 -0.0120, in this run only if composite-cut-1224 PASSED; the owner, 24 Dec: 'add the composite block to tomorrow's test if it passes'). gate_rob is without the composite, gate_all with it. TESTS, each against gate_fxhm (run 50990998426, cut to race dates before 2026-03-28, scripts/compare_oos_runs.py): T1 gate_rob, T2 gate_all; and T3 gate_all less gate_rob. Pass: error at least 0.0007 lower, 90% race interval below zero, 5 of 5 folds the same sign, Brier skill and concordance not resolved worse; each read again with the miss memory on both sides. Money beside them, needed before any retrain is proposed: the 3% bar's CLV with a paired interval. Guard, read first: rob_stn less iteration 138's fxrv_stn between -0.0070 and -0.0025, all_stn less rob_stn between -0.0140 and -0.0060; outside, find out why before the gates are read. The base is a 500-round placeholder the loop cannot run without: no line against it is read. The locked holdout is not read.",
+ "bfsp_args": "",
+ "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 500 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+ "start_date": "2018-01-01",
+ "fold_anchor": "2021-01-01"
 }
