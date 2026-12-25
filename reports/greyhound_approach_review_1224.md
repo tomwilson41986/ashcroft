@@ -179,6 +179,9 @@ May 2026 like the rest, so these are its test figures and not the account's.
 
 What tempers it:
 
+- **It was not a clean test of the tables.** The 24 tables were chosen on data to 11 November 2026, inside this window.
+  On the days after that (12 November to 5 December, 3,065 races) the blend's lead over the live recipe is +0.00065 (90%
+  -0.00096 to 0.00220), and its lays returned +0.50% (90% -1.59 to 2.58): neither is resolved. Test 3 below failed.
 - **It weakened after July.** Over the SP the blend gained 0.0038 a race in June and July and 0.0009 from August
   (90% 0.0001 to 0.0019); October alone was 0.0001. The live recipe was below the SP from August (-0.0005, 90% -0.0011 to
   0.0001). The blend's lead over the live recipe held in every month. A fit of the same age did not fade on the search
@@ -195,3 +198,14 @@ was built too late for the final test. On 2024 and 2025 (100,580 races) it adds 
 0.00005 to 0.00034): 0.00037 in 2024 and 0.00001 in 2025. The 2026 fold was lost with its GitHub runner
 twice, about 50 minutes in each time (runs 51739090656 and 51745813900), so the registered rule was not applied. The
 frozen blend keeps the smaller network.
+
+**Test 3, the tables on 1 October to 23 December 2026** (`greyhound-pit-confirm-1224`, run 51745211161): failed.
+
+- The 24 tables a card can be built with gained 0.00045 a race over the live recipe (90% -0.00008 to 0.00097; 10,675
+  races). The rule needed the lower end above zero. Shuffled tables gained nothing, as they should.
+- By month: +0.0009 in October, +0.0011 in November and -0.0010 in December to the 23rd (90% -0.0019 to -0.0001).
+- From 12 November, after the tables were chosen, they gained nothing: -0.0001 (90% -0.0008 to 0.0006; 5,353 races).
+- They read the finishing order worse than the live recipe did.
+- All 37 nightly tables did better (+0.0011, 90% 0.0004 to 0.0018) but could not pass by the rule, and also gained
+  nothing from 12 November (+0.0001, 90% -0.0009 to 0.0010).
+- This is one fit of the tables with the trees alone, not the overnight blend.
