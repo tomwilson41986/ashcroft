@@ -43,7 +43,7 @@ def read(x, name, draws=10_000):
     a, b = slope(parts.sum(0)), q(slope(parts[D].sum(1)))
     t = q(clv(2, D) - clv(0, D))
     print(f"{name}: {len(days)} days, {len(x):,} horses backed, GBP{w.sum() / len(days):,.0f} a day, CLV {g.sum() / w.sum():+.2%}; "
-          f"CLV points per 0.1 of the number {100 * a:+.2f} ({100 * b[0]:+.2f} to {100 * b[1]:+.2f}); thirds of the money by the number "
+          f"CLV points per 0.1 of the number {a:+.2f} ({b[0]:+.2f} to {b[1]:+.2f}); thirds of the money by the number "
           + ", ".join(f"{clv(k):+.2%}" for k in range(3)) + f"; top less bottom {clv(2) - clv(0):+.2%} ({t[0]:+.2%} to {t[1]:+.2%})")
     return b[0] > 0 and t[0] > 0
 
