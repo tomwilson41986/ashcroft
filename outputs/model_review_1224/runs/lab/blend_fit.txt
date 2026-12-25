@@ -1,0 +1,27 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+[   0.2m] 228,837 runners in 25,590 whole races, 2024-01-01 to 2026-03-27
+[   0.6m] S: trees by month {'2025-04': 300, '2025-07': 200, '2025-10': 200, '2026-01': 450}
+[   6.8m] A: trees by month {'2025-04': 1550, '2025-07': 1550, '2025-10': 1550, '2026-01': 1600}
+
+scored: 103,046 runners in 11,672 races on 355 days, 2025-04-01 to 2026-03-27 (entered a tick worse than the morning average price)
+  live_L  19,792 bets, GBP3,645 a day, net CLV +8.76% (expected +9.90%), GBP+319.23 a day
+  live_F  18,911 bets, GBP3,496 a day, net CLV +12.39% (expected +15.71%), GBP+433.14 a day
+  L       23,210 bets, GBP3,771 a day, net CLV +10.15% (expected +11.37%), GBP+382.60 a day
+  sum     23,930 bets, GBP3,735 a day, net CLV +11.80% (expected +15.76%), GBP+440.54 a day
+  F       21,194 bets, GBP3,646 a day, net CLV +12.93% (expected +15.63%), GBP+471.37 a day
+  A       22,395 bets, GBP3,647 a day, net CLV +13.22% (expected +15.61%), GBP+482.17 a day
+  F less L: cross-entropy -2.46 (-2.68 to -2.24), below zero in 12 of 12 months; GBP a day +88.77 (+80.78 to +96.78), last five months +86.41; at equal money (bar 0.3%) +74.38 (+65.85 to +82.56)
+  F less live_F: cross-entropy -1.04 (-1.19 to -0.89), below zero in 11 of 12 months; GBP a day +38.23 (+29.08 to +47.48), last five months +48.48; at equal money (bar 4.7%) +59.75 (+49.40 to +69.79)
+  F less sum: cross-entropy -0.78 (-0.95 to -0.61), below zero in 11 of 12 months; GBP a day +30.83 (+24.02 to +37.75), last five months +29.85; at equal money (bar 1.6%) +21.48 (+14.17 to +28.75)
+  F less live_L: cross-entropy -5.21 (-5.51 to -4.90), below zero in 12 of 12 months; GBP a day +152.14 (+141.35 to +163.35), last five months +146.54; at equal money (bar 2.9%) +177.77 (+164.78 to +190.81)
+  A less F: cross-entropy -1.06 (-1.18 to -0.95), below zero in 12 of 12 months; GBP a day +10.80 (+6.28 to +15.28), last five months +10.53; at equal money (bar 3.0%) +12.96 (+7.75 to +18.06)
+the two weights under the trees [0.592 0.449], the served closing model's [0.774 0.263]
+S: 300 trees by 2026-02, 2026-03 (at most 1600)
+A: 1450 trees by 2026-02, 2026-03 (at most 1600)
+out/lab/blend_fit_c2_S.txt: 300 trees, 0.6 MB
+out/lab/blend_fit_c2_A.txt: 1450 trees, 2.8 MB
+A: share of the gain on the shape 0.09, 1,432 of 1,472 columns used; the first sixty (all in the csv): gap 0.028, lf 0.021, lm 0.017, rr_LRNFP_z 0.016, rk_m 0.010, rk_f 0.008, rr_LRNFP_gap 0.006, hm_or_vs_top 0.005, ss2_cohort_s 0.004, rr_LR_LB_z 0.004, fw_plc_w3 0.004, rr_official_rating_gap 0.004, cr_jk_delta_m 0.004, cr_sum_s_z 0.003, cr_jk_delta_s 0.003, hm_h_plc_hcap 0.003, fw_plc_l1 0.003, LRNFP 0.003, cw_tr_nfp_l20 0.003, horse_sex_cat 0.003, fav_m 0.003, fw_nfp_l1 0.003, rr_official_rating_z 0.003, hm_sire_going 0.003, LRPTotalScore 0.003, mmr_conn 0.003, hm_lr_fav_rank 0.003, cx_gap 0.003, pb_sire_going_s 0.003, or_vs_max 0.003, cf_t_tr 0.003, fw_lbsc_car 0.003, cx_idx 0.002, DSLR1 0.002, nb_l1 0.002, cr_sum_s 0.002, fv_lblog_l1 0.002, cx_lshare 0.002, price_of_2024 0.002, draw_bias_ev_stall 0.002, cx_mv 0.002, cf_n_tr 0.002, hm_lr_lbsp 0.002, hca_days_since_lr 0.002, rw_fv_nfp_s8_gap 0.002, dm_tr_debut_mkt 0.002, tp_gap 0.002, mmr_conn_z 0.002, pr_hcap 0.002, pr_all 0.002, hm_dsr 0.002, cx_mkt 0.002, cx_conn 0.002, bk_jk_upgrade 0.002, cx_today 0.002, fv_nfp0_l1 0.002, book 0.002, damsire_going_nfp 0.002, fw_mkt_l1 0.002, mm_t_bayes 0.002
+
+blend_fit: 9.2 minutes, peak memory 10.6 GB
