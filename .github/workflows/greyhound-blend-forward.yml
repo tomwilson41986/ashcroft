@@ -8,6 +8,7 @@ name: Greyhound blend, forward on paper (read-only)
 
 on:
   schedule:
+    - cron: '7 8 * * *'             # the first serve: builds the card, then waits for the price run's first tables
     - cron: '37 8-18 * * *'         # serve: after the price run has saved the card's tables; a race is written once
     - cron: '3 13 * * *'            # settle: after the monthly refit's settle (41 past 12), the last days, and the read
   workflow_dispatch:
@@ -43,7 +44,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: greyhound-blend-forward-${{ github.event.schedule || inputs.task || 'serve' }}
+  # every serve in one group: two never write a day's file at once
+  group: greyhound-blend-forward-${{ github.event.schedule == '3 13 * * *' && 'settle' || inputs.task || 'serve' }}
   cancel-in-progress: false
 
 jobs:
@@ -114,12 +116,14 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           TASK: ${{ inputs.task }}
+          EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
           DAY: ${{ inputs.date }}
           AT: ${{ inputs.at }}
           SNAPSHOT: ${{ inputs.snapshot }}
         run: |
           if [ -z "$TASK" ]; then
+            [ "$EVENT" = schedule ] || { echo "task is required"; exit 1; }
             case "$SCHEDULE" in '3 13 * * *') TASK=settle ;; *) TASK=serve ;; esac
           fi
           ARGS=(--out out/blend)
@@ -132,7 +136,7 @@ jobs:
             ARGS+=(--at "$AT")
           fi
           case "$TASK" in
-            serve)           python -m research.greyhound.blend_forward --serve "${ARGS[@]}" ;;
+            serve)           python -m research.greyhound.blend_forward --serve --wait 25 "${ARGS[@]}" ;;
             settle)          python -m research.greyhound.blend_forward --settle --days 4 --read "${ARGS[@]}" ;;
             rehearse)        python -m research.greyhound.blend_forward --serve --dry-run "${ARGS[@]}" ;;
             rehearse-settle) python -m research.greyhound.blend_forward --settle --dry-run "${ARGS[@]}" ;;

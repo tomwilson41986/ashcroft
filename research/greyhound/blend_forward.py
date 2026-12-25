@@ -39,6 +39,7 @@ import gc
 import io
 import json
 import logging
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -58,6 +59,8 @@ SEEDS = tuple(range(1, 7))                               # the lab's six
 RULE = "lay_bottom10"
 FIRST_DAY = "2026-12-26"                                 # the fit ends 23 December
 READ_DAYS, INTERIM_DAYS = 120, 45                        # the one reading; one look before it, for futility only
+RESETTLE_DAYS = 4                                        # a day is settled again this long, then its figures stand
+MIN_SHARE = 0.5                                          # of the live recipe's races: a day with fewer is not a whole day
 BLANK_MAX = 0.02                                         # columns that hold values in the fit and none on the card
 KEY = ["race_id", "dog_id"]
 LONG = ("features", "table_columns", "filled")            # the meta's lists, kept out of the printed reports
@@ -254,12 +257,13 @@ def score(model: dict, X: np.ndarray, race: np.ndarray) -> pd.DataFrame:
 # Serve
 # --------------------------------------------------------------------------------------------------------------------
 
-def saved_tables(store, day: date) -> list[tuple[str, str]]:
-    """(key, when written) of the day's saved card tables, the newest first."""
+def saved_tables(store, day: date, before: datetime | None = None) -> list[tuple[str, str]]:
+    """(key, when written) of the day's saved card tables, the newest first; ``before``: those written by then."""
     from greyhound.live import CARD_TABLES_PREFIX
     from research.greyhound.pit_card_check import written_times
     got = written_times(store, f"{CARD_TABLES_PREFIX}/{day:%Y-%m-%d}/")
-    keys = sorted(((at, k) for k, (at, _) in got.items() if k.endswith(".parquet")), reverse=True)
+    keys = sorted(((at, k) for k, (at, _) in got.items() if k.endswith(".parquet")
+                   and (before is None or at <= before)), reverse=True)
     return [(k, at.strftime("%Y-%m-%dT%H:%M:%SZ")) for at, k in keys]
 
 
@@ -270,13 +274,13 @@ def with_tables(card: pd.DataFrame, files, cols: list[str]) -> tuple[pd.DataFram
     want = {}
     for r, d in key(card):
         want.setdefault(r, set()).add(d)
-    left, parts, used = set(want), [], {}
+    left, parts, used, short = set(want), [], {}, []
     for name, f in files:
         if not left:
             break
         lost = [c for c in cols if c not in f.columns]
         if lost:
-            log.warning("%s lacks %d of the blend's columns (%s): not read", name, len(lost), lost[:5])
+            short.append(f"{name} lacks {len(lost)}: {lost[:5]}")
             continue
         k = key(f)
         if len(set(k)) != len(k):
@@ -292,6 +296,8 @@ def with_tables(card: pd.DataFrame, files, cols: list[str]) -> tuple[pd.DataFram
                                                                            dog_id=pd.to_numeric(f.dog_id).astype("int64")))
             used[name] = len(ok)
             left -= ok
+    if short and not used:
+        raise SystemExit(f"not served: the saved tables no longer hold the blend's columns ({short[0]})")
     c = card.assign(race_id=pd.to_numeric(card.race_id).astype("int64"), dog_id=pd.to_numeric(card.dog_id).astype("int64"))
     c = c.drop(columns=[x for x in cols if x in c.columns])
     out = c[~c.race_id.isin(left)]
@@ -306,9 +312,32 @@ def blank_columns(X: np.ndarray, names: list[str], filled: list[str]) -> list[st
     return [c for j, c in enumerate(names) if c in want and not some[j]]
 
 
-def serve(store, day: date, now: datetime | None = None, dry: bool = False, card=None, files=None) -> dict:
-    """``dry``: a rehearsal, written to ``served_dry/`` and never read by the settlement of the test. ``card`` and
-    ``files`` stand in for the store's in tests."""
+def changed_code(store, meta: dict) -> list[str]:
+    """What is no longer the code the fit's inputs were built with: the engine, and each table the blend reads. A day
+    served so is counted and named, and the reading is given without such days as well."""
+    from greyhound import fastloop as fl
+    from greyhound import pit
+    raw = store.get(f"{pc.run_prefix(meta['snapshot'])}/meta.json")
+    if not raw:
+        return ["not known: the fit's snapshot is gone"]
+    snap, mine = json.loads(raw), set(meta["table_columns"])
+    out = [] if fl.code_hash() == meta["engine"] else ["engine"]
+    for t, cols in snap["pit_columns"].items():
+        if mine & set(cols):
+            try:
+                same = pit.code_hash(t) == snap["pit_tables"][t]["hash"]
+            except Exception:                            # the table's module is gone
+                same = False
+            out += [] if same else [t]
+    return out
+
+
+def serve(store, day: date, now: datetime | None = None, dry: bool = False, card=None, files=None,
+          wait_min: float = 0) -> dict:
+    """``dry``: a rehearsal, written to ``served_dry/`` and never read by the settlement of the test. ``now``: the time
+    a rehearsal stands at (tables saved later are not read; the card itself is the day's last). ``wait_min``: how long
+    to wait, once the card is built, for the day's first saved tables. ``card`` and ``files`` stand in for the store's
+    in tests."""
     from greyhound import fastloop as fl
     ds, st = f"{day:%Y-%m-%d}", own(store)
     folder = "served_dry" if dry else "served"
@@ -324,7 +353,6 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False, card
             card = fw.card_frame(guarded, day)
     if card is None or not len(card):
         return {"day": ds, "note": "no data found: no greyhound catalogue or no GB win markets on the card"}
-    now = now or datetime.now(timezone.utc)
     dup = card.duplicated(KEY, keep=False).groupby(card.race_id).transform("any") | card.dog_id.isna().groupby(
         card.race_id).transform("any")
     unmatched = int(card.race_id[dup].nunique())
@@ -335,11 +363,15 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False, card
     if lost:
         raise SystemExit(f"the frozen blend reads features this build no longer makes: {lost[:10]}")
     if files is None:
-        files = ((f"{k.rsplit('/', 1)[1]} ({at})", store.get_parquet(k)) for k, at in saved_tables(store, day))
+        until = time.monotonic() + 60 * wait_min
+        while not saved_tables(store, day, now) and time.monotonic() < until:
+            time.sleep(60)
+        files = ((f"{k.rsplit('/', 1)[1]} ({at})", store.get_parquet(k)) for k, at in saved_tables(store, day, now))
     c, how = with_tables(c, files, tables)
     info = {"day": ds, "dry": dry, "card_races": int(card.race_id.nunique()), "races_with_a_dog_unmatched": unmatched, **how}
     if not len(c):
         return {**info, "note": "no race's tables are saved yet: the next serve reads them"}
+    now = now or datetime.now(timezone.utc)              # after the build and the wait: the lead is to the write
     c = c.sort_values(["race_id", "trap"], kind="stable").reset_index(drop=True)
     X = c[names].to_numpy(np.float32, na_value=np.nan)
     blank = blank_columns(X, names, meta["filled"])
@@ -359,7 +391,8 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False, card
     st.put(f"{PREFIX}/{folder}/{ds}.csv", out.to_csv(index=False).encode())
     h = json.loads(st.get(f"{PREFIX}/{folder}/{ds}.health.json") or b"{}")
     health = ch.serve_health(missed, meta["fit_to"][:7], day)
-    doc = {"day": ds, "serve_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    code = list(dict.fromkeys([*h.get("changed_code", []), *changed_code(store, meta)]))
+    doc = {"day": ds, "changed_code": code, "serve_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
            "complete": bool(h.get("complete", True)) and health["complete"],
            "why": list(dict.fromkeys([*h.get("why", []), *health["why"]])), "blank_columns": blank}
     st.put(f"{PREFIX}/{folder}/{ds}.health.json", json.dumps(doc, indent=1).encode())
@@ -367,7 +400,7 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False, card
             "races_served": int(out.race_id.nunique()), "runners_served": int(len(out)),
             "lays": int((out.s <= meta["cuts"][RULE]).sum()), "complete": doc["complete"], "why": doc["why"],
             "blank_columns": blank, "s_spread": [round(float(out.s.quantile(q)), 4) for q in (0.02, 0.1, 0.5, 0.9, 0.98)]
-            if len(out) else None, "code_changed_since_the_fit": fl.code_hash() != meta["engine"]}
+            if len(out) else None, "code_changed_since_the_fit": code}
 
 
 def _csv(raw: bytes) -> pd.DataFrame:
@@ -380,23 +413,28 @@ def _csv(raw: bytes) -> pd.DataFrame:
 
 def settle_races(blend: pd.DataFrame, live: pd.DataFrame, close: pd.DataFrame, cut_blend: float, cut_live: float,
                  comm: float) -> tuple[pd.DataFrame, dict]:
-    """One row a race both models served on the same runners and that was wholly priced with a winner: the winner's
+    """One row a race both models served on the same runners, those runners being all that ran (a dog in the book with an
+    SP that was not served, a reserve let in, takes the race out whoever won), all priced: the winner's
     log-loss under the BSP, the live recipe and the blend, and each model's lays (risk, net of commission)."""
     from research.greyhound.sp_harness import settle as settle_bets
     ident = ["market_id", "selection_id"]
     fix = lambda f: f.assign(market_id=f.market_id.astype(str), selection_id=pd.to_numeric(f.selection_id,       # noqa: E731
                                                                                              errors="coerce"))
     b, v = fix(blend), fix(live)[ident + ["s"]].rename(columns={"s": "s_live"})
-    j = b.merge(v, on=ident, how="left").merge(fix(close)[ident + ["bsp", "won"]], on=ident, how="left")
+    book = fix(close)
+    j = b.merge(v, on=ident, how="left").merge(book[ident + ["bsp", "won"]], on=ident, how="left")
     if len(j) != len(b):
         raise SystemExit("no settlement: a runner is matched twice")
     j["bsp"], j["won"] = pd.to_numeric(j.bsp, errors="coerce"), pd.to_numeric(j.won, errors="coerce")
     n_live = fix(live).groupby("market_id").size()
     by = lambda x: x.groupby(j.race_id).transform("all")                                                      # noqa: E731
     both = by(j.s_live.notna()) & (j.groupby("race_id").s.transform("size") == j.market_id.map(n_live).fillna(-1))
-    priced = by((j.bsp > 1) & j.won.notna()) & (j.won.fillna(0).groupby(j.race_id).transform("sum") > 0)
+    ran = book[pd.to_numeric(book.bsp, errors="coerce") > 1].groupby("market_id").size()
+    extra = j.market_id.map(ran).fillna(0) > j.groupby("race_id").s.transform("size")
+    priced = by((j.bsp > 1) & j.won.notna()) & ~extra & (j.won.fillna(0).groupby(j.race_id).transform("sum") > 0)
     counts = {"races_blend": int(j.race_id.nunique()), "races_live": int(live.race_id.nunique()),
-              "races_both_same_runners": int(j.race_id[both].nunique()), "races_paired": int(j.race_id[both & priced].nunique())}
+              "races_both_same_runners": int(j.race_id[both].nunique()),
+              "races_with_an_unserved_runner": int(j.race_id[both & extra].nunique()), "races_paired": int(j.race_id[both & priced].nunique())}
     x = j[(both & priced).to_numpy()].sort_values(["race_id", "trap"], kind="stable").reset_index(drop=True)
     cols = ["day", "race_id", "nll_bsp", "nll_live", "nll_blend", "live_risk", "live_net", "blend_risk", "blend_net"]
     if not len(x):
@@ -436,10 +474,20 @@ def settle(store, day: date, today: date | None = None, close=None, dry: bool = 
         return {"day": ds, "note": "no data found: no settled books yet"}
     meta = json.loads(store.get(f"{PREFIX}/meta.json"))
     races, counts = settle_races(_csv(raw), _csv(rawl), close, meta["cuts"][RULE], json.loads(pin)["cuts"][RULE], commission())
-    complete = all(h.get("complete") is not False for h in health)
-    st.put(f"{PREFIX}/{to}/{ds}.csv", races.assign(complete=complete).to_csv(index=False).encode())
-    return {"day": ds, **counts, "complete": complete,
-            **({} if complete else {"left_out_of_the_reading": [w for h in health for w in h.get("why") or []]})}
+    why = [w for h in health if h.get("complete") is False for w in h.get("why") or ["a serve called itself incomplete"]]
+    if counts["races_both_same_runners"] < MIN_SHARE * counts["races_live"]:
+        why.append(f"the blend covers {counts['races_both_same_runners']} of the live recipe's {counts['races_live']} races")
+    code = health[0].get("changed_code") or []
+    st.put(f"{PREFIX}/{to}/{ds}.csv", races.assign(complete=not why, races_live=counts["races_live"],
+                                                    changed_code=bool(code)).to_csv(index=False).encode())
+    return {"day": ds, **counts, "complete": not why, "left_out_of_the_reading": why, "changed_code": code}
+
+
+def due(store, day: date, days: int) -> list[date]:
+    """The days to settle: the last ``days``, and any served day never settled."""
+    names = lambda f: {k[-14:-4] for k in store.listing(f"{PREFIX}/{f}/") if k.endswith(".csv")}              # noqa: E731
+    late = {date.fromisoformat(d) for d in names("served") - names("settled")}
+    return sorted({day - timedelta(days=i) for i in range(1, days + 1)} | {d for d in late if d < day})
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -452,7 +500,8 @@ def load_settled(store, last: str | None = None) -> pd.DataFrame:
     out = [pd.read_csv(io.BytesIO(store.get(k)), dtype={"race_id": str, "day": str}) for k in keys]
     out = [x for x in out if len(x)]
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=[
-        "day", "race_id", "nll_bsp", "nll_live", "nll_blend", "live_risk", "live_net", "blend_risk", "blend_net", "complete"])
+        "day", "race_id", "nll_bsp", "nll_live", "nll_blend", "live_risk", "live_net", "blend_risk", "blend_net", "complete",
+        "races_live", "changed_code"])
 
 
 def read(r: pd.DataFrame, holdout: pd.DataFrame, n_trials: int, n_boot: int = 10_000) -> dict:
@@ -463,6 +512,8 @@ def read(r: pd.DataFrame, holdout: pd.DataFrame, n_trials: int, n_boot: int = 10
     days = sorted(whole.day.unique())[:READ_DAYS]
     x = whole[whole.day.isin(days)]
     out = {"tag": TAG, "days": len(days), "races": int(len(x)), "days_left_out": sorted(set(r.day) - set(whole.day)),
+           "races_the_live_recipe_served": int(x.groupby("day").races_live.first().sum()) if len(x) else 0,
+           "days_on_changed_code": sorted(set(x.day[x.changed_code.astype(bool)])),
            "from": days[0] if days else None, "to": days[-1] if days else None}
     if len(x):
         for name, a, b in (("over_live", "nll_live", "nll_blend"), ("over_bsp", "nll_bsp", "nll_blend"),
@@ -484,7 +535,8 @@ def read(r: pd.DataFrame, holdout: pd.DataFrame, n_trials: int, n_boot: int = 10
               "4 deflated Sharpe with the holdout's days": bool(out.get("lays", {}).get("blend_with_the_holdout", {}).get(
                   "dsr_passed"))}
     n = out["days"]
-    futile = n >= INTERIM_DAYS and out["over_live"]["gain"] <= 0
+    first = x[x.day.isin(days[:INTERIM_DAYS])]            # the one look: the first 45 days, whatever comes after
+    futile = n >= INTERIM_DAYS and float((first.nll_live - first.nll_blend).mean()) <= 0
     out["gate"] = {"checks": checks if n >= READ_DAYS else "read once, at the end", "read_days": READ_DAYS,
                    "interim_days": INTERIM_DAYS, "state": ("PASS" if all(checks.values()) else "FAIL") if n >= READ_DAYS
                    else f"running: {n} of {READ_DAYS} days" + ("; futility look: the blend does not lead the live recipe"
@@ -492,11 +544,37 @@ def read(r: pd.DataFrame, holdout: pd.DataFrame, n_trials: int, n_boot: int = 10
     return out
 
 
+def read_once(store, holdout: pd.DataFrame, n_trials: int, today: date | None = None, n_boot: int = 10_000) -> dict:
+    """The stored reading if it has been made. Else the running figures; once ``READ_DAYS`` complete days are in and the
+    last of them is past being settled again, the reading, stored and never made again."""
+    st, key = own(store), f"{PREFIX}/reading.json"
+    raw = st.get(key)
+    if raw:
+        return json.loads(raw)
+    r, today = load_settled(store), today or fw.uk_today()
+    res = read(r, holdout, n_trials, n_boot)
+    if res["days"] < READ_DAYS:
+        return res
+    if (today - date.fromisoformat(res["to"])).days <= RESETTLE_DAYS:
+        res["gate"].update(checks="read once, at the end", state=f"all {READ_DAYS} days are in: read when the last can no "
+                                                                 "longer change")
+        return res
+    clean = r[~r.changed_code.astype(bool)]
+    if res["days_on_changed_code"] and len(clean):
+        res["without_the_days_on_changed_code"] = {k: v for k, v in read(clean, holdout, n_trials, n_boot).items()
+                                                   if k in ("days", "races", "over_live", "over_bsp", "lays")}
+    res["read_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    res = json.loads(json.dumps(res, default=str))
+    st.put(key, json.dumps(res, indent=1).encode())
+    return res
+
+
 def markdown(res: dict) -> str:
     md = [f"## The overnight blend, forward on paper ({TAG})", "",
           f"{res['days']} complete days, {res['races']:,} races both models served on the same runners"
           + (f", {res['from']} to {res['to']}" if res["days"] else "") + f". Days left out as incomplete: "
-          f"{res['days_left_out'] or 'none'}. Gate, read once at {READ_DAYS} days: **{res['gate']['state']}**.", ""]
+          f"{res['days_left_out'] or 'none'}. The live recipe served {res['races_the_live_recipe_served']:,} races on the "
+          f"days read. Days served on changed code: {res['days_on_changed_code'] or 'none'}. Gate, read once at {READ_DAYS} days: **{res['gate']['state']}**.", ""]
     if not res["races"]:
         return "\n".join(md + ["No data found: nothing settled yet."])
     md += ["| Winner's log-loss, a race | Gain | 90% by day |", "|---|---|---|"]
@@ -524,6 +602,7 @@ def main(argv=None) -> int:
     ap.add_argument("--serve", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="--serve, --settle: a rehearsal, never read")
     ap.add_argument("--at", help="--serve --dry-run: the time the rehearsal stands at, UTC, e.g. 2026-12-24T08:40")
+    ap.add_argument("--wait", type=float, default=0, help="--serve: minutes to wait for the day's first saved tables")
     ap.add_argument("--settle", action="store_true")
     ap.add_argument("--read", action="store_true")
     ap.add_argument("--date", help="UK racing day, YYYY-MM-DD (default today)")
@@ -541,14 +620,14 @@ def main(argv=None) -> int:
         res["freeze"] = freeze(store, a.snapshot)
     if a.serve:
         now = datetime.fromisoformat(a.at).replace(tzinfo=timezone.utc) if a.at else None
-        res["serve"] = serve(store, day, now=now, dry=a.dry_run)
+        res["serve"] = serve(store, day, now=now, dry=a.dry_run, wait_min=a.wait)
     if a.settle:
         res["settle"] = [settle(store, day, dry=True)] if a.dry_run else \
-            [settle(store, day - timedelta(days=i)) for i in range(1, a.days + 1)]
+            [settle(store, d) for d in due(store, day, a.days)]
     md = ["```", json.dumps(res, indent=1, default=str), "```"]
     if a.read:
         from research.greyhound.trial_count import greyhound_trials
-        res["read"] = read(load_settled(store), pd.read_csv(HOLDOUT_DAILY, dtype={"day": str}), greyhound_trials())
+        res["read"] = read_once(store, pd.read_csv(HOLDOUT_DAILY, dtype={"day": str}), greyhound_trials())
         md = [markdown(res["read"]), ""] + md
     (out / "report.json").write_text(json.dumps(res, indent=1, default=str))
     (out / "report.md").write_text("\n".join(md))

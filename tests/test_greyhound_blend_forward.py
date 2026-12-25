@@ -14,6 +14,7 @@ from sources.common import Store
 
 NAMES = ["a", "b", "tq_x", "tq_y"]
 DAY = date(2027, 1, 5)
+TABLE_HASH = None
 NOW = datetime(2027, 1, 5, 9, 0, tzinfo=timezone.utc)
 
 
@@ -47,7 +48,11 @@ def _frozen(store, monkeypatch=None, slopes=(0.5, 0.5)):
         f"net{i}:{k}": v for i in range(6) for k, v in zero.items()}))
     store.put(f"{bf.PREFIX}/meta.json", json.dumps({
         "features": names, "table_columns": ["tq_x", "tq_y"], "filled": names, "slopes": list(slopes),
-        "cuts": {bf.RULE: -0.2}, "engine": "h", "fit_to": "2026-12-23"}).encode())
+        "cuts": {bf.RULE: -0.2}, "engine": "h", "fit_to": "2026-12-23", "snapshot": "1"}).encode())
+    from greyhound import pit
+    store.put("greyhound/research/pit_confirm/1/meta.json", json.dumps({
+        "pit_columns": {"trials2": ["tq_x", "tq_y"], "unread": ["z"]},
+        "pit_tables": {"trials2": {"hash": TABLE_HASH or pit.code_hash("trials2")}, "unread": {"hash": "x"}}}).encode())
 
 
 def _card(races=3, dogs=5, off="13:00:00"):
@@ -90,8 +95,10 @@ def test_a_race_takes_its_tables_from_the_newest_file_with_exactly_its_runners()
     got, how = bf.with_tables(c, [("new", new), ("old", old)], ["tq_x", "tq_y"])
     assert got.groupby("race_id").tq_x.first().to_dict() == {100: 1.0, 101: 2.0}
     assert how == {"files": {"new": 1, "old": 1}, "races_waiting_for_tables": 1}
-    got, how = bf.with_tables(c, [("short", old.drop(columns="tq_y"))], ["tq_x", "tq_y"])
+    got, how = bf.with_tables(c, [], ["tq_x", "tq_y"])
     assert not len(got) and how["races_waiting_for_tables"] == 3
+    with pytest.raises(SystemExit, match="no longer hold"):          # never a wait without end
+        bf.with_tables(c, [("short", old.drop(columns="tq_y"))], ["tq_x", "tq_y"])
 
 
 def test_a_file_with_more_runners_than_the_race_is_not_its_race():
@@ -163,6 +170,16 @@ def test_only_races_with_the_same_runners_priced_and_won_are_paired():
     assert not len(r)
 
 
+@pytest.mark.parametrize("reserve_won", [0, 1])
+def test_a_reserve_that_ran_takes_the_race_out_whoever_won(reserve_won):
+    b, v = _served(), _served(s=np.zeros(8))
+    c = _close(b, winner=9 if reserve_won else 2)
+    c.loc[c.market_id == "1.1", "won"] = (c.selection_id == 2).astype(int)
+    c = pd.concat([c, pd.DataFrame([{"market_id": "1.0", "selection_id": 9, "bsp": 6.0, "won": reserve_won}])])
+    r, n = bf.settle_races(b, v, c, -0.2, -0.2, 0.02)
+    assert set(r.race_id) == {101} and n["races_with_an_unserved_runner"] == 1
+
+
 def test_settle_waits_for_the_day_and_marks_an_incomplete_one(tmp_path):
     st, ds = Store(root=tmp_path), "2027-01-05"
     _frozen(st)
@@ -188,7 +205,8 @@ def _settled(days, gain=0.05, net=0.05, seed=0):
     e = rng.normal(0, 0.01, (2, n))
     return pd.DataFrame({"day": d, "race_id": [str(i) for i in range(n)], "nll_bsp": 1.5, "nll_live": 1.5 - e[0],
                          "nll_blend": 1.5 - gain - e[1], "live_risk": 1.0, "live_net": 0.0, "blend_risk": 1.0,
-                         "blend_net": net + rng.normal(0, 0.1, n), "complete": True})
+                         "blend_net": net + rng.normal(0, 0.1, n), "complete": True, "races_live": 41,
+                         "changed_code": False})
 
 
 def test_the_gate_is_read_once_on_the_first_120_days():
@@ -201,6 +219,9 @@ def test_the_gate_is_read_once_on_the_first_120_days():
     later = r.assign(nll_blend=np.where(r.day > done["to"], 9.0, r.nll_blend))        # days after the reading
     assert bf.read(later, hold, 100, 200) == done
     assert bf.read(_settled(130, gain=-0.01), hold, 100, 200)["gate"]["state"] == "FAIL"
+    late = _settled(80)                                              # it led at 45 days: no later dip reopens the look
+    late.loc[late.day > "2027-02-15", "nll_blend"] = 9.0
+    assert "futility" not in bf.read(late, hold, 100, 200)["gate"]["state"]
     assert "futility" in bf.read(_settled(50, gain=-0.01), hold, 100, 200)["gate"]["state"]
     assert "PASS" in bf.markdown(done)
 
@@ -248,7 +269,62 @@ def test_the_workflow_holds_no_betfair_key_and_no_live_job_reads_the_blend():
     w = yaml.safe_load((root / ".github/workflows/greyhound-blend-forward.yml").read_text())
     names = {k for j in w["jobs"].values() for x in j["steps"] for k in x.get("env") or {}}
     assert names <= {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "CAPTURE_BUCKET", "CAPTURE_REGION", "PART", "SNAPSHOT",
-                     "TASK", "SCHEDULE", "DAY", "AT"}
+                     "TASK", "SCHEDULE", "EVENT", "DAY", "AT"}
     for d in ("greyhound", "trading"):
         for f in (root / d).rglob("*.py"):
             assert "blend_forward" not in f.read_text(), f
+
+
+def test_the_reading_is_stored_once_and_never_made_again(tmp_path):
+    st, hold = Store(root=tmp_path), pd.read_csv(bf.HOLDOUT_DAILY, dtype={"day": str})
+    r = _settled(120)
+    r.loc[r.day == "2027-01-01", "changed_code"] = True
+    for d, x in r.groupby("day"):
+        st.put(f"{bf.PREFIX}/settled/{d}.csv", x.to_csv(index=False).encode())
+    import unittest.mock as mock
+    last = date.fromisoformat(r.day.max())
+    with mock.patch.object(bf.fw, "uk_today", lambda: last + bf.timedelta(days=3)):
+        a = bf.read_once(st, hold, 100, n_boot=50)
+        assert a["gate"]["state"].startswith("all 120 days are in") and not st.get(f"{bf.PREFIX}/reading.json")
+    with mock.patch.object(bf.fw, "uk_today", lambda: last + bf.timedelta(days=5)):
+        a = bf.read_once(st, hold, 100, n_boot=50)
+        assert a["gate"]["state"] == "PASS" and a["days_on_changed_code"] == ["2027-01-01"]
+        assert a["without_the_days_on_changed_code"]["days"] == 119
+        st.put(f"{bf.PREFIX}/settled/{r.day.min()}.csv", r[r.day == r.day.min()].assign(blend_net=-1.0).to_csv(index=False).encode())
+        assert bf.read_once(st, hold, 10**9, n_boot=50) == a
+    assert "119" not in bf.markdown(a) and "PASS" in bf.markdown(a)
+
+
+def test_a_day_the_blend_barely_covers_is_not_a_whole_day(tmp_path):
+    st, ds = Store(root=tmp_path), "2027-01-05"
+    _frozen(st)
+    v = _served(5, s=np.zeros(20))
+    st.put(f"{bf.PREFIX}/served/{ds}.csv", _served(2).to_csv(index=False).encode())
+    st.put(ch.served_key(ds), v.to_csv(index=False).encode())
+    st.put(ch.pin_key(ds), json.dumps({"cuts": {bf.RULE: -0.2}}).encode())
+    assert date(2027, 1, 5) in bf.due(st, date(2027, 2, 1), 4)
+    r = bf.settle(st, DAY, today=date(2027, 1, 6), close=_close(v))
+    assert r["complete"] is False and "covers 2 of" in r["left_out_of_the_reading"][0]
+    assert date(2027, 1, 5) not in bf.due(st, date(2027, 2, 1), 4)
+
+
+def test_changed_table_code_is_named(tmp_path, monkeypatch):
+    from greyhound import fastloop as fl
+    st = Store(root=tmp_path)
+    monkeypatch.setattr(fl, "code_hash", lambda *a: "h")
+    _frozen(st)
+    meta = json.loads(st.get(f"{bf.PREFIX}/meta.json"))
+    assert bf.changed_code(st, meta) == []
+    monkeypatch.setitem(globals(), "TABLE_HASH", "older")
+    _frozen(st)
+    assert bf.changed_code(st, meta) == ["trials2"]
+
+
+def test_a_rehearsal_reads_no_table_saved_after_its_time(tmp_path, monkeypatch):
+    from research.greyhound import pit_card_check as pcc
+    at = {"x/a.parquet": (datetime(2027, 1, 5, 8, 30, tzinfo=timezone.utc), 1),
+          "x/b.parquet": (datetime(2027, 1, 5, 10, 30, tzinfo=timezone.utc), 1)}
+    monkeypatch.setattr(pcc, "written_times", lambda store, prefix: at)
+    st = Store(root=tmp_path)
+    assert [k for k, _ in bf.saved_tables(st, DAY)] == ["x/b.parquet", "x/a.parquet"]
+    assert [k for k, _ in bf.saved_tables(st, DAY, NOW)] == ["x/a.parquet"]
