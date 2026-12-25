@@ -1,0 +1,42 @@
+   Tote 2026-10-06: 35 races   [1 s]
+   Tote 2026-10-21: 35 races   [1 s]
+   Tote 2026-11-05: 45 races   [2 s]
+   Tote 2026-11-20: 31 races   [3 s]
+   Tote 2026-12-05: 43 races   [3 s]
+   Tote 2026-12-20: 16 races   [4 s]
+   days asked 77, held 77, not held or empty 0: none; races dated another day, dropped: 0
+   race_results 2026-10-06 to 2026-12-21: 25,815 rows, 0 duplicates dropped, 2,700 races on 77 days; Betfair SP from the price files by name 25,803, by id only 2 (the two disagree on 0), from the results table 0, none 10; runners at the same SP as another in their race 1050; rows whose horse is in two races that day (not used to find a race): 2; rows are not the declared runners in 0 races
+   Tote races 2,511 in, 2,483 kept, 2026-10-06 to 2026-12-21; left out:
+         75  (kept, swinger not read) not three dividends
+         16  a dead heat for first or second in the Tote's own result
+          7  under 3 runners, or a runner without a Betfair SP
+          2  the Tote's first two are not the results table's
+          2  a dead heat for first or second, or no placing
+          1  the SP book is not whole (outside 0.90 to 1.15)
+   with a whole book three minutes before the off 0; with our price for every runner 0
+races with three swinger dividends 1,609 of 1,609; cloth numbers for all three 1,218
+the list as given: rising 12.2%, falling 26.2% (either is 16.7% by chance); median by place in the list [6.2 5.2 4.5]
+
+rank correlation of each pair's fair chance with 1/dividend, and how often each order is the best fit of the six (16.7% by chance)
+   finishing order  12,13,23  correlation 0.623   best fit in 12.9% of 1,609
+   finishing order  12,23,13  correlation 0.567   best fit in 8.6% of 1,609
+   finishing order  13,12,23  correlation 0.567   best fit in 8.5% of 1,609
+   finishing order  13,23,12  correlation 0.682   best fit in 14.0% of 1,609
+   finishing order  23,12,13  correlation 0.647   best fit in 13.7% of 1,609
+   finishing order  23,13,12  correlation 0.817   best fit in 42.3% of 1,609
+   cloth number     12,13,23  correlation 0.555   best fit in 10.0% of 1,218
+   cloth number     12,23,13  correlation 0.534   best fit in 7.5% of 1,218
+   cloth number     13,12,23  correlation 0.543   best fit in 10.8% of 1,218
+   cloth number     13,23,12  correlation 0.597   best fit in 10.9% of 1,218
+   cloth number     23,12,13  correlation 0.692   best fit in 23.6% of 1,218
+   cloth number     23,13,12  correlation 0.766   best fit in 37.3% of 1,218
+   the best:  ('finishing order', (2, 1, 0)) 0.817
+
+rule S1, GBP 1 a race on the favourite with the 2nd favourite
+   as forecasts-1225 read it (12, 13, 23)         SELECT +60.1% (+38.1% to +82.9%), 859 races; CONFIRM +90.2% (+63.7% to +118.5%), 750 races
+   the best-fitting order (finishing order, 23,13,12) SELECT +9.1% (-6.9% to +26.4%), 859 races; CONFIRM +23.0% (+8.0% to +39.6%), 750 races
+   the SMALLEST of the three (cannot be flattered) SELECT -34.7% (-40.9% to -28.2%), 859 races; CONFIRM -24.6% (-31.0% to -17.8%), 750 races
+   the average of the three                       SELECT +48.1% (+31.2% to +65.7%), 859 races; CONFIRM +74.6% (+54.6% to +95.3%), 750 races
+   smallest to the likeliest pair                 SELECT -34.7% (-40.9% to -28.2%), 859 races; CONFIRM -24.6% (-31.0% to -17.8%), 750 races
+
+no order needed: the three winning pairs' share of the net pool, a third each: 1/dividends sum to 0.792 a race against fair chances of 0.564; over the fair (after the 30%) 1.40, where 1.43 is a pool as well judged as the SP
