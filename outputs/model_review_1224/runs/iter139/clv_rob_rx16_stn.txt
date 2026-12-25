@@ -1,0 +1,87 @@
+138,669 runners in 15,547 races, 2024-12-28 to 2026-03-27
+
+Net CLV per unit (90% race-bootstrap interval)
+  every runner                   -3.14% (-3.29 to -2.99), n=99,688
+  model >=  11% shorter         +10.81% (+10.45 to +11.20), n=32,936
+  model >=  22% shorter         +14.22% (+13.70 to +14.73), n=21,963
+  model >=  35% shorter         +18.39% (+17.70 to +19.11), n=13,850
+  model >=  22% LONGER          -18.38% (-18.67 to -18.07), n=29,242
+
+Weight on the model beside the morning price: 0.597 (95% CI 0.589 to 0.605)
+  2025-01: RMSE of the BSP forecast, morning price alone 0.5347 -> with the model 0.4363  (n=7,326)
+  2025-02: RMSE of the BSP forecast, morning price alone 0.5276 -> with the model 0.4366  (n=6,958)
+  2025-03: RMSE of the BSP forecast, morning price alone 0.5302 -> with the model 0.4270  (n=8,305)
+  2025-04: RMSE of the BSP forecast, morning price alone 0.5040 -> with the model 0.4145  (n=10,326)
+  2025-05: RMSE of the BSP forecast, morning price alone 0.5044 -> with the model 0.4160  (n=11,621)
+  2025-06: RMSE of the BSP forecast, morning price alone 0.5087 -> with the model 0.4157  (n=10,406)
+  2025-07: RMSE of the BSP forecast, morning price alone 0.4932 -> with the model 0.4003  (n=10,777)
+  2025-08: RMSE of the BSP forecast, morning price alone 0.4759 -> with the model 0.4039  (n=10,355)
+  2025-09: RMSE of the BSP forecast, morning price alone 0.4955 -> with the model 0.4061  (n=10,768)
+  2025-10: RMSE of the BSP forecast, morning price alone 0.5169 -> with the model 0.4250  (n=11,612)
+  2025-11: RMSE of the BSP forecast, morning price alone 0.5451 -> with the model 0.4557  (n=9,205)
+  2025-12: RMSE of the BSP forecast, morning price alone 0.5054 -> with the model 0.4399  (n=8,701)
+  2026-01: RMSE of the BSP forecast, morning price alone 0.4728 -> with the model 0.4087  (n=7,645)
+  2026-02: RMSE of the BSP forecast, morning price alone 0.4740 -> with the model 0.4074  (n=6,787)
+  2026-03: RMSE of the BSP forecast, morning price alone 0.4996 -> with the model 0.4320  (n=6,527)
+
+The rule, by how many races that day had already been run (same-day-leak test)
+  first race at its meeting     +12.87% (+11.43 to +14.33), n=3,450
+  first 3 races of the day      +12.15% (+10.40 to +14.01), n=2,535
+  race 10+ of the day           +15.20% (+14.60 to +15.83), n=15,161
+
+By morning price band: the rule against every runner in the band
+    1-4    rule  +9.64% (+8.59 to +10.65), n=1,301   all  -1.66% (-1.90 to -1.40), n=14,408
+    4-8    rule +13.28% (+12.53 to +14.02), n=4,789   all  -1.88% (-2.12 to -1.64), n=29,699
+    8-16   rule +13.69% (+12.91 to +14.48), n=7,339   all  -3.45% (-3.75 to -3.14), n=31,212
+   16-1001 rule +15.91% (+14.86 to +16.98), n=8,534   all  -5.17% (-5.74 to -4.62), n=24,369
+  16+ where the model says >= 22% LONGER  -28.17% (-28.94 to -27.39), n=7,067
+
+The rule month by month
+  2024-12  +17.60% (+11.82 to +23.95), n=212
+  2025-01  +13.00% (+10.95 to +15.04), n=1,160
+  2025-02  +14.39% (+12.39 to +16.32), n=1,121
+  2025-03  +19.14% (+17.18 to +21.24), n=1,427
+  2025-04  +14.49% (+12.76 to +16.20), n=1,672
+  2025-05  +12.46% (+10.81 to +14.08), n=1,838
+  2025-06  +16.14% (+14.20 to +18.07), n=1,796
+  2025-07  +13.44% (+11.73 to +15.16), n=1,618
+  2025-08  +11.01% (+9.32 to +12.65), n=1,352
+  2025-09  +11.13% (+9.37 to +13.02), n=1,459
+  2025-10  +16.00% (+13.98 to +18.06), n=1,511
+  2025-11  +13.00% (+11.04 to +14.87), n=1,343
+  2025-12  +11.87% (+10.13 to +13.54), n=1,509
+  2026-01  +13.67% (+11.45 to +15.92), n=1,300
+  2026-02  +15.74% (+13.02 to +18.67), n=1,340
+  2026-03  +17.44% (+14.75 to +19.99), n=1,305
+
+The rule settled three ways
+  traded out at BSP     +14.22% (+13.70 to +14.73), n=21,963
+  held, morning price    +9.93% (+4.60 to +14.84), n=21,963
+  held, BSP              -3.50% (-8.49 to +1.15), n=21,963   every runner at BSP -3.79%
+
+Morning volume on the rule's bets: median £463
+
+The model's rank 1 (its highest win probability), settled three ways
+  every race
+    traded out at BSP      +3.82% (+3.46 to +4.13), n=15,154
+    held, morning price    +1.71% (-0.60 to +3.95), n=15,154
+    held, BSP              -2.32% (-4.54 to -0.22), n=15,154
+  and >= 22% shorter than the morning
+    traded out at BSP     +15.11% (+14.30 to +15.93), n=3,704
+    held, morning price   +11.31% (+5.77 to +17.20), n=3,704
+    held, BSP              -3.32% (-8.38 to +1.86), n=3,704
+  and not the morning favourite
+    traded out at BSP     +11.00% (+10.25 to +11.80), n=4,329
+    held, morning price    +6.96% (+1.65 to +12.25), n=4,329
+    held, BSP              -4.20% (-9.01 to +0.87), n=4,329
+  the morning favourite (for scale)
+    traded out at BSP      -2.16% (-2.47 to -1.86), n=15,267
+    held, morning price    -4.21% (-6.31 to -2.16), n=15,267
+    held, BSP              -2.25% (-4.47 to -0.05), n=15,267
+  rank 1 is the morning favourite in 71.4% of races
+
+The owner's staking: GBP250 to win on every horse whose expected CLV clears the bar (closing model fitted walk-forward by month; at least GBP100 matched in the morning)
+  scored 13,322 whole races, 2025-02-01 to 2026-03-27
+  expected CLV >= +0%: 37,762 bets, turnover GBP2,022,201, CLV GBP+136,874 (+6.77%, +6.54 to +7.00), held GBP+84,941 (+4.20%, +2.68 to +5.65)
+  expected CLV >= +3%: 29,303 bets, turnover GBP1,416,365, CLV GBP+125,547 (+8.86%, +8.58 to +9.14), held GBP+86,789 (+6.13%, +4.18 to +8.05)
+  expected CLV >= +5%: 24,437 bets, turnover GBP1,077,342, CLV GBP+113,065 (+10.49%, +10.17 to +10.82), held GBP+80,186 (+7.44%, +5.18 to +9.72)
