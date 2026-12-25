@@ -10,9 +10,9 @@ The question: "perform a detailed review of our approach to this problem. Review
 
 | What | Price error | Money | Where it stands |
 |---|---|---|---|
-| **1. Retrain the price a new way** (section 2) | 0.3497 to 0.3222 on the studied year | About GBP43 a day on new winter days (27 to 61), one reviewer's judgement. The replay of the 54 recorded days gave +GBP115.87 (99.25 to 133.26), for the first version | Passed on past races. On the morning's card it held only where the race's name was right. Needs the race-name fix, and your word |
+| **1. Retrain the price a new way** (section 2) | 0.3497 to 0.3222 on the studied year | About GBP43 a day on new winter days (27 to 61), one reviewer's judgement. The replay of the 54 recorded days gave +GBP115.87 (99.25 to 133.26), for the first version | Passed on past races. On the morning's card it held only where the race's name was right. The race-name fix it relies on is on. Needs your word |
 | **2. Learn from our own past misses** | 0.3848 to 0.3720 on an unseen year | +GBP24.56 a day in the replay of the same 54 days (14.51 to 35.24) | Live from 26 December |
-| **3. Read the race's name off the card** | 0.430 on the 79 jumps races it spoils (528 runners), against 0.383 on other races of the same kind and month | Real bets there closed at -0.72% (-5.44% to +3.82%, 230 horses); other jumps races +3.32% | Fixed and tested, switched off. Needs your word |
+| **3. Read the race's name off the card** | 0.430 on the 79 jumps races it spoils (528 runners), against 0.383 on other races of the same kind and month | Real bets there closed at -0.72% (-5.44% to +3.82%, 230 horses); other jumps races +3.32% | On from Boxing Day's prices (your decision, 25 December) |
 | **4. A market blend that reads every feature** | - | +GBP70.67 a day in the same replay (55.91 to 85.76), on the price from 26 December; about GBP40 on new winter days (15 to 65). On top of the retrained price it adds nothing we can measure | Not needed if you take number 1 |
 
 - **Benter was right.** Number 2 is his idea: he read a horse's past misses to judge its best trip. Number 4 goes further than he did: his blend read two prices, his own and the market's.
@@ -242,7 +242,7 @@ One lesson for every later test: **a change that borrows the market's view must 
 
 1. **From 26 December: the miss memory prices the live card** (your decision, 24 December), with the all-weather correction refitted to sit on it.
 2. **Beside it, unseen by the trader:** the second version of the retrained price, made each morning from the day's first card. No bets. Its test (candidate-forward-1225) is registered and is read once, on or after 1 March.
-3. **Your decision: the race-name fix.** My advice is to switch it on now. It is one line, and Boxing Day is full of graded races.
+3. **From 26 December: races keep their names** (your decision, 25 December). On Boxing Day's own card it gave 10 of 77 races their names back, the King George among them, and changed nothing else.
 4. **Your decision: serving the retrained price.** My advice is from 16 January: the test of stopping new bets at 08:00 is read on the 15th, and there will be three weeks of mornings behind it. **That means going live before its own test is read on 1 March, so it is a judgement, not a proven gain.** Waiting for March costs about GBP43 a day if the reviewer is right. It would replace today's price, the miss memory and the all-weather correction; the trader's rule would not change.
 5. **Before it could be served:** it must be ready in time. On its first run the whole price took 47 minutes, so a 03:25 start should have it done by about 04:25, before the trader starts at 05:15. That matters: two-thirds of the replayed gain comes from bets before 07:00 (GBP78 of the GBP116 a day).
 6. **Nothing else in the live rule changes** before the January and March readings.
