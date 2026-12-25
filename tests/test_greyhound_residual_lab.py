@@ -128,6 +128,11 @@ def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path, monkeypatch):
     assert res["cur&(order*l7)"]["gain"] == 0 and res["cur"]["gain"] < 0
     with pytest.raises(SystemExit):
         rl.reading(rl.read_files(tmp_path), "", against="cur&(order*l7)", n_boot=300)
+    # the lays of a residual that knows something beat those of one that does not; "(order)" is order with a slope
+    laid = rl.reading(rl.read_files(tmp_path), "(order)", n_boot=300, lays=True)
+    lay = {k: v["lays"] for k, v in laid["arms"].items()}
+    assert lay["order"]["roi_%"] > lay["l7"]["roi_%"] and lay["(order)"] == lay["order"]
+    assert "Win lays" in rl.markdown(laid)
     assert res["order"]["forward"] and res["order"]["finish_gain_e6"] > 0
     assert res["cur&nfp"]["forward"] and not res["l7"]["forward"]
 

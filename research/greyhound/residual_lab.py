@@ -33,6 +33,7 @@ from research.greyhound import sp_offset as so
 log = logging.getLogger(__name__)
 
 TAG = "greyhound-overnight-lab-1224"
+LAY_SHARE = 0.10                                       # the live rule lays the lowest tenth
 SCREEN_TO = "2026-05-31"                               # the last test day the search may read
 SCREEN_FOLDS = tuple(so.FOLDS)
 SEEDS = tuple(range(1, 9))
@@ -726,7 +727,27 @@ def members(x: str) -> list[str]:
     return x.strip("()").split("*")
 
 
-def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int = 10_000) -> dict:
+def win_lays(es: pd.DataFrame, test: pd.DataFrame, se: np.ndarray, st: np.ndarray) -> pd.DataFrame:
+    """The live rule's win lays by these residuals: the test runners at or under the lowest ``LAY_SHARE`` of the
+    early-stopping days' race-centred residuals."""
+    c = lambda x, r: r - pd.Series(r).groupby(x.race_id.to_numpy()).transform("mean").to_numpy()               # noqa: E731
+    return test[(c(test, st) <= np.quantile(c(es, se), LAY_SHARE)) & (test.bsp > 1).to_numpy()]
+
+
+def lay_return(picked: pd.DataFrame) -> dict:
+    """Laid at the BSP, each risking 1, netted by race, the account's commission off a race's gain (the code of
+    residual_batch.lay_readings, the win market)."""
+    from greyhound.costs import COMMISSION
+    from research.greyhound import residual_strategies as rs
+    from research.greyhound.sp_harness import read
+    if not len(picked):
+        return {"bets": 0, "note": "no data found"}
+    risk, gross = rs.hold("lay", picked.bsp, picked.won, np.ones(len(picked)))
+    r = read(rs.per_race(picked.day, picked.race_id, risk, gross, COMMISSION), 1)
+    return {k: r.get(k) for k in ("bets", "days", "roi_%", "roi_90%", "t")}
+
+
+def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int = 10_000, lays: bool = False) -> dict:
     """Each combination's gain a race over the BSP and over ``against``, by fold and pooled, on the winner's log-loss;
     and beside it the squared error of the race-centred normalised finish, on slopes from the early-stopping days."""
     fitted_arms = [c[2:] for c in d.columns if c.startswith("s:")]
@@ -739,7 +760,7 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
     todo = combos(arms, stacks)
     if against not in todo:  # an arm, or a stack named in ``stacks``
         raise SystemExit(f"no reading: {against} is not fitted on every fold, or is a stack that is not named")
-    parts, slopes = [], {}
+    parts, slopes, picked = [], {}, {}
     for f, x in d.groupby("fold", sort=True):
         es, te = x[x.part == "es"], x[x.part == "test"]
         ge, gt = (groups(pd.factorize(v.race_id)[0]) for v in (es, te))
@@ -760,6 +781,8 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
             slopes.setdefault(name, {})[f] = [round(float(v), 3) for v in b]
             row[name] = win_nll(bt + St @ b, wt, *gt)
             row[f"f:{name}"] = sq(np.column_stack([De, Se]), np.column_stack([Dt, St]))
+            if lays:
+                picked.setdefault(name, []).append(win_lays(es, te, Se @ b, St @ b))
         parts.append(pd.DataFrame(row))
     r = pd.concat(parts, ignore_index=True)
     others = [a for a in todo if a != against]
@@ -782,6 +805,8 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
             "slopes": slopes[name], "t": z["t"].get(name), "race_sd": round(float(gain.std()), 4),
             "forward": bool(whole and lo[0] > 0 and (by > 0).sum() * 3 >= 2 * len(by)),
             "strong": bool(whole and name in z["t"] and z["t"][name] > z["line"])}
+        if lays:
+            out["arms"][name]["lays"] = lay_return(pd.concat(picked[name], ignore_index=True))
     return out
 
 
@@ -811,6 +836,11 @@ def markdown(res: dict) -> str:
                   f"{x['finish_gain_e6']} | {x['finish_90%_e6']} | {x['forward']} | {x['strong']} |")
     md += ["", f"Strong: t over {res['max_t_90%']}, the line the best of these arms would stay under nine times in ten if "
            f"none had anything. Arms missing a fold, not read: {res['arms_missing_folds'] or 'none'}."]
+    if any("lays" in x for x in res["arms"].values()):
+        md += ["", f"Win lays at the BSP on the lowest {LAY_SHARE:.0%} of residuals (cut on the early-stopping days), risking "
+               "1 each, commission off:", "", "| Arm | Lays | Return, % | 90% | t |", "|---|---|---|---|---|"]
+        md += [f"| {a} | {v['bets']} | {v.get('roi_%')} | {v.get('roi_90%')} | {v.get('t')} |"
+               for a, v in ((a, x["lays"]) for a, x in res["arms"].items())]
     return "\n".join(md)
 
 
@@ -824,12 +854,13 @@ def main(argv=None) -> int:
     ap.add_argument("--read", default="", help="the folder of the fit jobs' files")
     ap.add_argument("--stacks", default="", help="stacks to read, comma-separated: cur&ridge")
     ap.add_argument("--against", default="cur")
+    ap.add_argument("--lays", action="store_true", help="the win lays at the BSP each combination would have placed")
     ap.add_argument("--columns", default="", help="a folder of columns_<block>.parquet")
     ap.add_argument("--out", default="out/residual_lab")
     a = ap.parse_args(argv)
     out = Path(a.out)
     if a.read:
-        res = reading(read_files(Path(a.read)), a.stacks, a.against)
+        res = reading(read_files(Path(a.read)), a.stacks, a.against, lays=a.lays)
         out.mkdir(parents=True, exist_ok=True)
         (out / "report.json").write_text(json.dumps(res, indent=1))
         (out / "report.md").write_text(markdown(res))
