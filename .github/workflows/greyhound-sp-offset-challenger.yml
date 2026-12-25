@@ -9,9 +9,7 @@ name: Greyhound residual on the BSP, monthly refit challenger (read-only)
 # From 8 Dec 2026 the live SP lay reads this workflow's served picks and each day's cut (the owner, 7 Dec 2026: "move
 # the frozen model to monthly refits"; greyhound/sp_lay.py CONFIG model "monthly"). This job still sends no order and
 # holds no key. If the 1st's refit fails, a serve uses the latest month refitted (MONTHS_BACK); a day with no serve
-# lays nothing (the frozen model is never a fallback). While CONFIG model is "blend" (the overnight blend,
-# greyhound-blend-forward.yml) the lay does not read this: it goes on serving and settling on paper, the daily
-# comparison and the model to switch back to.
+# lays nothing (the frozen model is never a fallback).
 #
 # From the January 2027 model the refit uses the full recipe (the owner, 18 Dec 2026: "switch", after
 # greyhound-refit-recipe-1217 passed): the early stop gives the rounds, every fit day is fitted again at those rounds

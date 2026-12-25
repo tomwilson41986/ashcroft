@@ -223,3 +223,17 @@ and settled at the SP beside the monthly refit the live lay bets from. No Betfai
 - It is read once, on the first 120 complete days, and must pass four checks: better than the live recipe, better than the
   SP, lays that earn (each with its 90% interval above zero), and a deflated Sharpe of at least 0.95 with the holdout's
   days. One look at 45 days, for futility only. A pass changes nothing live.
+
+### The newest days: the blend is not switched live (25 December 2026)
+
+The owner: "If it looks promising, then switch to it". The bar was set before the figures were opened, and the blend
+missed it (ledger `greyhound-blend-newest-1225`, run 51852759714; 6 to 23 December, 2,287 races, 18 days).
+
+| 6 to 23 December | Blend | Live recipe |
+|---|---|---|
+| Win lays at GBP50, a day | GBP28.10 | GBP41.70 |
+| Forecast against the SP, log-loss a race (90%) | -0.00183 (-0.00313 to -0.00051) | -0.00026 (-0.00119 to 0.00068) |
+
+The forecast was worse than the live recipe's by 0.00157 a race (90% 0.00066 to 0.00239). The money difference, -GBP13.60
+a day (-94.31 to 66.14), is not resolved. The trees, the ridge and the network all failed, in both halves of the period.
+The cause is not found. The paper test goes on as registered.

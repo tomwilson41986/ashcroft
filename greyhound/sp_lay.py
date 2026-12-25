@@ -35,27 +35,6 @@ nothing else of the model: it never prices a race itself.
   fit left alone by 0.00041 a race in log-loss (90% 0.00029 to 0.00053). A day with no pin lays nothing: the frozen
   model is never a fallback, so a day's lays always come from one model. ``model`` "frozen" reads the frozen test's
   files as before 8 Dec (the off switch). The frozen model goes on serving and settling on paper, unchanged.
-- **The picks from the overnight blend** (the owner, 25 Dec 2026: "If it looks promising, then switch to it"; ``model``
-  "blend"): the picks and the cut are the frozen blend's (research/greyhound/blend_forward.py; ledger
-  greyhound-blend-forward-1225, greyhound-blend-newest-1225): ``blend_forward/served/<day>.csv``, each race written
-  once, at least 10 minutes before its off, by hourly serves from 08:07 UTC, laid at the blend's own lay_bottom10 cut
-  in ``blend_forward/meta.json``. The ledger's model reads "blend <the day it was frozen>". One line switches back:
-  CONFIG ``model`` "monthly". The monthly refit goes on serving and settling on paper, unchanged, and the blend's
-  daily settlement scores the two side by side (greyhound-blend-forward.yml).
-  - A race is taken as first read and never read again; a later serve only adds races. It is taken only once the
-    day's health file covers its serve (``served_utc`` at or before the health's ``serve_utc``): no health, no lay.
-    A serve writes its races, then its health. One seen without its health for 10 minutes, or until a later serve's
-    health took its place, died in between: its races are never laid that day (an ``alert`` row, read back after a
-    restart), since a later serve's health does not speak for them. A session that was not running while the health
-    was missing cannot tell, and takes them as covered.
-  - A race or a day the blend did not serve is not laid. No other model stands in, and a session restarted under
-    another model than the one that already decided picks that day lays nothing more until the next day.
-  - ``complete`` false blocks the rest of the day, as below. So does ``changed_code`` (the engine or a table the blend
-    reads is no longer the code it was fitted on; ``lay_on_changed_code`` overrides): the blend is never refitted, so
-    its inputs would stay skewed until someone looks. The engine's code has not changed since 24 Nov 2026.
-  - No place decisions, live or paper. The paper place rows' readings (greyhound-sp-lay-place-paper-1221,
-    greyhound-sp-lay-place-forward-1207) are of the residual's picks; the blend's would be another rule under the
-    same tag, and the blend has no place evidence of its own.
 - **What is skipped**: a pick whose runner, or any runner served in its race, is no longer active in that market (the
   paper test counts only races where every served runner gets an SP); a market that is closed, suspended or in play.
 - **The daily loss limit** (``daily_loss_limit``, GBP1,000, win and place together): no lay whose worst case (the day's
@@ -69,10 +48,6 @@ nothing else of the model: it never prices a race itself.
   row in the ledger, the reason in the status). A day whose model month is not the day's month (a refit that failed
   on the 1st) is flagged (an ``alert`` row, ``stale_model`` in the status) and laid as before. A day with no health
   file (a serve from before this change) is laid as before.
-- **Picks that cannot be read**: a load that fails once the cut is read is tried again every poll, and the races held
-  stand. It is an ``alert`` row when the failures start and ``load_error`` in the status while they last; a session
-  that ends with them still failing exits 1, so the job fails and the owner is told. One that fails before the cut is
-  read ends the job at once.
 - **Liability freed by a void** (the same review): a lay Betfair voided, lapsed or cancelled (listClearedOrders with
   those statuses, our ``spl-`` references only) no longer counts against the limit; before, only a SETTLED market
   freed it, so such a lay was held at its full liability all day (never a breach, only room lost).
@@ -114,8 +89,7 @@ CONFIG = {
                                        # ("live": the place lay is sent as before; ledger greyhound-sp-lay-place-paper-1221)
     "place_liability": 50.0,           # the same GBP50 a lay in the PLACE market
     "place_max_places": 2,             # the owner, 7 Dec 2026: skip the PLACE markets paying 3 places
-    "model": "blend",                  # the owner, 25 Dec 2026: "If it looks promising, then switch to it" (the overnight
-                                       # blend). To switch back: "monthly" (the refit, live 8 Dec 2026 on) or "frozen"
+    "model": "monthly",                # the owner, 7 Dec 2026: "move the frozen model to monthly refits" ("frozen": as before)
     "daily_loss_limit": 1000.0,        # the owner, 21 Nov 2026: "daily loss limit GBP1000" (win and place together;
                                        # GBP300 from 08:12 UTC that morning, then GBP500 asked, then GBP1,000)
     "place_from_seconds": 600.0,       # lay in the last 10 minutes before the off, so the loss limit acts race by race
@@ -124,12 +98,7 @@ CONFIG = {
     "reload_seconds": 120.0,           # the served file and the catalogue: later serves add the races listed late
     "settled_every_seconds": 120.0,    # the day's settled net from Betfair's cleared orders
     "lay_on_incomplete_history": False,  # the greyhound review, 17 Dec 2026: no lays on a serve whose history broke
-    "lay_on_changed_code": False,      # the blend: no lays once the code its inputs are built with has changed
 }
-MODELS = ("blend", "monthly", "frozen")
-HEALTH_WAIT = timedelta(minutes=10)    # the blend writes a serve's health seconds after its races; serves are 30 min apart
-NO_HEALTH = "a serve died before its health was written: its races are not laid: "   # then its served_utc (resume reads it)
-SERVED_NEEDS = ("race_id", "market_id", "selection_id", "off_utc", "s")
 FREED_STATUSES = ("VOIDED", "LAPSED", "CANCELLED")   # a lay in one of these frees its liability
 LEDGER_FIELDS = ["time_utc", "mode", "kind", "action", "market_id", "selection_id", "race_id", "track", "race_time",
                  "trap", "dog", "s", "off_utc", "seconds_to_off", "liability", "bet_id", "status", "error",
@@ -290,25 +259,6 @@ def health_verdict(health: dict | None, pin_month: str | None, day: date) -> tup
     return block, stale
 
 
-def add_races(held: pd.DataFrame, served: pd.DataFrame, upto: str, ds: str) -> pd.DataFrame:
-    """The day's races as held, with the served file's new ones: of day ``ds``, written by the serve the health file
-    covers (``upto``, its serve_utc) or an earlier one. A race held, or whose market is, is never replaced."""
-    new = served[(served.day.astype(str) == ds) & (served.served_utc.astype(str) <= upto)]
-    if len(held):
-        new = new[~new.race_id.isin(set(held.race_id)) & ~new.market_id.isin(set(held.market_id.dropna()))]
-        return pd.concat([held, new], ignore_index=True) if len(new) else held
-    return new.reset_index(drop=True)
-
-
-def served_frame(raw: bytes) -> pd.DataFrame:
-    """A served file, refused when it lacks a column the lay is decided on."""
-    got = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str, "race_id": str})
-    lost = [c for c in SERVED_NEEDS if c not in got]
-    if lost:
-        raise ValueError(f"the served file has no column {', '.join(lost)}")
-    return got
-
-
 def _catalogue(day: date):
     from betfair_recorder import _read_day_csv
     return _read_day_csv(day, "markets_greyhound.csv")
@@ -322,11 +272,6 @@ class SpLay:
     def __init__(self, store, x, cfg: dict, day: date, live: bool, kill=lambda: False, comm: float = 0.02,
                  clock=lambda: datetime.now(timezone.utc), catalogue=_catalogue):
         self.store, self.x, self.cfg, self.day, self.live = store, x, cfg, day, live
-        self.kind = str(cfg.get("model", "frozen"))
-        if self.kind not in MODELS:                 # a misspelt model never falls to another one
-            raise ValueError(f"CONFIG model {self.kind!r} is not one of {MODELS}")
-        # the place rows, live or paper, are read as the residual's picks: the blend decides none
-        self.place_on = bool(cfg.get("place")) and self.kind != "blend"
         self.kill, self.comm, self.clock, self.catalogue = kill, comm, clock, catalogue
         self.mode = "live" if live else "paper"
         self.rows: list[dict] = []
@@ -338,15 +283,12 @@ class SpLay:
         self.pairs = place_pairs(None)
         self.places: dict = {}                      # PLACE market -> the places it pays (Betfair's numberOfWinners)
         self.cut: float | None = None
-        self.model = ""                             # the day's one model: "blend YYYY-MM-DD", "monthly YYYY-MM" or "frozen"
+        self.model = ""                             # the model the day's picks come from: "monthly YYYY-MM" or "frozen"
         self.settled = {"net": 0.0, "markets": set(), "at": None}
         self.freed: set = set()                     # bet ids Betfair voided, lapsed or cancelled: no liability
         self.blocked = ""                           # why nothing more is laid today (a serve on a broken history)
         self.stale_model = False                    # the model month served is not the day's month
         self.stopped_cancelled = False
-        self.load_error: dict | None = None         # while the served picks cannot be read: since when, and the error
-        self.no_health: dict = {}                   # the blend: a serve seen without its health -> when first seen
-        self.dead_serves: set = set()               # the blend: serves whose health never came, never laid
 
     # the record ------------------------------------------------------------------------------------------------
     def _key(self, name: str) -> str:
@@ -373,13 +315,12 @@ class SpLay:
             self.store.put(self._key("status.json"), json.dumps({
                 "time_utc": self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": self.mode, "state": state,
                 "lays_sent": len(self.placed), "lays_by_market": kinds, "daily_loss_limit": self.cfg["daily_loss_limit"],
-                "place_on": self.place_on, "place_mode": self.place_mode(),
+                "place_on": bool(self.cfg.get("place")), "place_mode": self.place_mode(),
                 "place_paper_rows": sum(1 for r in self.rows if r["action"] == "paper_place"),
                 "place_races_mapped": int(len(self.pairs)),
                 "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2),
                 "model": self.model or "no served model yet", "cut": self.cut,
                 "blocked": self.blocked or None, "stale_model": self.stale_model, "freed_lays": len(self.freed),
-                "load_error": self.load_error, "serves_without_health": sorted(self.dead_serves),
                 **extra}, default=str).encode())
         except Exception as exc:
             log.warning("status not written: %s", exc)
@@ -395,8 +336,6 @@ class SpLay:
         for r in self.rows:                         # a bet id written as a number by an earlier resume: 123.0 -> 123
             b = str(r.get("bet_id") or "")
             r["bet_id"] = b[:-2] if b.endswith(".0") else b
-            if r["action"] == "alert" and str(r["note"]).startswith(NO_HEALTH):
-                self.dead_serves.add(str(r["note"])[len(NO_HEALTH):])
             if str(r["selection_id"]) in ("", "nan"):
                 continue
             k = (str(r["market_id"]), int(float(r["selection_id"])))
@@ -407,27 +346,12 @@ class SpLay:
                                   "liability": float(r.get("liability") or self.cfg["liability"]),
                                   "off": str(r.get("off_utc") or ""), "kind": str(r.get("kind") or "win")}
         log.info("resumed: %d decided, %d lays sent", len(self.done), len(self.placed))
-        others = {str(r["model"]) for r in self.rows if r["action"] in ("lay", "paper_lay", "paper_place", "skip")
-                  and str(r["model"]) and str(r["model"]).split(" ")[0] != self.kind}
-        if others:                                  # a day's picks come from one model
-            self._block(f"{', '.join(sorted(others))} has already decided picks today: {self.kind} starts tomorrow")
-
-    def _block(self, why: str) -> None:
-        """Nothing more is laid today; the reason in the ledger once and in the status."""
-        if self.blocked:
-            return
-        self.blocked = why
-        self._write({"action": "block", "note": f"no more lays today: {why}"})
-        log.warning("no more lays today: %s", why)
 
     # the served picks ------------------------------------------------------------------------------------------
     def load(self) -> None:
         from research.greyhound import sp_offset_forward as fw
         ds = f"{self.day:%Y-%m-%d}"
-        if self.kind == "blend":
-            self.load_blend(ds)
-            return
-        if self.kind == "monthly":
+        if self.cfg.get("model", "frozen") == "monthly":
             from research.greyhound import sp_offset_challenger as ch
             if self.cut is None:                    # the day's pin: its model month and cut, fixed at its first serve
                 raw = self.store.get(ch.pin_key(ds))
@@ -446,80 +370,12 @@ class SpLay:
             served_key = f"{fw.PREFIX}/served/{ds}.csv"
         raw = self.store.get(served_key) if self.cut is not None else None
         if raw:
-            self.served = served_frame(raw)
-        if self.place_on:
+            self.served = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str, "race_id": str})
+        if self.cfg.get("place"):
             try:
                 self.pairs = place_pairs(self.catalogue(self.day))
             except Exception as exc:                # no catalogue: the win lays go on, the place lays wait
                 log.warning("the catalogue was not read (%s): no place lays this poll", exc)
-
-    def load_blend(self, ds: str) -> None:
-        """The frozen blend's cut, once, and the races its serves have written since the last read."""
-        from research.greyhound import blend_forward as bf
-        if self.cut is None:
-            raw = self.store.get(f"{bf.PREFIX}/meta.json")
-            if not raw:
-                log.warning("no frozen blend stored: nothing is laid")
-                return
-            meta = json.loads(raw)
-            cut = float(meta["cuts"][RULE])
-            if meta.get("tag") != bf.TAG or not (math.isfinite(cut) and cut < 0):
-                raise ValueError(f"not the frozen blend's meta: tag {meta.get('tag')}, cut {cut}")
-            self.cut, self.model = cut, f"blend {str(meta['frozen_utc'])[:10]}"
-            log.info("the %s serves %s: lay_bottom10 cut %.5f", self.model, ds, self.cut)
-        raw = self.store.get(f"{bf.PREFIX}/served/{ds}.csv")
-        if not raw:
-            return
-        got = served_frame(raw)
-        # after the races: it is written after them. One that cannot be read is a failed load (``load_or_say``)
-        health = json.loads(self.store.get(f"{bf.PREFIX}/served/{ds}.health.json") or b"null")
-        upto = str((health or {}).get("serve_utc") or "")
-        self.watch_serves(set(got.served_utc[got.day.astype(str) == ds].astype(str)), upto)
-        if not health:
-            log.warning("the blend's races have no health file yet: none is added")
-            return
-        why, _ = health_verdict(health, None, self.day)
-        if why and not self.cfg.get("lay_on_incomplete_history"):
-            self._block(why)
-        code = health.get("changed_code") or []
-        if code and not self.cfg.get("lay_on_changed_code"):
-            self._block(f"the blend was served on changed code: {', '.join(map(str, code))}")
-        self.served = add_races(self.served, got[~got.served_utc.astype(str).isin(self.dead_serves)], upto, ds)
-
-    def watch_serves(self, serves: set, upto: str) -> None:
-        """The serves in the blend's file against the health's (``upto``, its serve_utc): one seen without its health
-        for ``HEALTH_WAIT``, or until a later serve's health took its place, is dead: its races are never laid."""
-        now = self.clock()
-        for u in sorted(serves - self.dead_serves):
-            if u == upto:
-                self.no_health.pop(u, None)
-                continue
-            if u > upto:
-                if now - self.no_health.setdefault(u, now) < HEALTH_WAIT:
-                    continue
-            elif u not in self.no_health:           # an earlier serve, never seen without its health
-                continue
-            self.dead_serves.add(u)
-            self._write({"action": "alert", "note": f"{NO_HEALTH}{u}"})
-            log.warning("%s%s", NO_HEALTH, u)
-
-    def load_or_say(self) -> bool:
-        """``load``, a failure kept in the status and, when the failures start, in the ledger. Before the cut is read
-        it ends the job; after, it is tried again and the races held stand."""
-        try:
-            self.load()
-        except Exception as exc:
-            first, self.load_error = self.load_error is None, {
-                "since_utc": (self.load_error or {}).get("since_utc") or self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "error": f"{type(exc).__name__}: {exc}"[:200]}
-            if first:
-                self._write({"action": "alert", "note": f"the served picks are not read: {self.load_error['error']}"})
-            if self.cut is None:
-                raise
-            log.exception("the served picks were not read (%s): the races held stand", exc)
-            return False
-        self.load_error = None
-        return True
 
     def check_health(self, ds: str) -> None:
         """The monthly serve's health (``sp_offset_challenger.health_key``) and the pin's month: block the day's
@@ -533,8 +389,10 @@ class SpLay:
             health = None
         month = self.model.split(" ", 1)[1] if self.model.startswith("monthly ") else None
         block, stale = health_verdict(health, month, self.day)
-        if block and not self.cfg.get("lay_on_incomplete_history"):
-            self._block(block)
+        if block and not self.blocked and not self.cfg.get("lay_on_incomplete_history"):
+            self.blocked = block
+            self._write({"action": "block", "note": f"no more lays today: {block}"})
+            log.warning("no more lays today: %s", block)
         if stale and not self.stale_model:
             self.stale_model = True
             self._write({"action": "alert", "note": f"stale model: month {month} serves {self.day:%Y-%m}"})
@@ -671,12 +529,12 @@ class SpLay:
         if self.cut is None or not len(self.served) or self.blocked:
             return 0
         now = self.clock()
-        p = with_place(picks(self.served, self.cut), self.pairs if self.place_on else place_pairs(None))
+        p = with_place(picks(self.served, self.cut), self.pairs if self.cfg.get("place") else place_pairs(None))
         d = due(p, now, self.done, self.cfg)
         if not len(d):
             return 0
         mids = set(d.market_id)
-        if self.place_on:
+        if self.cfg.get("place"):
             mids |= {str(m) for m in d.place_market_id.dropna()}
         try:
             books = self.x.books(sorted(mids))
@@ -684,7 +542,7 @@ class SpLay:
             log.warning("books not read (%s): nothing laid this poll", exc)
             return 0
         self.refresh_settled()
-        if self.place_on and self.cfg.get("place_max_places"):
+        if self.cfg.get("place") and self.cfg.get("place_max_places"):
             self.read_places(d.place_market_id.dropna())
         sent = 0
         for r in d.itertuples(index=False):
@@ -694,7 +552,7 @@ class SpLay:
             race = self.served[self.served.race_id.astype(str) == str(r.race_id)]
             win_sids = pd.to_numeric(race.selection_id, errors="coerce").dropna().astype("int64").tolist()
             sent += self._lay("win", str(r.market_id), int(r.selection_id), win_sids, books, base)
-            if (self.place_on and pd.notna(r.place_market_id)
+            if (self.cfg.get("place") and pd.notna(r.place_market_id)
                     and self.place_allowed(str(r.place_market_id), int(r.place_selection_id), base)):
                 # every runner served in the race, in the PLACE market: one missing from the catalogue is not active
                 pm = self.pairs.set_index(["market_id", "selection_id"]).place_selection_id
@@ -723,8 +581,8 @@ class SpLay:
         try:
             while self.clock() < until:
                 if time.monotonic() - last_load >= self.cfg["reload_seconds"] or not len(self.served):
-                    if self.load_or_say():
-                        last_load = time.monotonic()
+                    self.load()
+                    last_load = time.monotonic()
                 try:
                     self.step()
                 except Exception as exc:            # one bad poll never ends the day
@@ -743,8 +601,7 @@ class SpLay:
                 "place_paper": sum(1 for r in self.rows if r["action"] == "paper_place"),
                 "skips": sum(1 for r in self.rows if r["action"] == "skip"),
                 "holds": sum(1 for r in self.rows if r["action"] == "hold"),
-                "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2),
-                "load_error": self.load_error}
+                "settled_net": round(self.settled["net"], 2), "open_liability": round(self.open_liability(), 2)}
 
 
 def reconcile(store, x, day: date, comm: float) -> dict:
@@ -829,13 +686,10 @@ def main(argv=None) -> int:
                  "live" if live else "paper", cfg.get("model", "frozen"), cfg["liability"],
                  (f"GBP{cfg['place_liability']:.2f} a place lay"
                   + ("" if str(cfg.get("place_mode", "paper")).lower() == "live" else " ON PAPER (no place order)"))
-                 if cfg.get("place") and cfg.get("model") != "blend" else "no place lays",
+                 if cfg.get("place") else "no place lays",
                  cfg["daily_loss_limit"], comm)
         out["trade"] = SpLay(store, x, cfg, day, live, kill=kill_switch(store), comm=comm).run(uk_time_on(day, a.until))
     print(json.dumps(out, indent=1, default=str))
-    if (out.get("trade") or {}).get("load_error"):  # a day its picks were not read never ends as a quiet one
-        log.error("the session ended with the served picks still not read: %s", out["trade"]["load_error"])
-        return 1
     return 0
 
 

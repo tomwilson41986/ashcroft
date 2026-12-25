@@ -1,11 +1,9 @@
 name: Greyhound blend, forward on paper (read-only)
 
 # The overnight blend on paper (the owner, 25 Dec 2026: "Build blend paper test"; ledger greyhound-blend-forward-1225;
-# research/greyhound/blend_forward.py), beside the monthly refit, on the same races at the same
-# SP. Reads S3; writes only under sources/greyhound/blend_forward/. Holds no Betfair key: no order is placed. The
-# live lay at the SP reads the served races, their health and the frozen cut while greyhound/sp_lay.py CONFIG model is
-# "blend" (the owner, 25 Dec 2026: "If it looks promising, then switch to it"): a race not served here is not laid.
-# The card's tables are the ones the hourly price run saves (greyhound-live.yml,
+# research/greyhound/blend_forward.py), beside the monthly refit the live lay bets from, on the same races at the same
+# SP. Reads S3; writes only under sources/greyhound/blend_forward/. Holds no Betfair key: no order is placed, and no
+# live job reads anything this writes. The card's tables are the ones the hourly price run saves (greyhound-live.yml,
 # 21 past): a serve never builds them, and a race whose tables are not saved yet waits for the next serve.
 
 on:

@@ -261,7 +261,7 @@ def test_fit_freeze_and_serve_from_a_small_snapshot(tmp_path, monkeypatch):
     assert bf.serve(st, DAY, now=NOW, card=c, files=[("f", _tables(c))])["races_served"] == 3
 
 
-def test_the_workflow_holds_no_betfair_key_and_only_the_sp_lay_reads_the_blend():
+def test_the_workflow_holds_no_betfair_key_and_no_live_job_reads_the_blend():
     from pathlib import Path
 
     import yaml
@@ -272,10 +272,7 @@ def test_the_workflow_holds_no_betfair_key_and_only_the_sp_lay_reads_the_blend()
                      "TASK", "SCHEDULE", "EVENT", "DAY", "AT"}
     for d in ("greyhound", "trading"):
         for f in (root / d).rglob("*.py"):
-            if f != root / "greyhound/sp_lay.py":                    # its picks (the owner, 25 Dec 2026)
-                assert "blend_forward" not in f.read_text(), f
-    lay = (root / "greyhound/sp_lay.py").read_text()                # which writes nothing of the blend's
-    assert "store.put(f\"{bf." not in lay and "served_dry" not in lay and "bf.serve" not in lay
+            assert "blend_forward" not in f.read_text(), f
 
 
 def test_the_reading_is_stored_once_and_never_made_again(tmp_path):
