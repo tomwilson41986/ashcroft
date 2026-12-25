@@ -972,6 +972,8 @@ jobs:
       fail-fast: false
       matrix:
         seed: ${{ fromJSON(inputs.lab || '{}').seed_list || fromJSON('[0, 1]') }}
+        # other designs of seq_residual (its --set); more than one is a comparison and is not merged
+        design: ${{ fromJSON(inputs.lab || '{}').designs || fromJSON('[""]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -1000,12 +1002,13 @@ jobs:
           SEED: ${{ matrix.seed }}
           # to the screen's last day unless the input names another; the notes score no day after 2023
           LAST: ${{ fromJSON(inputs.lab || '{}').last || '2026-05-31' }}
+          DESIGN: ${{ matrix.design }}
           CHECK: ${{ matrix.seed == 0 && '--check-cut 2022-08-15' || '' }}
-        run: python -m "research.greyhound.$MODULE" --seed "$SEED" --last "$LAST" --out out/columns $CHECK
+        run: python -m "research.greyhound.$MODULE" --seed "$SEED" --last "$LAST" --out out/columns $CHECK ${DESIGN:+--set "$DESIGN"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lab-seq-seed${{ matrix.seed }}-${{ github.run_number }}
+          name: lab-seq-seed${{ matrix.seed }}${{ matrix.design }}-${{ github.run_number }}
           path: |
             out/columns/*.parquet
             out/columns/*.json
@@ -1015,7 +1018,7 @@ jobs:
 
   lab-seq-merge:
     needs: lab-seq-build
-    if: inputs.task == 'lab-seq'
+    if: inputs.task == 'lab-seq' && !fromJSON(inputs.lab || '{}').designs[1]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

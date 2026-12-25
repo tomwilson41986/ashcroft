@@ -62,7 +62,7 @@ CUT_TOL = 5e-5                                           # a race scored in a ba
 MAX_NULL = 0.2                                           # a year with more rows unscored is refused
 CFG = {"START": "2020-04-01", "STEP_MONTHS": 3, "FIT_FROM": "2018-01-01", "L": 12, "SLOTS": 6, "HIDDEN": 48, "EMB": 16,
        "DROP": 0.2, "DECAY": 1e-2, "BATCH": 512, "EPOCHS0": 15, "PATIENCE0": 3, "LR0": 1e-3, "EPOCHS": 4, "PATIENCE": 1,
-       "LR": 3e-4, "MIN_FIT": 2000, "MIN_VAL": 500, "MAP_MIN": rs.MAP_MIN, "THREADS": 3}
+       "LR": 3e-4, "MIN_FIT": 2000, "MIN_VAL": 500, "MAP_MIN": rs.MAP_MIN, "THREADS": 3, "AUX_X": 1.0}   # AUX_X: AUX times this
 AUX = {"pos": 0.3, "len": 0.3, "time": 0.1}
 SCALE = {"pos": 0.3, "len": 5.0, "time": 1.0}            # about one spread of each target
 
@@ -256,7 +256,7 @@ def make_net(d: Races, cfg: dict):
     return Net()
 
 
-def objective(net, d: Races, races):
+def objective(net, d: Races, races, aux_x: float = 1.0):
     """(what is minimised, the winner's part), means over the races."""
     import torch
     q, m, *x = d.batch(races)
@@ -265,7 +265,7 @@ def objective(net, d: Races, races):
     win = -(d.won[q] * m * lp.clamp(min=-50)).sum(1).mean()
     ok = d.aux_ok[q] * m[..., None]
     sq = ((o[..., 1:] - d.aux[q]) ** 2 * ok).sum((0, 1)) / ok.sum((0, 1)).clamp(min=1)
-    return win + sum(w * sq[j] for j, w in enumerate(AUX.values())), win
+    return win + aux_x * sum(w * sq[j] for j, w in enumerate(AUX.values())), win
 
 
 def forecasts(runs: pd.DataFrame, seed: int, folder: Path, deadline: float | None = None, **more):
@@ -302,7 +302,7 @@ def forecasts(runs: pd.DataFrame, seed: int, folder: Path, deadline: float | Non
     def score(races):
         t = np.zeros(2)
         for r in over(races):
-            t += np.array([float(x) for x in objective(net, d, r)]) * len(r)
+            t += np.array([float(x) for x in objective(net, d, r, cfg["AUX_X"])]) * len(r)
         return t / len(races)
     try:
         for mo, (fit, val, sc) in sets.items():
@@ -329,7 +329,7 @@ def forecasts(runs: pd.DataFrame, seed: int, folder: Path, deadline: float | Non
                     perm = rng.permutation(fit)
                     for b in range(0, len(perm), cfg["BATCH"]):
                         opt.zero_grad()
-                        objective(net, d, torch.from_numpy(perm[b:b + cfg["BATCH"]]))[0].backward()
+                        objective(net, d, torch.from_numpy(perm[b:b + cfg["BATCH"]]), cfg["AUX_X"])[0].backward()
                         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
                         opt.step()
                     curve.append(score(val))
@@ -357,14 +357,16 @@ def forecasts(runs: pd.DataFrame, seed: int, folder: Path, deadline: float | Non
     keep = (tab.race_date >= sb.KEEP_FROM).to_numpy()
     dup = tab.duplicated(KEY, keep="last").to_numpy()
     lp = d.lp.numpy().astype(float)
+    by_year, by_race = gains(out[:, 0].astype(float), lp, d.won.numpy(), d, month)
     notes = {"refits": folds, "networks": {"fitted": nets.fitted, "loaded": nets.loaded}, "settings": stamp,
              "maps": d.about, "duplicate_keys_dropped": int((dup & keep).sum()),
-             "gain_over_bsp": gains(out[:, 0].astype(float), lp, d.won.numpy(), d, month)}
+             "gain_over_bsp": by_year, "race_gain": by_race}
     return tab[keep & ~dup].sort_values(KEY).reset_index(drop=True), notes
 
 
-def gains(s, lp, won, d: Races, month) -> dict:
-    """The winner's log-loss gain a race over the BSP of the residual as it stands, by year, ``CHECK_YEARS`` only."""
+def gains(s, lp, won, d: Races, month) -> tuple[dict, pd.DataFrame]:
+    """The winner's log-loss gain a race over the BSP of the residual as it stands, by year and race by race,
+    ``CHECK_YEARS`` only."""
     ok = np.isfinite(np.add.reduceat(s, d.st)) & d.fit_ok & (d.day >= int(np.datetime64(sb.KEEP_FROM, "D").astype(np.int64)))
     z = np.where(np.isfinite(s), lp + s, lp)
     total = np.log(np.add.reduceat(np.exp(z), d.st))
@@ -374,6 +376,18 @@ def gains(s, lp, won, d: Races, month) -> dict:
         i = ok & (np.isin([m[:4] for m in year], CHECK_YEARS if y == "all" else [y]))
         if i.sum() > 1:
             out[y] = {"races": int(i.sum()), "gain": round(float(g[i].mean()), 6), "se": round(float(g[i].std() / np.sqrt(i.sum())), 6)}
+    i = ok & np.isin([m[:4] for m in year], CHECK_YEARS)
+    return out, pd.DataFrame({"race": d.df.race_id.to_numpy()[d.st][i], "day": d.day[i].astype("datetime64[D]").astype(str), "gain": g[i]})
+
+
+def designs(text: str) -> dict:
+    """``HIDDEN=96,L=24`` as settings, each of the type it has in ``CFG``."""
+    out = {}
+    for part in filter(None, (text or "").split(",")):
+        k, _, v = part.partition("=")
+        if k not in CFG or k in ("START", "STEP_MONTHS", "SLOTS", "THREADS"):
+            raise SystemExit(f"not a setting a design may change: {part}")
+        out[k] = type(CFG[k])(v)
     return out
 
 
@@ -403,6 +417,7 @@ def run(runs: pd.DataFrame, seed: int, out: Path, loaded: dict | None = None, ch
     deadline, out = started + 60 * max_minutes, Path(out)
     out.mkdir(parents=True, exist_ok=True)
     tab, built = forecasts(runs, seed, out / f"networks_rn_seed{seed}", deadline, **more)
+    built.pop("race_gain").to_parquet(out / f"races_rn_seed{seed}.parquet", index=False)     # to compare designs on
     nulls = tab.rn_win.isna().groupby(tab.race_date.str[:4]).mean().round(5).to_dict()
     if bad := {y: v for y, v in nulls.items() if v > MAX_NULL}:
         raise SystemExit(f"more than {MAX_NULL:.0%} of a year's rows not scored: {bad}")
@@ -475,6 +490,7 @@ def main(argv=None) -> int:
     ap.add_argument("--last", default="2026-05-31", help="the last day read (YYYY-MM-DD)")
     ap.add_argument("--out", default="out/columns")
     ap.add_argument("--check-cut", metavar="DAY", help="build again on the runs up to DAY and require the same rows")
+    ap.add_argument("--set", default="", help="another design: settings of CFG, e.g. HIDDEN=96,L=24")
     ap.add_argument("--max-minutes", type=float, default=sb.MAX_MINUTES, help="no refit starts after this")
     ap.add_argument("--merge", metavar="FOLDER", help="average the seeds' files under FOLDER instead")
     a = ap.parse_args(argv)
@@ -491,7 +507,7 @@ def main(argv=None) -> int:
     runs, loaded = load(sb.ReadOnlyStore(), a.last)
     log.info("runs: %s", json.dumps(loaded))
     try:
-        notes = run(runs, a.seed, Path(a.out), loaded, a.check_cut, started, a.max_minutes)
+        notes = run(runs, a.seed, Path(a.out), loaded, a.check_cut, started, a.max_minutes, **designs(a.set))
     except sb.OutOfTime as exc:
         log.error("stopped: %s. Run the same command with %s in place to go on", exc, a.out)
         return sb.STOPPED

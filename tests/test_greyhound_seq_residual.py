@@ -175,3 +175,12 @@ def test_the_merge_averages_and_refuses_another_build(tmp_path):
         files(tmp_path / "b", 1, **bad)
         with pytest.raises(SystemExit, match=why):
             sr.merge(tmp_path, tmp_path / "out")
+
+
+def test_a_design_changes_only_what_it_may():
+    assert sr.designs("HIDDEN=96,DROP=0.3,FIT_FROM=2016-01-01") == {"HIDDEN": 96, "DROP": 0.3, "FIT_FROM": "2016-01-01"}
+    assert sr.designs("") == {}
+    for bad in ("SLOTS=8", "WIDTH=3", "START=2019-01-01"):
+        with pytest.raises(SystemExit):
+            sr.designs(bad)
+
