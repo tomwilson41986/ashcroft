@@ -1,0 +1,76 @@
+{
+ "tag": "iter139-repairs-seven",
+ "recipe": "served",
+ "replicate_base": false,
+ "outcome": false,
+ "screen": false,
+ "blocks": "",
+ "drop": "",
+ "keep": "",
+ "mode": "offset",
+ "fold_months": 3,
+ "first_fold": "2023-01-01",
+ "until": "",
+ "params": "",
+ "bfsp": true,
+ "bfsp_from": "2024-10-01",
+ "final": false,
+ "bfsp_base_blocks": "race_relative,time_figure,race_relative_wide,exposure,head_to_head,bookings,form_lines,form_variants,connection_windows,debut_market,kalman,handicap_angles,travel,sectionals",
+ "bfsp_base_withhold": "",
+ "variants": [
+  {
+   "name": "rob_rx16_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --num-boost-round 16000 --target race_xent --param min_child_samples=500",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "rob_dml_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --param extra_trees=true --train-from 2021-01-01 --float32 --param min_child_samples=500 --num-boost-round 12000 --target demeaned_log",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  },
+  {
+   "name": "rob_stn",
+   "blocks": "market_rating,connections_rating,pace_v2,expected_time,placement,gear,market_metrics,pedigree_bayes,improvement,debut,collateral,future_form,nbl_rating,hrb_machine,schedule_strength,mm_ratings,closed_form,time_projection,public_r2,sire_season,head_to_head_x",
+   "drop": "sire_runners,damsire_runners,track_draw_bias",
+   "args": "--learning-rate 0.02 --num-boost-round 12000 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+   "env": {
+    "ASHCROFT_FEATURE_FIXES": "1224"
+   }
+  }
+ ],
+ "ensembles": [
+  {
+   "name": "gate_rob",
+   "arms": [
+    "rob_stn",
+    "rob_dml_stn"
+   ],
+   "gate": {
+    "arm": "rob_rx16_stn",
+    "weights": [
+     1,
+     1,
+     1,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0
+    ]
+   }
+  }
+ ],
+ "note": "The gains of 24 Dec 2026 together, in all three served members and the served gate: the feature repairs (ASHCROFT_FEATURE_FIXES=1224, iter138 -0.0013), the seven blocks as repaired (iter136 -0.0046, rob-blocks-cut-1224 PASS)). composite-cut-1224 did NOT pass, so the composite is left out. THE TEST: gate_rob less gate_fxhm (run 50990998426, cut to race dates before 2026-03-28). Pass and guard for rob_stn as in research/next/iter139.json.",
+ "bfsp_args": "",
+ "bfsp_base_args": "--drop-features sire_runners,damsire_runners --learning-rate 0.02 --num-boost-round 500 --param min_child_samples=500 --param extra_trees=true --param objective=huber --train-from 2021-01-01 --float32",
+ "start_date": "2018-01-01",
+ "fold_anchor": "2021-01-01"
+}

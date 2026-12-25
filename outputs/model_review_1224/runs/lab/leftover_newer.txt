@@ -1,0 +1,134 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+[   0.2m] oos_stack_b.csv of run 43713746163: 150,087 rows before 2024-12-28, 150,087 of the lab's runners in races priced whole, error 0.3875
+[   0.7m] frame: 120,885 training rows, 291,954 to score, 1,416 columns of 1,460 features
+291,954 rows; columns newer 116, newer+118 224, all 1,416
+[   0.7m]   newer, fold 1: 23,309 rows teach it, penalty 0.03 (held-out 0.35611 -> 0.35336); scored 0.35340 -> 0.35009
+[   0.7m]   newer, fold 2: 56,694 rows teach it, penalty 0.1 (held-out 0.35530 -> 0.35206); scored 0.33220 -> 0.32869
+[   0.7m]   newer, fold 3: 89,165 rows teach it, penalty 0.03 (held-out 0.33347 -> 0.32986); scored 0.36362 -> 0.35907
+[   0.7m]   newer, fold 4: 119,229 rows teach it, penalty 0.01 (held-out 0.35666 -> 0.35263); scored 0.35124 -> 0.34806
+   newer: heaviest on the last fold cx_abil -0.0613, cf_x_tr +0.0507, cx_mv -0.0460, cx_lshare +0.0434, ss_pyth_rating -0.0374, cx_res +0.0367, cf_n_tr -0.0367, cf_n_jk -0.0308, cm_co_clk +0.0258, cx_conn -0.0242, cx_gap +0.0235, cx_idx +0.0233, cm_drop_l1 +0.0211, cf_x_field_l1 -0.0210, ss_sos_gap +0.0197, cm_own_riv +0.0193, cx_lb +0.0178, cf_c_jk +0.0178, cf_c_h_z +0.0169, cx_fresh -0.0162, cx_pos -0.0157, ss_cap_l1 -0.0156, cx_mkt -0.0153, cf_c_field_l1 -0.0146, missing:closed_form -0.0136
+[   0.7m]   newer+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38851 -> 0.38080); scored 0.36589 -> 0.36113
+[   0.7m]   newer+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.38897 -> 0.38256); scored 0.35396 -> 0.35035
+[   0.7m]   newer+old, fold 2: 206,781 rows teach it, penalty 0.1 (held-out 0.37090 -> 0.36621); scored 0.33235 -> 0.32920
+[   0.7m]   newer+old, fold 3: 239,252 rows teach it, penalty 0.1 (held-out 0.34557 -> 0.34260); scored 0.36382 -> 0.35811
+[   0.7m]   newer+old, fold 4: 269,316 rows teach it, penalty 0.1 (held-out 0.34867 -> 0.34525); scored 0.35193 -> 0.34797
+   newer+old: heaviest on the last fold ss_pyth_rating -0.0269, cx_mv -0.0221, cx_res +0.0206, cx_mkt -0.0190, cx_pos -0.0188, ss_cap_l1 -0.0186, cm_co_clk +0.0184, cx_gap +0.0171, cm_own_riv +0.0166, cm_drop_l1 +0.0164, cf_x_tr +0.0156, cx_going +0.0153, cf_x_field_l1 -0.0153, cx_lshare +0.0151, cm_news +0.0137, cx_idx +0.0128, cm_held +0.0109, ss_hp_mr -0.0090, cx_fresh -0.0090, cm_co_res +0.0088, ss_field_l1 -0.0081, cx_course +0.0081, cm_trend +0.0080, ss_form_w -0.0074, cf_c_field_l1 -0.0074
+[   0.7m]   newer+118, fold 1: 23,309 rows teach it, penalty 0.03 (held-out 0.35605 -> 0.35078); scored 0.35340 -> 0.34888
+[   0.7m]   newer+118, fold 2: 56,694 rows teach it, penalty 0.1 (held-out 0.35543 -> 0.35058); scored 0.33220 -> 0.32679
+[   0.7m]   newer+118, fold 3: 89,165 rows teach it, penalty 0.03 (held-out 0.33350 -> 0.32785); scored 0.36362 -> 0.35622
+[   0.7m]   newer+118, fold 4: 119,229 rows teach it, penalty 0.01 (held-out 0.35683 -> 0.34986); scored 0.35124 -> 0.34499
+   newer+118: heaviest on the last fold cx_res +0.0784, cx_lshare +0.0495, cx_mv -0.0493, db_x -0.0493, cf_x_tr +0.0464, cm_co_clk +0.0451, cx_abil -0.0423, rr_PMW3_gap -0.0420, fr_gap_rel_race +0.0373, cf_n_tr -0.0366, weight_vs_avg -0.0320, fv_lbw_d365 -0.0314, fv_lbw_l1 -0.0291, cf_n_jk -0.0288, cx_idx +0.0283, ss_cap_dec -0.0283, ss_cap_l1 -0.0282, rr_PMW3_z -0.0240, mm_m_l1 -0.0232, cf_x_field_l1 -0.0219, ss_met_unexp -0.0207, rr_LRNFP_gap -0.0207, cx_conn -0.0202, cx_gap +0.0201, cf_x_jk +0.0196
+[   0.7m]   newer+118+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38875 -> 0.37648); scored 0.36589 -> 0.35951
+[   0.7m]   newer+118+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.38929 -> 0.37950); scored 0.35396 -> 0.34857
+[   0.8m]   newer+118+old, fold 2: 206,781 rows teach it, penalty 0.03 (held-out 0.37100 -> 0.36441); scored 0.33235 -> 0.32788
+[   0.8m]   newer+118+old, fold 3: 239,252 rows teach it, penalty 0.1 (held-out 0.34561 -> 0.34126); scored 0.36382 -> 0.35545
+[   0.8m]   newer+118+old, fold 4: 269,316 rows teach it, penalty 0.03 (held-out 0.34873 -> 0.34346); scored 0.35193 -> 0.34535
+   newer+118+old: heaviest on the last fold cx_res +0.0530, cm_co_clk +0.0423, db_x -0.0392, cx_lshare +0.0378, weight_vs_avg -0.0304, cx_idx +0.0301, rr_PMW3_gap -0.0295, cx_gap +0.0280, cm_own_riv +0.0268, cx_mv -0.0265, cf_x_tr +0.0259, rr_LRNFP_gap -0.0223, ss_cap_l1 -0.0222, cx_mkt -0.0221, fv_lbw_d365 -0.0218, cf_x_field_l1 -0.0216, fv_lbw_l1 -0.0202, mm_m_l1 -0.0200, fr_gap_rel_race +0.0198, mr_gap -0.0195, im_level_z -0.0189, rr_LRNFP_z -0.0187, fw_lbsc_w3 +0.0180, ss_cap_dec -0.0180, missing:class_move -0.0171
+[   0.8m]   all, fold 1: 23,309 rows teach it, penalty 0.3 (held-out 0.35590 -> 0.35050); scored 0.35340 -> 0.35014
+[   0.8m]   all, fold 2: 56,694 rows teach it, penalty 0.3 (held-out 0.35574 -> 0.35009); scored 0.33220 -> 0.32555
+[   0.9m]   all, fold 3: 89,165 rows teach it, penalty 0.1 (held-out 0.33348 -> 0.32663); scored 0.36362 -> 0.35477
+[   0.9m]   all, fold 4: 119,229 rows teach it, penalty 0.03 (held-out 0.35727 -> 0.34850); scored 0.35124 -> 0.34182
+   all: heaviest on the last fold cx_res +0.0527, cx_lshare +0.0436, cx_idx +0.0366, cf_x_tr +0.0355, cm_co_clk +0.0339, cm_co_res +0.0314, cf_x_field_l1 -0.0267, cx_mv -0.0264, cx_gap +0.0255, cm_drop_l1 +0.0216, bk_jk_mkt -0.0216, cf_n_tr -0.0210, it_class_drop -0.0206, db_x -0.0199, mm_l_l1 +0.0197, cx_mkt -0.0197, missing:nbl_rating +0.0196, weight_change_lr -0.0193, mm_exp_l +0.0182, rr_horse_age_z +0.0180, rr_LR_RACE_RB_z -0.0176, mm_t_bayes +0.0176, fr_gap_rel_race +0.0172, fr_usual_gap +0.0171, mmr_h_w +0.0170
+[   1.0m]   all+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38903 -> 0.36977); scored 0.36589 -> 0.35678
+[   1.1m]   all+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.38972 -> 0.37362); scored 0.35396 -> 0.34956
+[   1.2m]   all+old, fold 2: 206,781 rows teach it, penalty 0.1 (held-out 0.37100 -> 0.36268); scored 0.33235 -> 0.32660
+[   1.3m]   all+old, fold 3: 239,252 rows teach it, penalty 0.3 (held-out 0.34556 -> 0.34093); scored 0.36382 -> 0.35286
+[   1.5m]   all+old, fold 4: 269,316 rows teach it, penalty 0.1 (held-out 0.34866 -> 0.34234); scored 0.35193 -> 0.34249
+   all+old: heaviest on the last fold cx_res +0.0324, cx_lshare +0.0296, cm_co_clk +0.0286, cx_idx +0.0272, cx_gap +0.0266, cm_co_res +0.0263, cf_x_field_l1 -0.0175, db_x -0.0167, cm_drop_l1 +0.0165, cf_x_tr +0.0164, weight_change_lr -0.0155, rr_horse_age_z +0.0143, cx_going +0.0142, cm_held +0.0141, rr_LR_RACE_RB_z -0.0138, horse_sex_cat=1 -0.0132, mm_exp_l +0.0129, pb_ped_unexp_m +0.0129, mr_lshare -0.0119, bk_jk_mkt -0.0117, debut_x_trainer_wiv -0.0117, mr_rating -0.0116, hm_tr_w2y -0.0115, cx_mv -0.0115, cx_mkt -0.0110
+[   1.5m]   placebo, fold 0: 150,087 rows teach it, penalty 100 (held-out 0.38879 -> 0.38879); scored 0.36589 -> 0.36591
+[   1.6m]   placebo, fold 1: 173,396 rows teach it, penalty 100 (held-out 0.38921 -> 0.38921); scored 0.35396 -> 0.35396
+[   1.7m]   placebo, fold 2: 206,781 rows teach it, penalty 100 (held-out 0.37126 -> 0.37126); scored 0.33235 -> 0.33236
+[   1.9m]   placebo, fold 3: 239,252 rows teach it, penalty 100 (held-out 0.34589 -> 0.34589); scored 0.36382 -> 0.36382
+[   2.0m]   placebo, fold 4: 269,316 rows teach it, penalty 100 (held-out 0.34896 -> 0.34896); scored 0.35193 -> 0.35193
+
+folds 1 to 4, 118,558 runners
+  live price                         error 0.3495  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  newer                              error 0.3462  CE  63.08  Brier skill -0.0230  concordance 0.6673
+     less curve: error -0.0036 (-0.0040 to -0.0033)  CE -0.82 (-0.98 to -0.67)  Brier skill +0.0002 (-0.0003 to +0.0007)  concordance +0.0008 (+0.0004 to +0.0012)
+     the winner beside the BSP: weight on its shift from live price -0.044 (se 0.140)
+     the winner beside the BSP: weight on its shift from curve -0.062 (se 0.140)
+       fold 1 -0.0033* -1.02* | fold 2 -0.0034* -0.89* | fold 3 -0.0045* -0.90* | fold 4 -0.0032* -0.33 
+       flat -0.0035* -1.01* | aw -0.0039* -0.76* | hurdle -0.0044* -1.14* | chase -0.0018* -0.46* | nhflat -0.0032* +1.97*
+       1-4 +0.0002  -7.73* | 4-8 -0.0000  +2.01* | 8-16 -0.0036* +4.29* | 16-40 -0.0052* +3.92* | 40+ -0.0070* +8.30*
+  curve                              error 0.3499  CE  63.90  Brier skill -0.0232  concordance 0.6665
+     less live price: error +0.0003 (+0.0002 to +0.0005)  CE -0.08 (-0.12 to -0.03)  Brier skill +0.0002 (+0.0001 to +0.0004)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.235 (se 0.517)
+       fold 1 -0.0004* +0.01  | fold 2 +0.0006* -0.09* | fold 3 +0.0010* -0.12* | fold 4 +0.0004* -0.13*
+       flat -0.0002  -0.13* | aw +0.0005* -0.03  | hurdle +0.0011* +0.01  | chase +0.0002  -0.13* | nhflat -0.0001  -0.28 
+       1-4 -0.0029* +7.84* | 4-8 -0.0032* -7.94* | 8-16 +0.0044* -6.77* | 16-40 +0.0067* +5.74* | 40+ -0.0050* +20.13*
+  newer+old                          error 0.3462  CE  63.45  Brier skill -0.0229  concordance 0.6670
+     less curve+old: error -0.0040 (-0.0044 to -0.0036)  CE -0.35 (-0.52 to -0.18)  Brier skill +0.0003 (-0.0002 to +0.0008)  concordance +0.0005 (+0.0001 to +0.0009)
+     the winner beside the BSP: weight on its shift from live price +0.068 (se 0.129)
+     the winner beside the BSP: weight on its shift from curve+old +0.064 (se 0.130)
+       fold 1 -0.0035* -0.16  | fold 2 -0.0031* -0.20  | fold 3 -0.0057* -0.88* | fold 4 -0.0040* -0.15 
+       flat -0.0034* -0.14  | aw -0.0048* -0.53* | hurdle -0.0054* -1.03* | chase -0.0019* -0.36  | nhflat -0.0026  +3.62*
+       1-4 -0.0009  -13.44* | 4-8 +0.0034* +0.97* | 8-16 +0.0001  +10.09* | 16-40 -0.0044* +18.08* | 40+ -0.0157* +32.78*
+  curve+old                          error 0.3502  CE  63.80  Brier skill -0.0232  concordance 0.6665
+     less live price: error +0.0007 (+0.0006 to +0.0009)  CE -0.18 (-0.21 to -0.14)  Brier skill +0.0002 (+0.0001 to +0.0004)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.149 (se 0.732)
+       fold 1 +0.0001  -0.26* | fold 2 +0.0007* -0.15* | fold 3 +0.0012* -0.12* | fold 4 +0.0010* -0.16*
+       flat +0.0002* -0.23* | aw +0.0007* -0.09* | hurdle +0.0019* -0.11* | chase -0.0001  -0.22* | nhflat +0.0005  -0.49*
+       1-4 -0.0020* +7.35* | 4-8 -0.0030* -5.59* | 8-16 +0.0025* -6.16* | 16-40 +0.0040* +0.63* | 40+ +0.0004  +4.38*
+  newer+118                          error 0.3441  CE  62.28  Brier skill -0.0229  concordance 0.6672
+     less curve: error -0.0058 (-0.0063 to -0.0053)  CE -1.62 (-1.82 to -1.44)  Brier skill +0.0003 (-0.0003 to +0.0009)  concordance +0.0007 (+0.0003 to +0.0011)
+     the winner beside the BSP: weight on its shift from live price -0.005 (se 0.110)
+     the winner beside the BSP: weight on its shift from curve -0.016 (se 0.109)
+       fold 1 -0.0045* -1.35* | fold 2 -0.0053* -1.69* | fold 3 -0.0074* -2.01* | fold 4 -0.0063* -1.43*
+       flat -0.0045* -1.21* | aw -0.0060* -1.73* | hurdle -0.0081* -2.73* | chase -0.0051* -1.37* | nhflat -0.0046* +1.31 
+       1-4 -0.0006  -9.96* | 4-8 -0.0014* +3.38* | 8-16 -0.0069* +3.54* | 16-40 -0.0088* +1.28* | 40+ -0.0082* +5.25*
+  newer+118+old                      error 0.3442  CE  62.80  Brier skill -0.0230  concordance 0.6669
+     less curve+old: error -0.0061 (-0.0066 to -0.0055)  CE -1.00 (-1.22 to -0.79)  Brier skill +0.0002 (-0.0005 to +0.0009)  concordance +0.0004 (+0.0000 to +0.0009)
+     the winner beside the BSP: weight on its shift from live price +0.029 (se 0.099)
+     the winner beside the BSP: weight on its shift from curve+old +0.026 (se 0.099)
+       fold 1 -0.0053* -0.50* | fold 2 -0.0044* -0.60* | fold 3 -0.0083* -1.95* | fold 4 -0.0066* -1.08*
+       flat -0.0043* -0.12  | aw -0.0070* -1.37* | hurdle -0.0085* -2.48* | chase -0.0054* -1.21* | nhflat -0.0047* +3.02*
+       1-4 -0.0012  -16.71* | 4-8 +0.0030* +2.47* | 8-16 -0.0030* +10.82* | 16-40 -0.0087* +17.36* | 40+ -0.0168* +31.73*
+  all                                error 0.3430  CE  62.01  Brier skill -0.0231  concordance 0.6670
+     less curve: error -0.0068 (-0.0073 to -0.0063)  CE -1.89 (-2.11 to -1.68)  Brier skill +0.0001 (-0.0006 to +0.0008)  concordance +0.0005 (+0.0000 to +0.0010)
+     the winner beside the BSP: weight on its shift from live price -0.077 (se 0.097)
+     the winner beside the BSP: weight on its shift from curve -0.085 (se 0.097)
+       fold 1 -0.0033* -1.00* | fold 2 -0.0066* -2.01* | fold 3 -0.0089* -2.33* | fold 4 -0.0095* -2.46*
+       flat -0.0041* -0.92* | aw -0.0081* -2.33* | hurdle -0.0103* -3.27* | chase -0.0056* -1.69* | nhflat -0.0078* -0.87 
+       1-4 -0.0014* -10.74* | 4-8 -0.0017* +2.78* | 8-16 -0.0075* +4.04* | 16-40 -0.0099* +2.00* | 40+ -0.0102* +7.94*
+  all+old                            error 0.3429  CE  62.50  Brier skill -0.0229  concordance 0.6667
+     less curve+old: error -0.0074 (-0.0079 to -0.0067)  CE -1.30 (-1.56 to -1.07)  Brier skill +0.0003 (-0.0005 to +0.0012)  concordance +0.0002 (-0.0003 to +0.0007)
+     the winner beside the BSP: weight on its shift from live price +0.039 (se 0.084)
+     the winner beside the BSP: weight on its shift from curve+old +0.037 (se 0.084)
+       fold 1 -0.0043* +0.19  | fold 2 -0.0057* -0.83* | fold 3 -0.0109* -2.89* | fold 4 -0.0095* -2.07*
+       flat -0.0038* +0.44* | aw -0.0100* -2.17* | hurdle -0.0110* -3.18* | chase -0.0060* -1.80* | nhflat -0.0082* +0.45 
+       1-4 -0.0016* -19.57* | 4-8 +0.0033* +2.21* | 8-16 -0.0036* +12.85* | 16-40 -0.0102* +20.66* | 40+ -0.0203* +38.69*
+  placebo                            error 0.3502  CE  63.80  Brier skill -0.0232  concordance 0.6665
+     less curve+old: error +0.0000 (-0.0000 to +0.0000)  CE +0.00 (-0.00 to +0.00)  Brier skill -0.0000 (-0.0000 to +0.0000)  concordance -0.0000 (-0.0001 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.135 (se 0.728)
+     the winner beside the BSP: weight on its shift from curve+old -1.236 (se 7.247)
+       fold 1 +0.0000  -0.00  | fold 2 +0.0000  +0.00  | fold 3 +0.0000  -0.00  | fold 4 -0.0000  +0.00 
+       flat +0.0000  -0.00  | aw +0.0000  -0.00  | hurdle +0.0000  +0.01  | chase +0.0000  +0.00  | nhflat -0.0000  +0.00 
+       1-4 +0.0000  +0.01  | 4-8 -0.0000  -0.01  | 8-16 -0.0000  -0.00  | 16-40 +0.0000  -0.00  | 40+ +0.0000  -0.00 
+  newer+old less all+old: error +0.00332 (+0.00285 to +0.00375), CE +0.95 (+0.78 to +1.14), Brier skill -0.00003 (-0.00066 to +0.00057)
+  newer+118+old less all+old: error +0.00129 (+0.00094 to +0.00162), CE +0.30 (+0.16 to +0.45), Brier skill -0.00012 (-0.00063 to +0.00036)
+  newer+old less newer: error -0.00003 (-0.00024 to +0.00018), CE +0.37 (+0.28 to +0.46), Brier skill +0.00010 (-0.00018 to +0.00038)
+  newer+old less live price: error -0.00331 (-0.00370 to -0.00289), CE -0.52 (-0.70 to -0.36), Brier skill +0.00052 (-0.00002 to +0.00106)
+
+MONEY, the 3% bar, GBP250 to win, at the morning average price
+  live price                   23,418 bets, turnover GBP1,070,112, net CLV GBP+100,394 (+9.38 (+9.05 to +9.70)%), GBP+308.90 a day; held GBP+80,581
+  curve+old                    23,415 bets, turnover GBP1,063,399, net CLV GBP+100,435 (+9.44 (+9.11 to +9.76)%), GBP+309.03 a day; held GBP+78,604
+  newer                        23,870 bets, turnover GBP1,105,092, net CLV GBP+105,752 (+9.57 (+9.25 to +9.88)%), GBP+325.39 a day; held GBP+90,656
+  newer+old                    23,944 bets, turnover GBP1,100,916, net CLV GBP+106,773 (+9.70 (+9.37 to +10.01)%), GBP+328.53 a day; held GBP+94,674
+  newer+118                    24,002 bets, turnover GBP1,109,800, net CLV GBP+108,681 (+9.79 (+9.47 to +10.10)%), GBP+334.40 a day; held GBP+91,583
+  curve+old less live price: GBP a day +0.13 (-1.88 to +1.91) as staked, +2.08 (-0.24 to +4.41) at its turnover
+  newer less live price: GBP a day +16.49 (+11.52 to +21.30) as staked, +6.19 (+0.98 to +10.93) at its turnover
+  newer+old less live price: GBP a day +19.63 (+14.50 to +24.59) as staked, +10.44 (+5.19 to +15.30) at its turnover
+  newer+118 less live price: GBP a day +25.50 (+19.95 to +31.11) as staked, +13.54 (+7.92 to +19.42) at its turnover
+  all+old                      24,152 bets, turnover GBP1,111,529, net CLV GBP+114,201 (+10.27 (+9.96 to +10.58)%), GBP+351.39 a day; held GBP+91,985
+  newer+old                    23,944 bets, turnover GBP1,100,916, net CLV GBP+106,773 (+9.70 (+9.37 to +10.01)%), GBP+328.53 a day; held GBP+94,674
+  newer+118+old                24,162 bets, turnover GBP1,118,665, net CLV GBP+110,709 (+9.90 (+9.57 to +10.20)%), GBP+340.64 a day; held GBP+93,634
+  all                          23,948 bets, turnover GBP1,122,784, net CLV GBP+111,470 (+9.93 (+9.59 to +10.24)%), GBP+342.99 a day; held GBP+81,717
+  placebo                      23,402 bets, turnover GBP1,062,627, net CLV GBP+100,525 (+9.46 (+9.13 to +9.78)%), GBP+309.31 a day; held GBP+78,707
+  newer+old less all+old: GBP a day -22.86 (-28.36 to -17.64) as staked, -19.69 (-25.19 to -14.48) at its turnover
+  newer+118+old less all+old: GBP a day -10.74 (-15.31 to -6.17) as staked, -12.92 (-17.41 to -8.40) at its turnover
+  all less all+old: GBP a day -8.40 (-13.34 to -3.15) as staked, -11.84 (-16.92 to -6.50) at its turnover
+  placebo less all+old: GBP a day -42.08 (-47.96 to -36.05) as staked, -27.85 (-34.01 to -21.47) at its turnover
+
+leftover_newer: 3.9 minutes, peak memory 9.2 GB

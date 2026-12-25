@@ -1,0 +1,73 @@
+lab: 661,336 runners in 70,552 races, 2021-01-01 to 2026-12-21, 1,460 features, 141,867 scored, live days open (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.0m] oos_stack_b.csv of run 43713746163: 150,087 rows before 2024-12-28, 150,087 of the lab's runners in races priced whole, error 0.3875
+fit y24: 228,837 runners in 25,590 whole races, 2024-01-01 to 2026-03-27, 1,461 columns beside the shape
+the two weights under the trees [0.678 0.378], the served closing model's [0.774 0.263]
+S: 200 trees by 2026-02, 2026-03 (at most 1600)
+A: 1600 trees by 2026-02, 2026-03 (at most 1600)
+out/lab/stage2_live_y24_S.txt: 200 trees, 0.4 MB
+out/lab/stage2_live_y24_A.txt: 1600 trees, 3.1 MB
+A: share of the gain on the shape 0.06, 1,421 of 1,472 columns used; the first sixty (all in the csv): rr_LRNFP_z 0.019, gap 0.019, cx_today 0.016, lf 0.014, lm 0.012, cx_lshare 0.008, cr_jk_delta_m 0.007, rr_LRNFP_gap 0.007, cx_form 0.007, hm_or_vs_top 0.007, cx_going 0.006, cx_res 0.006, rk_m 0.006, horse_sex_cat 0.005, cx_gap 0.005, cx_idx 0.005, cm_co_clk 0.005, cr_jk_delta_s 0.005, cx_course 0.005, mmr_conn 0.005, rr_LR_LB_z 0.005, cm_drop_l1 0.005, rk_f 0.004, cx_conn 0.004, fw_plc_w3 0.004, cr_sum_s_z 0.004, ss2_cohort_s 0.004, cw_tr_nfp_l20 0.004, LRNFP 0.004, draw_bias_ev_stall 0.004, cm_co_res 0.004, hm_sire_going 0.004, rr_official_rating_z 0.004, bk_jk_upgrade 0.004, rr_official_rating_gap 0.004, fw_plc_l1 0.003, hca_days_since_lr 0.003, pb_sire_going_s 0.003, cx_mkt 0.003, rr_OFS1_z 0.003, hm_lr_fav_rank 0.003, DSLR1 0.003, tp_l1_meet 0.003, fw_nfp_l1 0.003, mmr_jk 0.003, LRPTotalScore 0.003, hm_lr_lbsp 0.003, pr_month 0.003, or_vs_max 0.003, weight_vs_avg 0.002, price_of_2024 0.002, mmr_conn_z 0.002, damsire_going_nfp 0.002, days_since_lr_num 0.002, hm_dsr 0.002, cf_t_tr 0.002, mmr_draw 0.002, draw_bias_ev_n_eff 0.002, nb_l1 0.002, rw_fv_nfp_s8_gap 0.002
+2026-12-25 00:10:03,582 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+2026-12-25 00:18:24,891 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+live runners found in race_results: 0.926
+days the layer did not apply: none
+live rows: 29,905 priced runners on 82 days, 27,689 (0.926) have the lab's features; of the 27,691 that ran 0.9999, of the 2,214 that did not 0.0000; the rest are held level; 1 lab rows a horse twice in a day, 1 markets matched to more than one race; the BSP of both sources within 2% on 1.0000
+share missing, live less fit, the ten furthest apart: sc_sl_car -0.196, sc_late_m3 -0.157, sc_early_m3 -0.157, sc_fvp_m3 -0.125, sc_fsp_m3 -0.125, sc_fsp_w5 -0.124, sc_sl_l1 -0.116, sc_fsp_car -0.115, avg_class_3 +0.096, it_class_change +0.096; the fit's book of morning average prices, median 1.024 (5% to 95% 0.989 to 1.076)
+   2026-10-10: 10 of 82 days in 8 min
+   2026-10-20: 20 of 82 days in 19 min
+   2026-10-30: 30 of 82 days in 34 min
+2026-12-25 01:12:13,647 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+   2026-11-09: 40 of 82 days in 57 min
+   2026-11-19: 50 of 82 days in 72 min
+   2026-11-29: 60 of 82 days in 94 min
+2026-12-25 02:06:20,455 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+   2026-12-09: 70 of 82 days in 118 min
+layer on 54 of 54 days beside its committed totals: largest difference GBP0.0000, 0 days apart (repeats)
+THE CLOSING FORECAST, race cross-entropy against the BSP book x 1000, reads after the day's price file was written
+   layer_all less layer at 05:16: 1,671 races, +0.876 (-0.076 to +1.810); level 1754.0
+   layer_all less layer at 08:00: 1,668 races, -1.200 (-1.810 to -0.608); level 1728.2
+   layer_all less layer at 09:00: 1,688 races, -0.590 (-1.120 to -0.079); level 1725.3
+   layer_placebo less layer at 05:16: 1,671 races, +9.756 (+8.809 to +10.730); level 1754.0
+   layer_placebo less layer at 08:00: 1,668 races, +8.487 (+7.712 to +9.287); level 1728.2
+   layer_placebo less layer at 09:00: 1,688 races, +8.501 (+7.808 to +9.237); level 1725.3
+   layer_nan less layer at 05:16: 1,671 races, +0.888 (-0.062 to +1.820); level 1754.0
+   layer_nan less layer at 08:00: 1,668 races, -1.199 (-1.809 to -0.608); level 1728.2
+   layer_nan less layer at 09:00: 1,688 races, -0.589 (-1.119 to -0.079); level 1725.3
+   served_all less served at 05:16: 1,757 races, +0.587 (-0.370 to +1.500); level 1755.8
+   served_all less served at 08:00: 2,518 races, -1.692 (-2.334 to -1.042); level 1751.1
+   served_all less served at 09:00: 2,674 races, -1.450 (-2.102 to -0.808); level 1749.3
+   layer_all less layer at 05:16, every runner with features: 1,070 races, -0.361 (-1.391 to +0.692); level 1745.6
+   layer_all less layer at 08:00, every runner with features: 1,153 races, -1.345 (-2.081 to -0.593); level 1722.7
+   layer_all less layer at 09:00, every runner with features: 1,264 races, -0.698 (-1.338 to -0.088); level 1721.9
+   layer_all less layer at 05:16, a runner or more without: 601 races, +3.079 (+1.569 to +4.621); level 1768.9
+   layer_all less layer at 08:00, a runner or more without: 515 races, -0.874 (-1.909 to +0.163); level 1740.5
+   layer_all less layer at 09:00, a runner or more without: 424 races, -0.268 (-1.479 to +0.953); level 1735.5
+   the books read, the features' part, and the push a row of NaN would have on a runner without features:
+       races  runners  missing  book_median   g_sd  g_missing
+read                                                         
+05:16   1757    9.630    0.493        1.133  0.120      0.163
+08:00   2518    9.572    0.436        1.015  0.115      0.142
+09:00   2674    9.508    0.343        1.010  0.115      0.133
+THE LIVE RULE on the recorded books, closed at the BSP after cuts
+   served: 82 days, GBP+135.20 a day (sd 132), GBP2,281 staked a day, 5.93 per 100
+   served_facts: 82 days, GBP+158.17 a day (sd 126), GBP2,111 staked a day, 7.49 per 100
+   layer_facts: 54 days, GBP+145.05 a day (sd 100), GBP2,096 staked a day, 6.92 per 100
+   layer: 54 days, GBP+126.87 a day (sd 109), GBP2,155 staked a day, 5.89 per 100; expected +6.26%, got +6.11%
+   layer_all: 54 days, GBP+197.54 a day (sd 116), GBP2,107 staked a day, 9.37 per 100; expected +10.53%, got +9.65%
+   layer_placebo: 54 days, GBP+51.00 a day (sd 94), GBP2,081 staked a day, 2.45 per 100; expected +11.52%, got +2.64%
+   served_all: 82 days, GBP+211.26 a day (sd 138), GBP2,120 staked a day, 9.97 per 100; expected +10.58%, got +10.26%
+   layer_all less layer: GBP a day (70.67, 55.91, 85.76); at equal stakes (75.18, 60.23, 90.46); last 20 days (84.45, 61.89, 108.25); ahead 47 of 54; DSR 0.999816 (932 trials)
+      by the price model then served: 10-24 to 11-21 (59.52, 36.29, 82.66) on 24; 11-22 to 12-21 (79.59, 60.78, 98.75) on 30
+   layer_all less layer_facts: GBP a day (52.5, 38.05, 66.96); at equal stakes (51.41, 37.04, 65.83); last 20 days (53.81, 31.69, 76.06); ahead 41 of 54; DSR 0.986547 (932 trials)
+      by the price model then served: 10-24 to 11-21 (52.79, 29.45, 76.19) on 24; 11-22 to 12-21 (52.26, 33.95, 70.16) on 30
+   layer_placebo less layer: GBP a day (-75.87, -92.25, -59.22); at equal stakes (-74.04, -90.57, -57.22); last 20 days (-71.43, -99.67, -44.73); ahead 8 of 54; DSR 0.0 (932 trials)
+      by the price model then served: 10-24 to 11-21 (-68.47, -92.21, -45.73) on 24; 11-22 to 12-21 (-81.79, -104.37, -58.85) on 30
+   served_all less served: GBP a day (76.05, 60.96, 90.97); at equal stakes (92.14, 76.22, 107.91); last 20 days (78.44, 50.06, 107.52); ahead 68 of 82; DSR 0.999988 (932 trials)
+      by the price model then served: 10-01 to 10-23 (102.64, 67.74, 137.59) on 23; 10-24 to 11-21 (49.48, 29.77, 69.82) on 29; 11-22 to 12-21 (81.35, 58.27, 103.33) on 30
+   served_all less served_facts: GBP a day (53.09, 39.66, 66.32); at equal stakes (52.2, 38.82, 65.4); last 20 days (44.16, 21.15, 68.37); ahead 58 of 82; DSR 0.999173 (932 trials)
+      by the price model then served: 10-01 to 10-23 (67.11, 38.72, 95.82) on 23; 10-24 to 11-21 (45.15, 23.45, 67.75) on 29; 11-22 to 12-21 (50.01, 31.1, 68.79) on 30
+READING R1, layer_all less layer: PASS (placebo not above zero)
+READING R2, layer_all less layer_facts: PASS (placebo not above zero)
+riders: 82 days with a card, 27,700 of 29,905 runners with a rider on the card and in the results, 0.9896 the same
+beside, the 0.541 of the races whose every priced runner has its features and the morning's rider: layer_all less layer GBP a day (45.38, 33.71, 57.61), in the others (25.29, 16.04, 34.47)
+stage2_live: 181.8 minutes, peak memory 10.1 GB

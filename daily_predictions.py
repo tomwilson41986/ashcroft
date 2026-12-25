@@ -200,6 +200,14 @@ def download_racecard_csv(
     return None
 
 
+#: the one-day page's info line ("Class 1, 2m½f , Good To Soft, 4yo+, Win: £84405"): the ages or the prize, which no race's name carries
+_CARD_INFO = re.compile(r"Win:\s*£|\b\d+yo\b")
+#: the page's date as it stands above a course's first race ('Sat 21st Nov 2026')
+_CARD_DATE = re.compile(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+\d{1,2}(st|nd|rd|th)\s+[A-Z][a-z]+\s+\d{4}")
+#: 'on': a race's name is read whole, a grade or a going's word in it or not (ledger card-race-facts-1225). Off until the owner says so
+CARD_NAMES_ENV = "CARD_RACE_NAMES"
+
+
 def scrape_racecard_html(
     session: requests.Session, target_date: date, keep_withdrawn: bool = False
 ) -> pd.DataFrame | None:
@@ -210,6 +218,7 @@ def scrape_racecard_html(
     class, distance, going, prize money). The horses on it that are not
     running (declared_runners) are left out unless keep_withdrawn.
     """
+    names_whole = os.getenv(CARD_NAMES_ENV, "").strip().lower() in ("1", "on", "yes")
     log.info("Attempting HTML racecard scrape from onedayracecards.php...")
     racecard_url = f"{BASE_URL}/onedayracecards.php"
     resp = session.get(racecard_url)
@@ -294,6 +303,12 @@ def scrape_racecard_html(
 
             # If no time/track matched, it might be the race name
             if not time_track and not class_match and not going_match:
+                race_name = span_text
+            elif (names_whole and not time_track and not _CARD_INFO.search(span_text)
+                  and (not race_name or _CARD_DATE.fullmatch(race_name))):
+                # a name with a grade ('... Novices Chase (Grade 2)') or a going's word in it ('... Goodwood ...') is a
+                # name too: refused, it left the page's date in its place and a jumps race was typed as a flat one.
+                # A name found already is never replaced
                 race_name = span_text
 
         # Determine if this race has a 'Stall' column (flat races)

@@ -1,0 +1,156 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+[   0.1m] oos_stack_b.csv of run 43713746163: 150,087 rows before 2024-12-28, 150,087 of the lab's runners in races priced whole, error 0.3875
+the memory reads own, riv, jky
+[   0.6m] frame: 120,885 training rows, 291,954 to score, 1,416 columns of 1,460 features
+291,954 rows, 150,087 of them before the folds; 1,416 columns, 1,300 of them of the served blocks
+[   0.7m]   gate served, fold 1: 23,309 rows teach it, penalty 1 (held-out 0.35608 -> 0.35481); scored 0.35340 -> 0.35323
+[   0.7m]   gate served, fold 2: 56,694 rows teach it, penalty 1 (held-out 0.35588 -> 0.35440); scored 0.33220 -> 0.33042
+[   0.7m]   gate served, fold 3: 89,165 rows teach it, penalty 1 (held-out 0.33365 -> 0.33175); scored 0.36362 -> 0.36179
+[   0.8m]   gate served, fold 4: 119,229 rows teach it, penalty 0.1 (held-out 0.35744 -> 0.35495); scored 0.35124 -> 0.34772
+[   0.9m]   gate served+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38944 -> 0.37912); scored 0.36589 -> 0.36225
+[   0.9m]   gate served+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.39012 -> 0.38222); scored 0.35396 -> 0.35443
+[   1.0m]   gate served+old, fold 2: 206,781 rows teach it, penalty 0.3 (held-out 0.37135 -> 0.36820); scored 0.33235 -> 0.33154
+[   1.1m]   gate served+old, fold 3: 239,252 rows teach it, penalty 3 (held-out 0.34583 -> 0.34480); scored 0.36382 -> 0.36052
+[   1.1m]   gate served+old, fold 4: 269,316 rows teach it, penalty 1 (held-out 0.34894 -> 0.34697); scored 0.35193 -> 0.34876
+[   1.2m]   gate all, fold 1: 23,309 rows teach it, penalty 0.3 (held-out 0.35590 -> 0.35050); scored 0.35340 -> 0.35014
+[   1.2m]   gate all, fold 2: 56,694 rows teach it, penalty 0.3 (held-out 0.35574 -> 0.35009); scored 0.33220 -> 0.32555
+[   1.2m]   gate all, fold 3: 89,165 rows teach it, penalty 0.1 (held-out 0.33348 -> 0.32663); scored 0.36362 -> 0.35477
+[   1.2m]   gate all, fold 4: 119,229 rows teach it, penalty 0.03 (held-out 0.35727 -> 0.34850); scored 0.35124 -> 0.34182
+[   1.3m]   gate all+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38903 -> 0.36977); scored 0.36589 -> 0.35678
+[   1.4m]   gate all+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.38972 -> 0.37362); scored 0.35396 -> 0.34956
+[   1.4m]   gate all+old, fold 2: 206,781 rows teach it, penalty 0.1 (held-out 0.37100 -> 0.36268); scored 0.33235 -> 0.32660
+[   1.5m]   gate all+old, fold 3: 239,252 rows teach it, penalty 0.3 (held-out 0.34556 -> 0.34093); scored 0.36382 -> 0.35286
+[   1.6m]   gate all+old, fold 4: 269,316 rows teach it, penalty 0.1 (held-out 0.34866 -> 0.34234); scored 0.35193 -> 0.34249
+[   1.6m]   pool all, fold 1: 23,309 rows teach it, penalty 1 (held-out 0.34838 -> 0.34522); scored 0.34497 -> 0.34429
+[   1.6m]   pool all, fold 2: 56,694 rows teach it, penalty 0.3 (held-out 0.34822 -> 0.34605); scored 0.32493 -> 0.32182
+[   1.7m]   pool all, fold 3: 89,165 rows teach it, penalty 0.3 (held-out 0.32619 -> 0.32294); scored 0.35928 -> 0.35490
+[   1.7m]   pool all, fold 4: 119,229 rows teach it, penalty 0.03 (held-out 0.35200 -> 0.34740); scored 0.34321 -> 0.33809
+[   1.7m]   pool all+old, fold 0: 150,087 rows teach it, penalty 0.01 (held-out 0.38903 -> 0.36977); scored 0.35268 -> 0.35545
+[   1.8m]   pool all+old, fold 1: 173,396 rows teach it, penalty 0.01 (held-out 0.38472 -> 0.37182); scored 0.34555 -> 0.35043
+[   1.9m]   pool all+old, fold 2: 206,781 rows teach it, penalty 1 (held-out 0.36257 -> 0.36036); scored 0.32314 -> 0.32161
+[   1.9m]   pool all+old, fold 3: 239,252 rows teach it, penalty 10 (held-out 0.33595 -> 0.33589); scored 0.35325 -> 0.35046
+[   2.0m]   pool all+old, fold 4: 269,316 rows teach it, penalty 3 (held-out 0.33855 -> 0.33689); scored 0.33894 -> 0.33580
+[   2.0m]   gate placebo, fold 1: 23,309 rows teach it, penalty 100 (held-out 0.35636 -> 0.35636); scored 0.35340 -> 0.35340
+[   2.1m]   gate placebo, fold 2: 56,694 rows teach it, penalty 100 (held-out 0.35528 -> 0.35528); scored 0.33220 -> 0.33218
+[   2.1m]   gate placebo, fold 3: 89,165 rows teach it, penalty 10 (held-out 0.33356 -> 0.33356); scored 0.36362 -> 0.36365
+[   2.1m]   gate placebo, fold 4: 119,229 rows teach it, penalty 100 (held-out 0.35670 -> 0.35670); scored 0.35124 -> 0.35125
+
+folds 1 to 4, 118,558 runners
+  gate                               error 0.3495  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  gate curve                         error 0.3499  CE  63.90  Brier skill -0.0232  concordance 0.6665
+     less gate: error +0.0003 (+0.0002 to +0.0005)  CE -0.08 (-0.12 to -0.03)  Brier skill +0.0002 (+0.0001 to +0.0004)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.235 (se 0.517)
+       fold 1 -0.0004* +0.01  | fold 2 +0.0006* -0.09* | fold 3 +0.0010* -0.12* | fold 4 +0.0004* -0.13*
+       flat -0.0002  -0.13* | aw +0.0005* -0.03  | hurdle +0.0011* +0.01  | chase +0.0002  -0.13* | nhflat -0.0001  -0.28 
+       1-4 -0.0029* +7.84* | 4-8 -0.0032* -7.94* | 8-16 +0.0044* -6.77* | 16-40 +0.0067* +5.74* | 40+ -0.0050* +20.13*
+  gate served                        error 0.3482  CE  63.16  Brier skill -0.0235  concordance 0.6666
+     less gate curve: error -0.0017 (-0.0020 to -0.0013)  CE -0.74 (-0.88 to -0.61)  Brier skill -0.0003 (-0.0007 to +0.0001)  concordance +0.0001 (-0.0003 to +0.0004)
+     the winner beside the BSP: weight on its shift from gate -0.163 (se 0.150)
+     the winner beside the BSP: weight on its shift from gate curve -0.188 (se 0.152)
+       fold 1 -0.0002  -0.51* | fold 2 -0.0017* -0.87* | fold 3 -0.0018* -0.73* | fold 4 -0.0035* -0.91*
+       flat -0.0003  -0.36* | aw -0.0020* -1.09* | hurdle -0.0033* -1.13* | chase -0.0015* -0.73* | nhflat -0.0032* +0.07 
+       1-4 +0.0012* -0.21  | 4-8 -0.0019* +3.34* | 8-16 -0.0052* -2.83* | 16-40 -0.0034* -10.44* | 40+ +0.0024* -14.04*
+  gate curve+old                     error 0.3502  CE  63.80  Brier skill -0.0232  concordance 0.6665
+     less gate: error +0.0007 (+0.0006 to +0.0009)  CE -0.18 (-0.21 to -0.14)  Brier skill +0.0002 (+0.0001 to +0.0004)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.149 (se 0.732)
+       fold 1 +0.0001  -0.26* | fold 2 +0.0007* -0.15* | fold 3 +0.0012* -0.12* | fold 4 +0.0010* -0.16*
+       flat +0.0002* -0.23* | aw +0.0007* -0.09* | hurdle +0.0019* -0.11* | chase -0.0001  -0.22* | nhflat +0.0005  -0.49*
+       1-4 -0.0020* +7.35* | 4-8 -0.0030* -5.59* | 8-16 +0.0025* -6.16* | 16-40 +0.0040* +0.63* | 40+ +0.0004  +4.38*
+  gate served+old                    error 0.3487  CE  63.80  Brier skill -0.0235  concordance 0.6663
+     less gate curve+old: error -0.0015 (-0.0020 to -0.0011)  CE -0.00 (-0.19 to +0.15)  Brier skill -0.0003 (-0.0008 to +0.0002)  concordance -0.0002 (-0.0006 to +0.0002)
+     the winner beside the BSP: weight on its shift from gate -0.011 (se 0.124)
+     the winner beside the BSP: weight on its shift from gate curve+old -0.015 (se 0.124)
+       fold 1 +0.0005  +1.24* | fold 2 -0.0008* +0.23  | fold 3 -0.0033* -1.10* | fold 4 -0.0032* -0.69*
+       flat +0.0006  +1.16* | aw -0.0031* -0.90* | hurdle -0.0034* -1.02* | chase -0.0008  -0.28  | nhflat -0.0030* +1.64*
+       1-4 +0.0009  -6.98* | 4-8 +0.0028* +2.41* | 8-16 -0.0008  +4.76* | 16-40 -0.0029* +6.32* | 40+ -0.0059* +12.92*
+  gate all                           error 0.3430  CE  62.01  Brier skill -0.0231  concordance 0.6670
+     less gate curve: error -0.0068 (-0.0073 to -0.0063)  CE -1.89 (-2.11 to -1.68)  Brier skill +0.0001 (-0.0006 to +0.0008)  concordance +0.0005 (+0.0000 to +0.0010)
+     the winner beside the BSP: weight on its shift from gate -0.077 (se 0.097)
+     the winner beside the BSP: weight on its shift from gate curve -0.085 (se 0.097)
+       fold 1 -0.0033* -1.00* | fold 2 -0.0066* -2.01* | fold 3 -0.0089* -2.33* | fold 4 -0.0095* -2.46*
+       flat -0.0041* -0.92* | aw -0.0081* -2.33* | hurdle -0.0103* -3.27* | chase -0.0056* -1.69* | nhflat -0.0078* -0.87 
+       1-4 -0.0014* -10.74* | 4-8 -0.0017* +2.78* | 8-16 -0.0075* +4.04* | 16-40 -0.0099* +2.00* | 40+ -0.0102* +7.94*
+  gate all+old                       error 0.3429  CE  62.50  Brier skill -0.0229  concordance 0.6667
+     less gate curve+old: error -0.0074 (-0.0079 to -0.0067)  CE -1.30 (-1.56 to -1.07)  Brier skill +0.0003 (-0.0005 to +0.0012)  concordance +0.0002 (-0.0003 to +0.0007)
+     the winner beside the BSP: weight on its shift from gate +0.039 (se 0.084)
+     the winner beside the BSP: weight on its shift from gate curve+old +0.037 (se 0.084)
+       fold 1 -0.0043* +0.19  | fold 2 -0.0057* -0.83* | fold 3 -0.0109* -2.89* | fold 4 -0.0095* -2.07*
+       flat -0.0038* +0.44* | aw -0.0100* -2.17* | hurdle -0.0110* -3.18* | chase -0.0060* -1.80* | nhflat -0.0082* +0.45 
+       1-4 -0.0016* -19.57* | 4-8 +0.0033* +2.21* | 8-16 -0.0036* +12.85* | 16-40 -0.0102* +20.66* | 40+ -0.0203* +38.69*
+  pool                               error 0.3395  CE  62.67  Brier skill -0.0226  concordance 0.6677
+     less gate: error -0.0100 (-0.0106 to -0.0093)  CE -1.31 (-1.49 to -1.13)  Brier skill +0.0008 (+0.0002 to +0.0013)  concordance +0.0012 (+0.0008 to +0.0017)
+     the winner beside the BSP: weight on its shift from gate +0.151 (se 0.113)
+       fold 1 -0.0069* -0.94* | fold 2 -0.0081* -1.35* | fold 3 -0.0118* -1.52* | fold 4 -0.0149* -1.53*
+       flat -0.0081* -1.21* | aw -0.0108* -1.30* | hurdle -0.0139* -1.40* | chase -0.0066* -1.68* | nhflat -0.0082* -0.49 
+       1-4 -0.0106* -12.93* | 4-8 -0.0016* -17.39* | 8-16 +0.0097* +8.03* | 16-40 +0.0019* +54.77* | 40+ -0.0475* +124.53*
+  pool curve                         error 0.3429  CE  61.15  Brier skill -0.0222  concordance 0.6677
+     less pool: error +0.0033 (+0.0029 to +0.0038)  CE -1.51 (-1.60 to -1.42)  Brier skill +0.0004 (+0.0001 to +0.0006)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.079 (se 0.117)
+     the winner beside the BSP: weight on its shift from pool -1.034 (se 0.419)
+       fold 1 -0.0019* -2.15* | fold 2 +0.0015* -1.84* | fold 3 +0.0084* -0.95* | fold 4 +0.0071* -0.88*
+       flat +0.0009* -1.91* | aw +0.0042* -1.18* | hurdle +0.0082* -1.21* | chase -0.0006  -1.16* | nhflat +0.0043* -3.06*
+       1-4 +0.0050* +23.66* | 4-8 -0.0102* +7.24* | 8-16 -0.0152* -21.91* | 16-40 -0.0070* -63.28* | 40+ +0.0423* -124.94*
+  pool all                           error 0.3397  CE  59.79  Brier skill -0.0219  concordance 0.6674
+     less pool curve: error -0.0031 (-0.0035 to -0.0027)  CE -1.36 (-1.53 to -1.20)  Brier skill +0.0003 (-0.0003 to +0.0008)  concordance -0.0003 (-0.0007 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate -0.002 (se 0.085)
+     the winner beside the BSP: weight on its shift from pool curve -0.095 (se 0.125)
+       fold 1 -0.0007  -0.88* | fold 2 -0.0031* -1.23* | fold 3 -0.0044* -1.51* | fold 4 -0.0051* -2.03*
+       flat -0.0012* -0.65* | aw -0.0036* -1.88* | hurdle -0.0055* -2.17* | chase -0.0030* -1.17* | nhflat -0.0053* -0.73 
+       1-4 -0.0016* -2.18* | 4-8 -0.0038* +0.88* | 8-16 -0.0049* -1.49* | 16-40 -0.0030* -5.38* | 40+ -0.0016* -4.50*
+  pool curve+old                     error 0.3403  CE  62.02  Brier skill -0.0224  concordance 0.6677
+     less pool: error +0.0007 (+0.0005 to +0.0010)  CE -0.64 (-0.69 to -0.60)  Brier skill +0.0003 (+0.0001 to +0.0004)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.122 (se 0.112)
+     the winner beside the BSP: weight on its shift from pool -1.491 (se 0.861)
+       fold 1 -0.0013* -0.62* | fold 2 -0.0003  -0.72* | fold 3 +0.0024* -0.64* | fold 4 +0.0029* -0.56*
+       flat -0.0004* -0.73* | aw +0.0010* -0.58* | hurdle +0.0029* -0.54* | chase -0.0004  -0.49* | nhflat +0.0002  -1.53*
+       1-4 +0.0002  +12.01* | 4-8 -0.0049* -1.34* | 8-16 -0.0031* -10.80* | 16-40 -0.0003* -18.91* | 40+ +0.0107* -38.60*
+  pool all+old                       error 0.3399  CE  62.03  Brier skill -0.0223  concordance 0.6675
+     less pool curve+old: error -0.0003 (-0.0008 to +0.0001)  CE +0.01 (-0.19 to +0.19)  Brier skill +0.0001 (-0.0005 to +0.0008)  concordance -0.0002 (-0.0006 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate +0.069 (se 0.075)
+     the winner beside the BSP: weight on its shift from pool curve+old +0.029 (se 0.112)
+       fold 1 +0.0050* +2.00* | fold 2 -0.0015* -0.39* | fold 3 -0.0028* -1.03* | fold 4 -0.0031* -0.97*
+       flat +0.0024* +1.36* | aw -0.0019* -0.94* | hurdle -0.0029* -1.24* | chase -0.0004  -0.43  | nhflat -0.0012  +2.13*
+       1-4 -0.0004  -9.81* | 4-8 +0.0020* +2.55* | 8-16 +0.0001  +6.66* | 16-40 -0.0003  +11.36* | 40+ -0.0027* +21.60*
+  gate placebo                       error 0.3499  CE  63.91  Brier skill -0.0232  concordance 0.6665
+     less gate curve: error +0.0000 (-0.0000 to +0.0000)  CE +0.01 (+0.00 to +0.02)  Brier skill -0.0000 (-0.0000 to +0.0000)  concordance +0.0001 (-0.0000 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate +0.017 (se 0.507)
+     the winner beside the BSP: weight on its shift from gate curve -5.348 (se 2.566)
+       fold 1 +0.0000  +0.01  | fold 2 -0.0000  -0.00  | fold 3 +0.0000  +0.02  | fold 4 +0.0000  +0.01*
+       flat +0.0000  +0.01  | aw -0.0000  +0.00  | hurdle +0.0000  +0.02  | chase +0.0000  +0.03* | nhflat -0.0001  -0.02 
+       1-4 +0.0000  +0.02  | 4-8 +0.0000  +0.00  | 8-16 +0.0000  +0.02  | 16-40 +0.0000  -0.01  | 40+ -0.0000  +0.01 
+  gate served+old less gate served: error +0.00052 (+0.00018 to +0.00084), CE +0.64 (+0.49 to +0.77), Brier skill -0.00001 (-0.00046 to +0.00044)
+  gate all+old less gate all: error -0.00016 (-0.00054 to +0.00021), CE +0.49 (+0.32 to +0.64), Brier skill +0.00021 (-0.00034 to +0.00071)
+  gate all less gate served: error -0.00515 (-0.00547 to -0.00482), CE -1.15 (-1.29 to -1.01), Brier skill +0.00042 (-0.00005 to +0.00092)
+  pool all+old less pool all: error +0.00021 (-0.00041 to +0.00080), CE +2.24 (+2.04 to +2.43), Brier skill -0.00031 (-0.00098 to +0.00031)
+  pool all less gate all: error -0.00331 (-0.00375 to -0.00285), CE -2.22 (-2.36 to -2.06), Brier skill +0.00114 (+0.00059 to +0.00163)
+  gate all+old less gate: error -0.00663 (-0.00723 to -0.00605), CE -1.48 (-1.74 to -1.24), Brier skill +0.00054 (-0.00028 to +0.00143)
+  gate served+old less gate: error -0.00080 (-0.00126 to -0.00039), CE -0.18 (-0.36 to -0.02), Brier skill -0.00010 (-0.00062 to +0.00044)
+  pool all+old less gate: error -0.00958 (-0.01035 to -0.00875), CE -1.95 (-2.22 to -1.68), Brier skill +0.00117 (+0.00031 to +0.00202)
+
+MONEY, the 3% bar, GBP250 to win, at the morning average price
+  gate                         23,418 bets, turnover GBP1,070,112, net CLV GBP+100,394 (+9.38 (+9.05 to +9.70)%), GBP+308.90 a day; held GBP+80,581
+  gate curve                   23,396 bets, turnover GBP1,058,274, net CLV GBP+100,256 (+9.47 (+9.15 to +9.80)%), GBP+308.48 a day; held GBP+81,697
+  gate served                  23,584 bets, turnover GBP1,087,480, net CLV GBP+105,222 (+9.68 (+9.35 to +9.99)%), GBP+323.76 a day; held GBP+88,312
+  gate served+old              23,792 bets, turnover GBP1,067,860, net CLV GBP+104,463 (+9.78 (+9.45 to +10.10)%), GBP+321.42 a day; held GBP+87,628
+  gate all                     23,948 bets, turnover GBP1,122,784, net CLV GBP+111,470 (+9.93 (+9.59 to +10.24)%), GBP+342.99 a day; held GBP+81,717
+  gate all+old                 24,152 bets, turnover GBP1,111,529, net CLV GBP+114,201 (+10.27 (+9.96 to +10.58)%), GBP+351.39 a day; held GBP+91,985
+  gate curve less gate: GBP a day -0.42 (-2.57 to +1.76) as staked, +3.03 (+0.45 to +5.72) at its turnover
+  gate served less gate: GBP a day +14.86 (+10.03 to +19.11) as staked, +9.69 (+4.66 to +14.28) at its turnover
+  gate served+old less gate: GBP a day +12.52 (+7.32 to +17.10) as staked, +13.20 (+8.25 to +18.21) at its turnover
+  gate all less gate: GBP a day +34.08 (+28.56 to +39.56) as staked, +17.99 (+12.17 to +23.78) at its turnover
+  gate all+old less gate: GBP a day +42.49 (+36.55 to +48.32) as staked, +29.39 (+23.31 to +35.40) at its turnover
+  gate                         23,418 bets, turnover GBP1,070,112, net CLV GBP+100,394 (+9.38 (+9.05 to +9.70)%), GBP+308.90 a day; held GBP+80,581
+  pool                         23,844 bets, turnover GBP1,052,271, net CLV GBP+104,934 (+9.97 (+9.63 to +10.29)%), GBP+322.87 a day; held GBP+87,262
+  pool curve                   23,798 bets, turnover GBP1,066,752, net CLV GBP+105,574 (+9.90 (+9.57 to +10.21)%), GBP+324.84 a day; held GBP+91,120
+  pool all                     24,108 bets, turnover GBP1,110,325, net CLV GBP+111,868 (+10.08 (+9.74 to +10.39)%), GBP+344.21 a day; held GBP+81,474
+  pool all+old                 24,288 bets, turnover GBP1,051,400, net CLV GBP+108,702 (+10.34 (+10.01 to +10.65)%), GBP+334.47 a day; held GBP+95,433
+  gate placebo                 23,392 bets, turnover GBP1,057,627, net CLV GBP+99,860 (+9.44 (+9.11 to +9.77)%), GBP+307.26 a day; held GBP+80,742
+  pool less gate: GBP a day +13.97 (+8.70 to +19.10) as staked, +19.44 (+13.50 to +25.44) at its turnover
+  pool curve less gate: GBP a day +15.94 (+10.47 to +21.21) as staked, +16.96 (+11.54 to +22.66) at its turnover
+  pool all less gate: GBP a day +35.31 (+28.97 to +41.33) as staked, +22.84 (+16.06 to +29.21) at its turnover
+  pool all+old less gate: GBP a day +25.56 (+19.13 to +31.68) as staked, +31.52 (+24.75 to +37.99) at its turnover
+  gate placebo less gate: GBP a day -1.64 (-3.92 to +0.64) as staked, +1.98 (-0.66 to +4.70) at its turnover
+
+leftover: 3.5 minutes, peak memory 9.6 GB

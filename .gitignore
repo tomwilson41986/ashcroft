@@ -43,3 +43,4 @@ data/blandford_raw/
 results_report.log
 .sectionals_site/
 .football_cache/
+.lab_cache/

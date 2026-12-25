@@ -295,7 +295,7 @@ def test_the_calendar_starts_on_1_january_2018():
     assert list(_origin.snapshots(days(d0 - 33, d0 + 60), 30)) == [d0 - 30, d0, d0 + 30, d0 + 60]      # earlier, and ...
     assert list(_origin.snapshots(days(d0 + 30, d0 + 95), 30)) == [d0 + 60, d0 + 90]                  # later: the same days
     assert not list(_origin.snapshots(np.array([-1]), 30))
-    for reach in (blocks.load(n).TEST_REACH["SNAP_DAYS"] for n in ("closed_form", "mm_ratings", "time_projection")):
+    for reach in (blocks.load(n).TEST_REACH["SNAP_DAYS"] for n in ("closed_form", "mm_ratings", "time_projection", "class_move")):
         assert all((int(day_index(pd.DataFrame({"race_date": [t]}))[0]) - d0) % reach == 0 for t in (FLIP_DAY, CUT_DAY))
 
 
@@ -317,7 +317,7 @@ def test_a_history_starting_later_keeps_the_calendar(name, cols, engine_frames, 
     pd.testing.assert_frame_equal(a, b, check_exact=False, rtol=0, atol=LEAK_ATOL)
 
 
-@pytest.mark.parametrize("name", ["sire_season", "closed_form", "time_projection"])
+@pytest.mark.parametrize("name", ["sire_season", "closed_form", "time_projection", "class_move"])
 def test_a_history_from_the_origin_cut_at_a_day(name, engine_frames):
     """As the matrix lies: the same with the history beginning on the first day the calendar counts from."""
     full, cut = (_block_on(_from_origin(engine_frames[k]), name) for k in ("grown", "cut"))
@@ -402,7 +402,7 @@ def test_schedule_strength_by_pool_and_by_the_runners_ranked(engine_frames):
     assert np.isclose(total, 1.0).mean() > 0.95                                         # so a race's sum to 1, bar ties
 
 
-@pytest.mark.parametrize("name", ["sire_season", "public_r2", "closed_form", "time_projection", "schedule_strength"])
+@pytest.mark.parametrize("name", ["sire_season", "public_r2", "closed_form", "time_projection", "schedule_strength", "class_move"])
 def test_two_runs_on_one_day_read_the_same_in_any_order(name, engine_frames):
     twice = engine_frames["base"].copy()
     for _, day in twice.groupby("race_date"):                                    # York's first four run at Kempton too

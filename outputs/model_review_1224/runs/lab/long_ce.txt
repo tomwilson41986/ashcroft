@@ -1,0 +1,25 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] fold 3: 569,857 training rows, 1,460 columns, 0.454 s a round: 12,000 rounds at rate 0.040, 91 minutes
+[  65.0m]     error by rounds: 0:1.08300 1500:0.38895 3000:0.37794 6000:0.37160 9000:0.36870 12000:0.36684
+long_ce_f3.csv: 30,064 runners, predicted_bfsp
+long_ce: 65.0 minutes, peak memory 11.9 GB
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] fold 0: 483,017 training rows, 1,460 columns, 0.380 s a round: 12,000 rounds at rate 0.040, 76 minutes
+[  56.8m]     error by rounds: 0:1.09803 1500:0.38860 3000:0.37836 6000:0.37218 9000:0.36932 12000:0.36740
+long_ce_f0.csv: 23,309 runners, predicted_bfsp
+long_ce: 56.8 minutes, peak memory 10.7 GB
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] fold 2: 537,076 training rows, 1,460 columns, 0.548 s a round: 12,000 rounds at rate 0.040, 110 minutes
+[  75.5m]     error by rounds: 0:0.97911 1500:0.35116 3000:0.34376 6000:0.33882 9000:0.33686 12000:0.33565
+long_ce_f2.csv: 32,471 runners, predicted_bfsp
+long_ce: 75.5 minutes, peak memory 11.5 GB
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.6m] fold 1: 506,852 training rows, 1,460 columns, 0.354 s a round: 12,000 rounds at rate 0.040, 71 minutes
+[  55.4m]     error by rounds: 0:1.00412 1500:0.37449 3000:0.36552 6000:0.35980 9000:0.35758 12000:0.35578
+long_ce_f1.csv: 33,385 runners, predicted_bfsp
+long_ce: 55.4 minutes, peak memory 11.1 GB
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] fold 4: 602,483 training rows, 1,460 columns, 0.366 s a round: 12,000 rounds at rate 0.040, 73 minutes
+[  55.6m]     error by rounds: 0:1.09393 1500:0.38061 3000:0.37162 6000:0.36576 9000:0.36261 12000:0.36062
+long_ce_f4.csv: 22,638 runners, predicted_bfsp
+long_ce: 55.6 minutes, peak memory 12.4 GB

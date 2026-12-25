@@ -1,0 +1,140 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] frame: 483,017 training rows, 23,309 to score, 1,417 columns of 1,460 features
+[   0.9m]   half-life None: held-out error by penalty 0.38287 0.38282 0.38273 0.38274 0.38305 0.38420 0.38665 0.39166
+[   0.9m]   half-life 2.0: held-out error by penalty 0.38254 0.38249 0.38239 0.38239 0.38272 0.38389 0.38629 0.39121
+[   0.9m]   flat  by penalty towards the pooled fit 0.35019 0.35003 0.34997 0.35004 0.35033 0.35094 0.35197 0.35381 0.35948
+[   0.9m]   aw    by penalty towards the pooled fit 0.38151 0.38158 0.38163 0.38169 0.38196 0.38277 0.38404 0.38616 0.40427
+[   0.9m]   jumps by penalty towards the pooled fit 0.39934 0.39914 0.39914 0.39940 0.39983 0.40054 0.40161 0.40312 0.40794
+[   1.0m]   chosen: half-life 2.0, penalty 0.001, pools [0.003, 0.0003, 0.001]; held-out error 0.38239 pooled, 0.37053 by pool
+[   1.0m]   ridge: error 0.37656 on the quarters left out, 0.41147 scored
+[   1.7m] fold 0: 483,017 training rows, 1,461 columns, 0.474 s a round: 3,000 rounds at rate 0.060
+[  21.8m]     error by rounds: 0:1.09803 375:0.38191 750:0.36826 1500:0.35976 2250:0.35605 3000:0.35468
+[  21.8m]     share of the gain of the added columns: ridge 0.158
+[  22.4m] frame: 506,852 training rows, 33,385 to score, 1,417 columns of 1,460 features
+[  22.7m]   half-life None: held-out error by penalty 0.42633 0.42604 0.42596 0.42614 0.42687 0.42861 0.43172 0.43810
+[  22.7m]   half-life 2.0: held-out error by penalty 0.42580 0.42550 0.42543 0.42563 0.42640 0.42821 0.43135 0.43773
+[  22.7m]   flat  by penalty towards the pooled fit 0.38633 0.38621 0.38625 0.38655 0.38702 0.38772 0.38860 0.38972 0.39117
+[  22.7m]   aw    by penalty towards the pooled fit 0.40020 0.39962 0.39927 0.39898 0.39892 0.39929 0.40028 0.40234 0.42211
+[  22.7m]   jumps by penalty towards the pooled fit 0.44114 0.43986 0.43881 0.43824 0.43810 0.43831 0.43908 0.44046 0.44391
+[  22.7m]   chosen: half-life 2.0, penalty 0.0003, pools [0.001, 0.03, 0.03]; held-out error 0.42543 pooled, 0.41395 by pool
+[  22.8m]   ridge: error 0.37941 on the quarters left out, 0.39789 scored
+[  23.5m] fold 1: 506,852 training rows, 1,461 columns, 0.477 s a round: 3,000 rounds at rate 0.060
+[  44.0m]     error by rounds: 0:1.00412 375:0.37428 750:0.36161 1500:0.35264 2250:0.34910 3000:0.34717
+[  44.0m]     share of the gain of the added columns: ridge 0.158
+[  44.7m] frame: 537,076 training rows, 32,471 to score, 1,417 columns of 1,460 features
+[  44.9m]   half-life None: held-out error by penalty 0.42638 0.42632 0.42631 0.42647 0.42706 0.42872 0.43191 0.43860
+[  44.9m]   half-life 2.0: held-out error by penalty 0.42551 0.42551 0.42551 0.42572 0.42637 0.42808 0.43128 0.43798
+[  44.9m]   flat  by penalty towards the pooled fit 0.40114 0.40138 0.40157 0.40173 0.40182 0.40208 0.40263 0.40355 0.40540
+[  44.9m]   aw    by penalty towards the pooled fit 0.39538 0.39534 0.39530 0.39539 0.39574 0.39639 0.39729 0.39891 0.41448
+[  45.0m]   jumps by penalty towards the pooled fit 0.43058 0.43027 0.43001 0.42994 0.43022 0.43107 0.43229 0.43408 0.43952
+[  45.0m]   chosen: half-life 2.0, penalty 0.0001, pools [0.0003, 0.003, 0.01]; held-out error 0.42551 pooled, 0.41410 by pool
+[  45.1m]   ridge: error 0.38043 on the quarters left out, 0.37208 scored
+[  45.7m] fold 2: 537,076 training rows, 1,461 columns, 0.505 s a round: 3,000 rounds at rate 0.060
+[  67.1m]     error by rounds: 0:0.97911 375:0.35033 750:0.33946 1500:0.33221 2250:0.32920 3000:0.32751
+[  67.1m]     share of the gain of the added columns: ridge 0.179
+[  67.8m] frame: 569,857 training rows, 30,064 to score, 1,417 columns of 1,460 features
+[  68.1m]   half-life None: held-out error by penalty 0.39981 0.39981 0.39976 0.39972 0.39997 0.40121 0.40402 0.40992
+[  68.1m]   half-life 2.0: held-out error by penalty 0.39938 0.39941 0.39940 0.39940 0.39967 0.40089 0.40365 0.40945
+[  68.1m]   flat  by penalty towards the pooled fit 0.38189 0.38188 0.38180 0.38174 0.38182 0.38225 0.38318 0.38498 0.38997
+[  68.1m]   aw    by penalty towards the pooled fit 0.38512 0.38533 0.38572 0.38647 0.38742 0.38870 0.39013 0.39199 0.40516
+[  68.1m]   jumps by penalty towards the pooled fit 0.40225 0.40207 0.40193 0.40185 0.40199 0.40249 0.40335 0.40481 0.41155
+[  68.1m]   chosen: half-life 2.0, penalty 1e-05, pools [0.01, 0.0003, 0.01]; held-out error 0.39938 pooled, 0.38883 by pool
+[  68.3m]   ridge: error 0.38036 on the quarters left out, 0.40700 scored
+[  69.0m] fold 3: 569,857 training rows, 1,461 columns, 0.542 s a round: 3,000 rounds at rate 0.060
+[  91.2m]     error by rounds: 0:1.08300 375:0.38425 750:0.37001 1500:0.35982 2250:0.35562 3000:0.35364
+[  91.2m]     share of the gain of the added columns: ridge 0.156
+[  92.2m] frame: 602,483 training rows, 22,638 to score, 1,419 columns of 1,460 features
+[  92.4m]   half-life None: held-out error by penalty 0.39843 0.39845 0.39845 0.39856 0.39902 0.40049 0.40334 0.40904
+[  92.5m]   half-life 2.0: held-out error by penalty 0.39788 0.39792 0.39793 0.39805 0.39849 0.39994 0.40279 0.40845
+[  92.5m]   flat  by penalty towards the pooled fit 0.37516 0.37509 0.37506 0.37520 0.37555 0.37632 0.37754 0.37964 0.38583
+[  92.5m]   aw    by penalty towards the pooled fit 0.37834 0.37848 0.37868 0.37901 0.37947 0.38016 0.38118 0.38299 0.39587
+[  92.5m]   jumps by penalty towards the pooled fit 0.41168 0.41165 0.41166 0.41185 0.41226 0.41311 0.41435 0.41615 0.42176
+[  92.5m]   chosen: half-life 2.0, penalty 1e-05, pools [0.003, 0.0003, 0.001]; held-out error 0.39788 pooled, 0.38602 by pool
+[  92.7m]   ridge: error 0.38079 on the quarters left out, 0.40137 scored
+[  93.7m] fold 4: 602,483 training rows, 1,461 columns, 0.630 s a round: 3,000 rounds at rate 0.060
+[ 117.8m]     error by rounds: 0:1.09393 375:0.37062 750:0.35682 1500:0.34829 2250:0.34535 3000:0.34353
+[ 117.8m]     share of the gain of the added columns: ridge 0.164
+[ 117.9m] tree_race_lin: 141,867 runners 
+
+=== tree_race_lin: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  tree_race_lin                error 0.3448  cross-entropy   64.13  Brier skill -0.0250  concordance 0.6684
+  gate_fxhm                    error 0.3643  cross-entropy   67.69  Brier skill -0.0270  concordance 0.6671
+  cx2                          error 0.3559  cross-entropy   67.76  Brier skill -0.0269  concordance 0.6676
+tree_race_lin less each, 90% race interval
+  less gate_fxhm               error -0.01945 (-0.02028 to -0.01858)  cross-entropy -3.56 (-3.89 to -3.22)  Brier skill +0.00192 (+0.00082 to +0.00294)  concordance +0.00134 (+0.00077 to +0.00196)
+  less cx2                     error -0.01108 (-0.01186 to -0.01033)  cross-entropy -3.63 (-3.95 to -3.29)  Brier skill +0.00190 (+0.00089 to +0.00294)  concordance +0.00082 (+0.00034 to +0.00136)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3548  -0.02265 (-0.02501 to -0.02017)  -2.90 (-3.84 to -1.94)
+    fold 1         33,385 0.3472  -0.01775 (-0.01961 to -0.01600)  -3.91 (-4.62 to -3.19)
+    fold 2         32,471 0.3277  -0.01595 (-0.01765 to -0.01422)  -4.40 (-5.06 to -3.74)
+    fold 3         30,064 0.3538  -0.02088 (-0.02286 to -0.01895)  -3.64 (-4.36 to -2.87)
+    fold 4         22,638 0.3438  -0.02176 (-0.02422 to -0.01944)  -2.51 (-3.43 to -1.68)
+    flat           45,328 0.3362  -0.01546 (-0.01684 to -0.01408)  -3.59 (-4.15 to -3.03)
+    aw             37,957 0.3354  -0.01867 (-0.02036 to -0.01695)  -2.73 (-3.36 to -2.07)
+    hurdle         36,535 0.3697  -0.02795 (-0.03010 to -0.02617)  -5.12 (-5.93 to -4.33)
+    chase          17,140 0.2961  -0.01411 (-0.01625 to -0.01203)  -2.78 (-3.53 to -2.01)
+    nhflat          4,907 0.4822  -0.01757 (-0.02344 to -0.01160)  -1.89 (-4.61 to +0.94)
+    BSP 1-4        15,277 0.2420  -0.01546 (-0.01714 to -0.01379)  -24.67 (-26.14 to -23.17)
+    BSP 4-8        29,343 0.2625  -0.00258 (-0.00383 to -0.00129)  -13.95 (-15.23 to -12.72)
+    BSP 8-16       32,523 0.3015  +0.00311 (+0.00170 to +0.00447)  +15.01 (+13.55 to +16.52)
+    BSP 16-40      31,120 0.3717  -0.00993 (-0.01161 to -0.00803)  +53.78 (+51.74 to +55.77)
+    BSP 40+        33,604 0.4805  -0.06663 (-0.06921 to -0.06424)  +121.05 (+118.20 to +123.95)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3548  -0.01409 (-0.01599 to -0.01197)  -4.31 (-5.20 to -3.36)
+    fold 1         33,385 0.3472  -0.00944 (-0.01096 to -0.00796)  -3.03 (-3.70 to -2.34)
+    fold 2         32,471 0.3277  -0.00744 (-0.00895 to -0.00587)  -3.16 (-3.81 to -2.52)
+    fold 3         30,064 0.3538  -0.01498 (-0.01684 to -0.01314)  -4.72 (-5.46 to -3.93)
+    fold 4         22,638 0.3438  -0.01046 (-0.01265 to -0.00850)  -3.06 (-3.95 to -2.19)
+    flat           45,328 0.3362  -0.00735 (-0.00868 to -0.00611)  -2.34 (-2.88 to -1.78)
+    aw             37,957 0.3354  -0.01127 (-0.01273 to -0.00983)  -3.91 (-4.62 to -3.20)
+    hurdle         36,535 0.3697  -0.01602 (-0.01786 to -0.01434)  -5.53 (-6.33 to -4.78)
+    chase          17,140 0.2961  -0.01004 (-0.01194 to -0.00814)  -2.59 (-3.29 to -1.88)
+    nhflat          4,907 0.4822  -0.01101 (-0.01573 to -0.00561)  -3.88 (-6.52 to -1.07)
+    BSP 1-4        15,277 0.2420  -0.01647 (-0.01809 to -0.01461)  -28.33 (-29.76 to -26.68)
+    BSP 4-8        29,343 0.2625  +0.00084 (-0.00038 to +0.00205)  -3.29 (-4.47 to -2.19)
+    BSP 8-16       32,523 0.3015  -0.00200 (-0.00323 to -0.00064)  +18.27 (+16.91 to +19.60)
+    BSP 16-40      31,120 0.3717  -0.01044 (-0.01196 to -0.00894)  +36.53 (+34.69 to +38.38)
+    BSP 40+        33,604 0.4805  -0.02843 (-0.03064 to -0.02630)  +61.89 (+59.35 to +64.65)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3436  cross-entropy   62.68  Brier skill -0.0247  concordance 0.6686  weights [0.5, 0.8, 0.8, 0.75, 0.75]
+    less gate_fxhm             error -0.02066 (-0.02131 to -0.02002)  cross-entropy -5.02 (-5.26 to -4.76)  Brier skill +0.00225 (+0.00143 to +0.00301)  concordance +0.00155 (+0.00108 to +0.00205)
+    less tree_race_lin         error -0.00121 (-0.00149 to -0.00092)
+  with cx2                     error 0.3430  cross-entropy   63.12  Brier skill -0.0247  concordance 0.6685  weights [0.5, 0.75, 0.7, 0.7, 0.7]
+    less cx2                   error -0.01290 (-0.01343 to -0.01235)  cross-entropy -4.64 (-4.86 to -4.41)  Brier skill +0.00228 (+0.00161 to +0.00299)  concordance +0.00089 (+0.00050 to +0.00133)
+    less tree_race_lin         error -0.00182 (-0.00208 to -0.00153)
+  [2s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  tree_race_lin                error 0.3396  cross-entropy   62.52  Brier skill -0.0235  concordance 0.6688
+  gate_fxhm                    error 0.3550  cross-entropy   65.26  Brier skill -0.0249  concordance 0.6678
+  blend with gate_fxhm         error 0.3377  cross-entropy   61.06  Brier skill -0.0231  concordance 0.6691
+  less gate_fxhm               error -0.01545 (-0.01634 to -0.01460)  cross-entropy -2.74 (-3.08 to -2.42)  Brier skill +0.00148 (+0.00042 to +0.00247)  concordance +0.00106 (+0.00056 to +0.00167)
+  blend less gate_fxhm         error -0.01733 (-0.01795 to -0.01671)  cross-entropy -4.20 (-4.45 to -3.96)  Brier skill +0.00187 (+0.00110 to +0.00259)  concordance +0.00132 (+0.00088 to +0.00177)
+  cx2                          error 0.3485  cross-entropy   65.58  Brier skill -0.0249  concordance 0.6682
+  blend with cx2               error 0.3372  cross-entropy   61.47  Brier skill -0.0230  concordance 0.6691
+  less cx2                     error -0.00893 (-0.00969 to -0.00821)  cross-entropy -3.06 (-3.38 to -2.72)  Brier skill +0.00149 (+0.00055 to +0.00253)  concordance +0.00067 (+0.00018 to +0.00117)
+  blend less cx2               error -0.01128 (-0.01180 to -0.01077)  cross-entropy -4.11 (-4.33 to -3.89)  Brier skill +0.00194 (+0.00130 to +0.00264)  concordance +0.00092 (+0.00053 to +0.00135)
+  [4s]
+Curve matched, 118,558 runners of folds 1, 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  tree_race_lin                       raw 0.3429 (63.43)  memory 0.3373 (61.76)  curve 0.3374 (61.88)
+  gate_fxhm                           raw 0.3617 (67.13)  memory 0.3518 (64.50)  curve 0.3500 (65.80)
+  cx2                                 raw 0.3533 (66.93)  memory 0.3455 (64.59)  curve 0.3452 (65.60)
+  half (gate, cx2)                    raw 0.3521 (64.62)  memory 0.3435 (62.35)  curve 0.3422 (63.58)
+  pool (cx2, rx16)                    raw 0.3474 (65.57)  memory 0.3409 (63.25)  curve 0.3409 (62.69)
+  pool (cx2, rx16, tree_race_lin)     raw 0.3386 (62.51)  memory 0.3330 (60.70)  curve 0.3330 (60.37)
+  pool (rx16, tree_race_lin)          raw 0.3398 (62.63)  memory 0.3344 (60.85)  curve 0.3343 (60.53)
+  tree_race_lin less gate_fxhm error -0.01256 (-0.01343 to -0.01169)  cross-entropy -3.92 (-4.27 to -3.56)  Brier skill +0.00123 (+0.00005 to +0.00237)  concordance +0.00102 (+0.00040 to +0.00158)
+  tree_race_lin less cx2       error -0.00780 (-0.00861 to -0.00702)  cross-entropy -3.72 (-4.09 to -3.35)  Brier skill +0.00150 (+0.00042 to +0.00264)  concordance +0.00057 (+0.00004 to +0.00113)
+  pool (cx2, rx16, tree_race_lin) less pool (cx2, rx16) error -0.00786 (-0.00834 to -0.00740)  cross-entropy -2.31 (-2.51 to -2.12)  Brier skill +0.00080 (+0.00022 to +0.00142)  concordance +0.00073 (+0.00034 to +0.00113)
+  pool (rx16, tree_race_lin) less pool (cx2, rx16) error -0.00656 (-0.00719 to -0.00597)  cross-entropy -2.16 (-2.37 to -1.93)  Brier skill +0.00077 (+0.00010 to +0.00146)  concordance +0.00067 (+0.00023 to +0.00112)
+  pool (cx2, rx16) less gate_fxhm error -0.00907 (-0.00955 to -0.00857)  cross-entropy -3.12 (-3.28 to -2.94)  Brier skill +0.00101 (+0.00044 to +0.00152)  concordance +0.00067 (+0.00023 to +0.00108)
+  [13s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 13,322 whole races on 414 days, 2025-02-01 to 2026-03-27
+  tree_race_lin                30,244 bets, turnover GBP1,443,596, net CLV GBP+137,635 (+9.53 (+9.27 to +9.80)%), GBP+332.45 a day; held GBP+115,409
+  gate_fxhm                    28,919 bets, turnover GBP1,380,249, net CLV GBP+119,157 (+8.63 (+8.34 to +8.90)%), GBP+287.82 a day; held GBP+74,878
+  blend with gate_fxhm         30,145 bets, turnover GBP1,466,509, net CLV GBP+137,490 (+9.38 (+9.10 to +9.63)%), GBP+332.10 a day; held GBP+101,907
+  tree_race_lin less gate_fxhm GBP a day +44.63 (+37.61 to +51.81) as staked, +30.04 (+23.24 to +37.16) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +44.28 (+38.21 to +50.29) as staked, +24.75 (+18.66 to +31.02) at gate_fxhm's turnover
+=== tree_race_lin: 46s, prices in out/lab/tree_race_lin.csv ===
+
+tree_race_lin: 118.6 minutes, peak memory 14.6 GB
