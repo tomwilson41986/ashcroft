@@ -1,0 +1,38 @@
+141,867 runners, folds 0 to 4; with the memory folds 1 to 4, 118,558
+  gate_fxhm  raw 0.3643 / 67.69   with the memory 0.3518 / 64.50
+  fxrv_stn   raw 0.3678 / 71.29   with the memory 0.3553 / 67.53
+  rob_stn    raw 0.3637 / 70.22   with the memory 0.3519 / 66.62
+  all_stn    raw 0.3523 / 66.86   with the memory 0.3426 / 63.86
+  gate_rob   raw 0.3586 / 66.11   with the memory 0.3468 / 63.05
+  gate_all   raw 0.3483 / 62.99   with the memory 0.3383 / 60.30
+  v2         raw 0.3329 / 60.30   with the memory 0.3260 / 57.89
+rob_stn less fxrv_stn
+   raw    error -0.00413 (-0.00456 to -0.00374), CE -1.07 (-1.24 to -0.90), Brier skill +0.00075 (+0.00031 to +0.00119), concordance +0.00055 (+0.00017 to +0.00096); by fold -0.0058 -0.0022 -0.0023 -0.0059 -0.0053
+   memory error -0.00340 (-0.00389 to -0.00295), CE -0.91 (-1.08 to -0.73), Brier skill +0.00052 (+0.00002 to +0.00105), concordance +0.00056 (+0.00015 to +0.00098)
+all_stn less rob_stn
+   raw    error -0.01139 (-0.01207 to -0.01075), CE -3.37 (-3.65 to -3.10), Brier skill +0.00133 (+0.00052 to +0.00210), concordance +0.00110 (+0.00062 to +0.00163); by fold -0.0116 -0.0122 -0.0103 -0.0114 -0.0119
+   memory error -0.00926 (-0.00992 to -0.00855), CE -2.77 (-3.05 to -2.48), Brier skill +0.00125 (+0.00040 to +0.00207), concordance +0.00054 (+0.00005 to +0.00109)
+GUARD: rob_stn -0.0041 (-0.0070 to -0.0025) IN; all_stn -0.0114 (-0.0140 to -0.0060) IN
+gate_rob less gate_fxhm
+   raw    error -0.00562 (-0.00613 to -0.00512), CE -1.58 (-1.79 to -1.38), Brier skill +0.00108 (+0.00040 to +0.00173), concordance +0.00065 (+0.00023 to +0.00108); by fold -0.0074 -0.0048 -0.0031 -0.0069 -0.0070  PASS
+   memory error -0.00497 (-0.00551 to -0.00448), CE -1.45 (-1.67 to -1.22), Brier skill +0.00046 (-0.00024 to +0.00115), concordance +0.00027 (-0.00016 to +0.00072)  PASS
+gate_all less gate_fxhm
+   raw    error -0.01600 (-0.01673 to -0.01529), CE -4.70 (-4.98 to -4.42), Brier skill +0.00241 (+0.00158 to +0.00326), concordance +0.00154 (+0.00105 to +0.00208); by fold -0.0178 -0.0154 -0.0131 -0.0170 -0.0179  PASS
+   memory error -0.01348 (-0.01417 to -0.01279), CE -4.19 (-4.48 to -3.90), Brier skill +0.00193 (+0.00101 to +0.00283), concordance +0.00104 (+0.00050 to +0.00159)  PASS
+gate_all less gate_rob
+   raw    error -0.01038 (-0.01097 to -0.00980), CE -3.12 (-3.36 to -2.88), Brier skill +0.00133 (+0.00064 to +0.00203), concordance +0.00089 (+0.00039 to +0.00136); by fold -0.0105 -0.0106 -0.0100 -0.0102 -0.0109  PASS
+   memory error -0.00851 (-0.00909 to -0.00785), CE -2.75 (-2.99 to -2.51), Brier skill +0.00147 (+0.00071 to +0.00221), concordance +0.00077 (+0.00031 to +0.00127)  PASS
+beside, no rule
+v2 less gate_all
+   raw    error -0.01536 (-0.01605 to -0.01471), CE -2.70 (-2.91 to -2.48), Brier skill +0.00115 (+0.00051 to +0.00180), concordance +0.00092 (+0.00048 to +0.00137); by fold -0.0180 -0.0141 -0.0141 -0.0163 -0.0160
+   memory error -0.01231 (-0.01303 to -0.01162), CE -2.42 (-2.65 to -2.18), Brier skill +0.00093 (+0.00019 to +0.00168), concordance +0.00094 (+0.00046 to +0.00138)
+
+The 3% bar at morning average prices, folds 1 to 4 (from 1 May 2025), GBP; _mem with the miss memory; v2 the retrained price
+it139px_gate_all             priced 1.000 10630 races 325 days bets 28418 staked 1189122 clv 105385 (8.86%) a day 324.26 held 77524 [21s]
+it139px_gate_all_mem         priced 1.000 10630 races 325 days bets 28890 staked 1227157 clv 115951 (9.45%) a day 356.77 held 106624 [21s]
+it139px_gate_fxhm            priced 1.000 10630 races 325 days bets 27176 staked 1106040 clv 87918 (7.95%) a day 270.52 held 55064 [20s]
+it139px_gate_fxhm_mem        priced 1.000 10630 races 325 days bets 27877 staked 1154598 clv 98701 (8.55%) a day 303.69 held 90357 [20s]
+it139px_gate_rob             priced 1.000 10630 races 325 days bets 27405 staked 1140403 clv 91476 (8.02%) a day 281.47 held 45013 [21s]
+it139px_gate_rob_mem         priced 1.000 10630 races 325 days bets 28140 staked 1187672 clv 103234 (8.69%) a day 317.64 held 94194 [20s]
+it139px_v2                   priced 1.000 10630 races 325 days bets 29191 staked 1215048 clv 114914 (9.46%) a day 353.58 held 71585 [22s]
+it139px_v2_mem               priced 1.000 10630 races 325 days bets 29582 staked 1248530 clv 125808 (10.08%) a day 387.10 held 111745 [20s]
