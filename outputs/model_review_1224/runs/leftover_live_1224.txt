@@ -1,0 +1,84 @@
+part 1: run 51686241102, matrix 94aed264183cc6b5d26d; 291,954 rows teach, 2023-09-30 to 2026-03-27; primary all_old; all_old: 1,416 columns, penalty 0.03; newer_old: 116 columns, penalty 0.1
+2026-12-24 23:40:50,553 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+2026-12-24 23:46:06,408 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+cards read 54 of 54 days; days the serving code did not apply: none; runners with a shift 1.000
+numbers: 17,087 of 18,363 priced runners have one; of the 17,089 that ran 0.9999, of the 1,274 that did not 0.0000. 1,276 keep the curve alone, 2 of them ran, in 2 races; 2 numbers for a name twice in a day left out, 0 of a horse that ran in another race; whole fields 0.539
+mean |log move| from the curve: all_old 0.0993, newer_old 0.0561, placebo 0.0963; the curve from the memory 0.0160
+1. THE PRICE: 17,089 runners that ran, 1,804 races, 54 days, 2026-10-29 to 2026-12-21 (memory-as-served-1224: 17,089, 1,804, 54; served 0.3971, memory 0.3904)
+   served         error 0.3971  race cross-entropy to the BSP x1000 74.69  Brier skill -0.0297  concordance 0.6770
+   memory         error 0.3904  race cross-entropy to the BSP x1000 72.29  Brier skill -0.0278  concordance 0.6775
+   curve          error 0.3897  race cross-entropy to the BSP x1000 72.00  Brier skill -0.0275  concordance 0.6775
+   sum_all_old    error 0.3806  race cross-entropy to the BSP x1000 69.68  Brier skill -0.0289  concordance 0.6773
+   sum_newer_old  error 0.3855  race cross-entropy to the BSP x1000 71.34  Brier skill -0.0290  concordance 0.6768
+   placebo        error 0.4018  race cross-entropy to the BSP x1000 77.44  Brier skill -0.0305  concordance 0.6761
+   sum_all_old less memory: error -0.0098 (-0.0113 to -0.0082); CE -2.61 (-3.45 to -1.78); Brier skill -0.00108 (-0.00311 to +0.00105); concordance -0.0002 (-0.0015 to +0.0010)
+       flat (780) -0.0112* | aw to 7 Dec (4,531) -0.0114* | aw from 8 Dec (2,048) -0.0083* | hurdle (6,206) -0.0091* | chase (2,777) -0.0093* | nhflat (747) -0.0096*
+       1-4 (1,527) -0.0027 | 4-8 (3,139) -0.0053* | 8-16 (3,970) -0.0127* | 16-40 (4,019) -0.0123* | 40+ (4,434) -0.0104*
+       to 21 Nov (7,355) -0.0085* | from 22 Nov (9,734) -0.0107*
+       no number (2) +0.0051 | a number (17,087) -0.0098*
+       every runner numbered (9,897) -0.0119* | one or more without (7,192) -0.0069*
+   sum_all_old less curve: error -0.0090 (-0.0106 to -0.0075); CE -2.31 (-3.16 to -1.50); Brier skill -0.00144 (-0.00341 to +0.00063); concordance -0.0002 (-0.0015 to +0.0010)
+       flat (780) -0.0108* | aw to 7 Dec (4,531) -0.0101* | aw from 8 Dec (2,048) -0.0066* | hurdle (6,206) -0.0090* | chase (2,777) -0.0087* | nhflat (747) -0.0090*
+       1-4 (1,527) -0.0021 | 4-8 (3,139) -0.0048* | 8-16 (3,970) -0.0125* | 16-40 (4,019) -0.0120* | 40+ (4,434) -0.0086*
+       to 21 Nov (7,355) -0.0077* | from 22 Nov (9,734) -0.0100*
+       no number (2) +0.0000 | a number (17,087) -0.0090*
+       every runner numbered (9,897) -0.0115* | one or more without (7,192) -0.0057*
+   sum_newer_old less memory: error -0.0049 (-0.0058 to -0.0039); CE -0.95 (-1.42 to -0.49); Brier skill -0.00115 (-0.00237 to +0.00003); concordance -0.0007 (-0.0016 to +0.0001)
+       flat (780) -0.0074* | aw to 7 Dec (4,531) -0.0066* | aw from 8 Dec (2,048) -0.0042* | hurdle (6,206) -0.0040* | chase (2,777) -0.0029* | nhflat (747) -0.0078*
+       1-4 (1,527) -0.0002 | 4-8 (3,139) -0.0036* | 8-16 (3,970) -0.0040* | 16-40 (4,019) -0.0057* | 40+ (4,434) -0.0074*
+       to 21 Nov (7,355) -0.0038* | from 22 Nov (9,734) -0.0056*
+       no number (2) +0.0051 | a number (17,087) -0.0049*
+       every runner numbered (9,897) -0.0063* | one or more without (7,192) -0.0029*
+   sum_newer_old less curve: error -0.0041 (-0.0050 to -0.0032); CE -0.65 (-1.12 to -0.20); Brier skill -0.00151 (-0.00269 to -0.00039); concordance -0.0007 (-0.0016 to +0.0001)
+       flat (780) -0.0069* | aw to 7 Dec (4,531) -0.0052* | aw from 8 Dec (2,048) -0.0025 | hurdle (6,206) -0.0039* | chase (2,777) -0.0023* | nhflat (747) -0.0071*
+       1-4 (1,527) +0.0003 | 4-8 (3,139) -0.0030* | 8-16 (3,970) -0.0038* | 16-40 (4,019) -0.0054* | 40+ (4,434) -0.0056*
+       to 21 Nov (7,355) -0.0030* | from 22 Nov (9,734) -0.0050*
+       no number (2) +0.0000 | a number (17,087) -0.0041*
+       every runner numbered (9,897) -0.0059* | one or more without (7,192) -0.0017*
+   curve less memory: error -0.0007 (-0.0012 to -0.0003); CE -0.29 (-0.39 to -0.21); Brier skill +0.00037 (+0.00006 to +0.00066); concordance +0.0000 (+0.0000 to +0.0000)
+   placebo less curve: error +0.0122 (+0.0108 to +0.0136); CE +5.44 (+4.84 to +6.04); Brier skill -0.00307 (-0.00537 to -0.00071); concordance -0.0014 (-0.0024 to -0.0003)
+   memory less served: error -0.0067 (-0.0082 to -0.0053); CE -2.40 (-3.10 to -1.69); Brier skill +0.00185 (+0.00030 to +0.00335); concordance +0.0006 (-0.0006 to +0.0018)
+       (* the interval excludes zero; bands by the memory's price)
+2026-12-25 00:09:32,320 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+2026-12-25 00:55:50,737 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+BESIDE, no reading: the served closing model's race cross-entropy against the BSP book x 1000 (05:16 rewards a stretched price: 08:00 is the one to look at)
+   sum_all_old less memory: 05:16, 1,694 races -1.702 (-1.893 to -1.517); 08:00, 1,668 races -1.005 (-1.167 to -0.842)
+   sum_all_old less curve: 05:16, 1,694 races -1.755 (-1.955 to -1.560); 08:00, 1,668 races -0.977 (-1.141 to -0.813)
+   sum_newer_old less memory: 05:16, 1,694 races -0.829 (-0.939 to -0.718); 08:00, 1,668 races -0.402 (-0.488 to -0.311)
+   sum_newer_old less curve: 05:16, 1,694 races -0.882 (-0.997 to -0.768); 08:00, 1,668 races -0.375 (-0.462 to -0.283)
+   curve less memory: 05:16, 1,694 races +0.053 (+0.008 to +0.107); 08:00, 1,668 races -0.027 (-0.046 to -0.009)
+   placebo less curve: 05:16, 1,694 races +0.292 (+0.136 to +0.440); 08:00, 1,668 races +0.299 (+0.175 to +0.422)
+2. THE LIVE RULE on the recorded books, closed at the BSP after cuts, 54 of 54 days
+   served: 18,642 fills, GBP2,281 a day, expected +6.02%, got +4.59%, GBP+100.15 a day (sd 107)
+   memory: 17,217 fills, GBP2,154 a day, expected +6.27%, got +6.01%, GBP+124.71 a day (sd 108)
+   curve: 17,158 fills, GBP2,137 a day, expected +6.27%, got +6.27%, GBP+129.17 a day (sd 107)
+   sum_all_old: 16,700 fills, GBP2,152 a day, expected +6.45%, got +8.55%, GBP+178.52 a day (sd 116)
+   sum_newer_old: 16,751 fills, GBP2,161 a day, expected +6.30%, got +6.99%, GBP+146.08 a day (sd 113)
+   placebo: 17,552 fills, GBP2,220 a day, expected +6.61%, got +5.25%, GBP+112.00 a day (sd 111)
+   repeats: served against outputs/model_review_1224/second_stage/daily_all.csv (GBP100.15 a day on 2,281): largest difference on a day GBP0.00; memory less served GBP+24.56 a day where memory-as-served-1224 (run 51563787209) had +24.56; that file's pnl_layer, the memory with the riders of the results table, GBP126.87 against 124.71, largest difference on a day 36.28: THEY REPEAT
+   sum_all_old less memory, GBP a day (53.81, 42.54, 65.11); at equal stakes (54.01, 42.74, 65.32); last 20 days (57.35, 40.22, 74.26); from 22 Nov (55.45, 39.08, 71.77); ahead 46 of 54; without the best 3 days +47.89; DSR 0.999942 (930 trials)
+   sum_all_old less curve, GBP a day (49.35, 37.61, 60.99); at equal stakes (48.13, 36.44, 59.74); last 20 days (53.56, 36.37, 70.57); from 22 Nov (50.48, 33.12, 68.03); ahead 44 of 54; without the best 3 days +43.28; DSR 0.998649 (930 trials)
+   sum_newer_old less memory, GBP a day (21.37, 13.32, 29.42); at equal stakes (20.88, 12.88, 28.92); last 20 days (28.87, 16.31, 41.91); from 22 Nov (23.28, 10.88, 35.84); ahead 40 of 54; without the best 3 days +17.31; DSR 0.822675 (930 trials)
+   sum_newer_old less curve, GBP a day (16.91, 8.13, 25.61); at equal stakes (15.26, 6.62, 23.87); last 20 days (25.08, 11.97, 38.78); from 22 Nov (18.31, 4.92, 31.73); ahead 35 of 54; without the best 3 days +12.60; DSR 0.450606 (930 trials)
+   placebo less curve, GBP a day (-17.17, -30.72, -3.83); at equal stakes (-21.36, -34.55, -8.26); last 20 days (-6.89, -22.53, 8.43); from 22 Nov (-11.14, -26.39, 4.13); ahead 20 of 54; without the best 3 days -24.49; DSR 0.0 (930 trials)
+   curve less memory, GBP a day (4.46, 1.07, 7.89); at equal stakes (5.5, 2.12, 8.96); last 20 days (3.79, -1.53, 8.53); from 22 Nov (4.97, 1.06, 8.66); ahead 35 of 54; without the best 3 days +2.29; DSR 0.128861 (930 trials)
+   memory less served, GBP a day (24.56, 14.51, 35.24); at equal stakes (31.92, 21.43, 43.08); last 20 days (36.62, 15.15, 59.99); from 22 Nov (31.37, 15.17, 47.99); ahead 41 of 54; without the best 3 days +17.62; DSR 0.747247 (930 trials)
+   sum_all_old less served, GBP a day (78.37, 64.99, 91.66); at equal stakes (89.13, 74.95, 103.0); last 20 days (93.96, 69.71, 117.56); from 22 Nov (86.81, 65.86, 106.31); ahead 51 of 54; without the best 3 days +71.13; DSR 0.999994 (930 trials)
+   sum_newer_old less sum_all_old, GBP a day (-32.44, -41.22, -23.78); at equal stakes (-33.09, -41.82, -24.46); last 20 days (-28.48, -42.29, -14.32); from 22 Nov (-32.16, -43.47, -20.82); ahead 15 of 54; without the best 3 days -36.40; DSR 0.0 (930 trials)
+                       served  memory  curve  sum_all_old  sum_newer_old  placebo  sum_all_old less memory  sum_all_old less curve  sum_newer_old less memory  sum_newer_old less curve
+1-4                     13.09   12.89  16.73        27.91          19.49    21.58                    15.02                   11.18                       6.60                      2.77
+4-8                     24.65   33.09  34.36        44.76          38.55    26.24                    11.66                   10.40                       5.46                      4.20
+8-16                    18.40   26.07  26.11        41.43          34.54    24.96                    15.37                   15.32                       8.47                      8.42
+16-40                   26.95   30.69  29.56        37.65          29.00    21.39                     6.96                    8.09                      -1.69                     -0.56
+40+                     21.61   26.71  27.17        32.12          29.44    22.48                     5.41                    4.95                       2.73                      2.27
+flat                     7.92    8.95   8.86         7.96           8.24     6.78                    -1.00                   -0.90                      -0.71                     -0.62
+aw to 7 Dec             15.12   23.76  24.20        34.93          26.30    18.18                    11.17                   10.73                       2.54                      2.10
+aw from 8 Dec           17.80   21.06  21.41        28.96          24.15    20.59                     7.90                    7.54                       3.09                      2.74
+hurdle                  46.13   57.60  60.35        77.52          68.58    57.67                    19.92                   17.17                      10.98                      8.23
+chase                   15.17   15.05  16.32        27.40          18.18    11.81                    12.36                   11.08                       3.14                      1.86
+nhflat                   2.56    3.04   2.78         7.11           5.58     1.61                     4.07                    4.33                       2.54                      2.80
+every runner numbered   53.37   76.69  78.53       111.24          87.23    66.07                    34.55                   32.71                      10.54                      8.70
+one or more without     51.34   52.76  55.40        72.63          63.80    50.57                    19.87                   17.23                      11.04                      8.40
+   sum_all_old (the primary set): READING 1 PASS, READING 2 PASS
+   sum_newer_old (the other): READING 1 PASS, READING 2 PASS
+done in 112 min

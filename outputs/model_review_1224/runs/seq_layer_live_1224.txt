@@ -1,0 +1,322 @@
+1. THE PRICE: 17,089 runners, 1,804 races, 54 days
+   error {'served': 0.3971, 'memory': 0.3904, 'seq': 0.3826, 'seq_gb': 0.3834, 'control': 0.386, 'control_gb': 0.3854, 'placebo': 0.4024}
+   race cross-entropy to the BSP book x1000 {'served': 74.69, 'memory': 72.29, 'seq': 71.03, 'seq_gb': 71.6, 'control': 72.46, 'control_gb': 72.62, 'placebo': 79.52}
+   memory less served: error -0.0067 (-0.0082 to -0.0053); CE -2.40 (-3.10 to -1.69); Brier skill +0.00185 (+0.00030 to +0.00335)
+   seq less memory: error -0.0078 (-0.0096 to -0.0060); CE -1.26 (-1.66 to -0.84); Brier skill +0.00008 (-0.00118 to +0.00135)
+   seq less control: error -0.0034 (-0.0043 to -0.0025); CE -1.43 (-1.74 to -1.10); Brier skill +0.00062 (-0.00043 to +0.00166)
+   seq_gb less memory: error -0.0069 (-0.0083 to -0.0056); CE -0.69 (-1.03 to -0.33); Brier skill -0.00049 (-0.00136 to +0.00039)
+   seq_gb less control_gb: error -0.0020 (-0.0026 to -0.0014); CE -1.02 (-1.28 to -0.76); Brier skill +0.00019 (-0.00053 to +0.00092)
+   seq less seq_gb: error -0.0009 (-0.0016 to -0.0001); CE -0.57 (-0.78 to -0.36); Brier skill +0.00056 (-0.00005 to +0.00116)
+   control less memory: error -0.0044 (-0.0057 to -0.0032); CE +0.17 (-0.07 to +0.41); Brier skill -0.00054 (-0.00111 to +0.00003)
+   placebo less control: error +0.0164 (+0.0144 to +0.0184); CE +7.06 (+6.03 to +8.11); Brier skill -0.00284 (-0.00525 to -0.00034)
+   seq less served: error -0.0145 (-0.0170 to -0.0121); CE -3.66 (-4.37 to -2.93); Brier skill +0.00193 (+0.00039 to +0.00350)
+   READING 1: PASS
+      seq less memory by our price: {'(1.0, 4.0]': -0.0005, '(4.0, 8.0]': -0.0031, '(8.0, 16.0]': -0.0064, '(16.0, 40.0]': -0.0063, '(40.0, 1000000000.0]': -0.0166}
+      seq less control by our price: {'(1.0, 4.0]': -0.0002, '(4.0, 8.0]': -0.0015, '(8.0, 16.0]': -0.0053, '(16.0, 40.0]': -0.0048, '(40.0, 1000000000.0]': -0.0029}
+      seq less memory by month: {'2026-10': -0.0051, '2026-11': -0.0062, '2026-12': -0.0105}
+      seq less control by month: {'2026-10': -0.0051, '2026-11': -0.0024, '2026-12': -0.0045}
+2026-12-24 23:14:41,574 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+2026-12-24 23:56:43,152 [WARNING] No Betfair market for 1 priced runners, by course: {'Aintree': 1}
+== 2026-10-30 (win): books from s3://ashcroft/betfair_live/2026-10-30/
+  451,407 book rows, 1,462 catalogue rows, 1,740 ledger rows, 475 prices
+  45 GB/IE WIN markets; 475 prices matched to them
+  price files: 437 runners, 437 matched to the exchange's markets
+  settled books for 45 of 45 markets
+== 2026-11-03 (win): books from s3://ashcroft/betfair_live/2026-11-03/
+  273,247 book rows, 1,026 catalogue rows, 1,445 ledger rows, 336 prices
+  36 GB/IE WIN markets; 336 prices matched to them
+  price files: 316 runners, 316 matched to the exchange's markets
+  settled books for 36 of 36 markets
+== 2026-11-04 (win): books from s3://ashcroft/betfair_live/2026-11-04/
+  458,898 book rows, 1,607 catalogue rows, 1,926 ledger rows, 521 prices
+  47 GB/IE WIN markets; 521 prices matched to them
+  price files: 496 runners, 496 matched to the exchange's markets
+  settled books for 47 of 47 markets
+== 2026-11-07 (win): books from s3://ashcroft/betfair_live/2026-11-07/
+  292,145 book rows, 1,439 catalogue rows, 1,718 ledger rows, 478 prices
+  46 GB/IE WIN markets; 478 prices matched to them
+  price files: 460 runners, 459 matched to the exchange's markets
+  settled books for 46 of 46 markets
+== 2026-11-14 (win): books from s3://ashcroft/betfair_live/2026-11-14/
+  204,714 book rows, 1,051 catalogue rows, 1,405 ledger rows, 351 prices
+  36 GB/IE WIN markets; 351 prices matched to them
+  price files: 298 runners, 298 matched to the exchange's markets
+  settled books for 36 of 36 markets
+== 2026-11-20 (win): books from s3://ashcroft/betfair_live/2026-11-20/
+  263,443 book rows, 1,223 catalogue rows, 1,336 ledger rows, 400 prices
+  39 GB/IE WIN markets; 400 prices matched to them
+  price files: 372 runners, 372 matched to the exchange's markets
+  settled books for 38 of 39 markets
+== 2026-11-23 (win): books from s3://ashcroft/betfair_live/2026-11-23/
+  237,210 book rows, 1,094 catalogue rows, 1,378 ledger rows, 365 prices
+  38 GB/IE WIN markets; 365 prices matched to them
+  price files: 345 runners, 345 matched to the exchange's markets
+  settled books for 38 of 38 markets
+== 2026-11-26 (win): books from s3://ashcroft/betfair_live/2026-11-26/
+  224,623 book rows, 1,077 catalogue rows, 870 ledger rows, 354 prices
+  35 GB/IE WIN markets; 354 prices matched to them
+  price files: 329 runners, 329 matched to the exchange's markets
+  settled books for 35 of 35 markets
+== 2026-11-29 (win): books from s3://ashcroft/betfair_live/2026-11-29/
+  134,271 book rows, 674 catalogue rows, 873 ledger rows, 226 prices
+  22 GB/IE WIN markets; 226 prices matched to them
+  price files: 212 runners, 212 matched to the exchange's markets
+  settled books for 22 of 22 markets
+== 2026-12-01 (win): books from s3://ashcroft/betfair_live/2026-12-01/
+  244,356 book rows, 1,186 catalogue rows, 963 ledger rows, 384 prices
+  39 GB/IE WIN markets; 384 prices matched to them
+  price files: 363 runners, 363 matched to the exchange's markets
+  settled books for 39 of 39 markets
+== 2026-12-05 (win): books from s3://ashcroft/betfair_live/2026-12-05/
+  272,887 book rows, 1,358 catalogue rows, 1,259 ledger rows, 450 prices
+  45 GB/IE WIN markets; 450 prices matched to them
+  price files: 432 runners, 431 matched to the exchange's markets
+  settled books for 45 of 45 markets
+== 2026-12-09 (win): books from s3://ashcroft/betfair_live/2026-12-09/
+  253,562 book rows, 1,225 catalogue rows, 948 ledger rows, 400 prices
+  38 GB/IE WIN markets; 400 prices matched to them
+  price files: 381 runners, 381 matched to the exchange's markets
+  settled books for 38 of 38 markets
+== 2026-12-12 (win): books from s3://ashcroft/betfair_live/2026-12-12/
+  281,116 book rows, 1,445 catalogue rows, 1,177 ledger rows, 462 prices
+  47 GB/IE WIN markets; 462 prices matched to them
+  price files: 390 runners, 390 matched to the exchange's markets
+  settled books for 40 of 47 markets
+== 2026-12-15 (win): books from s3://ashcroft/betfair_live/2026-12-15/
+  45,079 book rows, 288 catalogue rows, 240 ledger rows, 94 prices
+  9 GB/IE WIN markets; 94 prices matched to them
+  price files: 90 runners, 90 matched to the exchange's markets
+  settled books for 9 of 9 markets
+== 2026-12-16 (win): books from s3://ashcroft/betfair_live/2026-12-16/
+  261,844 book rows, 1,241 catalogue rows, 1,017 ledger rows, 399 prices
+  40 GB/IE WIN markets; 399 prices matched to them
+  price files: 387 runners, 387 matched to the exchange's markets
+  settled books for 40 of 40 markets
+== 2026-12-19 (win): books from s3://ashcroft/betfair_live/2026-12-19/
+  282,602 book rows, 1,390 catalogue rows, 1,305 ledger rows, 454 prices
+  46 GB/IE WIN markets; 454 prices matched to them
+  price files: 428 runners, 428 matched to the exchange's markets
+  settled books for 46 of 46 markets
+== 2026-10-29 (win): books from s3://ashcroft/betfair_live/2026-10-29/
+  368,780 book rows, 1,241 catalogue rows, 1,825 ledger rows, 412 prices
+  38 GB/IE WIN markets; 412 prices matched to them
+  price files: 387 runners, 387 matched to the exchange's markets
+  settled books for 38 of 38 markets
+== 2026-11-01 (win): books from s3://ashcroft/betfair_live/2026-11-01/
+  313,056 book rows, 1,213 catalogue rows, 1,850 ledger rows, 401 prices
+  36 GB/IE WIN markets; 401 prices matched to them
+  price files: 383 runners, 383 matched to the exchange's markets
+  settled books for 36 of 36 markets
+== 2026-11-05 (win): books from s3://ashcroft/betfair_live/2026-11-05/
+  257,055 book rows, 1,271 catalogue rows, 1,693 ledger rows, 424 prices
+  45 GB/IE WIN markets; 424 prices matched to them
+  price files: 405 runners, 405 matched to the exchange's markets
+  settled books for 45 of 45 markets
+== 2026-11-09 (win): books from s3://ashcroft/betfair_live/2026-11-09/
+  123,875 book rows, 614 catalogue rows, 807 ledger rows, 204 prices
+  22 GB/IE WIN markets; 204 prices matched to them
+  price files: 199 runners, 199 matched to the exchange's markets
+  settled books for 22 of 22 markets
+== 2026-11-11 (win): books from s3://ashcroft/betfair_live/2026-11-11/
+  123,972 book rows, 647 catalogue rows, 472 ledger rows, 211 prices
+  27 GB/IE WIN markets; 211 prices matched to them
+  price files: 202 runners, 202 matched to the exchange's markets
+  settled books for 27 of 27 markets
+== 2026-11-13 (win): books from s3://ashcroft/betfair_live/2026-11-13/
+  110,450 book rows, 666 catalogue rows, 831 ledger rows, 219 prices
+  26 GB/IE WIN markets; 219 prices matched to them
+  price files: 205 runners, 205 matched to the exchange's markets
+  settled books for 26 of 26 markets
+== 2026-11-15 (win): books from s3://ashcroft/betfair_live/2026-11-15/
+  158,019 book rows, 796 catalogue rows, 993 ledger rows, 260 prices
+  20 GB/IE WIN markets; 260 prices matched to them
+  price files: 235 runners, 235 matched to the exchange's markets
+  settled books for 20 of 20 markets
+== 2026-11-19 (win): books from s3://ashcroft/betfair_live/2026-11-19/
+  227,250 book rows, 1,102 catalogue rows, 1,139 ledger rows, 364 prices
+  33 GB/IE WIN markets; 364 prices matched to them
+  price files: 347 runners, 347 matched to the exchange's markets
+  settled books for 33 of 33 markets
+== 2026-11-22 (win): books from s3://ashcroft/betfair_live/2026-11-22/
+  228,319 book rows, 1,175 catalogue rows, 977 ledger rows, 375 prices
+  38 GB/IE WIN markets; 375 prices matched to them
+  price files: 325 runners, 325 matched to the exchange's markets
+  settled books for 32 of 38 markets
+== 2026-11-24 (win): books from s3://ashcroft/betfair_live/2026-11-24/
+  237,625 book rows, 1,152 catalogue rows, 999 ledger rows, 369 prices
+  33 GB/IE WIN markets; 369 prices matched to them
+  price files: 352 runners, 352 matched to the exchange's markets
+  settled books for 33 of 33 markets
+== 2026-11-27 (win): books from s3://ashcroft/betfair_live/2026-11-27/
+  219,196 book rows, 1,024 catalogue rows, 891 ledger rows, 333 prices
+  38 GB/IE WIN markets; 333 prices matched to them
+  price files: 315 runners, 315 matched to the exchange's markets
+  settled books for 38 of 38 markets
+== 2026-11-30 (win): books from s3://ashcroft/betfair_live/2026-11-30/
+  192,594 book rows, 990 catalogue rows, 893 ledger rows, 330 prices
+  32 GB/IE WIN markets; 330 prices matched to them
+  price files: 231 runners, 231 matched to the exchange's markets
+  settled books for 24 of 32 markets
+== 2026-12-02 (win): books from s3://ashcroft/betfair_live/2026-12-02/
+  237,610 book rows, 1,127 catalogue rows, 897 ledger rows, 367 prices
+  39 GB/IE WIN markets; 367 prices matched to them
+  price files: 338 runners, 338 matched to the exchange's markets
+  settled books for 39 of 39 markets
+== 2026-12-04 (win): books from s3://ashcroft/betfair_live/2026-12-04/
+  247,558 book rows, 1,154 catalogue rows, 1,015 ledger rows, 372 prices
+  37 GB/IE WIN markets; 372 prices matched to them
+  price files: 361 runners, 361 matched to the exchange's markets
+  settled books for 37 of 37 markets
+== 2026-12-07 (win): books from s3://ashcroft/betfair_live/2026-12-07/
+  194,192 book rows, 942 catalogue rows, 1,141 ledger rows, 313 prices
+  30 GB/IE WIN markets; 313 prices matched to them
+  price files: 302 runners, 302 matched to the exchange's markets
+  settled books for 30 of 30 markets
+== 2026-12-10 (win): books from s3://ashcroft/betfair_live/2026-12-10/
+  177,273 book rows, 863 catalogue rows, 1,031 ledger rows, 287 prices
+  29 GB/IE WIN markets; 287 prices matched to them
+  price files: 277 runners, 277 matched to the exchange's markets
+  settled books for 29 of 29 markets
+== 2026-12-13 (win): books from s3://ashcroft/betfair_live/2026-12-13/
+  167,053 book rows, 859 catalogue rows, 980 ledger rows, 286 prices
+  27 GB/IE WIN markets; 286 prices matched to them
+  price files: 275 runners, 275 matched to the exchange's markets
+  settled books for 27 of 27 markets
+== 2026-12-17 (win): books from s3://ashcroft/betfair_live/2026-12-17/
+  270,211 book rows, 1,376 catalogue rows, 1,397 ledger rows, 452 prices
+  45 GB/IE WIN markets; 452 prices matched to them
+  price files: 432 runners, 432 matched to the exchange's markets
+  settled books for 45 of 45 markets
+== 2026-12-21 (win): books from s3://ashcroft/betfair_live/2026-12-21/
+  158,044 book rows, 771 catalogue rows, 829 ledger rows, 257 prices
+  29 GB/IE WIN markets; 257 prices matched to them
+  price files: 241 runners, 241 matched to the exchange's markets
+  settled books for 29 of 29 markets
+== 2026-10-31 (win): books from s3://ashcroft/betfair_live/2026-10-31/
+  374,898 book rows, 1,372 catalogue rows, 1,775 ledger rows, 442 prices
+  46 GB/IE WIN markets; 442 prices matched to them
+  price files: 369 runners, 369 matched to the exchange's markets
+  settled books for 40 of 46 markets
+== 2026-11-02 (win): books from s3://ashcroft/betfair_live/2026-11-02/
+  287,540 book rows, 854 catalogue rows, 1,589 ledger rows, 285 prices
+  30 GB/IE WIN markets; 285 prices matched to them
+  price files: 269 runners, 269 matched to the exchange's markets
+  settled books for 30 of 30 markets
+== 2026-11-06 (win): books from s3://ashcroft/betfair_live/2026-11-06/
+  221,668 book rows, 1,014 catalogue rows, 1,150 ledger rows, 332 prices
+  36 GB/IE WIN markets; 332 prices matched to them
+  price files: 319 runners, 319 matched to the exchange's markets
+  settled books for 36 of 36 markets
+== 2026-11-08 (win): books from s3://ashcroft/betfair_live/2026-11-08/
+  118,304 book rows, 585 catalogue rows, 879 ledger rows, 196 prices
+  22 GB/IE WIN markets; 196 prices matched to them
+  price files: 187 runners, 187 matched to the exchange's markets
+  settled books for 22 of 22 markets
+== 2026-11-10 (win): books from s3://ashcroft/betfair_live/2026-11-10/
+  98,463 book rows, 485 catalogue rows, 588 ledger rows, 159 prices
+  20 GB/IE WIN markets; 159 prices matched to them
+  price files: 136 runners, 136 matched to the exchange's markets
+  settled books for 19 of 20 markets
+== 2026-11-12 (win): books from s3://ashcroft/betfair_live/2026-11-12/
+  119,938 book rows, 603 catalogue rows, 761 ledger rows, 201 prices
+  21 GB/IE WIN markets; 201 prices matched to them
+  price files: 192 runners, 192 matched to the exchange's markets
+  settled books for 21 of 21 markets
+== 2026-11-16 (win): books from s3://ashcroft/betfair_live/2026-11-16/
+  103,946 book rows, 465 catalogue rows, 658 ledger rows, 155 prices
+  16 GB/IE WIN markets; 155 prices matched to them
+  price files: 151 runners, 151 matched to the exchange's markets
+  settled books for 16 of 16 markets
+== 2026-11-17 (win): books from s3://ashcroft/betfair_live/2026-11-17/
+  119,768 book rows, 926 catalogue rows, 210 ledger rows, 292 prices
+  25 GB/IE WIN markets; 292 prices matched to them
+  price files: 258 runners, 258 matched to the exchange's markets
+  settled books for 25 of 25 markets
+== 2026-11-18 (win): books from s3://ashcroft/betfair_live/2026-11-18/
+  227,225 book rows, 1,057 catalogue rows, 954 ledger rows, 338 prices
+  31 GB/IE WIN markets; 338 prices matched to them
+  price files: 325 runners, 325 matched to the exchange's markets
+  settled books for 31 of 31 markets
+== 2026-11-21 (win): books from s3://ashcroft/betfair_live/2026-11-21/
+  283,786 book rows, 1,407 catalogue rows, 1,345 ledger rows, 459 prices
+  46 GB/IE WIN markets; 459 prices matched to them
+  price files: 440 runners, 440 matched to the exchange's markets
+  settled books for 46 of 46 markets
+== 2026-11-25 (win): books from s3://ashcroft/betfair_live/2026-11-25/
+  296,041 book rows, 1,375 catalogue rows, 1,067 ledger rows, 446 prices
+  40 GB/IE WIN markets; 446 prices matched to them
+  price files: 422 runners, 422 matched to the exchange's markets
+  settled books for 40 of 40 markets
+== 2026-11-28 (win): books from s3://ashcroft/betfair_live/2026-11-28/
+  276,833 book rows, 1,364 catalogue rows, 1,370 ledger rows, 451 prices
+  45 GB/IE WIN markets; 451 prices matched to them
+  price files: 421 runners, 421 matched to the exchange's markets
+  settled books for 45 of 45 markets
+== 2026-12-03 (win): books from s3://ashcroft/betfair_live/2026-12-03/
+  237,793 book rows, 1,186 catalogue rows, 952 ledger rows, 380 prices
+  44 GB/IE WIN markets; 380 prices matched to them
+  price files: 370 runners, 370 matched to the exchange's markets
+  settled books for 44 of 44 markets
+== 2026-12-06 (win): books from s3://ashcroft/betfair_live/2026-12-06/
+  160,000 book rows, 805 catalogue rows, 602 ledger rows, 255 prices
+  22 GB/IE WIN markets; 255 prices matched to them
+  price files: 248 runners, 248 matched to the exchange's markets
+  settled books for 22 of 22 markets
+== 2026-12-08 (win): books from s3://ashcroft/betfair_live/2026-12-08/
+  212,660 book rows, 999 catalogue rows, 955 ledger rows, 332 prices
+  32 GB/IE WIN markets; 332 prices matched to them
+  price files: 313 runners, 313 matched to the exchange's markets
+  settled books for 32 of 32 markets
+== 2026-12-11 (win): books from s3://ashcroft/betfair_live/2026-12-11/
+  187,643 book rows, 1,084 catalogue rows, 855 ledger rows, 350 prices
+  37 GB/IE WIN markets; 350 prices matched to them
+  price files: 337 runners, 337 matched to the exchange's markets
+  settled books for 37 of 37 markets
+== 2026-12-14 (win): books from s3://ashcroft/betfair_live/2026-12-14/
+  206,034 book rows, 1,032 catalogue rows, 1,041 ledger rows, 343 prices
+  33 GB/IE WIN markets; 343 prices matched to them
+  price files: 327 runners, 327 matched to the exchange's markets
+  settled books for 33 of 33 markets
+== 2026-12-18 (win): books from s3://ashcroft/betfair_live/2026-12-18/
+  283,562 book rows, 1,336 catalogue rows, 1,143 ledger rows, 435 prices
+  40 GB/IE WIN markets; 435 prices matched to them
+  price files: 418 runners, 418 matched to the exchange's markets
+  settled books for 40 of 40 markets
+== 2026-12-20 (win): books from s3://ashcroft/betfair_live/2026-12-20/
+  75,009 book rows, 381 catalogue rows, 356 ledger rows, 127 prices
+  16 GB/IE WIN markets; 127 prices matched to them
+  price files: 119 runners, 119 matched to the exchange's markets
+  settled books for 16 of 16 markets
+2. THE MORNING: the served closing model's race cross-entropy against the BSP book x 1000 (05:16 rewards a stretched price: 08:00 is the one to read)
+   memory less served at 05:16: 1,694 races, -1.262 (-1.435 to -1.095)
+   memory less served at 08:00: 1,668 races, -0.799 (-0.929 to -0.669)
+   seq less memory at 05:16: 1,694 races, -1.241 (-1.361 to -1.129)
+   seq less memory at 08:00: 1,668 races, -0.420 (-0.497 to -0.343)
+   seq less control at 05:16: 1,694 races, -0.451 (-0.526 to -0.376)
+   seq less control at 08:00: 1,668 races, -0.340 (-0.399 to -0.280)
+   seq_gb less memory at 05:16: 1,694 races, -0.801 (-0.874 to -0.731)
+   seq_gb less memory at 08:00: 1,668 races, -0.247 (-0.303 to -0.190)
+   seq_gb less control_gb at 05:16: 1,694 races, -0.160 (-0.217 to -0.100)
+   seq_gb less control_gb at 08:00: 1,668 races, -0.200 (-0.245 to -0.156)
+   seq less seq_gb at 05:16: 1,694 races, -0.441 (-0.504 to -0.380)
+   seq less seq_gb at 08:00: 1,668 races, -0.173 (-0.217 to -0.130)
+   control less memory at 05:16: 1,694 races, -0.791 (-0.882 to -0.713)
+   control less memory at 08:00: 1,668 races, -0.080 (-0.125 to -0.035)
+   placebo less control at 05:16: 1,694 races, +1.274 (+1.036 to +1.520)
+   placebo less control at 08:00: 1,668 races, +1.079 (+0.874 to +1.292)
+   seq less served at 05:16: 1,694 races, -2.503 (-2.739 to -2.290)
+   seq less served at 08:00: 1,668 races, -1.218 (-1.377 to -1.068)
+3. THE LIVE RULE, closed at the BSP after cuts
+   control: 16,703 fills, GBP2,160 a day, expected +6.25%, CLV +6.20%, GBP+129.20 a day (sd 105)
+   memory: 17,217 fills, GBP2,154 a day, expected +6.27%, CLV +6.01%, GBP+124.71 a day (sd 108)
+   placebo: 17,461 fills, GBP2,289 a day, expected +6.34%, CLV +3.76%, GBP+81.67 a day (sd 103)
+   seq: 16,468 fills, GBP2,153 a day, expected +6.25%, CLV +6.57%, GBP+136.64 a day (sd 109)
+   served: 18,642 fills, GBP2,281 a day, expected +6.02%, CLV +4.59%, GBP+100.15 a day (sd 107)
+   seq less memory, GBP a day (11.93, 4.14, 19.74); at equal stakes (12.0, 4.2, 19.81); last 20 days (17.72, 4.87, 30.4); ahead 34 of 54; without the best 3 days +7.73; DSR 0.229921
+   seq less control, GBP a day (7.44, 0.52, 14.42); at equal stakes (7.91, 0.96, 14.91); last 20 days (11.84, -0.66, 23.75); ahead 32 of 54; without the best 3 days +3.84; DSR 0.071709
+   control less memory, GBP a day (4.48, -0.17, 9.02); at equal stakes (4.11, -0.57, 8.66); last 20 days (5.87, -0.13, 12.02); ahead 33 of 54; without the best 3 days +2.21; DSR 0.059099
+   placebo less control, GBP a day (-47.53, -59.11, -35.93); at equal stakes (-52.13, -63.46, -40.7); last 20 days (-50.28, -68.26, -32.6); ahead 9 of 54; without the best 3 days -53.59; DSR 0.0
+   memory less served, GBP a day (24.56, 14.51, 35.24); at equal stakes (31.92, 21.43, 43.08); last 20 days (36.62, 15.15, 59.99); ahead 41 of 54; without the best 3 days +17.62; DSR 0.749215
+   seq less served, GBP a day (36.49, 25.27, 47.74); at equal stakes (44.63, 32.88, 56.39); last 20 days (54.33, 31.39, 77.93); ahead 42 of 54; without the best 3 days +28.56; DSR 0.983928
+   seq: READING 1 PASS, READING 2 PASS
+done in 119 min

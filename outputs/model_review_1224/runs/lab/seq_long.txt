@@ -1,0 +1,231 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+race_results: 718,423 runs 2020-06-01 to 2026-03-27, 633,535 of them the lab's 633,535; pounds beaten known 0.940, class 0.719
+  gate + 2023, fold 0: taught by 149,633 runners from 2023-09-30 to 2024-12-26 less the first 90 days, 23,309 of 23,309 scored, our miss on the last run known for 0.935 (18s)
+  gate + 2023, fold 1: taught by 173,074 runners from 2023-09-30 to 2025-03-27 less the first 90 days, 33,385 of 33,385 scored, our miss on the last run known for 0.908 (21s)
+  gate + 2023, fold 2: taught by 206,386 runners from 2023-09-30 to 2025-06-26 less the first 90 days, 32,471 of 32,471 scored, our miss on the last run known for 0.927 (25s)
+  gate + 2023, fold 3: taught by 238,784 runners from 2023-09-30 to 2025-09-25 less the first 90 days, 30,064 of 30,064 scored, our miss on the last run known for 0.916 (29s)
+  gate + 2023, fold 4: taught by 268,617 runners from 2023-09-30 to 2025-12-22 less the first 90 days, 22,638 of 22,638 scored, our miss on the last run known for 0.938 (32s)
+  gate + 2021, fold 0: taught by 428,738 runners from 2021-07-01 to 2024-12-26 less the first 90 days, 23,309 of 23,309 scored, our miss on the last run known for 0.935 (52s)
+  gate + 2021, fold 1: taught by 452,179 runners from 2021-07-01 to 2025-03-27 less the first 90 days, 33,385 of 33,385 scored, our miss on the last run known for 0.908 (56s)
+  gate + 2021, fold 2: taught by 485,491 runners from 2021-07-01 to 2025-06-26 less the first 90 days, 32,471 of 32,471 scored, our miss on the last run known for 0.927 (60s)
+  gate + 2021, fold 3: taught by 517,889 runners from 2021-07-01 to 2025-09-25 less the first 90 days, 30,064 of 30,064 scored, our miss on the last run known for 0.916 (63s)
+  gate + 2021, fold 4: taught by 547,722 runners from 2021-07-01 to 2025-12-22 less the first 90 days, 22,638 of 22,638 scored, our miss on the last run known for 0.938 (67s)
+  half + 2023, fold 0: taught by 149,633 runners from 2023-09-30 to 2024-12-26 less the first 90 days, 23,309 of 23,309 scored, our miss on the last run known for 0.935 (18s)
+  half + 2023, fold 1: taught by 173,074 runners from 2023-09-30 to 2025-03-27 less the first 90 days, 33,385 of 33,385 scored, our miss on the last run known for 0.908 (21s)
+  half + 2023, fold 2: taught by 206,386 runners from 2023-09-30 to 2025-06-26 less the first 90 days, 32,471 of 32,471 scored, our miss on the last run known for 0.927 (25s)
+  half + 2023, fold 3: taught by 238,784 runners from 2023-09-30 to 2025-09-25 less the first 90 days, 30,064 of 30,064 scored, our miss on the last run known for 0.916 (29s)
+  half + 2023, fold 4: taught by 268,617 runners from 2023-09-30 to 2025-12-22 less the first 90 days, 22,638 of 22,638 scored, our miss on the last run known for 0.938 (32s)
+  half + 2021, fold 0: taught by 428,738 runners from 2021-07-01 to 2024-12-26 less the first 90 days, 23,309 of 23,309 scored, our miss on the last run known for 0.935 (52s)
+  half + 2021, fold 1: taught by 452,179 runners from 2021-07-01 to 2025-03-27 less the first 90 days, 33,385 of 33,385 scored, our miss on the last run known for 0.908 (56s)
+  half + 2021, fold 2: taught by 485,491 runners from 2021-07-01 to 2025-06-26 less the first 90 days, 32,471 of 32,471 scored, our miss on the last run known for 0.927 (60s)
+  half + 2021, fold 3: taught by 517,889 runners from 2021-07-01 to 2025-09-25 less the first 90 days, 30,064 of 30,064 scored, our miss on the last run known for 0.916 (64s)
+  half + 2021, fold 4: taught by 547,722 runners from 2021-07-01 to 2025-12-22 less the first 90 days, 22,638 of 22,638 scored, our miss on the last run known for 0.938 (68s)
+--- as they are: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  gate                               error 0.3617  CE  67.13  Brier skill -0.0258  concordance 0.6659
+  gate + layer since 2023            error 0.3462  CE  63.02  Brier skill -0.0232  concordance 0.6669
+     less gate + memory: error -0.0035 (-0.0038 to -0.0032)  CE -0.96 (-1.04 to -0.87)  Brier skill +0.0002 (-0.0000 to +0.0005)  concordance +0.0004 (+0.0002 to +0.0007)
+     the winner beside the BSP: weight on its shift from gate +0.289 (se 0.113, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + memory -0.280 (se 0.249)
+  gate + control since 2023          error 0.3477  CE  63.72  Brier skill -0.0236  concordance 0.6664
+     the winner beside the BSP: weight on its shift from gate +0.278 (se 0.120, ABOVE ZERO)
+  gate + memory                      error 0.3497  CE  63.98  Brier skill -0.0234  concordance 0.6665
+     less gate: error -0.0120 (-0.0125 to -0.0115)  CE -3.16 (-3.36 to -2.95)  Brier skill +0.0024 (+0.0016 to +0.0031)  concordance +0.0006 (+0.0001 to +0.0010)
+     the winner beside the BSP: weight on its shift from gate +0.302 (se 0.106, ABOVE ZERO)
+  gate + layer since 2021            error 0.3476  CE  62.76  Brier skill -0.0231  concordance 0.6667
+     less gate + layer since 2023: error +0.0014 (+0.0012 to +0.0016)  CE -0.26 (-0.30 to -0.21)  Brier skill +0.0001 (-0.0000 to +0.0003)  concordance -0.0002 (-0.0003 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.289 (se 0.115, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + layer since 2023 -0.110 (se 0.493)
+  gate + control since 2021          error 0.3491  CE  63.43  Brier skill -0.0234  concordance 0.6666
+     less gate + control since 2023: error +0.0014 (+0.0013 to +0.0016)  CE -0.29 (-0.34 to -0.24)  Brier skill +0.0002 (+0.0001 to +0.0004)  concordance +0.0002 (+0.0000 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate +0.302 (se 0.118, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + control since 2023 +0.754 (se 0.588)
+--- curve matched: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  gate                               error 0.3573  CE  68.69  Brier skill -0.0262  concordance 0.6659
+  gate + layer since 2023            error 0.3440  CE  64.17  Brier skill -0.0235  concordance 0.6669
+     less gate + memory: error -0.0041 (-0.0044 to -0.0038)  CE -0.71 (-0.80 to -0.62)  Brier skill +0.0000 (-0.0002 to +0.0003)  concordance +0.0004 (+0.0002 to +0.0007)
+     the winner beside the BSP: weight on its shift from gate +0.252 (se 0.107, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + memory -0.252 (se 0.242)
+       fold 1 -0.0023* -0.56* | fold 2 -0.0036* -0.77* | fold 3 -0.0048* -0.75* | fold 4 -0.0066* -0.80*
+       flat -0.0029* -0.73* | aw -0.0046* -0.76* | hurdle -0.0071* -0.86* | chase -0.0015* -0.46* | nhflat -0.0015* -0.15 
+       1-4 -0.0012* -4.11* | 4-8 -0.0020* +0.72* | 8-16 -0.0026* +0.58* | 16-40 -0.0014* +1.40* | 40+ -0.0113* +13.76*
+  gate + control since 2023          error 0.3452  CE  64.76  Brier skill -0.0239  concordance 0.6664
+     the winner beside the BSP: weight on its shift from gate +0.236 (se 0.113, ABOVE ZERO)
+  gate + memory                      error 0.3481  CE  64.88  Brier skill -0.0235  concordance 0.6665
+     less gate: error -0.0092 (-0.0097 to -0.0088)  CE -3.81 (-4.00 to -3.59)  Brier skill +0.0027 (+0.0019 to +0.0034)  concordance +0.0006 (+0.0001 to +0.0010)
+     the winner beside the BSP: weight on its shift from gate +0.268 (se 0.101, ABOVE ZERO)
+       fold 1 -0.0098* -4.02* | fold 2 -0.0099* -4.05* | fold 3 -0.0081* -3.13* | fold 4 -0.0090* -4.03*
+       flat -0.0098* -3.82* | aw -0.0101* -4.43* | hurdle -0.0078* -3.42* | chase -0.0089* -2.75* | nhflat -0.0081* -6.16*
+       1-4 -0.0087* -8.72* | 4-8 -0.0087* -2.99* | 8-16 -0.0091* +0.41  | 16-40 -0.0129* +3.28* | 40+ -0.0067* +1.04 
+  gate + layer since 2021            error 0.3436  CE  64.11  Brier skill -0.0235  concordance 0.6667
+     less gate + layer since 2023: error -0.0004 (-0.0005 to -0.0002)  CE -0.06 (-0.10 to -0.02)  Brier skill +0.0000 (-0.0001 to +0.0002)  concordance -0.0002 (-0.0003 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate +0.260 (se 0.108, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + layer since 2023 +0.070 (se 0.496)
+       fold 1 -0.0008* -0.21* | fold 2 -0.0001  -0.04  | fold 3 -0.0003* +0.03  | fold 4 -0.0002  +0.03 
+       flat -0.0004* -0.11* | aw +0.0003* +0.10* | hurdle -0.0009* -0.03  | chase -0.0006* -0.18* | nhflat -0.0006  -0.28*
+       1-4 -0.0002* +0.57* | 4-8 -0.0004* -0.29* | 8-16 -0.0002  -0.45* | 16-40 +0.0000  -0.66* | 40+ -0.0010* -1.19*
+  gate + control since 2021          error 0.3450  CE  64.71  Brier skill -0.0238  concordance 0.6666
+     less gate + control since 2023: error -0.0002 (-0.0003 to -0.0001)  CE -0.05 (-0.08 to -0.01)  Brier skill +0.0001 (-0.0000 to +0.0002)  concordance +0.0002 (+0.0000 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate +0.265 (se 0.112, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate + control since 2023 +1.100 (se 0.624, ABOVE ZERO)
+       fold 1 -0.0005* -0.01  | fold 2 -0.0001  -0.09* | fold 3 -0.0003* -0.08* | fold 4 +0.0003* +0.01 
+       flat -0.0002* +0.02  | aw +0.0005* +0.03  | hurdle -0.0008* -0.12* | chase -0.0005* -0.12* | nhflat +0.0001  -0.50*
+       1-4 -0.0004* -0.28* | 4-8 +0.0002* -0.08  | 8-16 -0.0002* +0.33* | 16-40 -0.0002* +0.55* | 40+ -0.0004* -1.13*
+--- as they are: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  half                               error 0.3521  CE  64.62  Brier skill -0.0248  concordance 0.6668
+  half + layer since 2023            error 0.3385  CE  60.78  Brier skill -0.0222  concordance 0.6676
+     less half + memory: error -0.0033 (-0.0035 to -0.0030)  CE -1.10 (-1.19 to -1.02)  Brier skill +0.0003 (+0.0000 to +0.0006)  concordance +0.0002 (-0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.340 (se 0.118, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + memory -0.273 (se 0.248)
+  half + control since 2023          error 0.3404  CE  61.69  Brier skill -0.0227  concordance 0.6672
+     the winner beside the BSP: weight on its shift from half +0.352 (se 0.126, ABOVE ZERO)
+  half + memory                      error 0.3417  CE  61.88  Brier skill -0.0225  concordance 0.6674
+     less half: error -0.0104 (-0.0108 to -0.0099)  CE -2.74 (-2.94 to -2.55)  Brier skill +0.0023 (+0.0016 to +0.0030)  concordance +0.0006 (+0.0002 to +0.0011)
+     the winner beside the BSP: weight on its shift from half +0.344 (se 0.109, ABOVE ZERO)
+  half + layer since 2021            error 0.3398  CE  60.63  Brier skill -0.0221  concordance 0.6678
+     less half + layer since 2023: error +0.0013 (+0.0011 to +0.0014)  CE -0.15 (-0.20 to -0.11)  Brier skill +0.0000 (-0.0001 to +0.0002)  concordance +0.0002 (+0.0000 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.331 (se 0.118, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + layer since 2023 -0.211 (se 0.497)
+  half + control since 2021          error 0.3416  CE  61.47  Brier skill -0.0225  concordance 0.6675
+     less half + control since 2023: error +0.0013 (+0.0011 to +0.0014)  CE -0.22 (-0.27 to -0.18)  Brier skill +0.0002 (+0.0000 to +0.0003)  concordance +0.0003 (+0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.361 (se 0.123, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + control since 2023 +0.612 (se 0.589)
+--- curve matched: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  half                               error 0.3485  CE  66.05  Brier skill -0.0253  concordance 0.6668
+  half + layer since 2023            error 0.3364  CE  61.85  Brier skill -0.0225  concordance 0.6676
+     less half + memory: error -0.0042 (-0.0044 to -0.0039)  CE -0.92 (-1.01 to -0.83)  Brier skill +0.0002 (-0.0001 to +0.0005)  concordance +0.0002 (-0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.303 (se 0.111, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + memory -0.240 (se 0.240)
+       fold 1 -0.0029* -0.78* | fold 2 -0.0036* -0.94* | fold 3 -0.0046* -0.98* | fold 4 -0.0063* -1.02*
+       flat -0.0032* -0.92* | aw -0.0048* -0.97* | hurdle -0.0066* -1.14* | chase -0.0019* -0.69* | nhflat -0.0011  +0.04 
+       1-4 -0.0019* -4.27* | 4-8 -0.0028* +0.73* | 8-16 -0.0032* +0.54* | 16-40 -0.0021* +0.63* | 40+ -0.0093* +10.43*
+  half + control since 2023          error 0.3381  CE  62.66  Brier skill -0.0230  concordance 0.6672
+     the winner beside the BSP: weight on its shift from half +0.307 (se 0.119, ABOVE ZERO)
+  half + memory                      error 0.3405  CE  62.77  Brier skill -0.0227  concordance 0.6674
+     less half: error -0.0080 (-0.0085 to -0.0075)  CE -3.28 (-3.49 to -3.08)  Brier skill +0.0026 (+0.0018 to +0.0033)  concordance +0.0006 (+0.0002 to +0.0011)
+     the winner beside the BSP: weight on its shift from half +0.310 (se 0.104, ABOVE ZERO)
+       fold 1 -0.0080* -3.31* | fold 2 -0.0087* -3.41* | fold 3 -0.0070* -2.78* | fold 4 -0.0083* -3.67*
+       flat -0.0083* -3.15* | aw -0.0093* -4.00* | hurdle -0.0066* -3.00* | chase -0.0075* -2.20* | nhflat -0.0066* -5.84*
+       1-4 -0.0075* -7.48* | 4-8 -0.0071* -2.18* | 8-16 -0.0083* +0.27  | 16-40 -0.0118* +2.03* | 40+ -0.0050* -1.71*
+  half + layer since 2021            error 0.3360  CE  61.85  Brier skill -0.0226  concordance 0.6678
+     less half + layer since 2023: error -0.0003 (-0.0005 to -0.0002)  CE -0.00 (-0.04 to +0.04)  Brier skill -0.0000 (-0.0002 to +0.0001)  concordance +0.0002 (+0.0000 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.303 (se 0.111, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + layer since 2023 -0.019 (se 0.496)
+       fold 1 -0.0007* -0.19* | fold 2 +0.0000  +0.01  | fold 3 -0.0004* +0.10* | fold 4 -0.0002  +0.11*
+       flat -0.0003* -0.08* | aw +0.0003* +0.13* | hurdle -0.0008* +0.08  | chase -0.0005* -0.09  | nhflat -0.0006  -0.32*
+       1-4 -0.0000  +0.61* | 4-8 -0.0001  -0.13  | 8-16 -0.0002* -0.54* | 16-40 +0.0003* -0.99* | 40+ -0.0013* +0.22 
+  half + control since 2021          error 0.3378  CE  62.63  Brier skill -0.0229  concordance 0.6675
+     less half + control since 2023: error -0.0002 (-0.0004 to -0.0001)  CE -0.03 (-0.06 to +0.01)  Brier skill +0.0001 (-0.0000 to +0.0002)  concordance +0.0003 (+0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from half +0.324 (se 0.116, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from half + control since 2023 +0.979 (se 0.627)
+       fold 1 -0.0004* +0.06  | fold 2 -0.0001  -0.07* | fold 3 -0.0004* -0.08* | fold 4 -0.0001  -0.03 
+       flat -0.0002* +0.06  | aw +0.0002* +0.03  | hurdle -0.0007* -0.06  | chase -0.0004* -0.12* | nhflat -0.0000  -0.88*
+       1-4 -0.0005* +0.06  | 4-8 +0.0001  -0.55* | 8-16 +0.0001  -0.07  | 16-40 +0.0003* +1.22* | 40+ -0.0013* +1.69*
+gate: the layer since 2021 against its own control
+--- as they are: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  gate + control since 2021          error 0.3491  CE  63.43  Brier skill -0.0234  concordance 0.6666
+  gate + layer since 2021            error 0.3476  CE  62.76  Brier skill -0.0231  concordance 0.6667
+     less gate + control since 2021: error -0.0015 (-0.0017 to -0.0014)  CE -0.68 (-0.74 to -0.63)  Brier skill +0.0003 (+0.0001 to +0.0005)  concordance +0.0002 (-0.0000 to +0.0004)
+--- curve matched: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  gate + control since 2021          error 0.3450  CE  64.71  Brier skill -0.0238  concordance 0.6666
+  gate + layer since 2021            error 0.3436  CE  64.11  Brier skill -0.0235  concordance 0.6667
+     less gate + control since 2021: error -0.0014 (-0.0016 to -0.0012)  CE -0.60 (-0.67 to -0.55)  Brier skill +0.0003 (+0.0001 to +0.0005)  concordance +0.0002 (-0.0000 to +0.0004)
+       fold 1 -0.0015* -0.45* | fold 2 -0.0015* -0.52* | fold 3 -0.0013* -0.67* | fold 4 -0.0014* -0.84*
+       flat -0.0015* -0.43* | aw -0.0020* -1.01* | hurdle -0.0012* -0.87* | chase -0.0008* -0.30* | nhflat +0.0004  +1.13*
+       1-4 -0.0023* -2.78* | 4-8 -0.0010* -1.26* | 8-16 -0.0013* +1.33* | 16-40 -0.0012* +4.59* | 40+ -0.0018* +7.82*
+half: the layer since 2021 against its own control
+--- as they are: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  half + control since 2021          error 0.3416  CE  61.47  Brier skill -0.0225  concordance 0.6675
+  half + layer since 2021            error 0.3398  CE  60.63  Brier skill -0.0221  concordance 0.6678
+     less half + control since 2021: error -0.0019 (-0.0020 to -0.0017)  CE -0.84 (-0.90 to -0.79)  Brier skill +0.0003 (+0.0002 to +0.0005)  concordance +0.0003 (+0.0001 to +0.0005)
+--- curve matched: 118,558 runners of folds 1, 2, 3, 4 (0 scored runners in races some arm has not priced)
+  half + control since 2021          error 0.3378  CE  62.63  Brier skill -0.0229  concordance 0.6675
+  half + layer since 2021            error 0.3360  CE  61.85  Brier skill -0.0226  concordance 0.6678
+     less half + control since 2021: error -0.0018 (-0.0020 to -0.0016)  CE -0.79 (-0.85 to -0.73)  Brier skill +0.0004 (+0.0002 to +0.0006)  concordance +0.0003 (+0.0001 to +0.0005)
+       fold 1 -0.0020* -0.63* | fold 2 -0.0018* -0.68* | fold 3 -0.0016* -0.86* | fold 4 -0.0018* -1.05*
+       flat -0.0019* -0.62* | aw -0.0023* -1.20* | hurdle -0.0015* -1.06* | chase -0.0013* -0.43* | nhflat -0.0004  +0.86*
+       1-4 -0.0027* -2.76* | 4-8 -0.0017* -1.36* | 8-16 -0.0017* +0.94* | 16-40 -0.0014* +3.86* | 40+ -0.0019* +6.95*
+
+=== seq_long: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  seq_long                     error 0.3425  cross-entropy   61.45  Brier skill -0.0233  concordance 0.6689
+  gate_fxhm                    error 0.3643  cross-entropy   67.69  Brier skill -0.0270  concordance 0.6671
+  cx2                          error 0.3559  cross-entropy   67.76  Brier skill -0.0269  concordance 0.6676
+seq_long less each, 90% race interval
+  less gate_fxhm               error -0.02179 (-0.02242 to -0.02125)  cross-entropy -6.25 (-6.49 to -6.02)  Brier skill +0.00366 (+0.00291 to +0.00435)  concordance +0.00176 (+0.00131 to +0.00223)
+  less cx2                     error -0.01343 (-0.01396 to -0.01293)  cross-entropy -6.32 (-6.53 to -6.10)  Brier skill +0.00364 (+0.00296 to +0.00434)  concordance +0.00124 (+0.00084 to +0.00169)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3562  -0.02124 (-0.02274 to -0.01975)  -4.98 (-5.59 to -4.39)
+    fold 1         33,385 0.3446  -0.02035 (-0.02151 to -0.01919)  -6.73 (-7.22 to -6.24)
+    fold 2         32,471 0.3220  -0.02157 (-0.02277 to -0.02045)  -7.05 (-7.53 to -6.57)
+    fold 3         30,064 0.3541  -0.02058 (-0.02194 to -0.01930)  -5.57 (-6.10 to -5.08)
+    fold 4         22,638 0.3391  -0.02643 (-0.02803 to -0.02484)  -6.62 (-7.23 to -6.00)
+    flat           45,328 0.3314  -0.02020 (-0.02122 to -0.01929)  -6.70 (-7.12 to -6.30)
+    aw             37,957 0.3309  -0.02317 (-0.02427 to -0.02205)  -6.48 (-6.95 to -6.05)
+    hurdle         36,535 0.3715  -0.02621 (-0.02760 to -0.02492)  -6.29 (-6.81 to -5.80)
+    chase          17,140 0.2941  -0.01618 (-0.01757 to -0.01491)  -4.70 (-5.14 to -4.23)
+    nhflat          4,907 0.4872  -0.01263 (-0.01597 to -0.00952)  -6.58 (-8.38 to -4.85)
+    BSP 1-4        15,277 0.2415  -0.01588 (-0.01715 to -0.01459)  -10.93 (-12.00 to -9.95)
+    BSP 4-8        29,343 0.2484  -0.01663 (-0.01759 to -0.01568)  -12.50 (-13.35 to -11.61)
+    BSP 8-16       32,523 0.2875  -0.01087 (-0.01185 to -0.00988)  -3.05 (-3.94 to -2.13)
+    BSP 16-40      31,120 0.3656  -0.01601 (-0.01717 to -0.01479)  +15.79 (+14.51 to +16.93)
+    BSP 40+        33,604 0.5022  -0.04492 (-0.04654 to -0.04337)  +50.85 (+49.17 to +52.57)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3562  -0.01268 (-0.01403 to -0.01130)  -6.38 (-6.96 to -5.81)
+    fold 1         33,385 0.3446  -0.01204 (-0.01304 to -0.01101)  -5.84 (-6.29 to -5.36)
+    fold 2         32,471 0.3220  -0.01306 (-0.01425 to -0.01207)  -5.80 (-6.26 to -5.41)
+    fold 3         30,064 0.3541  -0.01469 (-0.01593 to -0.01352)  -6.66 (-7.16 to -6.18)
+    fold 4         22,638 0.3391  -0.01513 (-0.01630 to -0.01387)  -7.17 (-7.74 to -6.57)
+    flat           45,328 0.3314  -0.01209 (-0.01295 to -0.01124)  -5.45 (-5.83 to -5.07)
+    aw             37,957 0.3309  -0.01577 (-0.01678 to -0.01479)  -7.66 (-8.11 to -7.20)
+    hurdle         36,535 0.3715  -0.01428 (-0.01533 to -0.01326)  -6.70 (-7.16 to -6.19)
+    chase          17,140 0.2941  -0.01211 (-0.01337 to -0.01079)  -4.51 (-4.99 to -3.98)
+    nhflat          4,907 0.4872  -0.00608 (-0.00886 to -0.00326)  -8.57 (-10.09 to -6.85)
+    BSP 1-4        15,277 0.2415  -0.01689 (-0.01801 to -0.01578)  -14.59 (-15.56 to -13.66)
+    BSP 4-8        29,343 0.2484  -0.01321 (-0.01410 to -0.01230)  -1.84 (-2.61 to -1.02)
+    BSP 8-16       32,523 0.2875  -0.01598 (-0.01693 to -0.01505)  +0.22 (-0.77 to +1.13)
+    BSP 16-40      31,120 0.3656  -0.01652 (-0.01760 to -0.01552)  -1.46 (-2.60 to -0.20)
+    BSP 40+        33,604 0.5022  -0.00672 (-0.00799 to -0.00531)  -8.31 (-9.88 to -6.83)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3437  cross-entropy   61.64  Brier skill -0.0235  concordance 0.6688  weights [0.5, 1.0, 1.0, 1.0, 1.0]
+    less gate_fxhm             error -0.02056 (-0.02114 to -0.02006)  cross-entropy -6.05 (-6.28 to -5.84)  Brier skill +0.00345 (+0.00274 to +0.00409)  concordance +0.00171 (+0.00128 to +0.00217)
+    less seq_long              error +0.00123 (+0.00109 to +0.00136)
+  with cx2                     error 0.3430  cross-entropy   61.77  Brier skill -0.0234  concordance 0.6689  weights [0.5, 1.0, 1.0, 1.0, 1.0]
+    less cx2                   error -0.01286 (-0.01333 to -0.01237)  cross-entropy -5.99 (-6.19 to -5.79)  Brier skill +0.00355 (+0.00293 to +0.00421)  concordance +0.00124 (+0.00087 to +0.00167)
+    less seq_long              error +0.00057 (+0.00046 to +0.00068)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  seq_long                     error 0.3436  cross-entropy   63.13  Brier skill -0.0233  concordance 0.6685
+  gate_fxhm                    error 0.3550  cross-entropy   65.26  Brier skill -0.0249  concordance 0.6678
+  blend with gate_fxhm         error 0.3444  cross-entropy   63.15  Brier skill -0.0233  concordance 0.6685
+  less gate_fxhm               error -0.01142 (-0.01199 to -0.01091)  cross-entropy -2.13 (-2.36 to -1.91)  Brier skill +0.00168 (+0.00098 to +0.00235)  concordance +0.00076 (+0.00036 to +0.00119)
+  blend less gate_fxhm         error -0.01061 (-0.01116 to -0.01013)  cross-entropy -2.11 (-2.33 to -1.91)  Brier skill +0.00159 (+0.00095 to +0.00219)  concordance +0.00077 (+0.00038 to +0.00118)
+  cx2                          error 0.3485  cross-entropy   65.58  Brier skill -0.0249  concordance 0.6682
+  blend with cx2               error 0.3438  cross-entropy   63.27  Brier skill -0.0233  concordance 0.6685
+  less cx2                     error -0.00489 (-0.00538 to -0.00444)  cross-entropy -2.45 (-2.64 to -2.24)  Brier skill +0.00168 (+0.00107 to +0.00234)  concordance +0.00037 (-0.00004 to +0.00079)
+  blend less cx2               error -0.00471 (-0.00516 to -0.00428)  cross-entropy -2.31 (-2.50 to -2.13)  Brier skill +0.00169 (+0.00113 to +0.00229)  concordance +0.00029 (-0.00007 to +0.00070)
+  [3s]
+Curve matched, 118,558 runners of folds 1, 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  seq_long                            raw 0.3398 (60.63)  memory 0.3411 (62.43)  curve 0.3403 (63.40)
+  gate_fxhm                           raw 0.3617 (67.13)  memory 0.3518 (64.50)  curve 0.3500 (65.80)
+  cx2                                 raw 0.3533 (66.93)  memory 0.3455 (64.59)  curve 0.3452 (65.60)
+  half (gate, cx2)                    raw 0.3521 (64.62)  memory 0.3435 (62.35)  curve 0.3422 (63.58)
+  pool (cx2, rx16)                    raw 0.3474 (65.57)  memory 0.3409 (63.25)  curve 0.3409 (62.69)
+  pool (cx2, rx16, seq_long)          raw 0.3362 (61.91)  memory 0.3399 (63.70)  curve 0.3396 (62.86)
+  pool (rx16, seq_long)               raw 0.3378 (62.31)  memory 0.3405 (63.55)  curve 0.3399 (62.73)
+  seq_long less gate_fxhm      error -0.00965 (-0.01026 to -0.00910)  cross-entropy -2.40 (-2.63 to -2.16)  Brier skill +0.00156 (+0.00076 to +0.00226)  concordance +0.00074 (+0.00030 to +0.00119)
+  seq_long less cx2            error -0.00489 (-0.00541 to -0.00436)  cross-entropy -2.20 (-2.43 to -1.97)  Brier skill +0.00183 (+0.00109 to +0.00256)  concordance +0.00029 (-0.00017 to +0.00073)
+  pool (cx2, rx16, seq_long) less pool (cx2, rx16) error -0.00131 (-0.00171 to -0.00089)  cross-entropy +0.17 (+0.02 to +0.33)  Brier skill +0.00061 (+0.00007 to +0.00110)  concordance +0.00016 (-0.00024 to +0.00055)
+  pool (rx16, seq_long) less pool (cx2, rx16) error -0.00104 (-0.00144 to -0.00064)  cross-entropy +0.05 (-0.10 to +0.19)  Brier skill +0.00067 (+0.00018 to +0.00113)  concordance +0.00006 (-0.00032 to +0.00043)
+  pool (cx2, rx16) less gate_fxhm error -0.00907 (-0.00955 to -0.00857)  cross-entropy -3.12 (-3.28 to -2.94)  Brier skill +0.00101 (+0.00044 to +0.00152)  concordance +0.00067 (+0.00023 to +0.00108)
+  [10s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 13,322 whole races on 414 days, 2025-02-01 to 2026-03-27
+  seq_long                     30,122 bets, turnover GBP1,468,572, net CLV GBP+141,113 (+9.61 (+9.33 to +9.89)%), GBP+340.85 a day; held GBP+106,485
+  gate_fxhm                    28,919 bets, turnover GBP1,380,249, net CLV GBP+119,157 (+8.63 (+8.34 to +8.90)%), GBP+287.82 a day; held GBP+74,878
+  blend with gate_fxhm         29,977 bets, turnover GBP1,467,026, net CLV GBP+140,105 (+9.55 (+9.28 to +9.83)%), GBP+338.42 a day; held GBP+103,093
+  seq_long less gate_fxhm      GBP a day +53.03 (+47.22 to +58.98) as staked, +32.53 (+26.45 to +38.97) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +50.60 (+44.95 to +56.35) as staked, +30.58 (+24.63 to +36.88) at gate_fxhm's turnover
+=== seq_long: 38s, prices in out/lab/seq_long.csv ===
+
+seq_long: 15.8 minutes, peak memory 3.4 GB

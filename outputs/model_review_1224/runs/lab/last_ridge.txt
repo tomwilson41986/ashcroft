@@ -1,0 +1,65 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.1m] on pool: 141,867 of 141,867 scored runners priced in whole races
+[   0.4m] frame: 120,885 training rows, 141,867 to score, 1,416 columns of 1,460 features
+[   0.5m] 1,444 columns, 28 of them countries of birth
+[   0.5m] fold 1: 23,309 rows of the folds before it; penalties on the last 7,740 of them
+[   0.7m]   pooled ridge, held-out error by penalty 0.03:0.34941 0.1:0.34686 0.3:0.34544 1:0.34539 3:0.34649 10:0.34792 100:0.34917
+[   0.7m]   by cell, by the pull to the pooled    3000:0.34867 10000:0.34534 30000:0.34473 100000:0.34496
+[   1.0m]   last_ridge: penalty 1, pull 30000; spread of its shift 0.0831; the cells' own weight, by rows 0.031; error 0.34646 -> 0.34617
+[   1.3m]   placebo: penalty 1, pull 30000; spread of its shift 0.0441; the cells' own weight, by rows 0.031; error 0.34646 -> 0.34809
+[   1.3m] fold 2: 56,694 rows of the folds before it; penalties on the last 18,981 of them
+[   1.6m]   pooled ridge, held-out error by penalty 0.03:0.34802 0.1:0.34698 0.3:0.34635 1:0.34638 3:0.34718 10:0.34818 100:0.34867
+[   1.6m]   by cell, by the pull to the pooled    3000:0.35091 10000:0.34814 30000:0.34728 100000:0.34687
+[   1.6m]   last_ridge: penalty 0.3, pull inf; spread of its shift 0.0742; the cells' own weight, by rows 0.000; error 0.32474 -> 0.32171
+[   1.7m]   placebo: penalty 0.3, pull inf; spread of its shift 0.0326; the cells' own weight, by rows 0.000; error 0.32474 -> 0.32585
+[   1.7m] fold 3: 89,165 rows of the folds before it; penalties on the last 30,265 of them
+[   2.0m]   pooled ridge, held-out error by penalty 0.03:0.32300 0.1:0.32248 0.3:0.32220 1:0.32258 3:0.32353 10:0.32466 100:0.32547
+[   2.0m]   by cell, by the pull to the pooled    3000:0.32526 10000:0.32243 30000:0.32154 100000:0.32146
+[   2.4m]   last_ridge: penalty 0.3, pull 100000; spread of its shift 0.0776; the cells' own weight, by rows 0.029; error 0.35792 -> 0.35268
+[   2.7m]   placebo: penalty 0.3, pull 100000; spread of its shift 0.0318; the cells' own weight, by rows 0.030; error 0.35792 -> 0.35878
+[   2.7m] fold 4: 119,229 rows of the folds before it; penalties on the last 40,745 of them
+[   3.1m]   pooled ridge, held-out error by penalty 0.03:0.34489 0.1:0.34499 0.3:0.34546 1:0.34661 3:0.34805 10:0.34937 100:0.34963
+[   3.1m]   by cell, by the pull to the pooled    3000:0.34674 10000:0.34475 30000:0.34422 100000:0.34423
+[   3.5m]   last_ridge: penalty 0.03, pull 30000; spread of its shift 0.1033; the cells' own weight, by rows 0.074; error 0.34200 -> 0.33551
+[   3.8m]   placebo: penalty 0.03, pull 30000; spread of its shift 0.0492; the cells' own weight, by rows 0.076; error 0.34200 -> 0.34400
+[   3.8m] folds 1, 2, 3, 4, 118,558 runners, as they stand
+[   3.8m]   the price                          error 0.3409  CE  63.25  Brier skill -0.0230  concordance 0.6673
+[   3.8m]   curve                              error 0.3427  CE  61.85  Brier skill -0.0226  concordance 0.6673
+     less the price: error +0.0018 (+0.0014 to +0.0022)  CE -1.40 (-1.47 to -1.33)  Brier skill +0.0004 (+0.0002 to +0.0006)  concordance -0.0000 (-0.0001 to +0.0000)
+     the winner beside the BSP: weight on its shift from the price -0.966 (se 0.443)
+[   3.8m]        fold 1 -0.0022* -1.61* | fold 2 -0.0004  -1.85* | fold 3 +0.0062* -1.03* | fold 4 +0.0049* -0.97*
+[   3.8m]        flat -0.0001  -1.70* | aw +0.0028* -1.31* | hurdle +0.0042* -0.88* | chase +0.0001  -1.00* | nhflat +0.0043* -3.92*
+[   3.8m]        1-4 +0.0040* +18.36* | 4-8 -0.0081* +6.70* | 8-16 -0.0133* -17.27* | 16-40 -0.0074* -52.64* | 40+ +0.0328* -106.73*
+[   3.8m]   last_ridge                         error 0.3392  CE  60.27  Brier skill -0.0223  concordance 0.6673
+     less curve: error -0.0035 (-0.0039 to -0.0030)  CE -1.58 (-1.76 to -1.40)  Brier skill +0.0003 (-0.0003 to +0.0009)  concordance +0.0000 (-0.0004 to +0.0005)
+     the winner beside the BSP: weight on its shift from the price -0.182 (se 0.107)
+     the winner beside the BSP: weight on its shift from curve -0.144 (se 0.115)
+[   3.8m]        fold 1 -0.0004  -1.13* | fold 2 -0.0030* -1.32* | fold 3 -0.0053* -1.69* | fold 4 -0.0064* -2.44*
+[   3.8m]        flat -0.0012* -0.81* | aw -0.0050* -2.21* | hurdle -0.0055* -2.11* | chase -0.0036* -1.70* | nhflat -0.0046* -1.55 
+[   3.8m]        1-4 -0.0026* -3.33* | 4-8 -0.0035* +0.03  | 8-16 -0.0048* -0.71  | 16-40 -0.0047* -2.03* | 40+ -0.0014* -2.32*
+[   3.8m]   placebo                            error 0.3441  CE  62.38  Brier skill -0.0228  concordance 0.6672
+     less curve: error +0.0014 (+0.0012 to +0.0016)  CE +0.53 (+0.45 to +0.62)  Brier skill -0.0001 (-0.0004 to +0.0002)  concordance -0.0001 (-0.0004 to +0.0002)
+     the winner beside the BSP: weight on its shift from the price -0.112 (se 0.215)
+     the winner beside the BSP: weight on its shift from curve +0.156 (se 0.247)
+[   3.8m]        fold 1 +0.0016* +0.58* | fold 2 +0.0011* +0.50* | fold 3 +0.0009* +0.29* | fold 4 +0.0021* +0.81*
+[   3.8m]        flat +0.0012* +0.49* | aw +0.0013* +0.55* | hurdle +0.0019* +0.71* | chase +0.0011* +0.35* | nhflat +0.0012  +0.27 
+[   3.8m]        1-4 +0.0009* +0.25  | 4-8 +0.0018* +0.67* | 8-16 +0.0014* +0.78* | 16-40 +0.0016* +0.69* | 40+ +0.0010* +0.29 
+[   3.8m] the same with each curve redrawn on the folds before, 85,173 runners
+[   3.9m]   the price                          error 0.3386  CE  60.81  Brier skill -0.0228  concordance 0.6704
+[   3.9m]   curve                              error 0.3394  CE  60.64  Brier skill -0.0229  concordance 0.6704
+     less the price: error +0.0008 (+0.0006 to +0.0010)  CE -0.16 (-0.20 to -0.13)  Brier skill -0.0000 (-0.0001 to +0.0000)  concordance -0.0000 (-0.0001 to +0.0000)
+[   3.9m]        fold 2 +0.0013* -0.44* | fold 3 +0.0015* -0.04  | fold 4 -0.0008* +0.05 
+[   3.9m]        flat +0.0015* -0.37* | aw +0.0010* -0.18* | hurdle -0.0007* +0.18* | chase +0.0009* -0.09* | nhflat +0.0041* -0.91*
+[   3.9m]        1-4 +0.0014* -0.01  | 4-8 +0.0001  +3.76* | 8-16 -0.0033* +0.27* | 16-40 -0.0037* -9.94* | 40+ +0.0093* -26.77*
+[   3.9m]   last_ridge                         error 0.3341  CE  59.04  Brier skill -0.0222  concordance 0.6706
+     less curve: error -0.0052 (-0.0058 to -0.0047)  CE -1.61 (-1.84 to -1.39)  Brier skill +0.0007 (-0.0001 to +0.0014)  concordance +0.0002 (-0.0002 to +0.0007)
+[   3.9m]        fold 2 -0.0036* -1.09* | fold 3 -0.0061* -1.60* | fold 4 -0.0064* -2.32*
+[   3.9m]        flat -0.0042* -1.07* | aw -0.0054* -2.05* | hurdle -0.0070* -1.93* | chase -0.0028* -1.37* | nhflat -0.0093* -1.53 
+[   3.9m]        1-4 -0.0047* -7.07* | 4-8 -0.0025* -2.58* | 8-16 -0.0023* +3.10* | 16-40 -0.0037* +8.79* | 40+ -0.0121* +21.49*
+[   3.9m]   placebo                            error 0.3408  CE  61.14  Brier skill -0.0232  concordance 0.6702
+     less curve: error +0.0014 (+0.0012 to +0.0017)  CE +0.50 (+0.40 to +0.60)  Brier skill -0.0003 (-0.0006 to +0.0000)  concordance -0.0002 (-0.0005 to +0.0001)
+[   3.9m]        fold 2 +0.0012* +0.48* | fold 3 +0.0011* +0.27* | fold 4 +0.0022* +0.82*
+[   3.9m]        flat +0.0012* +0.44* | aw +0.0016* +0.52* | hurdle +0.0016* +0.61* | chase +0.0012* +0.54* | nhflat +0.0012  -0.09 
+[   3.9m]        1-4 +0.0010* +1.17* | 4-8 +0.0016* +0.67* | 8-16 +0.0012* -0.34  | 16-40 +0.0015* -0.54* | 40+ +0.0017* -1.75*
+
+last_ridge: 3.9 minutes, peak memory 7.3 GB

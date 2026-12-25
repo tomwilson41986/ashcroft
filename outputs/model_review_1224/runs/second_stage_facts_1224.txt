@@ -1,0 +1,27 @@
+live runners found in race_results: 0.926
+days the layer did not apply: none
+live facts: 29,905 runners; on the card 1.000, race facts 0.984, an earlier run 0.920, trainer known 0.999
+29,905 priced runners on 82 days; facts made at 22 min
+layer on 3 days again: largest difference GBP0.00 (repeats)
+layer_spread on 3 days again: largest difference GBP0.00 (repeats)
+82 days
+   served: 82 days, GBP+135.20 a day (sd 132), GBP2,281 staked a day, 5.93 per 100
+   learned: 82 days, GBP+173.25 a day (sd 137), GBP2,662 staked a day, 6.51 per 100
+   served_facts: 82 days, GBP+158.17 a day (sd 126), GBP2,111 staked a day, 7.49 per 100; expected +8.74%, got +7.75%
+   layer: 54 days, GBP+126.87 a day (sd 109), GBP2,155 staked a day, 5.89 per 100
+   layer_learned: 54 days, GBP+158.89 a day (sd 114), GBP2,568 staked a day, 6.19 per 100
+   layer_facts: 54 days, GBP+145.05 a day (sd 100), GBP2,096 staked a day, 6.92 per 100; expected +8.77%, got +7.16%
+   layer_placebo: 54 days, GBP+70.75 a day (sd 83), GBP2,113 staked a day, 3.35 per 100; expected +10.38%, got +3.54%
+   layer_spread: 54 days, GBP+134.35 a day (sd 92), GBP1,997 staked a day, 6.73 per 100
+   layer_spread_facts: 54 days, GBP+144.05 a day (sd 92), GBP2,060 staked a day, 6.99 per 100; expected +9.59%, got +7.23%
+   layer_facts less layer: GBP a day (18.18, 4.42, 32.17); at equal stakes (22.31, 8.43, 36.41); at equal risk (30.83, 16.61, 45.33); last 20 days (30.64, 7.63, 53.46); from 22 Nov (27.34, 9.62, 45.87); ahead 32 of 54; DSR 0.136199
+   layer_spread_facts less layer_spread: GBP a day (9.7, -4.91, 24.39); at equal stakes (5.3, -9.17, 19.7); at equal risk (10.6, -4.09, 25.34); last 20 days (25.98, 2.35, 47.86); from 22 Nov (29.26, 9.24, 49.04); ahead 31 of 54; DSR 0.016857
+   layer_placebo less layer: GBP a day (-56.12, -73.27, -39.04); at equal stakes (-54.69, -71.89, -37.58); at equal risk (-34.0, -52.56, -15.59); last 20 days (-57.62, -87.03, -28.42); from 22 Nov (-50.83, -73.48, -28.51); ahead 13 of 54; DSR 0.0
+   layer_spread_facts less layer: GBP a day (17.18, 2.22, 32.27); at equal stakes (23.87, 8.82, 39.08); at equal risk (44.06, 28.12, 59.97); last 20 days (22.36, -3.35, 47.15); from 22 Nov (30.73, 10.21, 50.83); ahead 32 of 54; DSR 0.085808
+   layer_spread_facts less layer_facts: GBP a day (-1.0, -9.32, 7.31); at equal stakes (1.52, -6.77, 9.81); at equal risk (12.17, 3.76, 20.48); last 20 days (-8.29, -20.82, 4.09); from 22 Nov (3.4, -7.47, 13.98); ahead 27 of 54; DSR 0.000315
+   layer_facts less layer_learned: GBP a day (-13.84, -23.17, -4.73); at equal stakes (18.86, 8.98, 28.76); at equal risk (6.56, -2.8, 15.8); last 20 days (-17.18, -34.7, -0.69); from 22 Nov (-15.43, -28.14, -3.43); ahead 24 of 54; DSR 0.0
+   layer_spread less layer: GBP a day (7.48, -3.74, 18.53); at equal stakes (18.14, 6.95, 29.32); at equal risk (31.56, 20.18, 43.01); last 20 days (-3.62, -20.79, 13.18); from 22 Nov (1.48, -12.78, 15.81); ahead 32 of 54; DSR 0.017151
+   served_facts less served: GBP a day (22.96, 9.88, 36.38); at equal stakes (35.72, 22.13, 49.62); at equal risk (29.61, 16.24, 43.23); last 20 days (34.28, 10.89, 59.27); from 22 Nov (31.34, 11.11, 51.75); ahead 49 of 82; DSR 0.349045
+   served_facts less learned: GBP a day (-15.08, -23.17, -6.93); at equal stakes (26.21, 16.3, 35.97); at equal risk (-2.28, -10.54, 5.89); last 20 days (-7.42, -24.75, 8.9); from 22 Nov (-12.21, -24.27, -0.64); ahead 31 of 82; DSR 0.0
+READING: R1 PASS, R2 FAIL (placebo not above zero); the form to freeze: layer_facts
+done in 149 min

@@ -1,0 +1,113 @@
+name: Shadow price (candidate v2)
+# The candidate's second version (ledger lab-cand-v2-1225) priced on each morning's first card, for the forward test candidate-forward-1225. A SHADOW: it places no bet,
+# changes no served price, writes only under s3://<bucket>/shadow/candidate_v2/ and no live job reads what it writes. Public output: counts and minutes.
+# On GitHub's runner; it stops by itself when there is no card. What a morning was made from is in <day>.json beside its prices.
+on:
+  schedule:
+    - cron: '25 3 * * *'      # after the 03:00 predictions have stored the card
+    - cron: '55 5 * * *'      # again, for a morning whose card came late or whose run failed; a day priced already ends at once
+  workflow_dispatch:
+    inputs:
+      day:
+        description: A day to price (YYYY-MM-DD; empty for today)
+        default: ''
+      setup:
+        description: Store the frozen model first (once)
+        type: boolean
+        default: false
+  push:                      # the first runs, before the file is on the default branch: research/shadow/go.json says which
+    branches: ['claude/happy-ritchie-0cp8eq']
+    paths: ['research/shadow/go.json']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: shadow-candidate
+  cancel-in-progress: false
+
+jobs:
+  price:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      PRED_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+      PRED_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+      PYTHONPATH: '.'
+      # the commit whose features the frozen boosters read (moved only with a line in the ledger): a repair of a feature must not change what they see
+      PIN: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || env.PIN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'          # the lab's, whose build and boosters these are
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: What to do
+        id: what
+        env:
+          DAY: ${{ inputs.day }}
+          SETUP: ${{ inputs.setup }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, zoneinfo
+          setup, day = os.environ.get("SETUP") == "true", os.environ.get("DAY")
+          go = json.load(open("research/shadow/go.json")) if os.environ["GITHUB_EVENT_NAME"] == "push" else {"setup": setup, "days": [day] if day else [] if setup else ["today"]}
+          today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/London")).date()
+          days = [str(today if d == "today" else datetime.date.fromisoformat(d)) for d in go["days"]]             # a day that is none stops here
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"setup={'yes' if go.get('setup') else 'no'}\ndays={' '.join(days)}\nagain={'--again' if go.get('again') else ''}\n")
+          PY
+      - name: Store the frozen model
+        if: steps.what.outputs.setup == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -W ignore -m research.shadow.candidate --setup
+      - name: Free disk space and add swap
+        if: steps.what.outputs.days != ''
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap || true
+          free -h; df -h / | tail -1; nproc
+      - name: Download historic database from S3
+        if: steps.what.outputs.days != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+      - name: Refresh the sectionals table
+        # as predict.yml does; a failure keeps the committed table
+        if: steps.what.outputs.days != ''
+        continue-on-error: true
+        run: |
+          python scripts/build_sectionals.py --fetch --site .sectionals_site \
+            --history-table data/external/sectionals.csv.gz --out .sectionals_site/sectionals.csv.gz \
+            && cp .sectionals_site/sectionals.csv.gz data/external/sectionals.csv.gz
+      - name: Price
+        if: steps.what.outputs.days != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          DAYS: ${{ steps.what.outputs.days }}
+          AGAIN: ${{ steps.what.outputs.again }}
+        run: |
+          set -o pipefail
+          export SHADOW_COMMIT=$(git rev-parse HEAD)
+          ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 300; done ) &
+          bad=0
+          for d in $DAYS; do
+            python -W ignore -m research.shadow.candidate --day "$d" --wait 75 $AGAIN 2>&1 | tee -a shadow.txt || bad=1
+          done
+          kill %1 2>/dev/null || true
+          exit $bad
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; tail -c 20000 shadow.txt 2>/dev/null || echo "nothing priced"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

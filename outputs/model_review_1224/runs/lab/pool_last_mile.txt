@@ -1,0 +1,533 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+141,867 runners; fold 0 is fitted on and never scored; the last mile is read on folds 1 to 4
+the memory reads own, riv: no jockey is named here, and the served memory has his term
+  free, fold 1: weights at 77, 15 and 2.9: stn2 -0.32/-0.53/-0.53; fxhm_rx16_stn +0.34/+0.69/+0.67; cx2 +0.76/+0.61/+0.43; fxhm_rob +0.26/+0.24/+0.33
+  free, fold 2: weights at 77, 15 and 2.9: stn2 -0.38/-0.51/-0.55; fxhm_rx16_stn +0.29/+0.57/+0.60; cx2 +0.72/+0.62/+0.57; fxhm_rob +0.40/+0.34/+0.35
+  free, fold 3: weights at 77, 15 and 2.9: stn2 -0.33/-0.47/-0.52; fxhm_rx16_stn +0.29/+0.54/+0.55; cx2 +0.72/+0.64/+0.60; fxhm_rob +0.35/+0.32/+0.35
+  free, fold 4: weights at 77, 15 and 2.9: stn2 -0.34/-0.49/-0.54; fxhm_rx16_stn +0.32/+0.57/+0.58; cx2 +0.70/+0.62/+0.60; fxhm_rob +0.36/+0.33/+0.35
+  pos, fold 1: weights at 77, 15 and 2.9: stn2 +0.02/+0.01/+0.00; fxhm_rx16_stn +0.25/+0.42/+0.50; cx2 +0.67/+0.56/+0.43; fxhm_rob +0.11/+0.04/+0.00
+  pos, fold 2: weights at 77, 15 and 2.9: stn2 +0.01/+0.00/+0.00; fxhm_rx16_stn +0.20/+0.34/+0.42; cx2 +0.67/+0.62/+0.54; fxhm_rob +0.16/+0.07/+0.01
+  pos, fold 3: weights at 77, 15 and 2.9: stn2 +0.01/+0.00/+0.00; fxhm_rx16_stn +0.20/+0.34/+0.43; cx2 +0.69/+0.64/+0.57; fxhm_rob +0.15/+0.06/+0.01
+  pos, fold 4: weights at 77, 15 and 2.9: stn2 +0.00/+0.00/+0.00; fxhm_rx16_stn +0.26/+0.43/+0.52; cx2 +0.64/+0.56/+0.50; fxhm_rob +0.15/+0.06/+0.01
+the ridge reads 1,460 columns, the trees 118
+  the ridge's penalty 10,000, chosen inside fold 0 (its first 60% of days fitted, the rest read): 1,000 0.35891 3,000 0.35559 10,000 0.35397 30,000 0.35424 100,000 0.35578 300,000 0.35798
+  fold 1: 23,309 rows fitted, 33,385 priced
+  fold 2: 56,694 rows fitted, 32,471 priced
+  fold 3: 89,165 rows fitted, 30,064 priced
+  fold 4: 119,229 rows fitted, 22,638 priced
+  the ridge's penalty 30,000, chosen inside fold 0 (its first 60% of days fitted, the rest read): 1,000 0.35340 3,000 0.35031 10,000 0.34816 30,000 0.34773 100,000 0.34819 300,000 0.34881
+  fold 1: 23,309 rows fitted, 33,385 priced
+  fold 2: 56,694 rows fitted, 32,471 priced
+  fold 3: 89,165 rows fitted, 30,064 priced
+  fold 4: 119,229 rows fitted, 22,638 priced
+  the ridge's penalty 30,000, chosen inside fold 0 (its first 60% of days fitted, the rest read): 1,000 0.35282 3,000 0.34966 10,000 0.34785 30,000 0.34768 100,000 0.34833 300,000 0.34916
+  fold 1: 23,309 rows fitted, 33,385 priced
+  fold 2: 56,694 rows fitted, 32,471 priced
+  fold 3: 89,165 rows fitted, 30,064 priced
+  fold 4: 119,229 rows fitted, 22,638 priced
+  gate + memory                      error 0.3518  CE  64.50  Brier skill -0.0237  concordance 0.6667
+  gate: ridge curve                  error 0.3504  CE  64.93  Brier skill -0.0236  concordance 0.6667
+     less gate + memory: error -0.0014 (-0.0017 to -0.0011)  CE +0.43 (+0.38 to +0.47)  Brier skill +0.0001 (-0.0000 to +0.0002)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.501 (se 0.425)
+       fold 1 -0.0018* +0.94* | fold 2 -0.0004  +0.42* | fold 3 -0.0012* +0.11* | fold 4 -0.0024* +0.11*
+       flat -0.0012* +0.52* | aw -0.0013* +0.33* | hurdle -0.0025* +0.40* | chase +0.0005  +0.34* | nhflat -0.0019* +0.67*
+       1-4 -0.0046* +0.10  | 4-8 +0.0001  -10.20* | 8-16 +0.0096* +0.39* | 16-40 +0.0088* +26.42* | 40+ -0.0215* +59.96*
+  gate: curve                        error 0.3471  CE  65.16  Brier skill -0.0237  concordance 0.6665
+     less gate + memory: error -0.0047 (-0.0052 to -0.0042)  CE +0.66 (+0.59 to +0.73)  Brier skill -0.0000 (-0.0002 to +0.0001)  concordance -0.0002 (-0.0003 to -0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.791 (se 0.327, ABOVE ZERO)
+       fold 1 -0.0014* +1.31* | fold 2 -0.0028* +0.66* | fold 3 -0.0065* +0.19* | fold 4 -0.0097* +0.32*
+       flat -0.0020* +0.81* | aw -0.0045* +0.46* | hurdle -0.0116* +0.65* | chase -0.0004  +0.37* | nhflat -0.0008  +1.62*
+       1-4 -0.0021* -4.13* | 4-8 -0.0002  -7.15* | 8-16 +0.0109* +3.67* | 16-40 +0.0039* +26.36* | 40+ -0.0330* +66.44*
+  gate: ridge                        error 0.3445  CE  63.35  Brier skill -0.0237  concordance 0.6667
+     less gate: ridge curve: error -0.0059 (-0.0064 to -0.0054)  CE -1.58 (-1.79 to -1.36)  Brier skill -0.0001 (-0.0008 to +0.0006)  concordance +0.0000 (-0.0004 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory -0.082 (se 0.094)
+     the winner beside the BSP: weight on its shift from gate: ridge curve -0.109 (se 0.095)
+       fold 1 -0.0030* -0.65* | fold 2 -0.0064* -2.03* | fold 3 -0.0075* -2.01* | fold 4 -0.0073* -1.72*
+       flat -0.0038* -0.87* | aw -0.0068* -2.04* | hurdle -0.0085* -2.48* | chase -0.0053* -1.46* | nhflat -0.0059* -0.29 
+       1-4 -0.0013* -3.91* | 4-8 -0.0030* -0.39  | 8-16 -0.0055* -1.83* | 16-40 -0.0059* +0.46  | 40+ -0.0109* +12.77*
+  gate: trees                        error 0.3447  CE  64.31  Brier skill -0.0237  concordance 0.6666
+     less gate: curve: error -0.0024 (-0.0027 to -0.0021)  CE -0.85 (-0.96 to -0.73)  Brier skill +0.0000 (-0.0003 to +0.0004)  concordance +0.0001 (-0.0002 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate + memory +0.101 (se 0.196)
+     the winner beside the BSP: weight on its shift from gate: curve -0.190 (se 0.199)
+       fold 1 -0.0020* -0.79* | fold 2 -0.0025* -0.96* | fold 3 -0.0023* -0.80* | fold 4 -0.0028* -0.84*
+       flat -0.0021* -0.72* | aw -0.0027* -1.07* | hurdle -0.0028* -0.96* | chase -0.0015* -0.56* | nhflat -0.0036* -1.03 
+       1-4 -0.0010* -3.17* | 4-8 -0.0015* +0.20  | 8-16 -0.0024* +1.48* | 16-40 -0.0051* +1.40* | 40+ -0.0012* -6.55*
+  gate: mean                         error 0.3422  CE  62.93  Brier skill -0.0233  concordance 0.6668
+     less gate: curve: error -0.0049 (-0.0053 to -0.0045)  CE -2.23 (-2.37 to -2.08)  Brier skill +0.0004 (-0.0000 to +0.0009)  concordance +0.0003 (-0.0001 to +0.0007)
+     the winner beside the BSP: weight on its shift from gate + memory -0.072 (se 0.146)
+     the winner beside the BSP: weight on its shift from gate: curve -0.222 (se 0.143)
+       fold 1 -0.0053* -1.87* | fold 2 -0.0056* -2.48* | fold 3 -0.0046* -2.33* | fold 4 -0.0039* -2.28*
+       flat -0.0049* -1.85* | aw -0.0055* -2.54* | hurdle -0.0039* -2.74* | chase -0.0055* -1.91* | nhflat -0.0073* -2.01*
+       1-4 -0.0046* -2.31* | 4-8 -0.0047* -2.53* | 8-16 -0.0070* -2.73* | 16-40 -0.0049* +0.04  | 40+ -0.0033* -1.07 
+  gate: both                         error 0.3411  CE  63.08  Brier skill -0.0234  concordance 0.6667
+     less gate: curve: error -0.0060 (-0.0063 to -0.0057)  CE -2.08 (-2.22 to -1.93)  Brier skill +0.0004 (-0.0001 to +0.0009)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory -0.020 (se 0.142)
+     the winner beside the BSP: weight on its shift from gate: curve -0.186 (se 0.148)
+       fold 1 -0.0047* -1.65* | fold 2 -0.0064* -2.33* | fold 3 -0.0066* -2.25* | fold 4 -0.0066* -2.12*
+       flat -0.0050* -1.68* | aw -0.0067* -2.43* | hurdle -0.0069* -2.53* | chase -0.0058* -1.90* | nhflat -0.0062* -1.49*
+       1-4 -0.0032* -4.37* | 4-8 -0.0047* -0.98* | 8-16 -0.0064* -1.06* | 16-40 -0.0073* +0.05  | 40+ -0.0067* +2.23*
+  gate: trees seed 7                 error 0.3448  CE  64.31  Brier skill -0.0237  concordance 0.6665
+     less gate: curve: error -0.0023 (-0.0026 to -0.0020)  CE -0.84 (-0.96 to -0.72)  Brier skill +0.0000 (-0.0003 to +0.0004)  concordance +0.0000 (-0.0003 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate + memory +0.091 (se 0.193)
+     the winner beside the BSP: weight on its shift from gate: curve -0.192 (se 0.196)
+       fold 1 -0.0019* -0.75* | fold 2 -0.0025* -0.98* | fold 3 -0.0024* -0.83* | fold 4 -0.0026* -0.80*
+       flat -0.0020* -0.71* | aw -0.0026* -1.06* | hurdle -0.0027* -0.96* | chase -0.0014* -0.56* | nhflat -0.0037* -1.13 
+       1-4 -0.0009* -2.93* | 4-8 -0.0018* +0.11  | 8-16 -0.0023* +1.20* | 16-40 -0.0048* +1.42* | 40+ -0.0011* -6.61*
+  gate: trees seed 42                error 0.3448  CE  64.36  Brier skill -0.0237  concordance 0.6665
+     less gate: curve: error -0.0023 (-0.0026 to -0.0020)  CE -0.80 (-0.91 to -0.68)  Brier skill +0.0000 (-0.0003 to +0.0003)  concordance +0.0000 (-0.0003 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate + memory +0.107 (se 0.194)
+     the winner beside the BSP: weight on its shift from gate: curve -0.179 (se 0.196)
+       fold 1 -0.0020* -0.74* | fold 2 -0.0023* -0.88* | fold 3 -0.0022* -0.73* | fold 4 -0.0028* -0.85*
+       flat -0.0020* -0.67* | aw -0.0026* -1.04* | hurdle -0.0027* -0.91* | chase -0.0015* -0.52* | nhflat -0.0033* -0.88 
+       1-4 -0.0009* -3.36* | 4-8 -0.0011* +0.35  | 8-16 -0.0023* +1.82* | 16-40 -0.0052* +1.45* | 40+ -0.0012* -6.45*
+  gate: placebo ridge                error 0.3521  CE  65.65  Brier skill -0.0237  concordance 0.6665
+     less gate: ridge curve: error +0.0017 (+0.0015 to +0.0019)  CE +0.72 (+0.63 to +0.81)  Brier skill -0.0001 (-0.0004 to +0.0002)  concordance -0.0002 (-0.0005 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.314 (se 0.205)
+     the winner beside the BSP: weight on its shift from gate: ridge curve +0.258 (se 0.235)
+       fold 1 +0.0031* +1.17* | fold 2 +0.0017* +0.62* | fold 3 +0.0011* +0.59* | fold 4 +0.0005* +0.38*
+       flat +0.0020* +0.89* | aw +0.0015* +0.68* | hurdle +0.0014* +0.64* | chase +0.0019* +0.50* | nhflat +0.0010  +0.62 
+       1-4 +0.0015* +0.61* | 4-8 +0.0022* +0.91* | 8-16 +0.0020* +0.38  | 16-40 +0.0016* +1.36* | 40+ +0.0011* +0.23 
+  gate: placebo trees                error 0.3472  CE  65.21  Brier skill -0.0239  concordance 0.6665
+     less gate: curve: error +0.0001 (-0.0001 to +0.0003)  CE +0.05 (-0.01 to +0.11)  Brier skill -0.0001 (-0.0003 to +0.0000)  concordance +0.0000 (-0.0001 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate + memory +0.460 (se 0.340)
+     the winner beside the BSP: weight on its shift from gate: curve -0.450 (se 0.360)
+       fold 1 +0.0000  +0.01  | fold 2 -0.0001  +0.02  | fold 3 +0.0003* +0.09  | fold 4 +0.0000  +0.11 
+       flat -0.0001  +0.04  | aw +0.0005* -0.09  | hurdle -0.0001  +0.10  | chase +0.0004  +0.09  | nhflat -0.0011  +0.68*
+       1-4 +0.0003  -1.10* | 4-8 +0.0009* +1.24* | 8-16 -0.0003* +0.80* | 16-40 -0.0005* +0.27  | 40+ +0.0002  -5.60*
+  gate: placebo mean                 error 0.3487  CE  65.19  Brier skill -0.0237  concordance 0.6666
+     less gate: curve: error +0.0016 (+0.0013 to +0.0018)  CE +0.03 (-0.04 to +0.10)  Brier skill +0.0000 (-0.0002 to +0.0003)  concordance +0.0001 (-0.0001 to +0.0003)
+     the winner beside the BSP: weight on its shift from gate + memory +0.565 (se 0.314, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate: curve -0.161 (se 0.303)
+       fold 1 +0.0001  +0.05  | fold 2 +0.0011* -0.04  | fold 3 +0.0025* +0.12  | fold 4 +0.0030* -0.02 
+       flat +0.0005* +0.04  | aw +0.0018* +0.03  | hurdle +0.0036* -0.00  | chase +0.0009* +0.09  | nhflat -0.0016  -0.11 
+       1-4 -0.0009* +1.63* | 4-8 +0.0011* -0.68* | 8-16 -0.0003* -1.29* | 16-40 +0.0024* +0.60* | 40+ +0.0041* -6.20*
+  gate: placebo both                 error 0.3474  CE  65.32  Brier skill -0.0237  concordance 0.6664
+     less gate: curve: error +0.0002 (+0.0001 to +0.0004)  CE +0.16 (+0.10 to +0.21)  Brier skill -0.0000 (-0.0002 to +0.0002)  concordance -0.0001 (-0.0003 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate + memory +0.654 (se 0.286, ABOVE ZERO)
+     the winner beside the BSP: weight on its shift from gate: curve +0.084 (se 0.376)
+       fold 1 +0.0005* +0.24* | fold 2 +0.0001  +0.09  | fold 3 +0.0003* +0.18* | fold 4 -0.0001  +0.11*
+       flat +0.0002  +0.20* | aw +0.0005* +0.11* | hurdle +0.0000  +0.15* | chase +0.0005* +0.10  | nhflat -0.0005  +0.40 
+       1-4 +0.0003* -0.46* | 4-8 +0.0009* +0.85* | 8-16 +0.0003* +0.35* | 16-40 -0.0000  +0.57* | 40+ -0.0002  -2.94*
+  free + memory                      error 0.3390  CE  62.80  Brier skill -0.0228  concordance 0.6676
+     less gate + memory: error -0.0128 (-0.0135 to -0.0120)  CE -1.70 (-1.90 to -1.49)  Brier skill +0.0009 (+0.0003 to +0.0014)  concordance +0.0010 (+0.0005 to +0.0014)
+     the winner beside the BSP: weight on its shift from gate + memory +0.163 (se 0.106)
+       fold 1 -0.0102* -1.88* | fold 2 -0.0101* -1.62* | fold 3 -0.0142* -1.73* | fold 4 -0.0185* -1.50*
+       flat -0.0102* -1.58* | aw -0.0132* -1.57* | hurdle -0.0188* -2.08* | chase -0.0086* -2.06* | nhflat -0.0094* +0.26 
+       1-4 -0.0114* -22.18* | 4-8 +0.0001  -14.65* | 8-16 +0.0086* +15.07* | 16-40 -0.0021* +60.56* | 40+ -0.0556* +135.48*
+  free: ridge curve                  error 0.3414  CE  61.51  Brier skill -0.0223  concordance 0.6676
+     less free + memory: error +0.0024 (+0.0019 to +0.0028)  CE -1.30 (-1.37 to -1.22)  Brier skill +0.0005 (+0.0003 to +0.0007)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.119 (se 0.108)
+     the winner beside the BSP: weight on its shift from free + memory -1.413 (se 0.578)
+       fold 1 -0.0010* -1.29* | fold 2 +0.0016* -1.54* | fold 3 +0.0044* -1.18* | fold 4 +0.0058* -1.12*
+       flat +0.0007* -1.47* | aw +0.0020* -1.22* | hurdle +0.0069* -1.06* | chase -0.0007  -0.94* | nhflat +0.0019  -2.97*
+       1-4 +0.0019* +18.91* | 4-8 -0.0081* +2.67* | 8-16 -0.0098* -17.31* | 16-40 -0.0046* -42.88* | 40+ +0.0302* -89.60*
+  free: curve                        error 0.3375  CE  61.83  Brier skill -0.0226  concordance 0.6675
+     less free + memory: error -0.0015 (-0.0019 to -0.0011)  CE -0.98 (-1.04 to -0.91)  Brier skill +0.0002 (-0.0000 to +0.0004)  concordance -0.0002 (-0.0003 to -0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.132 (se 0.106)
+     the winner beside the BSP: weight on its shift from free + memory -0.319 (se 0.346)
+       fold 1 -0.0021* -0.84* | fold 2 -0.0020* -1.17* | fold 3 -0.0007  -1.01* | fold 4 -0.0009* -0.86*
+       flat -0.0014* -1.04* | aw -0.0010* -1.00* | hurdle -0.0026* -0.84* | chase -0.0013* -0.71* | nhflat +0.0007  -2.06*
+       1-4 +0.0039* +12.65* | 4-8 -0.0075* +5.12* | 8-16 -0.0076* -12.33* | 16-40 -0.0081* -37.24* | 40+ +0.0135* -74.13*
+  free: ridge                        error 0.3384  CE  60.58  Brier skill -0.0221  concordance 0.6674
+     less free: ridge curve: error -0.0030 (-0.0034 to -0.0026)  CE -0.93 (-1.08 to -0.77)  Brier skill +0.0002 (-0.0003 to +0.0008)  concordance -0.0003 (-0.0007 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate + memory +0.058 (se 0.084)
+     the winner beside the BSP: weight on its shift from free: ridge curve -0.033 (se 0.133)
+       fold 1 -0.0010* -0.44* | fold 2 -0.0033* -1.06* | fold 3 -0.0045* -1.18* | fold 4 -0.0037* -1.15*
+       flat -0.0016* -0.53* | aw -0.0043* -1.67* | hurdle -0.0046* -1.19* | chase -0.0018* -0.60* | nhflat -0.0018  +0.40 
+       1-4 -0.0015* -2.45* | 4-8 -0.0026* +0.55  | 8-16 -0.0029* -1.45* | 16-40 -0.0017* -0.87* | 40+ -0.0054* +5.93*
+  free: trees                        error 0.3358  CE  61.17  Brier skill -0.0223  concordance 0.6677
+     less free: curve: error -0.0017 (-0.0020 to -0.0014)  CE -0.66 (-0.76 to -0.55)  Brier skill +0.0004 (+0.0001 to +0.0007)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.102 (se 0.094)
+     the winner beside the BSP: weight on its shift from free: curve -0.006 (se 0.205)
+       fold 1 -0.0012* -0.62* | fold 2 -0.0014* -0.71* | fold 3 -0.0022* -0.67* | fold 4 -0.0022* -0.64*
+       flat -0.0011* -0.53* | aw -0.0020* -0.90* | hurdle -0.0024* -0.78* | chase -0.0014* -0.56* | nhflat -0.0024* +0.09 
+       1-4 -0.0022* -2.05* | 4-8 -0.0007* -0.82* | 8-16 -0.0025* +0.51* | 16-40 -0.0009* +2.41* | 40+ -0.0023* +2.56*
+  free: mean                         error 0.3358  CE  60.45  Brier skill -0.0220  concordance 0.6677
+     less free: curve: error -0.0017 (-0.0021 to -0.0014)  CE -1.37 (-1.49 to -1.25)  Brier skill +0.0006 (+0.0003 to +0.0010)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.084 (se 0.092)
+     the winner beside the BSP: weight on its shift from free: curve -0.055 (se 0.175)
+       fold 1 -0.0018* -1.22* | fold 2 -0.0018* -1.46* | fold 3 -0.0021* -1.40* | fold 4 -0.0010* -1.43*
+       flat -0.0015* -1.18* | aw -0.0029* -1.81* | hurdle -0.0004  -1.49* | chase -0.0024* -1.07* | nhflat -0.0029* -0.63 
+       1-4 -0.0038* +0.46  | 4-8 -0.0031* -1.77* | 8-16 -0.0049* -3.38* | 16-40 -0.0005  -2.48* | 40+ +0.0025* -3.94*
+  free: both                         error 0.3341  CE  60.62  Brier skill -0.0221  concordance 0.6676
+     less free: curve: error -0.0034 (-0.0036 to -0.0031)  CE -1.20 (-1.31 to -1.08)  Brier skill +0.0005 (+0.0001 to +0.0009)  concordance +0.0002 (-0.0002 to +0.0004)
+     the winner beside the BSP: weight on its shift from gate + memory +0.090 (se 0.091)
+     the winner beside the BSP: weight on its shift from free: curve -0.034 (se 0.185)
+       fold 1 -0.0022* -1.00* | fold 2 -0.0034* -1.27* | fold 3 -0.0043* -1.29* | fold 4 -0.0038* -1.28*
+       flat -0.0025* -0.97* | aw -0.0042* -1.69* | hurdle -0.0041* -1.33* | chase -0.0028* -0.98* | nhflat -0.0031* -0.15 
+       1-4 -0.0028* -2.64* | 4-8 -0.0028* -0.55* | 8-16 -0.0039* -0.89* | 16-40 -0.0024* +0.34  | 40+ -0.0045* +3.83*
+  free: trees seed 7                 error 0.3359  CE  61.20  Brier skill -0.0223  concordance 0.6677
+     less free: curve: error -0.0016 (-0.0019 to -0.0013)  CE -0.63 (-0.73 to -0.52)  Brier skill +0.0003 (+0.0000 to +0.0006)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.100 (se 0.094)
+     the winner beside the BSP: weight on its shift from free: curve -0.013 (se 0.203)
+       fold 1 -0.0011* -0.60* | fold 2 -0.0012* -0.65* | fold 3 -0.0022* -0.64* | fold 4 -0.0022* -0.64*
+       flat -0.0010* -0.48* | aw -0.0020* -0.91* | hurdle -0.0023* -0.72* | chase -0.0013* -0.57* | nhflat -0.0021* +0.16 
+       1-4 -0.0021* -1.96* | 4-8 -0.0006* -0.75* | 8-16 -0.0024* +0.44  | 16-40 -0.0008* +2.30* | 40+ -0.0021* +2.31*
+  free: trees seed 42                error 0.3358  CE  61.19  Brier skill -0.0222  concordance 0.6676
+     less free: curve: error -0.0017 (-0.0020 to -0.0014)  CE -0.64 (-0.75 to -0.53)  Brier skill +0.0004 (+0.0001 to +0.0007)  concordance +0.0001 (-0.0002 to +0.0004)
+     the winner beside the BSP: weight on its shift from gate + memory +0.102 (se 0.093)
+     the winner beside the BSP: weight on its shift from free: curve +0.001 (se 0.202)
+       fold 1 -0.0011* -0.55* | fold 2 -0.0016* -0.73* | fold 3 -0.0021* -0.66* | fold 4 -0.0021* -0.62*
+       flat -0.0011* -0.52* | aw -0.0019* -0.86* | hurdle -0.0024* -0.80* | chase -0.0014* -0.49* | nhflat -0.0026* +0.07 
+       1-4 -0.0023* -2.10* | 4-8 -0.0006* -0.84* | 8-16 -0.0025* +0.64* | 16-40 -0.0009* +2.57* | 40+ -0.0023* +2.87*
+  free: placebo ridge                error 0.3423  CE  61.88  Brier skill -0.0223  concordance 0.6675
+     less free: ridge curve: error +0.0009 (+0.0008 to +0.0011)  CE +0.38 (+0.31 to +0.44)  Brier skill -0.0000 (-0.0002 to +0.0002)  concordance -0.0001 (-0.0003 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate + memory +0.154 (se 0.103)
+     the winner beside the BSP: weight on its shift from free: ridge curve +0.492 (se 0.334)
+       fold 1 +0.0016* +0.60* | fold 2 +0.0010* +0.31* | fold 3 +0.0006* +0.30* | fold 4 +0.0002  +0.24*
+       flat +0.0010* +0.44* | aw +0.0009* +0.38* | hurdle +0.0008* +0.34* | chase +0.0009* +0.27* | nhflat +0.0008  +0.33 
+       1-4 +0.0009* +0.38* | 4-8 +0.0012* +0.46* | 8-16 +0.0012* +0.09  | 16-40 +0.0008* +0.78* | 40+ +0.0006* -0.07 
+  free: placebo trees                error 0.3377  CE  61.93  Brier skill -0.0226  concordance 0.6674
+     less free: curve: error +0.0002 (+0.0000 to +0.0004)  CE +0.10 (+0.04 to +0.15)  Brier skill +0.0000 (-0.0002 to +0.0002)  concordance -0.0001 (-0.0003 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate + memory +0.126 (se 0.105)
+     the winner beside the BSP: weight on its shift from free: curve -0.061 (se 0.384)
+       fold 1 +0.0005* +0.08  | fold 2 +0.0001  +0.09  | fold 3 +0.0003  +0.12* | fold 4 -0.0002  +0.11*
+       flat +0.0003  +0.08  | aw +0.0003  -0.05  | hurdle +0.0001  +0.21* | chase +0.0004  +0.02  | nhflat -0.0001  +0.99*
+       1-4 -0.0006* -0.64* | 4-8 +0.0017* -0.05  | 8-16 -0.0004* +0.74* | 16-40 +0.0012* +1.12* | 40+ -0.0010* +4.81*
+  free: placebo mean                 error 0.3393  CE  61.76  Brier skill -0.0224  concordance 0.6675
+     less free: curve: error +0.0018 (+0.0016 to +0.0021)  CE -0.07 (-0.12 to -0.01)  Brier skill +0.0002 (+0.0000 to +0.0004)  concordance -0.0000 (-0.0002 to +0.0002)
+     the winner beside the BSP: weight on its shift from gate + memory +0.145 (se 0.106)
+     the winner beside the BSP: weight on its shift from free: curve +0.151 (se 0.355)
+       fold 1 +0.0009* -0.07  | fold 2 +0.0017* -0.13* | fold 3 +0.0024* +0.01  | fold 4 +0.0026* -0.06 
+       flat +0.0011* -0.11* | aw +0.0016* -0.07  | hurdle +0.0040* +0.00  | chase +0.0006* -0.08  | nhflat +0.0000  +0.03 
+       1-4 -0.0013* +2.85* | 4-8 +0.0008* -1.16* | 8-16 -0.0011* -2.21* | 16-40 +0.0024* -2.02* | 40+ +0.0064* -5.53*
+  free: placebo both                 error 0.3376  CE  61.93  Brier skill -0.0226  concordance 0.6675
+     less free: curve: error +0.0001 (+0.0000 to +0.0003)  CE +0.10 (+0.06 to +0.14)  Brier skill +0.0001 (-0.0001 to +0.0002)  concordance -0.0000 (-0.0002 to +0.0002)
+     the winner beside the BSP: weight on its shift from gate + memory +0.151 (se 0.105)
+     the winner beside the BSP: weight on its shift from free: curve +0.455 (se 0.477)
+       fold 1 +0.0004* +0.14* | fold 2 +0.0001  +0.06  | fold 3 +0.0001  +0.11* | fold 4 -0.0002  +0.08*
+       flat +0.0002  +0.11* | aw +0.0002* +0.05  | hurdle -0.0000  +0.13* | chase +0.0003  +0.03  | nhflat -0.0001  +0.51*
+       1-4 -0.0002  -0.26* | 4-8 +0.0011* +0.07  | 8-16 +0.0000  +0.28* | 16-40 +0.0006* +0.80* | 40+ -0.0008* +2.22*
+  pos + memory                       error 0.3402  CE  63.37  Brier skill -0.0231  concordance 0.6675
+     less gate + memory: error -0.0115 (-0.0122 to -0.0108)  CE -1.13 (-1.32 to -0.93)  Brier skill +0.0005 (-0.0001 to +0.0011)  concordance +0.0008 (+0.0004 to +0.0012)
+     the winner beside the BSP: weight on its shift from gate + memory +0.115 (se 0.111)
+       fold 1 -0.0091* -1.17* | fold 2 -0.0093* -1.11* | fold 3 -0.0124* -1.12* | fold 4 -0.0172* -1.11*
+       flat -0.0092* -1.02* | aw -0.0123* -1.16* | hurdle -0.0168* -1.38* | chase -0.0073* -1.48* | nhflat -0.0097* +1.08 
+       1-4 -0.0105* -19.86* | 4-8 +0.0007  -15.53* | 8-16 +0.0109* +14.45* | 16-40 -0.0002  +62.29* | 40+ -0.0553* +134.54*
+  pos: ridge curve                   error 0.3427  CE  62.06  Brier skill -0.0226  concordance 0.6675
+     less pos + memory: error +0.0024 (+0.0020 to +0.0029)  CE -1.31 (-1.39 to -1.23)  Brier skill +0.0005 (+0.0003 to +0.0007)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.071 (se 0.112)
+     the winner beside the BSP: weight on its shift from pos + memory -1.076 (se 0.534)
+       fold 1 -0.0016* -1.30* | fold 2 +0.0015* -1.63* | fold 3 +0.0054* -1.08* | fold 4 +0.0059* -1.18*
+       flat +0.0003  -1.53* | aw +0.0024* -1.20* | hurdle +0.0072* -1.03* | chase -0.0003  -0.93* | nhflat +0.0021  -3.16*
+       1-4 +0.0019* +21.11* | 4-8 -0.0090* +1.39* | 8-16 -0.0093* -19.42* | 16-40 -0.0033* -43.58* | 40+ +0.0296* -86.78*
+  pos: curve                         error 0.3386  CE  62.38  Brier skill -0.0229  concordance 0.6673
+     less pos + memory: error -0.0017 (-0.0021 to -0.0013)  CE -0.99 (-1.05 to -0.92)  Brier skill +0.0002 (+0.0000 to +0.0004)  concordance -0.0002 (-0.0003 to -0.0000)
+     the winner beside the BSP: weight on its shift from gate + memory +0.104 (se 0.111)
+     the winner beside the BSP: weight on its shift from pos + memory -0.106 (se 0.334)
+       fold 1 -0.0025* -0.90* | fold 2 -0.0023* -1.29* | fold 3 -0.0003  -0.93* | fold 4 -0.0014* -0.79*
+       flat -0.0018* -1.13* | aw -0.0009* -0.99* | hurdle -0.0032* -0.83* | chase -0.0010* -0.71* | nhflat +0.0026* -1.75*
+       1-4 +0.0052* +11.78* | 4-8 -0.0077* +7.06* | 8-16 -0.0091* -12.22* | 16-40 -0.0088* -40.69* | 40+ +0.0144* -76.66*
+  pos: ridge                         error 0.3390  CE  60.77  Brier skill -0.0222  concordance 0.6677
+     less pos: ridge curve: error -0.0037 (-0.0041 to -0.0033)  CE -1.29 (-1.46 to -1.13)  Brier skill +0.0004 (-0.0001 to +0.0010)  concordance +0.0002 (-0.0002 to +0.0006)
+     the winner beside the BSP: weight on its shift from gate + memory +0.039 (se 0.085)
+     the winner beside the BSP: weight on its shift from pos: ridge curve -0.004 (se 0.124)
+       fold 1 -0.0017* -0.88* | fold 2 -0.0036* -1.34* | fold 3 -0.0053* -1.56* | fold 4 -0.0047* -1.48*
+       flat -0.0022* -0.83* | aw -0.0050* -2.08* | hurdle -0.0057* -1.66* | chase -0.0025* -0.94* | nhflat -0.0018  +0.39 
+       1-4 -0.0023* -3.68* | 4-8 -0.0034* +0.79* | 8-16 -0.0039* -1.29* | 16-40 -0.0026* -1.13* | 40+ -0.0055* +5.89*
+  pos: trees                         error 0.3366  CE  61.45  Brier skill -0.0224  concordance 0.6676
+     less pos: curve: error -0.0020 (-0.0023 to -0.0017)  CE -0.92 (-1.04 to -0.81)  Brier skill +0.0005 (+0.0002 to +0.0009)  concordance +0.0003 (-0.0000 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.080 (se 0.097)
+     the winner beside the BSP: weight on its shift from pos: curve +0.001 (se 0.188)
+       fold 1 -0.0016* -0.93* | fold 2 -0.0016* -0.89* | fold 3 -0.0026* -0.95* | fold 4 -0.0024* -0.92*
+       flat -0.0013* -0.71* | aw -0.0024* -1.25* | hurdle -0.0029* -1.15* | chase -0.0016* -0.69* | nhflat -0.0026* -0.33 
+       1-4 -0.0032* -1.87* | 4-8 -0.0014* -1.62* | 8-16 -0.0027* -0.22  | 16-40 -0.0005  +3.16* | 40+ -0.0026* +2.93*
+  pos: mean                          error 0.3364  CE  60.66  Brier skill -0.0221  concordance 0.6677
+     less pos: curve: error -0.0022 (-0.0026 to -0.0018)  CE -1.72 (-1.85 to -1.59)  Brier skill +0.0008 (+0.0005 to +0.0013)  concordance +0.0004 (+0.0001 to +0.0007)
+     the winner beside the BSP: weight on its shift from gate + memory +0.062 (se 0.095)
+     the winner beside the BSP: weight on its shift from pos: curve -0.039 (se 0.160)
+       fold 1 -0.0027* -1.61* | fold 2 -0.0020* -1.70* | fold 3 -0.0025* -1.76* | fold 4 -0.0015* -1.85*
+       flat -0.0020* -1.44* | aw -0.0033* -2.23* | hurdle -0.0009* -1.94* | chase -0.0029* -1.35* | nhflat -0.0040* -1.14*
+       1-4 -0.0055* +1.43* | 4-8 -0.0044* -3.69* | 8-16 -0.0046* -4.80* | 16-40 +0.0003  -0.89* | 40+ +0.0012* -1.13*
+  pos: both                          error 0.3347  CE  60.85  Brier skill -0.0223  concordance 0.6676
+     less pos: curve: error -0.0038 (-0.0042 to -0.0035)  CE -1.53 (-1.65 to -1.41)  Brier skill +0.0007 (+0.0003 to +0.0011)  concordance +0.0003 (-0.0000 to +0.0006)
+     the winner beside the BSP: weight on its shift from gate + memory +0.074 (se 0.094)
+     the winner beside the BSP: weight on its shift from pos: curve -0.003 (se 0.169)
+       fold 1 -0.0029* -1.39* | fold 2 -0.0036* -1.51* | fold 3 -0.0048* -1.64* | fold 4 -0.0043* -1.62*
+       flat -0.0029* -1.24* | aw -0.0048* -2.10* | hurdle -0.0047* -1.75* | chase -0.0033* -1.24* | nhflat -0.0033* -0.35 
+       1-4 -0.0037* -3.18* | 4-8 -0.0037* -0.85* | 8-16 -0.0045* -1.19* | 16-40 -0.0026* +0.58  | 40+ -0.0046* +3.98*
+  pos: trees seed 7                  error 0.3367  CE  61.48  Brier skill -0.0224  concordance 0.6675
+     less pos: curve: error -0.0019 (-0.0022 to -0.0015)  CE -0.90 (-1.01 to -0.78)  Brier skill +0.0005 (+0.0002 to +0.0009)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.079 (se 0.097)
+     the winner beside the BSP: weight on its shift from pos: curve -0.002 (se 0.187)
+       fold 1 -0.0014* -0.90* | fold 2 -0.0014* -0.83* | fold 3 -0.0025* -0.96* | fold 4 -0.0024* -0.93*
+       flat -0.0011* -0.67* | aw -0.0023* -1.22* | hurdle -0.0028* -1.15* | chase -0.0015* -0.66* | nhflat -0.0026* -0.46 
+       1-4 -0.0032* -1.61* | 4-8 -0.0015* -1.62* | 8-16 -0.0027* -0.43  | 16-40 -0.0004  +2.90* | 40+ -0.0023* +2.61*
+  pos: trees seed 42                 error 0.3366  CE  61.48  Brier skill -0.0224  concordance 0.6675
+     less pos: curve: error -0.0020 (-0.0023 to -0.0017)  CE -0.90 (-1.01 to -0.78)  Brier skill +0.0005 (+0.0002 to +0.0009)  concordance +0.0002 (-0.0001 to +0.0005)
+     the winner beside the BSP: weight on its shift from gate + memory +0.080 (se 0.097)
+     the winner beside the BSP: weight on its shift from pos: curve +0.004 (se 0.186)
+       fold 1 -0.0016* -0.87* | fold 2 -0.0016* -0.91* | fold 3 -0.0026* -0.91* | fold 4 -0.0023* -0.89*
+       flat -0.0013* -0.70* | aw -0.0024* -1.24* | hurdle -0.0028* -1.09* | chase -0.0016* -0.67* | nhflat -0.0025* -0.15 
+       1-4 -0.0032* -2.09* | 4-8 -0.0013* -1.57* | 8-16 -0.0027* +0.06  | 16-40 -0.0005  +3.48* | 40+ -0.0028* +3.30*
+  pos: placebo ridge                 error 0.3436  CE  62.45  Brier skill -0.0226  concordance 0.6674
+     less pos: ridge curve: error +0.0009 (+0.0008 to +0.0011)  CE +0.39 (+0.33 to +0.45)  Brier skill -0.0000 (-0.0002 to +0.0002)  concordance -0.0001 (-0.0003 to +0.0002)
+     the winner beside the BSP: weight on its shift from gate + memory +0.117 (se 0.106)
+     the winner beside the BSP: weight on its shift from pos: ridge curve +0.530 (se 0.331)
+       fold 1 +0.0016* +0.63* | fold 2 +0.0010* +0.33* | fold 3 +0.0005* +0.31* | fold 4 +0.0003  +0.25*
+       flat +0.0011* +0.46* | aw +0.0009* +0.39* | hurdle +0.0007* +0.36* | chase +0.0010* +0.28* | nhflat +0.0006  +0.40 
+       1-4 +0.0010* +0.42* | 4-8 +0.0012* +0.47* | 8-16 +0.0011* +0.08  | 16-40 +0.0008* +0.78* | 40+ +0.0006* -0.01 
+  pos: placebo trees                 error 0.3389  CE  62.50  Brier skill -0.0230  concordance 0.6672
+     less pos: curve: error +0.0003 (+0.0001 to +0.0005)  CE +0.12 (+0.07 to +0.17)  Brier skill -0.0000 (-0.0002 to +0.0001)  concordance -0.0001 (-0.0003 to +0.0001)
+     the winner beside the BSP: weight on its shift from gate + memory +0.094 (se 0.110)
+     the winner beside the BSP: weight on its shift from pos: curve -0.095 (se 0.383)
+       fold 1 +0.0008* +0.22* | fold 2 +0.0001  +0.07  | fold 3 +0.0002  +0.10* | fold 4 -0.0001  +0.06 
+       flat +0.0003  +0.15* | aw +0.0005* -0.02  | hurdle +0.0003  +0.20* | chase +0.0001  -0.01  | nhflat -0.0006  +0.70*
+       1-4 -0.0010* -0.43* | 4-8 +0.0018* -0.64* | 8-16 +0.0002  +0.85* | 16-40 +0.0013* +2.35* | 40+ -0.0013* +5.17*
+  pos: placebo mean                  error 0.3404  CE  62.31  Brier skill -0.0227  concordance 0.6675
+     less pos: curve: error +0.0019 (+0.0016 to +0.0022)  CE -0.06 (-0.13 to -0.00)  Brier skill +0.0002 (-0.0000 to +0.0004)  concordance +0.0002 (-0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from gate + memory +0.111 (se 0.110)
+     the winner beside the BSP: weight on its shift from pos: curve +0.080 (se 0.345)
+       fold 1 +0.0007* +0.01  | fold 2 +0.0018* -0.13* | fold 3 +0.0025* -0.01  | fold 4 +0.0028* -0.16*
+       flat +0.0011* -0.07  | aw +0.0017* -0.06  | hurdle +0.0043* -0.00  | chase +0.0005  -0.10  | nhflat -0.0012  -0.35 
+       1-4 -0.0021* +4.48* | 4-8 +0.0005* -3.06* | 8-16 +0.0002  -3.29* | 16-40 +0.0034* -0.04  | 40+ +0.0051* -2.66*
+  pos: placebo both                  error 0.3388  CE  62.50  Brier skill -0.0229  concordance 0.6673
+     less pos: curve: error +0.0002 (+0.0001 to +0.0003)  CE +0.12 (+0.07 to +0.16)  Brier skill +0.0000 (-0.0001 to +0.0002)  concordance +0.0000 (-0.0002 to +0.0002)
+     the winner beside the BSP: weight on its shift from gate + memory +0.126 (se 0.109)
+     the winner beside the BSP: weight on its shift from pos: curve +0.471 (se 0.474)
+       fold 1 +0.0005* +0.22* | fold 2 +0.0001  +0.06  | fold 3 +0.0001  +0.10* | fold 4 -0.0001  +0.07 
+       flat +0.0002* +0.15* | aw +0.0003* +0.07  | hurdle +0.0001  +0.14* | chase +0.0002  +0.01  | nhflat -0.0003  +0.41*
+       1-4 -0.0004* -0.14  | 4-8 +0.0012* -0.22* | 8-16 +0.0003* +0.32* | 16-40 +0.0007* +1.42* | 40+ -0.0010* +2.42*
+  gate: both less trees, error -0.00362 (-0.00387 to -0.00336), CE -1.23 (-1.32 to -1.13)
+  free: both less trees, error -0.00165 (-0.00183 to -0.00145), CE -0.54 (-0.61 to -0.48)
+  pos: both less trees, error -0.00183 (-0.00202 to -0.00164), CE -0.61 (-0.68 to -0.54)
+In the reports below the section 'with the miss memory on both sides' puts it on these prices a second time: do not read it
+
+=== pool_last_mile_gate: 118,558 runners in 12,923 races, 2025-03-29 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  pool_last_mile_gate          error 0.3411  cross-entropy   63.08  Brier skill -0.0234  concordance 0.6667
+  gate_fxhm                    error 0.3617  cross-entropy   67.13  Brier skill -0.0258  concordance 0.6659
+  cx2                          error 0.3533  cross-entropy   66.93  Brier skill -0.0261  concordance 0.6665
+pool_last_mile_gate less each, 90% race interval
+  less gate_fxhm               error -0.02054 (-0.02132 to -0.01976)  cross-entropy -4.05 (-4.28 to -3.82)  Brier skill +0.00242 (+0.00158 to +0.00321)  concordance +0.00081 (+0.00032 to +0.00135)
+  less cx2                     error -0.01222 (-0.01308 to -0.01137)  cross-entropy -3.85 (-4.22 to -3.48)  Brier skill +0.00269 (+0.00142 to +0.00402)  concordance +0.00023 (-0.00035 to +0.00088)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3510  -0.01390 (-0.01551 to -0.01237)  -2.31 (-2.80 to -1.83)
+    fold 2         32,471 0.3240  -0.01956 (-0.02093 to -0.01815)  -4.67 (-5.13 to -4.20)
+    fold 3         30,064 0.3513  -0.02337 (-0.02490 to -0.02178)  -4.49 (-4.94 to -3.99)
+    fold 4         22,638 0.3375  -0.02798 (-0.02970 to -0.02621)  -5.12 (-5.64 to -4.57)
+    flat           45,104 0.3342  -0.01683 (-0.01799 to -0.01564)  -3.43 (-3.83 to -3.03)
+    aw             28,483 0.3308  -0.02208 (-0.02342 to -0.02084)  -5.24 (-5.71 to -4.80)
+    hurdle         28,267 0.3641  -0.02869 (-0.03067 to -0.02676)  -4.36 (-4.89 to -3.82)
+    chase          12,921 0.2943  -0.01394 (-0.01559 to -0.01226)  -3.35 (-3.88 to -2.79)
+    nhflat          3,783 0.4890  -0.01490 (-0.01951 to -0.01037)  -2.97 (-5.05 to -0.83)
+    BSP 1-4        12,534 0.2413  -0.01469 (-0.01597 to -0.01340)  -26.04 (-27.08 to -25.05)
+    BSP 4-8        24,524 0.2570  -0.00738 (-0.00833 to -0.00642)  -11.62 (-12.51 to -10.73)
+    BSP 8-16       27,319 0.3000  +0.00190 (+0.00085 to +0.00298)  +12.72 (+11.66 to +13.82)
+    BSP 16-40      26,235 0.3655  -0.01444 (-0.01574 to -0.01322)  +50.92 (+49.55 to +52.27)
+    BSP 40+        27,946 0.4771  -0.06238 (-0.06468 to -0.05996)  +107.66 (+105.72 to +109.65)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3510  -0.00559 (-0.00749 to -0.00384)  -1.43 (-2.24 to -0.66)
+    fold 2         32,471 0.3240  -0.01105 (-0.01267 to -0.00941)  -3.42 (-4.05 to -2.76)
+    fold 3         30,064 0.3513  -0.01747 (-0.01923 to -0.01563)  -5.57 (-6.30 to -4.77)
+    fold 4         22,638 0.3375  -0.01668 (-0.01882 to -0.01478)  -5.68 (-6.59 to -4.83)
+    flat           45,104 0.3342  -0.00872 (-0.01008 to -0.00736)  -2.21 (-2.79 to -1.63)
+    aw             28,483 0.3308  -0.01490 (-0.01668 to -0.01319)  -6.06 (-6.81 to -5.29)
+    hurdle         28,267 0.3641  -0.01708 (-0.01912 to -0.01489)  -4.86 (-5.79 to -4.04)
+    chase          12,921 0.2943  -0.00944 (-0.01184 to -0.00729)  -2.66 (-3.64 to -1.81)
+    nhflat          3,783 0.4890  -0.00685 (-0.01159 to -0.00202)  -3.96 (-6.81 to -0.96)
+    BSP 1-4        12,534 0.2413  -0.01482 (-0.01703 to -0.01281)  -29.30 (-30.96 to -27.58)
+    BSP 4-8        24,524 0.2570  -0.00310 (-0.00463 to -0.00169)  -1.16 (-2.54 to +0.22)
+    BSP 8-16       27,319 0.3000  -0.00319 (-0.00474 to -0.00163)  +16.49 (+14.97 to +18.10)
+    BSP 16-40      26,235 0.3655  -0.01411 (-0.01591 to -0.01230)  +34.34 (+32.22 to +36.34)
+    BSP 40+        27,946 0.4771  -0.02610 (-0.02864 to -0.02386)  +50.08 (+46.99 to +52.96)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3420  cross-entropy   62.99  Brier skill -0.0235  concordance 0.6668  weights [0.5, 0.85, 0.95, 1.0]
+    less gate_fxhm             error -0.01962 (-0.02024 to -0.01897)  cross-entropy -4.14 (-4.33 to -3.94)  Brier skill +0.00232 (+0.00163 to +0.00297)  concordance +0.00088 (+0.00044 to +0.00134)
+    less pool_last_mile_gate   error +0.00092 (+0.00067 to +0.00116)
+  with cx2                     error 0.3386  cross-entropy   61.58  Brier skill -0.0229  concordance 0.6673  weights [0.5, 0.6, 0.65, 0.7]
+    less cx2                   error -0.01470 (-0.01526 to -0.01416)  cross-entropy -5.35 (-5.58 to -5.12)  Brier skill +0.00313 (+0.00237 to +0.00395)  concordance +0.00080 (+0.00035 to +0.00124)
+    less pool_last_mile_gate   error -0.00249 (-0.00286 to -0.00210)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  pool_last_mile_gate          error 0.3442  cross-entropy   64.96  Brier skill -0.0233  concordance 0.6664
+  gate_fxhm                    error 0.3523  cross-entropy   64.64  Brier skill -0.0238  concordance 0.6665
+  blend with gate_fxhm         error 0.3433  cross-entropy   64.31  Brier skill -0.0232  concordance 0.6666
+  less gate_fxhm               error -0.00813 (-0.00884 to -0.00741)  cross-entropy +0.32 (+0.11 to +0.55)  Brier skill +0.00057 (-0.00021 to +0.00127)  concordance -0.00017 (-0.00062 to +0.00030)
+  blend less gate_fxhm         error -0.00899 (-0.00957 to -0.00842)  cross-entropy -0.33 (-0.49 to -0.15)  Brier skill +0.00068 (+0.00006 to +0.00127)  concordance +0.00006 (-0.00034 to +0.00045)
+  cx2                          error 0.3458  cross-entropy   64.72  Brier skill -0.0240  concordance 0.6670
+  blend with cx2               error 0.3380  cross-entropy   62.17  Brier skill -0.0222  concordance 0.6672
+  less cx2                     error -0.00161 (-0.00245 to -0.00075)  cross-entropy +0.24 (-0.11 to +0.61)  Brier skill +0.00078 (-0.00046 to +0.00207)  concordance -0.00064 (-0.00121 to -0.00003)
+  blend less cx2               error -0.00781 (-0.00835 to -0.00726)  cross-entropy -2.55 (-2.76 to -2.33)  Brier skill +0.00181 (+0.00107 to +0.00260)  concordance +0.00016 (-0.00024 to +0.00061)
+  [3s]
+Curve matched, 85,173 runners of folds 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  pool_last_mile_gate                 raw 0.3373 (61.07)  memory 0.3404 (63.04)  curve 0.3412 (62.50)
+  gate_fxhm                           raw 0.3604 (65.80)  memory 0.3499 (62.97)  curve 0.3471 (63.84)
+  cx2                                 raw 0.3521 (65.86)  memory 0.3434 (63.29)  curve 0.3426 (64.03)
+  half (gate, cx2)                    raw 0.3509 (63.43)  memory 0.3415 (60.95)  curve 0.3394 (61.84)
+  pool (cx2, rx16)                    raw 0.3446 (63.93)  memory 0.3373 (61.57)  curve 0.3375 (61.35)
+  pool (cx2, rx16, pool_last_mile_gate)  raw 0.3349 (60.64)  memory 0.3346 (61.27)  curve 0.3348 (60.80)
+  pool (rx16, pool_last_mile_gate)    raw 0.3377 (61.13)  memory 0.3396 (62.82)  curve 0.3398 (62.36)
+  pool_last_mile_gate less gate_fxhm error -0.00590 (-0.00653 to -0.00524)  cross-entropy -1.34 (-1.60 to -1.08)  Brier skill +0.00113 (+0.00037 to +0.00190)  concordance +0.00001 (-0.00046 to +0.00048)
+  pool_last_mile_gate less cx2 error -0.00141 (-0.00238 to -0.00055)  cross-entropy -1.53 (-1.96 to -1.12)  Brier skill +0.00227 (+0.00091 to +0.00373)  concordance -0.00060 (-0.00121 to +0.00011)
+  pool (cx2, rx16, pool_last_mile_gate) less pool (cx2, rx16) error -0.00270 (-0.00315 to -0.00227)  cross-entropy -0.55 (-0.72 to -0.40)  Brier skill +0.00096 (+0.00048 to +0.00148)  concordance +0.00018 (-0.00022 to +0.00057)
+  pool (rx16, pool_last_mile_gate) less pool (cx2, rx16) error +0.00231 (+0.00157 to +0.00300)  cross-entropy +1.01 (+0.72 to +1.29)  Brier skill +0.00072 (-0.00012 to +0.00167)  concordance -0.00055 (-0.00110 to +0.00000)
+  pool (cx2, rx16) less gate_fxhm error -0.00961 (-0.01025 to -0.00900)  cross-entropy -2.49 (-2.71 to -2.25)  Brier skill +0.00038 (-0.00034 to +0.00109)  concordance +0.00080 (+0.00028 to +0.00127)
+  [8s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 10,630 whole races on 325 days, 2025-05-01 to 2026-03-27
+  pool_last_mile_gate          23,821 bets, turnover GBP1,085,040, net CLV GBP+107,633 (+9.92 (+9.59 to +10.23)%), GBP+331.18 a day; held GBP+85,647
+  gate_fxhm                    22,855 bets, turnover GBP1,017,721, net CLV GBP+88,704 (+8.72 (+8.37 to +9.03)%), GBP+272.93 a day; held GBP+57,597
+  blend with gate_fxhm         23,580 bets, turnover GBP1,092,116, net CLV GBP+105,954 (+9.70 (+9.38 to +10.03)%), GBP+326.01 a day; held GBP+84,777
+  pool_last_mile_gate less gate_fxhm GBP a day +58.25 (+51.86 to +64.45) as staked, +37.70 (+31.46 to +43.80) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +53.08 (+47.02 to +58.71) as staked, +30.87 (+24.98 to +36.74) at gate_fxhm's turnover
+=== pool_last_mile_gate: 35s, prices in out/lab/pool_last_mile_gate.csv ===
+
+=== pool_last_mile_free: 118,558 runners in 12,923 races, 2025-03-29 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  pool_last_mile_free          error 0.3341  cross-entropy   60.62  Brier skill -0.0221  concordance 0.6676
+  gate_fxhm                    error 0.3617  cross-entropy   67.13  Brier skill -0.0258  concordance 0.6659
+  cx2                          error 0.3533  cross-entropy   66.93  Brier skill -0.0261  concordance 0.6665
+pool_last_mile_free less each, 90% race interval
+  less gate_fxhm               error -0.02753 (-0.02846 to -0.02662)  cross-entropy -6.51 (-6.80 to -6.21)  Brier skill +0.00363 (+0.00259 to +0.00457)  concordance +0.00174 (+0.00118 to +0.00231)
+  less cx2                     error -0.01920 (-0.01996 to -0.01847)  cross-entropy -6.30 (-6.60 to -6.01)  Brier skill +0.00390 (+0.00287 to +0.00495)  concordance +0.00116 (+0.00067 to +0.00166)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3425  -0.02241 (-0.02424 to -0.02071)  -5.69 (-6.25 to -5.15)
+    fold 2         32,471 0.3177  -0.02587 (-0.02752 to -0.02423)  -7.07 (-7.61 to -6.51)
+    fold 3         30,064 0.3453  -0.02943 (-0.03133 to -0.02755)  -6.45 (-7.04 to -5.82)
+    fold 4         22,638 0.3306  -0.03491 (-0.03698 to -0.03277)  -6.97 (-7.66 to -6.23)
+    flat           45,104 0.3272  -0.02388 (-0.02518 to -0.02243)  -6.16 (-6.64 to -5.63)
+    aw             28,483 0.3235  -0.02938 (-0.03099 to -0.02779)  -7.53 (-8.16 to -6.96)
+    hurdle         28,267 0.3571  -0.03577 (-0.03812 to -0.03348)  -6.74 (-7.41 to -6.03)
+    chase          12,921 0.2878  -0.02045 (-0.02255 to -0.01830)  -5.58 (-6.24 to -4.87)
+    nhflat          3,783 0.4842  -0.01968 (-0.02478 to -0.01360)  -5.06 (-7.51 to -2.45)
+    BSP 1-4        12,534 0.2364  -0.01958 (-0.02119 to -0.01799)  -29.70 (-30.94 to -28.44)
+    BSP 4-8        24,524 0.2517  -0.01268 (-0.01387 to -0.01157)  -13.58 (-14.65 to -12.45)
+    BSP 8-16       27,319 0.2925  -0.00551 (-0.00683 to -0.00425)  +11.95 (+10.65 to +13.24)
+    BSP 16-40      26,235 0.3563  -0.02365 (-0.02536 to -0.02209)  +48.18 (+46.38 to +49.93)
+    BSP 40+        27,946 0.4702  -0.06927 (-0.07192 to -0.06645)  +104.18 (+101.66 to +106.95)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3425  -0.01410 (-0.01561 to -0.01262)  -4.81 (-5.46 to -4.20)
+    fold 2         32,471 0.3177  -0.01736 (-0.01868 to -0.01611)  -5.82 (-6.34 to -5.30)
+    fold 3         30,064 0.3453  -0.02353 (-0.02495 to -0.02207)  -7.53 (-8.11 to -6.90)
+    fold 4         22,638 0.3306  -0.02361 (-0.02532 to -0.02206)  -7.52 (-8.25 to -6.87)
+    flat           45,104 0.3272  -0.01577 (-0.01689 to -0.01463)  -4.93 (-5.40 to -4.48)
+    aw             28,483 0.3235  -0.02220 (-0.02370 to -0.02084)  -8.35 (-8.99 to -7.74)
+    hurdle         28,267 0.3571  -0.02416 (-0.02593 to -0.02240)  -7.24 (-7.93 to -6.62)
+    chase          12,921 0.2878  -0.01595 (-0.01781 to -0.01411)  -4.89 (-5.65 to -4.19)
+    nhflat          3,783 0.4842  -0.01163 (-0.01544 to -0.00782)  -6.04 (-8.12 to -3.70)
+    BSP 1-4        12,534 0.2364  -0.01970 (-0.02142 to -0.01810)  -32.96 (-34.20 to -31.63)
+    BSP 4-8        24,524 0.2517  -0.00840 (-0.00971 to -0.00722)  -3.12 (-4.24 to -2.06)
+    BSP 8-16       27,319 0.2925  -0.01060 (-0.01179 to -0.00939)  +15.73 (+14.47 to +17.09)
+    BSP 16-40      26,235 0.3563  -0.02332 (-0.02475 to -0.02200)  +31.61 (+29.95 to +33.20)
+    BSP 40+        27,946 0.4702  -0.03299 (-0.03501 to -0.03102)  +46.60 (+44.47 to +48.77)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3355  cross-entropy   60.81  Brier skill -0.0225  concordance 0.6679  weights [0.5, 0.9, 0.95, 1.0]
+    less gate_fxhm             error -0.02620 (-0.02695 to -0.02546)  cross-entropy -6.32 (-6.57 to -6.07)  Brier skill +0.00324 (+0.00233 to +0.00403)  concordance +0.00202 (+0.00151 to +0.00252)
+    less pool_last_mile_free   error +0.00133 (+0.00106 to +0.00159)
+  with cx2                     error 0.3350  cross-entropy   60.68  Brier skill -0.0223  concordance 0.6678  weights [0.5, 0.85, 0.9, 1.0]
+    less cx2                   error -0.01838 (-0.01901 to -0.01782)  cross-entropy -6.24 (-6.49 to -6.01)  Brier skill +0.00380 (+0.00296 to +0.00463)  concordance +0.00132 (+0.00089 to +0.00176)
+    less pool_last_mile_free   error +0.00082 (+0.00059 to +0.00105)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  pool_last_mile_free          error 0.3376  cross-entropy   62.65  Brier skill -0.0221  concordance 0.6673
+  gate_fxhm                    error 0.3523  cross-entropy   64.64  Brier skill -0.0238  concordance 0.6665
+  blend with gate_fxhm         error 0.3372  cross-entropy   62.31  Brier skill -0.0223  concordance 0.6675
+  less gate_fxhm               error -0.01474 (-0.01561 to -0.01391)  cross-entropy -1.98 (-2.27 to -1.70)  Brier skill +0.00169 (+0.00079 to +0.00254)  concordance +0.00073 (+0.00017 to +0.00125)
+  blend less gate_fxhm         error -0.01513 (-0.01585 to -0.01444)  cross-entropy -2.33 (-2.55 to -2.09)  Brier skill +0.00149 (+0.00067 to +0.00221)  concordance +0.00096 (+0.00048 to +0.00144)
+  cx2                          error 0.3458  cross-entropy   64.72  Brier skill -0.0240  concordance 0.6670
+  blend with cx2               error 0.3367  cross-entropy   62.12  Brier skill -0.0220  concordance 0.6674
+  less cx2                     error -0.00822 (-0.00894 to -0.00755)  cross-entropy -2.06 (-2.34 to -1.80)  Brier skill +0.00190 (+0.00095 to +0.00287)  concordance +0.00025 (-0.00022 to +0.00074)
+  blend less cx2               error -0.00913 (-0.00971 to -0.00858)  cross-entropy -2.59 (-2.81 to -2.37)  Brier skill +0.00204 (+0.00131 to +0.00280)  concordance +0.00044 (-0.00001 to +0.00087)
+  [3s]
+Curve matched, 85,173 runners of folds 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  pool_last_mile_free                 raw 0.3309 (58.97)  memory 0.3344 (61.10)  curve 0.3348 (60.73)
+  gate_fxhm                           raw 0.3604 (65.80)  memory 0.3499 (62.97)  curve 0.3471 (63.84)
+  cx2                                 raw 0.3521 (65.86)  memory 0.3434 (63.29)  curve 0.3426 (64.03)
+  half (gate, cx2)                    raw 0.3509 (63.43)  memory 0.3415 (60.95)  curve 0.3394 (61.84)
+  pool (cx2, rx16)                    raw 0.3446 (63.93)  memory 0.3373 (61.57)  curve 0.3375 (61.35)
+  pool (cx2, rx16, pool_last_mile_free)  raw 0.3313 (59.65)  memory 0.3332 (61.05)  curve 0.3333 (60.55)
+  pool (rx16, pool_last_mile_free)    raw 0.3307 (59.10)  memory 0.3340 (61.23)  curve 0.3340 (60.72)
+  pool_last_mile_free less gate_fxhm error -0.01229 (-0.01314 to -0.01138)  cross-entropy -3.11 (-3.44 to -2.78)  Brier skill +0.00171 (+0.00069 to +0.00267)  concordance +0.00116 (+0.00048 to +0.00178)
+  pool_last_mile_free less cx2 error -0.00781 (-0.00851 to -0.00708)  cross-entropy -3.31 (-3.62 to -2.99)  Brier skill +0.00285 (+0.00185 to +0.00393)  concordance +0.00055 (-0.00002 to +0.00110)
+  pool (cx2, rx16, pool_last_mile_free) less pool (cx2, rx16) error -0.00420 (-0.00469 to -0.00368)  cross-entropy -0.80 (-1.00 to -0.60)  Brier skill +0.00126 (+0.00066 to +0.00188)  concordance +0.00073 (+0.00031 to +0.00114)
+  pool (rx16, pool_last_mile_free) less pool (cx2, rx16) error -0.00351 (-0.00407 to -0.00290)  cross-entropy -0.63 (-0.87 to -0.38)  Brier skill +0.00137 (+0.00062 to +0.00213)  concordance +0.00063 (+0.00015 to +0.00109)
+  pool (cx2, rx16) less gate_fxhm error -0.00961 (-0.01025 to -0.00900)  cross-entropy -2.49 (-2.71 to -2.25)  Brier skill +0.00038 (-0.00034 to +0.00109)  concordance +0.00080 (+0.00028 to +0.00127)
+  [9s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 10,630 whole races on 325 days, 2025-05-01 to 2026-03-27
+  pool_last_mile_free          24,188 bets, turnover GBP1,115,957, net CLV GBP+112,575 (+10.09 (+9.76 to +10.40)%), GBP+346.38 a day; held GBP+92,734
+  gate_fxhm                    22,855 bets, turnover GBP1,017,721, net CLV GBP+88,704 (+8.72 (+8.37 to +9.03)%), GBP+272.93 a day; held GBP+57,597
+  blend with gate_fxhm         23,861 bets, turnover GBP1,112,913, net CLV GBP+110,104 (+9.89 (+9.58 to +10.20)%), GBP+338.78 a day; held GBP+82,872
+  pool_last_mile_free less gate_fxhm GBP a day +73.45 (+66.00 to +80.20) as staked, +42.96 (+35.48 to +49.84) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +65.85 (+58.95 to +72.24) as staked, +36.87 (+29.83 to +43.53) at gate_fxhm's turnover
+=== pool_last_mile_free: 36s, prices in out/lab/pool_last_mile_free.csv ===
+
+=== pool_last_mile_pos: 118,558 runners in 12,923 races, 2025-03-29 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  pool_last_mile_pos           error 0.3347  cross-entropy   60.85  Brier skill -0.0223  concordance 0.6676
+  gate_fxhm                    error 0.3617  cross-entropy   67.13  Brier skill -0.0258  concordance 0.6659
+  cx2                          error 0.3533  cross-entropy   66.93  Brier skill -0.0261  concordance 0.6665
+pool_last_mile_pos less each, 90% race interval
+  less gate_fxhm               error -0.02694 (-0.02785 to -0.02607)  cross-entropy -6.28 (-6.59 to -5.98)  Brier skill +0.00353 (+0.00247 to +0.00445)  concordance +0.00172 (+0.00116 to +0.00230)
+  less cx2                     error -0.01862 (-0.01934 to -0.01795)  cross-entropy -6.08 (-6.36 to -5.81)  Brier skill +0.00380 (+0.00280 to +0.00481)  concordance +0.00114 (+0.00066 to +0.00163)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3426  -0.02229 (-0.02405 to -0.02061)  -5.44 (-6.00 to -4.93)
+    fold 2         32,471 0.3180  -0.02561 (-0.02720 to -0.02405)  -6.92 (-7.50 to -6.36)
+    fold 3         30,064 0.3469  -0.02775 (-0.02952 to -0.02591)  -6.10 (-6.69 to -5.45)
+    fold 4         22,638 0.3309  -0.03466 (-0.03667 to -0.03254)  -6.85 (-7.49 to -6.15)
+    flat           45,104 0.3275  -0.02359 (-0.02484 to -0.02219)  -5.95 (-6.42 to -5.44)
+    aw             28,483 0.3240  -0.02890 (-0.03047 to -0.02737)  -7.51 (-8.14 to -6.94)
+    hurdle         28,267 0.3579  -0.03497 (-0.03726 to -0.03278)  -6.44 (-7.14 to -5.71)
+    chase          12,921 0.2889  -0.01936 (-0.02132 to -0.01724)  -5.26 (-5.86 to -4.61)
+    nhflat          3,783 0.4857  -0.01820 (-0.02329 to -0.01240)  -4.12 (-6.61 to -1.56)
+    BSP 1-4        12,534 0.2376  -0.01835 (-0.01991 to -0.01677)  -28.80 (-30.07 to -27.51)
+    BSP 4-8        24,524 0.2513  -0.01310 (-0.01427 to -0.01195)  -12.82 (-13.90 to -11.70)
+    BSP 8-16       27,319 0.2929  -0.00520 (-0.00649 to -0.00396)  +11.15 (+9.85 to +12.49)
+    BSP 16-40      26,235 0.3573  -0.02264 (-0.02425 to -0.02115)  +46.70 (+45.05 to +48.42)
+    BSP 40+        27,946 0.4713  -0.06824 (-0.07081 to -0.06556)  +100.86 (+98.48 to +103.48)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 1         33,385 0.3426  -0.01398 (-0.01545 to -0.01256)  -4.56 (-5.14 to -3.99)
+    fold 2         32,471 0.3180  -0.01710 (-0.01834 to -0.01587)  -5.67 (-6.13 to -5.19)
+    fold 3         30,064 0.3469  -0.02185 (-0.02321 to -0.02042)  -7.18 (-7.73 to -6.60)
+    fold 4         22,638 0.3309  -0.02336 (-0.02502 to -0.02177)  -7.40 (-8.10 to -6.77)
+    flat           45,104 0.3275  -0.01548 (-0.01654 to -0.01443)  -4.72 (-5.16 to -4.30)
+    aw             28,483 0.3240  -0.02172 (-0.02312 to -0.02044)  -8.33 (-8.94 to -7.75)
+    hurdle         28,267 0.3579  -0.02336 (-0.02501 to -0.02172)  -6.94 (-7.59 to -6.33)
+    chase          12,921 0.2889  -0.01486 (-0.01662 to -0.01312)  -4.57 (-5.27 to -3.91)
+    nhflat          3,783 0.4857  -0.01015 (-0.01378 to -0.00660)  -5.11 (-7.04 to -2.99)
+    BSP 1-4        12,534 0.2376  -0.01847 (-0.02009 to -0.01697)  -32.05 (-33.23 to -30.76)
+    BSP 4-8        24,524 0.2513  -0.00882 (-0.01000 to -0.00769)  -2.36 (-3.38 to -1.33)
+    BSP 8-16       27,319 0.2929  -0.01029 (-0.01148 to -0.00916)  +14.92 (+13.72 to +16.14)
+    BSP 16-40      26,235 0.3573  -0.02231 (-0.02365 to -0.02100)  +30.12 (+28.55 to +31.59)
+    BSP 40+        27,946 0.4713  -0.03196 (-0.03389 to -0.03013)  +43.28 (+41.19 to +45.39)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3362  cross-entropy   61.01  Brier skill -0.0226  concordance 0.6677  weights [0.5, 0.9, 0.95, 1.0]
+    less gate_fxhm             error -0.02549 (-0.02625 to -0.02475)  cross-entropy -6.12 (-6.38 to -5.86)  Brier skill +0.00316 (+0.00225 to +0.00395)  concordance +0.00177 (+0.00126 to +0.00227)
+    less pool_last_mile_pos    error +0.00145 (+0.00120 to +0.00173)
+  with cx2                     error 0.3356  cross-entropy   60.97  Brier skill -0.0224  concordance 0.6677  weights [0.5, 0.85, 0.95, 1.0]
+    less cx2                   error -0.01773 (-0.01836 to -0.01717)  cross-entropy -5.96 (-6.19 to -5.73)  Brier skill +0.00367 (+0.00287 to +0.00450)  concordance +0.00121 (+0.00075 to +0.00164)
+    less pool_last_mile_pos    error +0.00089 (+0.00068 to +0.00111)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  pool_last_mile_pos           error 0.3381  cross-entropy   62.89  Brier skill -0.0223  concordance 0.6673
+  gate_fxhm                    error 0.3523  cross-entropy   64.64  Brier skill -0.0238  concordance 0.6665
+  blend with gate_fxhm         error 0.3379  cross-entropy   62.53  Brier skill -0.0224  concordance 0.6675
+  less gate_fxhm               error -0.01424 (-0.01504 to -0.01344)  cross-entropy -1.74 (-2.02 to -1.46)  Brier skill +0.00156 (+0.00060 to +0.00242)  concordance +0.00078 (+0.00024 to +0.00131)
+  blend less gate_fxhm         error -0.01449 (-0.01518 to -0.01381)  cross-entropy -2.11 (-2.33 to -1.87)  Brier skill +0.00139 (+0.00057 to +0.00212)  concordance +0.00096 (+0.00052 to +0.00143)
+  cx2                          error 0.3458  cross-entropy   64.72  Brier skill -0.0240  concordance 0.6670
+  blend with cx2               error 0.3374  cross-entropy   62.47  Brier skill -0.0222  concordance 0.6673
+  less cx2                     error -0.00772 (-0.00839 to -0.00707)  cross-entropy -1.82 (-2.08 to -1.57)  Brier skill +0.00177 (+0.00090 to +0.00269)  concordance +0.00030 (-0.00016 to +0.00077)
+  blend less cx2               error -0.00841 (-0.00895 to -0.00788)  cross-entropy -2.24 (-2.46 to -2.03)  Brier skill +0.00187 (+0.00115 to +0.00260)  concordance +0.00028 (-0.00013 to +0.00068)
+  [3s]
+Curve matched, 85,173 runners of folds 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  pool_last_mile_pos                  raw 0.3316 (59.18)  memory 0.3350 (61.33)  curve 0.3356 (60.95)
+  gate_fxhm                           raw 0.3604 (65.80)  memory 0.3499 (62.97)  curve 0.3471 (63.84)
+  cx2                                 raw 0.3521 (65.86)  memory 0.3434 (63.29)  curve 0.3426 (64.03)
+  half (gate, cx2)                    raw 0.3509 (63.43)  memory 0.3415 (60.95)  curve 0.3394 (61.84)
+  pool (cx2, rx16)                    raw 0.3446 (63.93)  memory 0.3373 (61.57)  curve 0.3375 (61.35)
+  pool (cx2, rx16, pool_last_mile_pos)  raw 0.3322 (59.77)  memory 0.3339 (61.22)  curve 0.3341 (60.80)
+  pool (rx16, pool_last_mile_pos)     raw 0.3314 (59.31)  memory 0.3345 (61.40)  curve 0.3346 (60.91)
+  pool_last_mile_pos less gate_fxhm error -0.01143 (-0.01230 to -0.01054)  cross-entropy -2.89 (-3.22 to -2.55)  Brier skill +0.00157 (+0.00056 to +0.00254)  concordance +0.00108 (+0.00044 to +0.00164)
+  pool_last_mile_pos less cx2  error -0.00695 (-0.00764 to -0.00628)  cross-entropy -3.09 (-3.38 to -2.80)  Brier skill +0.00271 (+0.00180 to +0.00371)  concordance +0.00047 (-0.00004 to +0.00099)
+  pool (cx2, rx16, pool_last_mile_pos) less pool (cx2, rx16) error -0.00334 (-0.00384 to -0.00283)  cross-entropy -0.55 (-0.74 to -0.36)  Brier skill +0.00116 (+0.00059 to +0.00177)  concordance +0.00043 (-0.00001 to +0.00085)
+  pool (rx16, pool_last_mile_pos) less pool (cx2, rx16) error -0.00291 (-0.00348 to -0.00235)  cross-entropy -0.44 (-0.68 to -0.23)  Brier skill +0.00123 (+0.00054 to +0.00195)  concordance +0.00037 (-0.00013 to +0.00083)
+  pool (cx2, rx16) less gate_fxhm error -0.00961 (-0.01025 to -0.00900)  cross-entropy -2.49 (-2.71 to -2.25)  Brier skill +0.00038 (-0.00034 to +0.00109)  concordance +0.00080 (+0.00028 to +0.00127)
+  [9s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 10,630 whole races on 325 days, 2025-05-01 to 2026-03-27
+  pool_last_mile_pos           24,162 bets, turnover GBP1,106,836, net CLV GBP+111,435 (+10.07 (+9.73 to +10.38)%), GBP+342.88 a day; held GBP+98,035
+  gate_fxhm                    22,855 bets, turnover GBP1,017,721, net CLV GBP+88,704 (+8.72 (+8.37 to +9.03)%), GBP+272.93 a day; held GBP+57,597
+  blend with gate_fxhm         23,786 bets, turnover GBP1,101,385, net CLV GBP+108,772 (+9.88 (+9.56 to +10.19)%), GBP+334.68 a day; held GBP+87,135
+  pool_last_mile_pos less gate_fxhm GBP a day +69.94 (+62.55 to +76.77) as staked, +42.34 (+35.06 to +49.73) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +61.75 (+55.42 to +67.92) as staked, +36.33 (+29.37 to +43.17) at gate_fxhm's turnover
+=== pool_last_mile_pos: 36s, prices in out/lab/pool_last_mile_pos.csv ===
+
+pool_last_mile: 9.8 minutes, peak memory 2.7 GB
