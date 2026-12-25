@@ -82,10 +82,11 @@ def blocks(day, n=BLOCKS) -> np.ndarray:
     return np.minimum((np.cumsum(c) - c / 2) * n // len(day), n - 1).astype(int)[k]
 
 
-def cross(Z, y, cell, block, lam, pull, near=1, own=None):
+def cross(Z, y, cell, block, lam, pull, near=1, own=None, keep=None):
     """(the pooled score, the cells') of every row of Z. block: a training row's time block, -1 a row to score. A training row is scored by the fit
     without its block and the `near` blocks on either side (-1: by its own fit), the others by the fit on every training row. pull inf: the pooled
-    fit. own: a dict given each cell's (training rows, directions its own rows set)."""
+    fit. own: a dict given each cell's (training rows, directions its own rows set). keep: a dict given the weights the rows to score get, by cell, and the
+    pooled ones ("pooled") for a cell without a training row."""
     bs = np.unique(block[block >= 0])
     ix = {b: np.flatnonzero(block == b) for b in (*bs, -1)}
     P = {b: _gram(Z, y, ix[b]) for b in bs}
@@ -98,6 +99,8 @@ def cross(Z, y, cell, block, lam, pull, near=1, own=None):
         b0[t] = ln.solve(A - sum(P[b][0] for b in off), c - sum(P[b][1] for b in off), lam * n)
         u[ix[t]] = _dot(Z, ix[t], b0[t])
     del P, A
+    if keep is not None:
+        keep["pooled"] = b0[-1]
     v = u.copy()
     if not np.isfinite(pull):
         return u, v
@@ -112,6 +115,8 @@ def cross(Z, y, cell, block, lam, pull, near=1, own=None):
             if len(i) and len(off) < len(by):
                 M = A - sum(by[b][0] for b in off) if off else A
                 v[i] += _dot(Z, i, ln.solve(M, c - sum(by[b][1] for b in off) - M @ b0[t], pull))
+        if keep is not None:
+            keep[int(g)] = b0[-1] + ln.solve(A, c - A @ b0[-1], pull)
         if own is not None:
             own[int(g)] = (sum(len(at[b]) for b in bs), _own(A, pull))
         del by, A
@@ -169,8 +174,8 @@ def _settle(lab, d) -> tuple:
     return lab.cell_settings
 
 
-def sum_columns(lab, k, rows, n_train) -> dict:
-    """rt.fit's extra: the sum by cell as the trees' start and as three columns."""
+def sum_columns(lab, k, rows, n_train, keep=None) -> dict:
+    """rt.fit's extra: the sum by cell as the trees' start and as three columns. keep(frame, {cell: weights}): the fit the scored rows get."""
     if not hasattr(lab, "cell_settings") and k != 0:
         _settle(lab, ln.frame(lab, *lab.folds()[0][1:]))
         gc.collect()
@@ -178,9 +183,11 @@ def sum_columns(lab, k, rows, n_train) -> dict:
     if not np.array_equal(d.rows, rows):
         raise ValueError("the sum's rows are not the trees'")
     lam, pull = getattr(lab, "cell_settings", None) or _settle(lab, d)
-    cell, own = cells(lab)[rows], {}
+    cell, own, weights = cells(lab)[rows], {}, None if keep is None else {}
     b = np.r_[blocks(_day(lab, rows[:n_train])), np.full(len(rows) - n_train, -1)]
-    u, s = cross(d.Z, d.y, cell, b, lam, pull, own=own)
+    u, s = cross(d.Z, d.y, cell, b, lam, pull, own=own, keep=weights)
+    if keep:
+        keep(d, weights)
     tell(u, s, d.race, d.ly, cell, b, own, d.Z.shape[1])
     return {"start": s, **three(s, d.race)}
 

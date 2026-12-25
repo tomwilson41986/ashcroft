@@ -64,11 +64,11 @@ class RelLoss(RaceLoss):
 
 
 def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), extra=None, folds=range(5), params=None, rate=RATE,
-        rounds=ROUNDS, bins=BINS, minutes=285.0, report=True, stretch=True, whole=False):
+        rounds=ROUNDS, bins=BINS, minutes=285.0, report=True, stretch=True, whole=False, keep=None):
     """kl None: the control, the runner-by-runner Huber on the same rows. absolute 0: the race's cross-entropy alone. loss: RaceLoss or RelLoss.
     extra(lab, k, rows, n_train) -> {name: column over those rows}, cross-fitted on the training rows. Returns [(rows, u), ...].
     stretch: fewer rounds at a higher rate when the clock is short; without it the rounds and rate stay and the clock only stops them;
-    whole: a fit the clock would cut is an error instead."""
+    whole: a fit the clock would cut is an error instead. keep(k, booster, the names of its columns): the fit itself, for a price that has to be made again later."""
     import lightgbm as lgb
     clock, parts, names = ln.Clock(minutes), [], lab.names_of(groups_out=groups_out) if groups_out else lab.names
     ly, race, P = np.asarray(lab.y, float), lab.race, {**PARAMS, **(params or {})}
@@ -102,6 +102,8 @@ def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), ex
             ln.say(f"    {'NOT THE RULE: the clock stopped the fit' if late else 'no split left: the fit ended'} at {b.current_iteration():,} of {n:,} rounds")
             if late and whole:
                 raise TimeoutError(f"{tag}: the clock cut a fit that has to be whole")
+        if keep:
+            keep(k, b, [*names, *more])
         u = b.predict(Xt, raw_score=True)
         ln.curve(b, Xt, st, race[te], ly[te])
         if more:
@@ -115,14 +117,18 @@ def fit(lab, tag, kl=10.0, d=0.3, absolute=1.0, loss=RaceLoss, groups_out=(), ex
     return parts
 
 
-def ridge_columns(lab, k, rows, n_train) -> dict:
-    """The ridge of research/lab/linear.py on every feature: each training quarter scored by the fit without it, the scored rows by the whole fit."""
+def ridge_columns(lab, k, rows, n_train, keep=None) -> dict:
+    """The ridge of research/lab/linear.py on every feature: each training quarter scored by the fit without it, the scored rows by the whole fit.
+    keep(frame, weights by pool x column): the whole fit, for a price that has to be made again later."""
     d = ln.frame(lab, rows[:n_train], rows[n_train:])
     if not np.array_equal(d.rows, rows):
         raise ValueError("the ridge's rows are not the trees'")
     g = ln.gram(d)
     ch = ln.select(d, g)
-    s = np.r_[ln.without(d, g, ch), ln.predict(d, ln.final(d, g, ch)[0], d.n_tr)]
+    B = ln.final(d, g, ch)[0]
+    s = np.r_[ln.without(d, g, ch), ln.predict(d, B, d.n_tr)]
+    if keep:
+        keep(d, B)
     ln.say(f"  ridge: error {ln.error(s[:n_train], d.race[:n_train], d.ly[:n_train]).mean():.5f} on the quarters left out, "
            f"{ln.error(s[n_train:], d.race[n_train:], d.ly[n_train:]).mean():.5f} scored")
     return {"ridge": s}
