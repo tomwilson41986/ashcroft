@@ -254,11 +254,11 @@ def test_the_files_name_their_folds():
         assert f"\n{line}\n" in where(n).read_text()
     # the days that are read once are opened by these files, each for its own registered question: live_once, which asks for the frozen candidate first,
     # live_prices, live_prices_plain and live_prices_sum, which take their results away before they fit and read nothing, candidate_replay and blend_replay (the candidate and the blends on the recorded books), cand_card (the card against the table on five days
-    # already read), cand_fit (the boosters kept for days to come, which scores nothing), and
+    # already read), cand_fit (the boosters kept for days to come, which scores nothing), card_names (a lost race name on five such days), and
     # stage2_live (the market blend on the recorded books, tests/test_lab_stage2_live.py) and leftover_export (the sum on what our price leaves,
     # tests/test_lab_leftover_live.py), which ask for their lines in the ledger
     opened = sorted(f.name for f in (ROOT / "research/lab").glob("*/*.py") if re.search(r"^# *live: *yes *$", f.read_text(), re.M))
-    assert opened == ["blend_replay.py", "cand_card.py", "cand_fit.py", "candidate_replay.py", "leftover_export.py", "live_once.py", "live_prices.py", "live_prices_plain.py", "live_prices_sum.py", "stage2_live.py"]
+    assert opened == ["blend_replay.py", "cand_card.py", "cand_fit.py", "candidate_replay.py", "card_names.py", "leftover_export.py", "live_once.py", "live_prices.py", "live_prices_plain.py", "live_prices_sum.py", "stage2_live.py"]
 
 
 def test_a_prices_file_is_its_jobs_own_and_the_last_run_of_a_job_counts(env, monkeypatch):

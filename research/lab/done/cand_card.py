@@ -108,4 +108,5 @@ def run(lab):
     say("\nby block\n" + g.round(4).to_string())
 
 
-core.main(run)
+if __name__ == "__main__":
+    core.main(run)

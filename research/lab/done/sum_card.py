@@ -113,7 +113,8 @@ def features(side, day, tmp):
     if side == "card":
         from daily_predictions import declared_runners
         key = first_card(day)
-        got = csv_of(key)
+        other = os.environ.get("CARD_NAMES_FILE")                         # card_names.py: the same card, its races named
+        got = pd.read_csv(other, dtype={"race_time": str}, low_memory=False) if other else csv_of(key)
         card = declared_runners(got, quiet=True)
         say(f"{day}: {key}, {len(got)} on it, {len(card)} declared")
         for c in ("headgear", "race_class", "race_name", "race_distance", "going_description", "prize_money", "trainer"):
