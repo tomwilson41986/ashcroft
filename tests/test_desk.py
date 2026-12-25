@@ -321,8 +321,11 @@ def test_the_warden_only_reads():
     with pytest.raises(ValueError):
         warden._paged(object(), "placeOrders", {}, "x")
     for p in (ROOT / "desk").glob("*.py"):
-        for word in ("placeOrders", "cancelOrders", "replaceOrders", "updateOrders"):
+        # one trader in the package can place an order (the owner, 25 Dec 2026: the lay book); nothing else here imports it
+        trader = p.name == "live_lay_book.py"
+        for word in ("cancelOrders", "replaceOrders", "updateOrders") + (() if trader else ("placeOrders",)):
             assert word not in p.read_text(), (p.name, word)
+        assert trader or not re.search(r"^\s*(from|import) .*(live_lay_book|trading\.exchange)", p.read_text(), re.M), p.name
 
 
 # --- the research ledger ---------------------------------------------------------------------------------------------

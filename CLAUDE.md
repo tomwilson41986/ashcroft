@@ -80,7 +80,7 @@ bash scripts/setup_session.sh --db   # Just re-download latest DB from S3
 | `BETFAIR_APP_KEY` | Betfair API application key (the delayed key: every read-only job, the market records) |
 | `API_FOOTBALL_KEY` | API-Football (optional: fixture status, kick-off, cups; the football model runs without it) |
 | `FOOTBALL_BUNDLE_URLS` | Optional: `{"<bundle name>": "<download link>"}` as JSON, the links of the Betfair Historic Data bundles in `football/warehouse/bundles.json` (the football warehouse's ingest; the repository is public, so the links are not in it) |
-| `BETFAIR_LIVE_APP_KEY` | Betfair's live application key (6 Oct 2026): the live trader's own process (live-trade.yml); the football trader's process (football-trade.yml): reads every football market on it from 4 Nov 2026 (the owner: "use live key", "do not pass betfair thresholds": `football/exchange_feed.py Throttle`, at most 5 requests a second and 12,000 an hour, each under 200 weight points), bets only with `FOOTBALL_LIVE=yes` (small real stakes, 3 Nov 2026); the morning models when `MORNING_LIVE=yes` (morning-models.yml, its own runner, 4 Nov 2026); Betfair permits no read-only use of live data. Also the greyhound paper trader and greyhound book recorder in paper-models.yml, read-only, no bets (the owner's decision, 2 Nov 2026: "use the live key, just don't execute bets yet"; tests/test_workflow_guards.py); and the horse WIN markets' Exchange Stream beside the trader in live-trade.yml to 21:30 UK, read-only (the owner, 10 Nov 2026; to the last race, 11 Nov 2026) |
+| `BETFAIR_LIVE_APP_KEY` | Betfair's live application key (6 Oct 2026): the live trader's own process (live-trade.yml); the football trader's process (football-trade.yml): reads every football market on it from 4 Nov 2026 (the owner: "use live key", "do not pass betfair thresholds": `football/exchange_feed.py Throttle`, at most 5 requests a second and 12,000 an hour, each under 200 weight points), bets only with `FOOTBALL_LIVE=yes` (small real stakes, 3 Nov 2026); the morning models when `MORNING_LIVE=yes` (morning-models.yml, its own runner, 4 Nov 2026); the desk's lay book only with every one of its switches set (horse-lay-book.yml, 25 Dec 2026; the delayed key until then); Betfair permits no read-only use of live data. Also the greyhound paper trader and greyhound book recorder in paper-models.yml, read-only, no bets (the owner's decision, 2 Nov 2026: "use the live key, just don't execute bets yet"; tests/test_workflow_guards.py); and the horse WIN markets' Exchange Stream beside the trader in live-trade.yml to 21:30 UK, read-only (the owner, 10 Nov 2026; to the last race, 11 Nov 2026) |
 
 ## Key Commands
 
@@ -147,6 +147,15 @@ python auto_trade.py --live --settle
 python -m morning.live --select
 MORNING_LIVE=yes python -m morning.live --trade --live
 python -m morning.live --settle --live
+
+# The desk's lay book (the owner, 25 Dec 2026: "Go live with; Horse lay book"; docs/agent_desk.md): lays the horses the
+# closing model expects to drift, each fill closed at once by a back at the Betfair SP; its own references (dlb), S3
+# lay_book/<live|paper>/<day>/, lay_book/STOP. Paper until LAY_BOOK_LIVE=yes, the owner's four LAY_BOOK_* limits are set
+# (LIABILITY, DAY_LIABILITY, DAILY_LOSS, FUNDS_RESERVE; no defaults), the DESK_* envelope is set and its registry stage is
+# pilot, approved as such (horse-lay-book.yml). Its close is not the greened one its registered test scores
+python -m desk.live_lay_book --check-switches      # paper or real, and why
+python -m desk.live_lay_book --trade               # paper; --live only from the workflow
+python -m desk.live_lay_book --settle
 
 # Betfair's Expert Fee on the account's own record (research/expert_fee.py: the repository's reading of the terms, both
 # readings of the open point; arithmetic, not a forecast; a fee on profit does not move the trader's bar)
@@ -380,7 +389,8 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
   owner sets (the `DESK_*` repository variables; unset means paper only); agents run as Claude Code scheduled tasks
   and write hypotheses, registry entries and strategy code, never orders, limits or stages. Every trader that can
   place an order is in `desk/strategies/` with its own order-reference prefix (never `ash` for a new one).
-  `desk/risk.py` is the only path from a desk strategy to an order. Nothing in the live horse trader imports `desk`
+  `desk/risk.py` is the only path from a desk strategy to an order; the one exception is the lay book's closing back at
+  the SP, which only takes risk off (`desk/live_lay_book.py`). Nothing in the live horse trader imports `desk`
   (`tests/test_desk.py`). Nothing autonomous places a bet before the lock-down in `docs/agent_desk.md` is done.
 - **Tests read the most informative outcome** (the owner, 18 Nov 2026: "Always use the best metric we have available for a
   test; e.g. normalised fin pos, normalised beaten lengths. Hard rule to always use the most predictive metric for

@@ -6,6 +6,7 @@
 #   bash scripts/setup_runner.sh paper-models    # paper-models.yml, greyhound-prices.yml (vars.PAPER_MODELS_RUNNER || 'paper-models')
 #   bash scripts/setup_runner.sh data            # other-data.yml      (runs-on: vars.DATA_RUNNER || 'data')
 #   bash scripts/setup_runner.sh morning         # morning-models.yml  (runs-on: vars.MORNING_RUNNER || 'morning')
+#   bash scripts/setup_runner.sh lay-book        # horse-lay-book.yml  (runs-on: vars.LAY_BOOK_RUNNER || 'football')
 #   bash scripts/setup_runner.sh streams         # sports-stream.yml   (runs-on: vars.STREAM_RUNNER || 'streams'), its own machine
 #
 # Run it on the server as the user the live runner runs as (not root). It asks for a registration token: GitHub, the
@@ -23,8 +24,8 @@ set -euo pipefail
 
 LABEL="${1:-}"
 case "$LABEL" in
-  football|paper-models|data|morning|streams|us) ;;
-  *) echo "usage: bash scripts/setup_runner.sh football|paper-models|data|morning|streams|us" >&2; exit 2 ;;
+  football|paper-models|data|morning|streams|us|lay-book) ;;
+  *) echo "usage: bash scripts/setup_runner.sh football|paper-models|data|morning|streams|us|lay-book" >&2; exit 2 ;;
 esac
 
 REPO_URL="https://github.com/tomwilson41986/ashcroft"

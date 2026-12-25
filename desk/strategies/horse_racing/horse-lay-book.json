@@ -8,14 +8,15 @@
   "markets": [
     "GB/IE WIN"
   ],
-  "entry_point": "desk.algos.lay_book.LayBook (desk/session.py DeskSession, paper: forward replay)",
-  "workflow": "research-query.yml, dispatched on the branch: research/queries/done/desk_lay_book_paper_1112.py replays each forward day from the live trader's recorded books; no order, no Betfair call; read once",
-  "live_switch": null,
+  "entry_point": "desk/live_lay_book.py (desk.algos.lay_book.LayBook; desk/session.py DeskSession in the forward replay)",
+  "workflow": "horse-lay-book.yml",
+  "live_switch": "LAY_BOOK_LIVE",
   "order_ref_prefix": "dlb",
   "bucket": "capture",
   "stop_keys": [
     "desk/STOP",
-    "trading/STOP"
+    "trading/STOP",
+    "lay_book/STOP"
   ],
   "kill_switch_fails": "safe",
   "dashboard_ids": [],
@@ -27,6 +28,10 @@
     {
       "claim": "the rule's parameters: 3% bar, lays at 20 or under, GBP400 at risk a horse, GBP4,000 a day, closed by a back at the BSP",
       "source": "research/arms/sessions.py LaySession; TRADING.md:1787-1788"
+    },
+    {
+      "claim": "the gate's figure greens every lay at the BSP (stake x (1 - lay price / BSP), win or lose); the trader backs the matched stake at the SP and makes stake x (BSP - lay price) if the horse wins and 0 if it loses, so the gate's interval and deflated Sharpe are not the trader's",
+      "source": "research/arms/core.py score_side; desk/live_lay_book.py"
     }
   ],
   "params": {
