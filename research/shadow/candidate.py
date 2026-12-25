@@ -1,18 +1,23 @@
 """The candidate's second version (ledger lab-cand-v2-1225) priced on each morning's first card: a SHADOW for the forward test candidate-forward-1225.
 
     python -m research.shadow.candidate --setup                 the frozen texts of the lab's runs into s3://<bucket>/shadow/candidate_v2/model/ (once)
-    python -m research.shadow.candidate [--day 2026-12-27]      the day's first stored card priced into s3://<bucket>/shadow/candidate_v2/<day>.csv
+    python -m research.shadow.candidate [--day 2026-12-27]      the day's first stored card priced into s3://<bucket>/shadow/candidate_v2/<day>.csv, and what it was made
+                                                                from into <day>.json; a day of the test is written once, and under late/ when it was priced after 11:00
 
 It places no bet, changes no served price and is read by no live job. Nothing here compares a price with a result: the days from 26 December 2026 are read once, on or
 after 1 March 2027, by the test that registered them. What goes out is one line a runner: four boosters' prices, their pool, the last-five-runs layer's price.
 
 A morning: the first card stored, its declared runners, history to two days before, the sectionals refreshed by the workflow as the 03:00 job does; the lab's 1,460
 features through predict_bfsp_today.prepare_and_predict under ASHCROFT_FEATURE_FIXES=1224 with the lab's vocabulary (research/lab/done/sum_card.py's path); the boosters
-(research/lab/frozen.py), the pool's weights by price, the layer reading our own pooled price on every earlier run to two days before.
+(research/lab/frozen.py), the pool's weights by price, the layer reading our own pooled price on every earlier run to two days before. A feature no training runner was
+ever without (the trip) that the card lacks is filled as the served path fills it (predict_bfsp_today.fill_never_missing). The code is pinned by the workflow: the features
+under frozen boosters must not change under them.
 """
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import io
 import json
 import os
@@ -25,6 +30,7 @@ import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -45,16 +51,35 @@ BLIND = {"main": ("live_prices_m", 51692347562, "main"), "ce": ("live_prices_c",
 RACE = ["race_type", "race_code", "race_name", "surface_type", "going_description", "dist_furlongs", "race_class"]
 SWITCHES = {"ASHCROFT_FEATURE_FIXES": build.FIXES, "CARD_AS_TABLE": "stall"}
 OFF = ("MISS_MEMORY_FILE", "MISS_MEMORY_REPLACE", "RESIDUAL_MEMBER_FILE", "RESIDUAL_MEMBER_REPLACE", "AW_MEMBER_FILE", "SERVING_CHECKS_PATH")
-FIRST = "2026-12-26"                                                       # the first day no price of ours was made blind for: from here on the shadow's own files
+FIRST, LATE = "2026-12-26", 11                                            # the test's first day; the London hour from which a price of the day is a late one
 
 
-def put(key, raw: bytes) -> None:
+def put(key, raw: bytes, once=False) -> bool:
+    """once: a file that is there already stays, whatever the listing said; False then."""
+    from botocore.exceptions import ClientError
     from research.arms import core as ac
-    ac.s3().put_object(Bucket=ac.bucket(), Key=f"{HOME}/{key}", Body=raw)
+    try:
+        ac.s3().put_object(Bucket=ac.bucket(), Key=f"{HOME}/{key}", Body=raw, **({"IfNoneMatch": "*"} if once else {}))
+        return True
+    except ClientError as e:
+        if once and e.response.get("ResponseMetadata", {}).get("HTTPStatusCode") in (409, 412):
+            return False
+        raise
 
 
-def get(key):
-    return data_b._get(f"{HOME}/{key}")
+def must_get(key) -> bytes:
+    """An object that is listed: read, or an error; a fault of S3 is never a day without a file."""
+    for wait in (5, 20, 0):
+        if (raw := data_b._get(key)) is not None:
+            return raw
+        time.sleep(wait)
+    raise SystemExit(f"{key} is listed and could not be read: nothing is priced")
+
+
+def held() -> dict:
+    """{day: the key of its prices}: the morning's own, else the late one."""
+    keys = [k for k in data_b._ls(f"{HOME}/") if re.fullmatch(rf"{HOME}/(late/)?20\d\d-\d\d-\d\d\.csv", k)]
+    return {k[-14:-4]: k for k in sorted(keys, key=lambda k: "/late/" not in k)}
 
 
 def races(x) -> np.ndarray:
@@ -104,9 +129,12 @@ def setup() -> None:
     d = d[whole].reset_index(drop=True)
     d["price"] = np.exp(-pooled(-np.log(d[P["members"]].to_numpy(float)), d["race"].to_numpy(), P))
     past = pd.concat([pd.read_csv(io.BytesIO(files.pop("past_prices.csv")), dtype={k: str for k in KEY}), d[KEY + ["price"]]], ignore_index=True)
-    if past.duplicated(KEY).any() or past["race_date"].between(core.HOLDOUT, "2026-09-30").any() or past["race_date"].max() >= FIRST:
+    if past.duplicated(KEY).any() or past["race_date"].between(core.HOLDOUT, "2026-09-30").any() or past["race_date"].max() > core.LAST:
         raise SystemExit("the price history holds a runner twice, a locked day or a day of the test")
-    files["past_prices.csv.gz"] = __import__("gzip").compress(past.to_csv(index=False, float_format="%.8g").encode())
+    if len(seen := {json.loads(files[f"frozen_{m}.json"]).get("matrix") for m in P["members"]}) != 1:
+        raise SystemExit(f"the boosters come from {len(seen)} matrices: {seen}")
+    files["past_prices.csv.gz"] = gzip.compress(past.to_csv(index=False, float_format="%.8g").encode())
+    files["memory.json"] = json.dumps(json.loads(sl.COEF_FILE.read_text())["coef"]).encode()             # the coefficients the layer was taught with
     for name, raw in sorted(files.items()):
         put(f"model/{name}", raw)
         say(f"   {name}: {len(raw) / 1e6:.2f} MB")
@@ -115,16 +143,33 @@ def setup() -> None:
 
 def the_model(folder) -> dict:
     """Everything setup() stored, read back from S3 into folder."""
-    keys = [k for k in data_b._ls(f"{HOME}/model/")]
-    if not keys:
-        raise SystemExit("no data found: run --setup first")
-    for k in keys:
-        (Path(folder) / os.path.basename(k)).write_bytes(data_b._get(k))
+    keys, digest = data_b._ls(f"{HOME}/model/"), hashlib.sha256()
+    if f"{HOME}/model/pool.json" not in keys:
+        raise SystemExit("no data found: no frozen model; run --setup first")
+    for k in sorted(keys):
+        raw = must_get(k)
+        digest.update(raw)
+        (Path(folder) / os.path.basename(k)).write_bytes(raw)
     for f in Path(folder).glob("net_*.json"):
         np.savez(f.with_suffix(".npz"), **{k: np.array(v["values"], v["dtype"]).reshape(v["shape"]) for k, v in json.loads(f.read_text()).items()})
     P, L = (json.loads((Path(folder) / n).read_text()) for n in ("pool.json", "frozen_lab.json"))
-    return {"pool": P, "lab": L, "layer": sl.load(folder), "members": {m: frozen.load(folder, m) for m in P["members"]},
-            "past": pd.read_csv(Path(folder) / "past_prices.csv.gz", dtype={k: str for k in KEY})}
+    return {"pool": P, "lab": L, "layer": sl.load(folder), "members": {m: frozen.load(folder, m) for m in P["members"]}, "sha256": digest.hexdigest(),
+            "coef": json.loads((Path(folder) / "memory.json").read_text()), "past": pd.read_csv(Path(folder) / "past_prices.csv.gz", dtype={k: str for k in KEY})}
+
+
+def filled(told: dict):
+    """frozen.price's fill: the served path's own (a trip a card lacks is the median of its race, else of the card, never 0 furlongs)."""
+    import predict_bfsp_today as pt
+
+    def fill(f, race, m):
+        if "profile" not in m:
+            q, names = pt.booster_profile(pt._PROFILE_LINE.finditer(m["booster"].model_to_string())), m["columns"]
+            at = {f"Column_{i}": n for i, n in enumerate(names)}
+            m["profile"] = SimpleNamespace(serving_profile={"never_missing": [at.get(n, n) for n in q["never_missing"]], "ranges": {at.get(n, n): v for n, v in q["ranges"].items()}})
+        out, n = pt.fill_never_missing(f.assign(raceid=race), m["profile"])
+        told.update(n)
+        return out[f.columns]
+    return fill
 
 
 # ---------------------------------------------------------------------------------------------- the card's features, in a process of their own
@@ -142,6 +187,8 @@ def features(day, tmp) -> None:
     for c in ("headgear", "race_class", "race_name", "race_distance", "going_description", "prize_money", "trainer"):
         if c in card.columns and (c == "headgear" or not pd.api.types.is_numeric_dtype(card[c])):
             card[c] = card[c].fillna("")                                  # as fetched: a blank is '' (a level of the headgear's vocabulary); read_csv makes it NaN
+    if old := pt.repeated_card(got, at.date()):
+        raise SystemExit(f"{day}: the card is {old}'s, shown again: nothing is priced")
     h, last = pt.load_historical(DB, start_date=build.START), at - pd.Timedelta(days=2)
     h = h[h["race_date"] <= last].reset_index(drop=True)
     say(f"{day}: {len(got)} on the card, {len(card)} declared; {len(h):,} runs of history to {h['race_date'].max():%Y-%m-%d}")
@@ -150,6 +197,19 @@ def features(day, tmp) -> None:
     say(f"features not built {seen.get('missing_features')}; empty for every runner {seen.get('all_nan_features')}; levels outside the vocabulary {seen.get('unseen_categories')}")
     if feature_fixes.setting() != build.FIXES or len(x) != len(card):
         raise SystemExit(f"the switch reads {feature_fixes.setting()!r} after the build; {len(x)} rows came back for {len(card)} runners")
+    if not seen or seen.get("missing_features"):
+        raise SystemExit(f"features not built: {seen.get('missing_features', 'the checks did not run')}")
+    empty = x[L["names"]].apply(pd.to_numeric, errors="coerce").isna().all()
+    blocks = empty.groupby(pd.Series(L["groups"])).all()
+    from model.blocks import sectionals
+    try:
+        cut = str(pd.read_csv(sectionals.TABLE_PATH, usecols=["day"])["day"].max())[:10]
+    except Exception as e:  # noqa: BLE001 - said, not a reason to stop
+        cut = f"not read ({type(e).__name__})"
+    said = {"declared": len(card), "card_source": str(card["card_source"].iloc[0]) if "card_source" in card and len(card) else "hrb", "history_to": f"{h['race_date'].max():%Y-%m-%d}",
+            "sectionals_to": cut, "empty_features": [str(c) for c in empty.index[empty]], "empty_blocks": [str(b) for b in blocks.index[blocks]],
+            "unseen_levels": {str(k): str(v) for k, v in (seen.get("unseen_categories") or {}).items()}, "flags": [str(f) for f in seen.get("flags") or []]}
+    Path(tmp, "said.json").write_text(json.dumps(said))
     x["race_date"], x["code"] = day, race_code(x)
     out = pd.concat([x[KEY + ["code"] + [c for c in (*RACE, "jockey_name", "trainer") if c in x.columns]],
                      x[L["names"]].apply(pd.to_numeric, errors="coerce").astype(np.float32).add_prefix("f:")], axis=1)
@@ -170,20 +230,18 @@ def the_card(day, wait) -> tuple:
         time.sleep(60)
 
 
-def ours(day, past) -> pd.DataFrame:
-    """Our pooled price on every earlier run to two days before: the frozen file's, then the shadow's own from FIRST on."""
-    last, got = str((pd.Timestamp(day) - pd.Timedelta(days=2)).date()), [past[past["race_date"] < min(FIRST, day)]]
-    lost = []
-    for d in pd.date_range(FIRST, last).strftime("%Y-%m-%d"):
-        raw = get(f"{d}.csv")
-        if raw:
-            got.append(pd.read_csv(io.BytesIO(raw), dtype={k: str for k in KEY})[KEY + ["price"]])
-        else:
+def ours(day, past, h) -> tuple:
+    """(our pooled price on every earlier run to two days before: the frozen file's, then the shadow's own days after it; the racing days since without one)."""
+    first, last = pd.Timestamp(past["race_date"].max()) + pd.Timedelta(days=1), str((pd.Timestamp(day) - pd.Timedelta(days=2)).date())
+    have, got, lost = held(), [past], []
+    raced = set(h.loc[pd.to_numeric(h["bfsp"], errors="coerce") > 1, "race_date"])
+    for d in pd.date_range(first, last).strftime("%Y-%m-%d"):
+        if d in have:
+            got.append(pd.read_csv(io.BytesIO(must_get(have[d])), dtype={k: str for k in KEY})[KEY + ["price"]])
+        elif d in raced:
             lost.append(d)
-    if lost:
-        say(f"no shadow price on {len(lost)} earlier days: {', '.join(lost)}")
     out = pd.concat(got, ignore_index=True)
-    return out[out["race_date"] <= last]
+    return out[out["race_date"] <= last], lost
 
 
 def runs(day) -> pd.DataFrame:
@@ -205,48 +263,69 @@ def with_prices(h, p) -> np.ndarray:
     return s.reindex(k(h)).to_numpy()
 
 
-def price(x, M, h, p) -> pd.DataFrame:
-    """x: features()'s frame. One line a runner: each booster's price, the pool's, the layer's; a race's shares sum to one."""
+def price(x, M, h, p, told=None) -> pd.DataFrame:
+    """x: features()'s frame. One line a runner: each booster's price, the pool's, the layer's; a race's shares sum to one. told: a dict given what was filled."""
     race, names = races(x), M["lab"]["names"]
     of = pd.Series(M["lab"]["groups"]).pipe(lambda s: {g: list(i.index) for g, i in s.groupby(s)})
     f = x[[f"f:{n}" for n in names]].set_axis(names, axis=1)
-    U = {m: frozen.price(f, race, x["code"], k, of, M["lab"]["cats"]) for m, k in M["members"].items()}
+    told = {} if told is None else told
+    fill = filled(told)
+    U = {m: frozen.price(f, race, x["code"], k, of, M["lab"]["cats"], fill=fill) for m, k in M["members"].items()}
     u = pooled(np.column_stack([U[m] for m in M["pool"]["members"]]), race, M["pool"])
     past = sl.facts(h, with_prices(h, p), pd.to_numeric(h["bfsp"], errors="coerce"))
-    s = sl.shift(sl.facts(x, np.exp(-u)), sl.History(past), M["layer"])
+    trip = pd.to_numeric(x["dist_furlongs"], errors="coerce") if "dist_furlongs" in x else pd.Series(np.nan, index=x.index)
+    x = x.assign(dist_furlongs=trip.fillna(trip.groupby(race).transform("median")).fillna(trip.median()))
+    s = sl.shift(sl.facts(x, np.exp(-u)), sl.History(past, M["coef"]), M["layer"])
     v = pooled((u + s)[:, None], race, {"form": "pos", "weights": [1.0, 1.0, 1.0]})
     return x[KEY + ["code"]].assign(**{m: np.exp(-w) for m, w in U.items()}, price=np.exp(-u), shift=s, price_layer=np.exp(-v))
 
 
 def morning(day, wait=60, again=False) -> None:
-    tic, tmp = time.time(), tempfile.mkdtemp(prefix="shadow_")
-    if get(f"{day}.csv") and not again:
+    tic, tmp, test = time.time(), tempfile.mkdtemp(prefix="shadow_"), day >= FIRST
+    if again and test:
+        raise SystemExit(f"{day} is a day of the test: it is priced once")
+    if f"{HOME}/model/pool.json" not in data_b._ls(f"{HOME}/model/"):
+        raise SystemExit("no data found: no frozen model; run --setup first")
+    if day in held() and not again:
         say(f"{day}: priced already")
         return
     key, raw = the_card(day, wait)
-    M = the_model(tmp)
     (Path(tmp) / "card.csv").write_bytes(raw)
+    (Path(tmp) / "frozen_lab.json").write_bytes(must_get(f"{HOME}/model/frozen_lab.json"))
     env = {k: v for k, v in os.environ.items() if k not in OFF} | SWITCHES
     r = subprocess.run([sys.executable, "-W", "ignore", "-m", "research.shadow.candidate", "--features", day, tmp], env=env, capture_output=True, text=True, cwd=ROOT)
     say(r.stdout.rstrip())
     if r.returncode:
         raise SystemExit(f"the features failed ({r.returncode}): {r.stderr[-2500:]}")
-    built = time.time()
-    x, h, p = pd.read_parquet(f"{tmp}/features.parquet"), runs(day), ours(day, M["past"])
-    out = price(x, M, h, p)
+    built, M = time.time(), the_model(tmp)                                # the boosters are read once the build has given its memory back
+    x, h, told = pd.read_parquet(f"{tmp}/features.parquet"), runs(day), {}
+    p, lost = ours(day, M["past"], h)
+    out = price(x, M, h, p, told)
     if not np.isfinite(out[["price", "price_layer"]].to_numpy()).all():
         raise SystemExit("a runner without a price: nothing is stored")
-    out.insert(0, "written", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    now = datetime.now(timezone.utc)
+    late = now >= pd.Timestamp(f"{day} {LATE}:00", tz="Europe/London")
+    out.insert(0, "written", now.strftime("%Y-%m-%dT%H:%M:%SZ"))
     out["card"] = os.path.basename(key)
-    put(f"{day}.csv", out.to_csv(index=False, float_format="%.8g").encode())
-    say(f"{day}: {len(out)} runners in {out.groupby(['track', 'race_time']).ngroups} races priced from {key}; mean |shift| {out['shift'].abs().mean():.4f}; "
-        f"features {(built - tic) / 60:.1f} minutes, prices {(time.time() - built) / 60:.1f}; stored at {out['written'].iloc[0]}")
+    to = f"late/{day}" if late and test else day
+    said = json.loads(Path(tmp, "said.json").read_text()) | {
+        "day": day, "written": out["written"].iloc[0], "late": bool(late), "card": key, "card_sha256": hashlib.sha256(raw).hexdigest(), "runners": len(out), "filled": told,
+        "racing_days_without_our_price": lost, "model_sha256": M["sha256"], "commit": os.environ.get("SHADOW_COMMIT", ""), "run": os.environ.get("GITHUB_RUN_ID", ""),
+        "minutes": {"features": round((built - tic) / 60, 1), "prices": round((time.time() - built) / 60, 1)}}
+    if not put(f"{to}.csv", out.to_csv(index=False, float_format="%.8g").encode(), once=test):
+        say(f"{day}: priced already, and kept")
+        return
+    put(f"{to}.json", json.dumps(said, indent=1).encode(), once=test)
+    say(f"{day}: {len(out)} runners in {out.groupby(['track', 'race_time']).ngroups} races priced from {key}{', LATE' if late and test else ''}; mean |shift| {out['shift'].abs().mean():.4f}")
+    say(json.dumps({k: v for k, v in said.items() if k not in ("empty_features",)}))
     blind = M["past"][M["past"]["race_date"] == day]
     if len(blind):                                                        # a day the lab priced blind: how near the card's price comes to it, no result read
-        k = with_prices(out.assign(race_date=day), blind)
-        ok, y = np.isfinite(k), np.log(out["price"])
-        say(f"   the lab's blind price of the day (fits that ended on 27 March): {ok.sum()} runners, correlation of the logs {np.corrcoef(np.log(k[ok]), y[ok])[0, 1]:.4f}, "
-            f"mean |difference| {np.abs(np.log(k[ok]) - y[ok]).mean():.4f}")
+        k, race = with_prices(out.assign(race_date=day), blind), races(out)
+        ok = np.isfinite(k)
+        ok &= pd.Series(ok).groupby(race).transform("sum").to_numpy() > 1
+        both = [np.log(q) - np.log(q).groupby(race[ok]).transform("mean") for q in (pd.Series(k[ok]), out["price"][ok].reset_index(drop=True))]
+        say(f"   the lab's blind price of the day (fits that ended on 27 March): {ok.sum()} runners, within races the logs correlate {np.corrcoef(*both)[0, 1]:.4f}, "
+            f"mean |difference| {(both[0] - both[1]).abs().mean():.4f}")
 
 
 if __name__ == "__main__":

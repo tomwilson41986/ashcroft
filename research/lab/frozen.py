@@ -88,7 +88,9 @@ def load(folder, name) -> dict:
     return m
 
 
-def price(x: pd.DataFrame, race, code, m: dict, of: dict, cats: dict) -> np.ndarray:
+def price(x: pd.DataFrame, race, code, m: dict, of: dict, cats: dict, fill=None) -> np.ndarray:
+    """fill(frame of the trees' own features, the race's number, m) -> the frame: what a card has to do with a value no training runner was ever without; the sums
+    read the frame as it came, where a missing value weighs nothing."""
     g = np.unique(np.asarray(race), return_inverse=True)[1]
     more, start = {}, 0.0
     if m["kind"]:
@@ -98,5 +100,5 @@ def price(x: pd.DataFrame, race, code, m: dict, of: dict, cats: dict) -> np.ndar
     names = m["columns"][:len(m["columns"]) - len(more)]
     if m["columns"][len(names):] != list(more):
         raise ValueError(f"the booster's last columns are {m['columns'][len(names):]}, not {list(more)}")
-    X = np.column_stack([x[names].to_numpy(np.float32), *[c.astype(np.float32) for c in more.values()]])
+    X = np.column_stack([(fill(x[names], g, m) if fill else x[names]).to_numpy(np.float32), *[c.astype(np.float32) for c in more.values()]])
     return ln.logshare(start + m["booster"].predict(X, raw_score=True), g)

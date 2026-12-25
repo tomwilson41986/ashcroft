@@ -1,10 +1,11 @@
 name: Shadow price (candidate v2)
 # The candidate's second version (ledger lab-cand-v2-1225) priced on each morning's first card, for the forward test candidate-forward-1225. A SHADOW: it places no bet,
 # changes no served price, writes only under s3://<bucket>/shadow/candidate_v2/ and no live job reads what it writes. Public output: counts and minutes.
-# On GitHub's runner, after the 03:00 predictions have stored the card; it stops by itself when there is no card.
+# On GitHub's runner; it stops by itself when there is no card. What a morning was made from is in <day>.json beside its prices.
 on:
   schedule:
-    - cron: '25 3 * * *'
+    - cron: '25 3 * * *'      # after the 03:00 predictions have stored the card
+    - cron: '55 5 * * *'      # again, for a morning whose card came late or whose run failed; a day priced already ends at once
   workflow_dispatch:
     inputs:
       day:
@@ -34,8 +35,12 @@ jobs:
       PRED_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
       PRED_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
       PYTHONPATH: '.'
+      # the commit whose features the frozen boosters read (moved only with a line in the ledger): a repair of a feature must not change what they see
+      PIN: ''
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || env.PIN }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'          # the lab's, whose build and boosters these are
@@ -48,9 +53,11 @@ jobs:
           SETUP: ${{ inputs.setup }}
         run: |
           python3 - <<'PY'
-          import json, os, re
-          go = json.load(open("research/shadow/go.json")) if os.environ["GITHUB_EVENT_NAME"] == "push" else {"setup": os.environ.get("SETUP") == "true", "days": [os.environ.get("DAY") or "today"]}
-          days = [d for d in go["days"] if d == "today" or re.fullmatch(r"20\d\d-\d\d-\d\d", d)]
+          import datetime, json, os, zoneinfo
+          setup, day = os.environ.get("SETUP") == "true", os.environ.get("DAY")
+          go = json.load(open("research/shadow/go.json")) if os.environ["GITHUB_EVENT_NAME"] == "push" else {"setup": setup, "days": [day] if day else [] if setup else ["today"]}
+          today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/London")).date()
+          days = [str(today if d == "today" else datetime.date.fromisoformat(d)) for d in go["days"]]             # a day that is none stops here
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"setup={'yes' if go.get('setup') else 'no'}\ndays={' '.join(days)}\nagain={'--again' if go.get('again') else ''}\n")
           PY
@@ -92,10 +99,14 @@ jobs:
           AGAIN: ${{ steps.what.outputs.again }}
         run: |
           set -o pipefail
+          export SHADOW_COMMIT=$(git rev-parse HEAD)
+          ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 300; done ) &
+          bad=0
           for d in $DAYS; do
-            [ "$d" = today ] && d=$(TZ=Europe/London date +%F)
-            python -W ignore -m research.shadow.candidate --day "$d" --wait 75 $AGAIN 2>&1 | tee -a shadow.txt
+            python -W ignore -m research.shadow.candidate --day "$d" --wait 75 $AGAIN 2>&1 | tee -a shadow.txt || bad=1
           done
+          kill %1 2>/dev/null || true
+          exit $bad
       - name: Summary
         if: always()
         run: |
