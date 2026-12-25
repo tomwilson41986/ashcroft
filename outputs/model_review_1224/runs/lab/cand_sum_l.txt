@@ -1,0 +1,88 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+   prices of long_race_lin: 141,867 runners, 141,867 of the 141,867 scored
+   prices of long_ce: 141,867 runners, 141,867 of the 141,867 scored
+[   0.2m] morning prices: 28,703 runners read from 2023-10-01 to the end of 2023; known by year 2023 0.979, 2024 0.967, 2025 0.973, 2026 0.999
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+
+THE PRICE, folds 1 to 4, 118,558 runners
+  live                               error 0.3497  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  c1 raw                             error 0.3376  CE  61.44  Brier skill -0.0241  concordance 0.6680
+     the winner beside the BSP: weight on its shift from live -0.123 (se 0.054)
+  c2 raw                             error 0.3355  CE  61.06  Brier skill -0.0238  concordance 0.6683
+     less c1 raw: error -0.0021 (-0.0024 to -0.0018)  CE -0.38 (-0.47 to -0.29)  Brier skill +0.0003 (+0.0000 to +0.0006)  concordance +0.0003 (+0.0000 to +0.0006)
+     the winner beside the BSP: weight on its shift from live -0.112 (se 0.057)
+     the winner beside the BSP: weight on its shift from c1 raw +0.333 (se 0.216)
+  m1                                 error 0.3316  CE  59.67  Brier skill -0.0224  concordance 0.6685
+     less live: error -0.0180 (-0.0189 to -0.0171)  CE -4.31 (-4.67 to -3.96)  Brier skill +0.0011 (-0.0000 to +0.0022)  concordance +0.0020 (+0.0014 to +0.0027)
+     the winner beside the BSP: weight on its shift from live -0.048 (se 0.059)
+  m2                                 error 0.3301  CE  59.28  Brier skill -0.0220  concordance 0.6689
+     less live: error -0.0196 (-0.0205 to -0.0187)  CE -4.70 (-5.04 to -4.37)  Brier skill +0.0015 (+0.0004 to +0.0025)  concordance +0.0024 (+0.0018 to +0.0030)
+     the winner beside the BSP: weight on its shift from live -0.020 (se 0.063)
+  c1                                 error 0.3285  CE  58.40  Brier skill -0.0218  concordance 0.6688
+     less m1: error -0.0032 (-0.0034 to -0.0029)  CE -1.27 (-1.35 to -1.18)  Brier skill +0.0006 (+0.0003 to +0.0009)  concordance +0.0003 (+0.0000 to +0.0006)
+     the winner beside the BSP: weight on its shift from live -0.055 (se 0.057)
+     the winner beside the BSP: weight on its shift from m1 -0.174 (se 0.231)
+  c2                                 error 0.3265  CE  57.78  Brier skill -0.0213  concordance 0.6690
+     less m2: error -0.0036 (-0.0038 to -0.0033)  CE -1.49 (-1.58 to -1.41)  Brier skill +0.0007 (+0.0004 to +0.0010)  concordance +0.0001 (-0.0001 to +0.0004)
+     the winner beside the BSP: weight on its shift from live -0.030 (se 0.060)
+     the winner beside the BSP: weight on its shift from m2 -0.170 (se 0.227)
+  c2 less c1: error -0.00198 (-0.00221 to -0.00172), CE -0.62 (-0.71 to -0.53), Brier skill +0.00046 (+0.00017 to +0.00075)
+  c1 less m1: error -0.00316 (-0.00341 to -0.00292), CE -1.27 (-1.35 to -1.18), Brier skill +0.00058 (+0.00029 to +0.00086)
+  c2 less m2: error -0.00357 (-0.00385 to -0.00331), CE -1.49 (-1.58 to -1.41), Brier skill +0.00065 (+0.00036 to +0.00096)
+  m2 less m1: error -0.00157 (-0.00182 to -0.00130), CE -0.39 (-0.49 to -0.30), Brier skill +0.00039 (+0.00009 to +0.00068)
+THE CANDIDATE: two boosters, with the sequence layer
+  live                         23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  m1                           24,358 bets, turnover GBP1,144,568, net CLV GBP+117,491 (+10.27 (+9.94 to +10.57)%), GBP+361.51 a day; held GBP+95,490
+  m2                           24,333 bets, turnover GBP1,147,700, net CLV GBP+118,521 (+10.33 (+10.02 to +10.63)%), GBP+364.68 a day; held GBP+92,686
+  c1                           24,606 bets, turnover GBP1,155,457, net CLV GBP+121,417 (+10.51 (+10.19 to +10.81)%), GBP+373.59 a day; held GBP+91,882
+  c2                           24,646 bets, turnover GBP1,157,680, net CLV GBP+122,828 (+10.61 (+10.29 to +10.90)%), GBP+377.93 a day; held GBP+101,327
+  m1 less live: GBP a day +52.01 (+44.65 to +58.74) as staked, +29.45 (+21.79 to +36.79) at its turnover
+  m2 less live: GBP a day +55.18 (+47.86 to +61.97) as staked, +31.49 (+24.12 to +38.55) at its turnover
+  c1 less live: GBP a day +64.09 (+56.54 to +71.21) as staked, +37.47 (+29.30 to +45.27) at its turnover
+  c2 less live: GBP a day +68.43 (+60.53 to +75.00) as staked, +40.83 (+32.90 to +48.08) at its turnover
+[  11.7m] frame: 120,885 training rows, 228,837 to score, 1,416 columns of 1,460 features
+[  11.7m] 
+228,837 runners in whole races, 2024-01-01 to 2026-03-27; 1,416 columns
+[  13.0m] live: penalty by quarter {'2025-04': 0.01, '2025-07': 0.01, '2025-10': 0.01, '2026-01': 0.01, 'frozen': 0.01}; the held-out cross-entropy by penalty, all of them together, above the least: 0.01 0.0, 0.03 147.1, 0.1 1199.7, 0.3 3288.5, 1 7115.1, 3 11923.9
+live: frozen on 228,837 rows, penalty 0.01, two weights [0.625 0.423], the sum's spread 0.0996
+[  14.3m] c1: penalty by quarter {'2025-04': 0.03, '2025-07': 0.1, '2025-10': 0.1, '2026-01': 0.1, 'frozen': 0.1}; the held-out cross-entropy by penalty, all of them together, above the least: 0.01 1003.2, 0.03 348.6, 0.1 0.0, 0.3 301.1, 1 1669.1, 3 3963.9
+c1: frozen on 228,837 rows, penalty 0.1, two weights [0.596 0.447], the sum's spread 0.0765
+[  15.7m] c2: penalty by quarter {'2025-04': 0.03, '2025-07': 0.03, '2025-10': 0.1, '2026-01': 0.1, 'frozen': 0.1}; the held-out cross-entropy by penalty, all of them together, above the least: 0.01 864.1, 0.03 272.6, 0.1 0.0, 0.3 349.2, 1 1711.9, 3 3946.8
+c2: frozen on 228,837 rows, penalty 0.1, two weights [0.592 0.449], the sum's spread 0.0763
+[  17.1m] m1: penalty by quarter {'2025-04': 0.03, '2025-07': 0.03, '2025-10': 0.03, '2026-01': 0.03, 'frozen': 0.1}; the held-out cross-entropy by penalty, all of them together, above the least: 0.01 778.2, 0.03 204.0, 0.1 0.0, 0.3 499.0, 1 2170.4, 3 4809.4
+m1: frozen on 228,837 rows, penalty 0.1, two weights [0.601 0.44 ], the sum's spread 0.0788
+[  18.4m] m2: penalty by quarter {'2025-04': 0.01, '2025-07': 0.03, '2025-10': 0.03, '2026-01': 0.03, 'frozen': 0.1}; the held-out cross-entropy by penalty, all of them together, above the least: 0.01 646.3, 0.03 133.0, 0.1 0.0, 0.3 539.4, 1 2193.8, 3 4761.6
+m2: frozen on 228,837 rows, penalty 0.1, two weights [0.598 0.44 ], the sum's spread 0.0788
+  live_L     22,563 bets, GBP3,731 a day, net CLV +8.47% (expected +11.14%), GBP+316.11 a day
+  live_sum   22,422 bets, GBP3,621 a day, net CLV +11.36% (expected +15.93%), GBP+411.16 a day
+  c1_L       23,151 bets, GBP3,766 a day, net CLV +10.13% (expected +11.44%), GBP+381.38 a day
+  c1_sum     24,082 bets, GBP3,718 a day, net CLV +11.72% (expected +15.68%), GBP+435.60 a day
+  c2_L       23,210 bets, GBP3,771 a day, net CLV +10.15% (expected +11.37%), GBP+382.60 a day
+  c2_sum     23,931 bets, GBP3,735 a day, net CLV +11.80% (expected +15.76%), GBP+440.51 a day
+  m1_L       22,899 bets, GBP3,782 a day, net CLV +9.60% (expected +11.38%), GBP+362.95 a day
+  m1_sum     23,492 bets, GBP3,719 a day, net CLV +11.63% (expected +15.82%), GBP+432.64 a day
+  m2_L       22,855 bets, GBP3,779 a day, net CLV +9.58% (expected +11.36%), GBP+362.09 a day
+  m2_sum     23,370 bets, GBP3,723 a day, net CLV +11.66% (expected +15.87%), GBP+434.05 a day
+  live_sum less live_L: cross-entropy -3.17 (-3.39 to -2.96), below zero in 12 of 12 months; GBP a day +95.05 (+86.27 to +104.09), last five months +84.41; at equal money (bar 0.9%) +93.42 (+84.51 to +102.54)
+  c1_sum less c1_L: cross-entropy -1.67 (-1.85 to -1.49), below zero in 12 of 12 months; GBP a day +54.23 (+46.61 to +61.78), last five months +52.21; at equal money (bar 2.1%) +56.73 (+48.34 to +65.08)
+  c2_sum less c2_L: cross-entropy -1.67 (-1.86 to -1.49), below zero in 12 of 12 months; GBP a day +57.91 (+50.72 to +65.06), last five months +56.56; at equal money (bar 1.9%) +55.04 (+46.87 to +63.26)
+  m2_sum less m2_L: cross-entropy -2.01 (-2.21 to -1.82), below zero in 12 of 12 months; GBP a day +71.96 (+64.48 to +79.66), last five months +63.02; at equal money (bar 1.6%) +69.30 (+60.47 to +78.50)
+  m1_L less live_L: cross-entropy -1.89 (-2.03 to -1.75), below zero in 12 of 12 months; GBP a day +46.84 (+38.08 to +56.07), last five months +37.37; at equal money (bar 3.5%) +62.56 (+52.27 to +73.49)
+  c1_L less live_L: cross-entropy -2.50 (-2.65 to -2.36), below zero in 12 of 12 months; GBP a day +65.26 (+56.25 to +74.74), last five months +53.76; at equal money (bar 3.3%) +88.21 (+77.26 to +99.94)
+  c2_L less live_L: cross-entropy -2.63 (-2.77 to -2.49), below zero in 12 of 12 months; GBP a day +66.49 (+57.64 to +75.69), last five months +54.46; at equal money (bar 3.4%) +90.32 (+79.56 to +101.61)
+  c1_sum less live_sum: cross-entropy -1.00 (-1.13 to -0.87), below zero in 12 of 12 months; GBP a day +24.45 (+16.01 to +32.87), last five months +21.56; at equal money (bar 4.5%) +48.67 (+38.76 to +58.12)
+  c2_sum less live_sum: cross-entropy -1.13 (-1.25 to -1.01), below zero in 12 of 12 months; GBP a day +29.35 (+20.78 to +37.98), last five months +26.60; at equal money (bar 4.5%) +48.65 (+39.02 to +58.06)
+  m2_sum less live_sum: cross-entropy -0.82 (-0.94 to -0.70), below zero in 11 of 12 months; GBP a day +22.89 (+14.73 to +31.13), last five months +19.79; at equal money (bar 4.5%) +43.47 (+34.51 to +52.54)
+  c2_sum less c1_sum: cross-entropy -0.13 (-0.17 to -0.10), below zero in 9 of 12 months; GBP a day +4.91 (+0.86 to +8.84), last five months +5.04; at equal money (bar 3.0%) +4.01 (-0.83 to +8.86)
+  c2_sum less m2_sum: cross-entropy -0.31 (-0.35 to -0.27), below zero in 12 of 12 months; GBP a day +6.46 (+2.24 to +10.61), last five months +6.81; at equal money (bar 3.0%) +4.99 (-0.25 to +9.87)
+  c1_sum less m1_sum: cross-entropy -0.29 (-0.32 to -0.25), below zero in 12 of 12 months; GBP a day +2.96 (-1.42 to +7.30), last five months +7.85; at equal money (bar 3.1%) +3.53 (-1.39 to +8.55)
+  c1_sum less live_L: cross-entropy -4.17 (-4.44 to -3.90), below zero in 12 of 12 months; GBP a day +119.49 (+109.17 to +130.23), last five months +105.98; at equal money (bar 2.7%) +145.26 (+132.11 to +158.60)
+  m1_sum less live_L: cross-entropy -3.88 (-4.16 to -3.61), below zero in 12 of 12 months; GBP a day +116.53 (+106.62 to +126.56), last five months +98.12; at equal money (bar 2.6%) +140.25 (+127.68 to +153.32)
+  m2_sum less live_L: cross-entropy -3.99 (-4.26 to -3.72), below zero in 12 of 12 months; GBP a day +117.94 (+107.98 to +128.10), last five months +104.20; at equal money (bar 2.7%) +143.90 (+131.68 to +156.80)
+  c2_sum less live_L: cross-entropy -4.30 (-4.57 to -4.04), below zero in 12 of 12 months; GBP a day +124.40 (+114.19 to +134.91), last five months +111.01; at equal money (bar 2.7%) +147.73 (+134.86 to +161.27)
+weights of main and ce on all five folds' misses by fold: {1: [1.01, 0.44, 0.7, 0.0, 0.61, 0.22], 2: [1.0, 0.5, 0.66, 0.0, 0.55, 0.28], 3: [1.01, 0.5, 0.67, 0.0, 0.54, 0.3], 4: [1.01, 0.49, 0.69, 0.0, 0.55, 0.29]}
+
+cand_sum: 18.5 minutes, peak memory 10.7 GB

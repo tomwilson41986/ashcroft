@@ -67,7 +67,7 @@ TWIN = {"twin": ("live_prices_t", 51692347562, "gate_fxhm", 0)}                 
 LAYER = "seq"                                                                        # or "memory"
 SECOND = "outputs/model_review_1224/second_stage"
 SUM = "outputs/model_review_1224/leftover/daily_leftover.csv"
-FORMS = {"g": f"{SECOND}/cand_sum_form_live.txt", "c": f"{SECOND}/cand_sum_form_c1.txt"}       # the frozen sums: on the live price, on the candidate's
+FORMS = {"g": f"{SECOND}/cand_sum_form_live.txt", "c": f"{SECOND}/cand_sum_form_c2.txt"}       # the frozen sums: on the live price, on the candidate's
 ARMS = {"memory": ("p_mem", None), "cand": ("p_cand", None), "twin": ("p_twin", None), "memory_g": ("p_mem", "g"), "seq_g": ("p_seq", "g"), "cand_g": ("p_cand", "c"),
         "seq_s": ("p_seqs", None)}
 
