@@ -179,3 +179,14 @@ def test_a_small_scale_slope_is_found():
     base, won = np.log(m.bsp_p_norm.to_numpy()), m.won.to_numpy()
     b = rl.fit_slopes(np.column_stack([x]), base, won, st, n)[0]
     assert abs(rl.fit_slopes(np.column_stack([x * 0.002]), base, won, st, n)[0] * 0.002 - b) < 1e-4
+
+
+def test_a_made_residual_is_read_as_it_stands():
+    A, m = races(600)
+    A = A.copy()
+    A[5, 0] = np.nan
+    rows, s, _ = rl.run_arm("rnraw", A, ["rn_win", "n1", "n2"], m, "2023-09-01", "2023-10-27", (1,))
+    want = rl.centre(np.nan_to_num(A[rows, 0].astype(float)), *rl.groups(m.race_id.to_numpy()[rows]))
+    assert np.allclose(s, want)
+    with pytest.raises(SystemExit):
+        rl.parse_arm("rnraw+full")

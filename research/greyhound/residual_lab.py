@@ -80,6 +80,7 @@ KNOBS: dict[str, dict] = {
     "fam": {"constrain": "fam"},
     # columns made in a job of their own (research/greyhound/night_columns.py, seq_backfill.py)
     "fp": {"cols": ("fp",)}, "rr": {"cols": ("rr",)}, "te": {"cols": ("te",)}, "sf": {"cols": ("sf",)}, "rn": {"cols": ("rn",)},
+    "rnraw": {"cols": ("rn",), "model": "column", "column": "rn_win"},   # the sequence network's own residual, no fit here
 }
 #: what a family's features may always meet: the race's own shape (those the matrix holds)
 CONTEXT = ("trap", "field", "distance_m", "runs_before", "days_since", "grade_num")
@@ -101,7 +102,8 @@ def parse_arm(arm: str) -> dict:
                     raise SystemExit(f"arm {arm!r} sets {kk} twice")
                 into[kk] = vv
     if out.get("model"):
-        lost = [x for x in ("target", "rounds", "ens", "constrain") if out.get(x)] + sorted(out["params"])
+        lost = [x for x in ("target", "rounds", "ens", "constrain", *(["full"] if out["model"] == "column" else []))
+                if out.get(x)] + sorted(out["params"])
         if lost:
             raise SystemExit(f"arm {arm!r}: the {out['model']} has no {lost}")
     if out.get("constrain") and (out.get("rel") or out.get("top")):
@@ -521,6 +523,9 @@ def run_arm(arm: str, A: np.ndarray, names: list[str], m: pd.DataFrame, lo: str,
                                  k.get("weight")), Xe, base[es], won[es], race[es],
                                  tuple(g for g in RIDGE_GRID if g >= lam)[-2:], last=True)
             f[1] = ridge_matrix(Xt, *groups(race[te]), sd)[0] @ b.astype(np.float32)
+    elif k.get("model") == "column":                    # walk-forward when it was made; a runner it lacks is the BSP
+        j = names.index(k["column"])
+        f = [np.nan_to_num(A[r, j].astype(float)) for r in (es, te)]
     elif k.get("model") == "net":
         use, best, curve = fit_net(Xtr, base[tr], won[tr], race[tr], w, Xe, base[es], won[es], race[es], seeds,
                                    conf=k.get("net"))
