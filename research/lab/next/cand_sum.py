@@ -1,8 +1,8 @@
 """cand_sum: the candidate's price on the folds, alone and in the market blend with its own weighted sum, and that sum frozen for the one replay.
 Part s: the short forms of its two members (tree_race_lin, race_ce), to try the chain; part l: the long ones, from which the candidate is made.
 
-    c1    long_race_lin (one booster), and on it the sequence layer (model/seq_layer.py's trees, two seeds, taught by our own misses since 30 September 2023,
-          each fold by the days before it): seq-layer-live-1224 passed on the recorded books, trees and net together
+    c1    long_race_lin (one booster), and on it the sequence layer (model/seq_layer.py, trees and nets as it passed on the recorded books, taught by our own misses since 30 September 2023,
+          each fold by the days before it); part s had its trees alone
     c2    long_race_lin and long_ce joined, weights by price at or above zero, learnt on the folds before; the layer on that
     m1,m2 the same two with the miss memory instead (no rider in it), to see what the layer adds on them
     L     each with the closing model's two weights; the arm itself with research/lab/blend_sum.py's sum (races since January 2024, as g24; the penalty now from every pair of months held out so far)
@@ -12,6 +12,7 @@ READING, fixed before the run: c2 is the candidate when, with the layer, it is a
 below zero and the race cross-entropy not resolved worse; else c1. The layer stays when the same holds for it less the memory on that price; else the memory. Each form's sum is written out; the candidate's goes to the replay (candidate_replay.py).
 """
 # needs: db
+# pip: torch==2.16.0
 # parts: l
 import os
 
@@ -41,7 +42,7 @@ def run(lab):
     old, label = rows[since], np.where(on, lab.fold[rows], -1)[since]
     for k, u in (("c1", u1), ("c2", both)):
         P["m" + k[1]] = P[k]
-        z = cand.layers(lab, {"layer": "seq"}, old, pool.soft(np.where(label >= 0, u[old], hist[old]), pool.starts(lab.race[old])), label)
+        z = cand.layers(lab, {"layer": "seq_full"}, old, pool.soft(np.where(label >= 0, u[old], hist[old]), pool.starts(lab.race[old])), label)
         P[k] = np.full(lab.n, np.nan)
         P[k][old] = np.where(label >= 0, z, P["m" + k[1]][old])                                # before the folds: the memory, as every arm has it there
     late = np.flatnonzero(lab.fold >= 1)

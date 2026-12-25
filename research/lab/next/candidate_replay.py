@@ -3,7 +3,7 @@
 
     memory     the price served that morning with the miss memory exactly as served from 26 December (memory-as-served-1224's code). THE BASE
     cand       the candidate: the boosters of CAND, fitted once to 27 March 2026 (done/live_prices.py, blind), joined by weights learnt on the folds, with LAYER
-               (the sequence layer's trees taught by its own out-of-sample misses, or the miss memory of its own misses) on it
+               (the sequence layer, trees and nets as they passed, taught by its own out-of-sample misses; or the miss memory of its own misses) on it
     twin       today's way of learning and the features served, the same rounds and training days, and the same layer: what the candidate gains on it is not
                the training date and not the layer
     memory_g   the memory's price, and the market blend's features' part as one weighted sum (lab-stage2-sum-1225's g24 with
@@ -13,8 +13,8 @@
     cand_g     the candidate's own sum on the candidate's price
 Not replayed again but read beside, from seq-layer-live-1224's daily totals: served and seq. The memory must repeat its own there within GBP1 on every day.
 
-A runner without a price from the candidate (withdrawn, unmatched) keeps the memory's price and the others share the rest of the book; without a number it
-stays where the market has it. As in the test it follows, riders are the morning card's and misses two days old or older, and the runs of 28 March to
+A runner without a price from the candidate (withdrawn, unmatched) is taken at the served price, its part of the race's book kept, and the layer goes on it as on
+the others; without a number it stays where the market has it. As in the test it follows, riders are the morning card's and misses two days old or older, and the runs of 28 March to
 30 September 2026 are a horse's history only. The live rows' features are the results table's and not the 03:00 card's (residual-member-parity-1224: card less
 table -0.0005 of error on 118 features; the newer blocks were not looked at). The candidate has not learnt from a race since 27 March 2026: the served
 models had.
@@ -28,6 +28,7 @@ memory starts on 1 October 2026, as served.
 The four jobs write each day's prices, forecasts and bets and print no reading; read() joins them, once:  python research/lab/done/candidate_replay.py <folder>
 """
 # needs: db
+# pip: torch==2.16.0
 # needs: books
 # live: yes
 # parts: a b c d
@@ -52,13 +53,14 @@ for _ in ("research/queries/done", "research/queries"):
     sys.path.insert(0, str(core.ROOT / _))
 import leftover_live_1224 as ll  # noqa: E402
 import second_stage_facts_1224 as sf  # noqa: E402
-import seq_layer_live_1224 as sq  # noqa: E402
+import seq_layer_live_1224 as sq  # noqa: E402  (its have_torch installs torch for the layer's fit)
 
 mas, mm, ac, rb, data_b, strategy, sc = ll.mas, ll.mm, ll.ac, ll.rb, ll.data_b, sf.strategy, ll.sc
 LEDGER_TAG, START, LAST, READS = "candidate-live-1225", "2026-10-29", "2026-12-21", ("05:16", "08:00")
-LIVE_RUN, SEQ_RUN = 51692347562, 51678136208
-CAND = {"main": ("live_prices_m", "long_race_lin", 51690303444)}                     # member: its live file, its tag on the folds, that run
-TWIN = {"twin": ("live_prices_t", "gate_fxhm", 0)}                                   # its misses before 28 March: the served gate's, the same way of learning
+SEQ_RUN = 51678136208
+CAND = {"main": ("live_prices_m", 51692347562, "long_race_lin", 51690303444), "ce": ("live_prices_c", 51692347562, "long_ce", 51684933880)}
+                                                                                     # member: its live file and that run, its tag on the folds and that run
+TWIN = {"twin": ("live_prices_t", 51692347562, "gate_fxhm", 0)}                                   # its misses before 28 March: the served gate's, the same way of learning
 LAYER = "seq"                                                                        # or "memory"
 SECOND = "outputs/model_review_1224/second_stage"
 FORMS = {"g": f"{SECOND}/cand_sum_form_live.txt", "c": f"{SECOND}/cand_sum_form_c1.txt"}       # the frozen sums: on the live price, on the candidate's
@@ -77,9 +79,9 @@ def raw_price(lab, members) -> np.ndarray:
     """The members joined, a log share over the lab's rows: the folds' out-of-sample price and the live rows' (weights from the folds), wf_history's before them."""
     from research.lab import candidate as cand
     U = []
-    for name, (tag, fold_tag, run) in members.items():
+    for name, (tag, live_run, fold_tag, run) in members.items():
         u = cand.price(lab, fold_tag, [run])
-        new = cand.place(lab, [core._lab_csv(LIVE_RUN, tag, os.environ.get("LAB_EARLIER_DIR"), True)], name)
+        new = cand.place(lab, [core._lab_csv(live_run, tag, os.environ.get("LAB_EARLIER_DIR"), True)], name)
         U.append(np.where(lab.fold == -2, new, np.where(lab.fold >= 0, u, np.nan)))
         if thin := {int(k): round(float(q), 3) for k in np.unique(lab.fold[lab.fold != -1]) if (q := np.isfinite(U[-1][lab.fold == k]).mean()) < .99}:
             raise SystemExit(f"{name}: share of the runners priced, by fold {thin}: a file is missing, nothing was priced")
@@ -109,7 +111,7 @@ def layered(d, lab, name, u) -> np.ndarray:
     if LAYER == "seq":
         dev = past[(past["date"] < core.HOLDOUT) & (past["bsp"] > 1)]
         dev = dev[(dev["price"] > 1).groupby([dev["date"], dev["race"]]).transform("all") & (dev.groupby(["date", "race"])["bsp"].transform("size") > 1)]
-        s = sl.shift(t, H, sl.fit(dev, H, net=False, holes=sq.HOLES, threads=os.cpu_count() or 2))
+        s = sl.shift(t, H, sl.fit(dev, H, net=True, holes=sq.HOLES, threads=os.cpu_count() or 2))
     else:
         dev, s = past.iloc[:0], sl.columns(t, H)["mem"].to_numpy(float)               # the memory's shift, a log share, at the same two-day cut
     core.say(f"   {name}: {LAYER}, learnt from {len(dev):,} runners; mean |shift| {np.abs(s).mean():.4f}")
@@ -202,6 +204,8 @@ def run(lab):
     days = [x.strftime("%Y-%m-%d") for x in pd.date_range(START, LAST)]
     assert len(days) == 54 and LAST < "2026-12-22", "days from 22 Dec 2026 belong to registered forward tests"
     mine, (_, live) = part_of(days, k), lab.live_rows()
+    if LAYER == "seq" and not sq.have_torch():
+        raise SystemExit("no torch: the layer that passed has nets")
     U = {"cand": raw_price(lab, CAND), "twin": raw_price(lab, TWIN)}
     cols = {f"u_{a}": u for a, u in U.items()}
     for g, f in FORMS.items():
@@ -270,7 +274,7 @@ def read(folder):
     day, of = pd.factorize(s["day"])[0], np.zeros(R.G, int)
     of[R.g] = day
     R.W = np.stack([np.bincount(i, minlength=len(days)) for i in np.random.default_rng(7).integers(0, len(days), (10_000, len(days)))]).astype(float)[:, of]
-    P = {c: R.stats(R.soft(-np.log(s[c].to_numpy()))) for c in dict.fromkeys(c for c, _ in ARMS.values())}
+    P = {c: {**R.stats(R.soft(-np.log(s[c].to_numpy()))), "err": np.abs(np.log(s[c] / s["bsp"]).to_numpy())} for c in dict.fromkeys(["p", *(c for c, _ in ARMS.values())])}          # the error is the price's as served, as in the test it follows
     print(f"1. THE PRICE, {len(s):,} runners that ran, {R.G:,} races, {len(days)} days (days resampled)")
     for c, x in P.items():
         v = R.level(x)

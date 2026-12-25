@@ -42,7 +42,7 @@ from research.lab.core import BASES, HOLDOUT, KEY, LIVE_FROM, ROOT, open_lab, ou
 FILE, LEDGER = ROOT / "research/lab/candidate.json", ROOT / "reports/research_ledger.jsonl"
 LOSS = {"race": {}, "hub": {"kl": None}, "rel": {"loss": rt.RelLoss}, "ce": {"absolute": 0.0}}
 EXTRAS = {"ridge": "research.lab.race_trees:ridge_columns", "sum": "research.lab.cells:sum_columns", "misses": "research.lab.candidate:miss_columns"}
-HOOKS = {"seq": "research.lab.candidate:seq_layer", "ridge": "research.lab.candidate:last_ridge"}
+HOOKS = {"seq": "research.lab.candidate:seq_layer", "seq_full": "research.lab.candidate:seq_full", "ridge": "research.lab.candidate:last_ridge"}
 NEW, STOP = 5, 315.0                    # the label of days off the folds; the clock: 15 minutes are kept, so a fit stops at 300
 EVERY = dict(loss="race", out=[], extras=[], rate=rt.RATE, rounds=rt.ROUNDS, bins=rt.BINS, seeds=[42], params={})
 
@@ -156,7 +156,12 @@ def miss_columns(lab, k, rows, n_train) -> dict:
     return {c: x[rows] for c, x in misses.columns(misses.memory(lab.meta, lab._bases["_people"]), hist).items()}
 
 
-def seq_layer(lab, rows, u, learn, score_) -> np.ndarray:
+def seq_full(lab, rows, u, learn, score_) -> np.ndarray:
+    """seq_layer with its two nets, as it passed on the recorded books (seq-layer-live-1224): the fit needs torch, the price does not."""
+    return seq_layer(lab, rows, u, learn, score_, net=True)
+
+
+def seq_layer(lab, rows, u, learn, score_, net=False) -> np.ndarray:
     """model/seq_layer.py's trees (two seeds, no net) in the memory's place: taught by the races of `learn`, reading results and our misses two days old."""
     from model import seq_layer as sl
     from research.lab import core
@@ -174,7 +179,7 @@ def seq_layer(lab, rows, u, learn, score_) -> np.ndarray:
     p[at] = np.exp(-u)
     past = past.assign(price=p)
     H = sl.History(past)
-    m = sl.fit(past.iloc[at[learn]], H, net=False, threads=os.cpu_count() or 1)
+    m = sl.fit(past.iloc[at[learn]], H, net=net, threads=os.cpu_count() or 1)
     return u[score_] + sl.shift(past.iloc[at[score_]], H, m)
 
 
