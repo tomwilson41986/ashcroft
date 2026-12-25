@@ -971,9 +971,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {seed: 0, check: '--check-cut 2022-08-15'}
-          - {seed: 1, check: ''}
+        seed: ${{ fromJSON(inputs.lab || '{}').seed_list || fromJSON('[0, 1]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -999,7 +997,11 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
-        run: python -m "research.greyhound.$MODULE" --seed ${{ matrix.seed }} --last 2026-05-31 --out out/columns ${{ matrix.check }}
+          SEED: ${{ matrix.seed }}
+          # to the screen's last day unless the input names another; the notes score no day after 2023
+          LAST: ${{ fromJSON(inputs.lab || '{}').last || '2026-05-31' }}
+          CHECK: ${{ matrix.seed == 0 && '--check-cut 2022-08-15' || '' }}
+        run: python -m "research.greyhound.$MODULE" --seed "$SEED" --last "$LAST" --out out/columns $CHECK
       - uses: actions/upload-artifact@v4
         if: always()
         with:
