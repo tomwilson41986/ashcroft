@@ -1,5 +1,5 @@
 """seq_export: the sequence layer that passed on the recorded books (seq-layer-live-1224, run 51678136208), fitted again by the same code and saved, so that days
-from 26 December 2026 can be priced with the very layer that was tested: two boosters as text, two small nets as numbers, read back without torch.
+from 26 December 2026 can be priced with the very layer that was tested: two boosters as text, two small nets as numbers (text too: the workflow uploads no binary file), read back without torch.
 
 Check: eight of the tested days priced from the saved files must give the tested prices again (within 0.1%). Nothing is scored and nothing is served.
 """
@@ -34,6 +34,10 @@ def run():
     sl.save(sl.fit(dev, H, net=True, holes=q.HOLES, control=False, threads=os.cpu_count() or 2), to)
     core.say(f"fitted on {len(dev):,} runners {dev['date'].min()} to {dev['date'].max()} in {time.time() - tic:.0f} s and saved: "
              + ", ".join(f"{f.name} {f.stat().st_size / 1e6:.2f} MB" for f in sorted(to.iterdir())))
+    for f in sorted(to.glob("net_*.npz")):                                        # the workflow uploads no binary file: the nets as text too, and read from it
+        text = {k: {"shape": list(v.shape), "dtype": str(v.dtype), "values": v.ravel().tolist()} for k, v in np.load(f).items()}
+        f.with_suffix(".json").write_text(json.dumps(text))
+        np.savez(f, **{k: np.array(v["values"], v["dtype"]).reshape(v["shape"]) for k, v in json.loads(f.with_suffix(".json").read_text()).items()})
     m = sl.load(to)
     z = [z for a, z in data_a._artifact_zips(RUN, "research-query", {}) if any(n.endswith("seq_layer_live_1224/prices.csv.gz") for n in z.namelist())][0]
     was = pd.read_csv(io.BytesIO(z.read([n for n in z.namelist() if n.endswith("seq_layer_live_1224/prices.csv.gz")][0])), compression="gzip", dtype={"market": str})
