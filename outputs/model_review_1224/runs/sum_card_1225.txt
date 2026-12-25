@@ -1,0 +1,86 @@
+2026-12-21 card: history of 1,078,548 runs, 2018-01-01 to 2026-12-19, 0 rows of the day itself
+2026-12-21 card: 257 runners, 1,460 features in 32.8 minutes, 21.7 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-12-21 rebuilt: history of 1,078,667 runs, 2018-01-01 to 2026-12-20, 241 rows of the day itself
+2026-12-21 rebuilt: 241 runners, 1,460 features in 30.8 minutes, 21.1 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-11-21 card: history of 1,068,314 runs, 2018-01-01 to 2026-11-19, 0 rows of the day itself
+2026-11-21 card: 459 runners, 1,460 features in 46.8 minutes, 22.8 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-11-21 rebuilt: history of 1,068,687 runs, 2018-01-01 to 2026-11-20, 440 rows of the day itself
+2026-11-21 rebuilt: 440 runners, 1,460 features in 43.2 minutes, 20.9 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-12-06 card: history of 1,073,511 runs, 2018-01-01 to 2026-12-04, 0 rows of the day itself
+2026-12-06 card: 255 runners, 1,460 features in 33.0 minutes, 21.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+!! 2026-12-06 card: BLOCK exposure IS 0% SILENT, 35% EMPTY (19% in the lab)
+2026-12-06 rebuilt: history of 1,073,943 runs, 2018-01-01 to 2026-12-05, 248 rows of the day itself
+2026-12-06 rebuilt: 248 runners, 1,460 features in 32.1 minutes, 21.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-11-05 card: history of 1,063,893 runs, 2018-01-01 to 2026-11-03, 0 rows of the day itself
+2026-11-05 card: 424 runners, 1,460 features in 33.6 minutes, 22.6 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-11-05 rebuilt: history of 1,064,389 runs, 2018-01-01 to 2026-11-04, 405 rows of the day itself
+2026-11-05 rebuilt: 405 runners, 1,460 features in 31.5 minutes, 21.1 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-12-13 card: history of 1,075,801 runs, 2018-01-01 to 2026-12-11, 0 rows of the day itself
+2026-12-13 card: 286 runners, 1,460 features in 37.8 minutes, 24.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-12-13 rebuilt: history of 1,076,191 runs, 2018-01-01 to 2026-12-12, 275 rows of the day itself
+2026-12-13 rebuilt: 275 runners, 1,460 features in 34.6 minutes, 21.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-11-13 card: history of 1,066,304 runs, 2018-01-01 to 2026-11-11, 0 rows of the day itself
+2026-11-13 card: 223 runners, 1,460 features in 42.9 minutes, 20.8 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-11-13 rebuilt: history of 1,066,496 runs, 2018-01-01 to 2026-11-12, 205 rows of the day itself
+2026-11-13 rebuilt: 205 runners, 1,460 features in 42.8 minutes, 21.1 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+2026-11-28 card: history of 1,070,900 runs, 2018-01-01 to 2026-11-26, 0 rows of the day itself
+2026-11-28 card: 451 runners, 1,460 features in 33.7 minutes, 21.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+2026-11-28 rebuilt: history of 1,071,215 runs, 2018-01-01 to 2026-11-27, 421 rows of the day itself
+2026-11-28 rebuilt: 421 runners, 1,460 features in 32.6 minutes, 22.0 GB held at the most, RAM and swap (the 03:00 job's runner has 16 GB of each)
+
+7 parts, 7 of 8 days, 2026-11-05 to 2026-12-21: 2,355 declared runners in 240 races, 2,228 ran; left out, whole races: 50 runners where a price is missing, 0 where a horse is on the day's card twice; ran without a table's number 0 (it keeps the curve's price)
+read on 2,186 runners in 236 races at 33 meetings; error {'served': 0.4039, 'memory': 0.3971, 'curve': 0.3966, 'sum_card': 0.389, 'sum_table': 0.3885}
+   the card's sum less the memory: -0.0080 (-0.0123 to -0.0036)
+   the table's sum less the memory: -0.0085 (-0.0126 to -0.0043)
+   card less table: +0.0005 (-0.0011 to +0.0021)
+   the card's sum less the curve: -0.0076 (-0.0117 to -0.0033)
+   the share of the table's gain on the memory that the card keeps: 0.94
+   the numbers correlate 0.9328 as made, 0.9371 less their race's mean over the runners that ran; |difference| of those median 0.0091, 95% 0.0738, spread 0.1139
+   no non-runner (1,247): card's less the memory -0.0130 (-0.0173 to -0.0084); table's -0.0119 (-0.0160 to -0.0074); card less table -0.0011 (-0.0026 to +0.0003); correlate 0.9467
+   one or more (939): card's less the memory -0.0015 (-0.0098 to +0.0064); table's -0.0041 (-0.0118 to +0.0032); card less table +0.0026 (-0.0003 to +0.0054); correlate 0.9165
+   2026-11-05 (405): card's less the memory -0.0114 (-0.0225 to +0.0053); table's -0.0113 (-0.0217 to +0.0047); card less table -0.0001 (-0.0021 to +0.0021); correlate 0.9667
+   2026-11-13 (163): card's less the memory -0.0176 (-0.0220 to -0.0071); table's -0.0139 (-0.0200 to -0.0050); card less table -0.0037 (-0.0074 to -0.0006); correlate 0.9298
+   2026-11-21 (438): card's less the memory +0.0027 (-0.0059 to +0.0182); table's -0.0001 (-0.0073 to +0.0116); card less table +0.0029 (-0.0010 to +0.0080); correlate 0.9286
+   2026-11-28 (419): card's less the memory -0.0088 (-0.0167 to -0.0014); table's -0.0128 (-0.0217 to -0.0036); card less table +0.0040 (+0.0001 to +0.0097); correlate 0.9352
+   2026-12-06 (245): card's less the memory -0.0013 (-0.0027 to +0.0009); table's +0.0009 (-0.0030 to +0.0063); card less table -0.0022 (-0.0071 to +0.0014); correlate 0.8911
+   2026-12-13 (275): card's less the memory -0.0141 (-0.0178 to -0.0105); table's -0.0132 (-0.0161 to -0.0103); card less table -0.0009 (-0.0017 to +0.0000); correlate 0.9920
+   2026-12-21 (241): card's less the memory -0.0142 (-0.0243 to -0.0004); table's -0.0124 (-0.0243 to +0.0045); card less table -0.0018 (-0.0082 to +0.0022); correlate 0.8838
+PARITY DOES NOT HOLD {'a': True, 'b': True, 'c': False, 'enough': True}
+the 30 columns that differ most over 7 days (mean |weight x value| difference)
+                     column              block  difference
+                     cx_res          composite     0.00314
+                  cx_lshare          composite     0.00269
+                    sc_runs         sectionals     0.00247
+                     cx_idx          composite     0.00220
+                     cx_gap          composite     0.00219
+         trainer_form_delta             engine     0.00180
+              cw_tr_nfp_l20 connection_windows     0.00173
+                   mm_exp_l     market_metrics     0.00170
+                  hm_tr_w14        hrb_machine     0.00157
+                 sc_late_l1         sectionals     0.00155
+                       db_x              debut     0.00148
+                  hm_jk_w14        hrb_machine     0.00146
+        sire_going_win_rate             engine     0.00129
+              going_avg_nfp             engine     0.00121
+                   cx_going          composite     0.00114
+                  mr_lshare      market_rating     0.00114
+                      cx_mv          composite     0.00104
+                     cx_mkt          composite     0.00100
+                  sc_fsp_l1         sectionals     0.00100
+                 im_level_z        improvement     0.00098
+                sc_early_l1         sectionals     0.00097
+rw_going_from_preferred_gap race_relative_wide     0.00094
+                  sc_fvp_l1         sectionals     0.00090
+              hm_sire_going        hrb_machine     0.00089
+              rSireGoingNFP             engine     0.00087
+                it_n_angles             engine     0.00087
+          damsire_going_nfp             engine     0.00083
+                  mr_rating      market_rating     0.00083
+                 sc_fsp_car         sectionals     0.00081
+      rw_sire_going_nfp_gap race_relative_wide     0.00080
