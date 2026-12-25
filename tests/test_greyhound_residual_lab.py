@@ -123,6 +123,11 @@ def test_the_reading_finds_the_signal_and_not_the_noise(tmp_path, monkeypatch):
     monkeypatch.setattr(rl, "SCREEN_FOLDS", (("2024-01-01", ""), ("2025-01-01", "")))
     res = rl.reading(rl.read_files(tmp_path), "cur&(order*l7)", n_boot=300)["arms"]
     assert res["cur&(order*l7)"]["forward"]
+    # a stack can be the base too, once it is named; one that is not named is no reading
+    res = rl.reading(rl.read_files(tmp_path), "cur&(order*l7)", against="cur&(order*l7)", n_boot=300)["arms"]
+    assert res["cur&(order*l7)"]["gain"] == 0 and res["cur"]["gain"] < 0
+    with pytest.raises(SystemExit):
+        rl.reading(rl.read_files(tmp_path), "", against="cur&(order*l7)", n_boot=300)
     assert res["order"]["forward"] and res["order"]["finish_gain_e6"] > 0
     assert res["cur&nfp"]["forward"] and not res["l7"]["forward"]
 

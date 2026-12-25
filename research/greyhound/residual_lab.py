@@ -736,9 +736,9 @@ def reading(d: pd.DataFrame, stacks: str = "", against: str = "cur", n_boot: int
     unknown = sorted({a for x in stacks.split(",") if x for y in x.split("&") for a in members(y)} - set(arms))
     if unknown:
         raise SystemExit(f"no reading: a stack names arms that are not fitted on every fold: {unknown}")
-    if against not in arms:
-        raise SystemExit(f"no reading: {against} is not fitted on every fold")
     todo = combos(arms, stacks)
+    if against not in todo:  # an arm, or a stack named in ``stacks``
+        raise SystemExit(f"no reading: {against} is not fitted on every fold, or is a stack that is not named")
     parts, slopes = [], {}
     for f, x in d.groupby("fold", sort=True):
         es, te = x[x.part == "es"], x[x.part == "test"]
