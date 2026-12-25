@@ -3,6 +3,7 @@ card's own text and earlier rows, never overwriting what the card has (QA C1).""
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from model.card_enrich import CARD_FILLED, enrich_card, parse_distance_furlongs, race_signature, race_type_by_rule
 
@@ -325,3 +326,28 @@ def test_the_morning_jobs_serve_the_stall_fix():
     for wf in ("predict.yml", "predict-now.yml"):
         text = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / wf).read_text()
         assert "CARD_AS_TABLE: stall" in text, wf
+
+
+# --- a race's name with a grade or a going's word in it (ledger card-race-facts-1225): behind CARD_RACE_NAMES until the owner says so
+def _one_day(spans):
+    import importlib
+    dp = importlib.import_module("daily" + "_predictions")
+    row = "<tr><td>1</td><td>1</td><td>3</td><td>X</td><td>3</td><td>9-1</td><td></td><td>J, A</td><td>T, B</td><td>1</td><td>1</td><td>50</td><td>4/1</td><td>1</td><td></td><td>1</td></tr>"
+    page = "".join(f"<span>{s}</span>" for s in spans) + "<table><tr>" + "".join(f"<td>{h}</td>" for h in dp._ONE_DAY_HEAD) + f"</tr>{row}</table>"
+    resp = type("R", (), {"text": page, "raise_for_status": lambda self: None})()
+    from datetime import date
+    return dp.scrape_racecard_html(type("S", (), {"get": lambda self, u: resp})(), date(2026, 11, 21)).iloc[0]
+
+
+@pytest.mark.parametrize("name", ["Betfair Novices Chase (Grade 2)", "Hogmanay Goodwill Handicap Hurdle", "Racing TV Handicap Hurdle"])
+def test_a_races_name_is_read_whole_when_asked(monkeypatch, name):
+    day, at, info = "Sat 21st Nov 2026", "1.30 Ascot(7 runners)", "Class 1, 2m3½f , Good To Soft, 4yo+, Win: £84405"
+    plain = name.startswith("Racing TV")
+    monkeypatch.delenv("CARD_RACE_NAMES", raising=False)
+    assert _one_day([day, at, name, info]).race_name == (name if plain else day)            # as it is served today
+    monkeypatch.setenv("CARD_RACE_NAMES", "on")
+    r = _one_day([day, at, name, info])
+    assert (r.race_name, r.race_class, r.going_description, r.race_time) == (name, "Class 1", "Good To Soft", "1:30") and r.race_distance.startswith("2m3½f")
+    assert _one_day([at, name, info]).race_name == name                                     # a later race of the course has no date above it
+    assert _one_day([day, at, "First Name Handicap", "Going: Good (GoingStick 7.1)", info]).race_name == "First Name Handicap"        # a name found is kept
+    assert _one_day([day, at, info]).race_name == day                                       # no name on the page: nothing is made up
