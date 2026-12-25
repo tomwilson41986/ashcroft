@@ -1,0 +1,28 @@
+
+======================================== THE READING, sp-residual-1225
+years [2023, 2024, 2025, 2026]; 2,281 horse-racing rules counted
+
+Is there anything? (above zero: the card adds to the SP)
+  win   the result         +0.255 (-0.069 to +0.585) thousandths of a nat a race over the SP; 2023 +0.693  2024 +0.179  2025 -0.208  2026 +0.809
+  win   pounds beaten      +0.008 (+0.002 to +0.014) % of the squared error left by the SP; 2023 +0.022  2024 -0.001  2025 +0.008  2026 -0.030
+  win   normalised finish  +0.024 (+0.012 to +0.035) % of the squared error left by the SP; 2023 +0.049  2024 +0.004  2025 +0.024  2026 -0.018
+  place the result         +1.880 (+1.198 to +2.540) thousandths of a nat a race over the SP; 2023 +0.181  2024 +2.545  2025 +2.280  2026 +5.298
+  place pounds beaten      +0.068 (+0.045 to +0.091) % of the squared error left by the SP; 2023 +0.021  2024 +0.126  2025 +0.047  2026 +0.137
+  place normalised finish  +0.086 (+0.064 to +0.108) % of the squared error left by the SP; 2023 +0.034  2024 +0.108  2025 +0.099  2026 +0.201
+
+The rules, % of the money at risk after 2% commission, GBP1 at risk a bet; A/E: winners (placed) over the SP's chance
+                                 bets  mean SP    A/E   return   90% by day              2023    2024    2025    2026     DSR  reading
+  win, lay the bottom 10%      30,329     14.4  0.958    +0.44  ( +0.08 to  +0.81)    +0.50   +0.41   +0.50   +0.05   0.075  FAIL: DSR
+  win, lay the bottom 5%       15,349     15.2  0.969    +0.22  ( -0.29 to  +0.74)    +0.48   +0.45   -0.48   +1.31   0.003  FAIL: interval, DSR
+  win, back the top 10%        30,741     18.3  1.026    +1.53  ( -2.29 to  +5.37)    +0.96   +1.11   -0.02  +15.34   0.002  FAIL: interval, DSR
+  win, back the top 5%         15,152     19.6  1.017    -1.13  ( -6.85 to  +4.38)    -5.57   +4.61   -4.54   +7.14   0.000  FAIL: interval, years, DSR
+  win, lay every runner       305,345     14.5  1.001    +0.01  ( -0.03 to  +0.04)    +0.02   -0.02   +0.02   +0.05          beside, no rule
+  win, back every runner      305,345     14.5  1.001    -0.35  ( -1.01 to  +0.33)    -0.66   +0.14   -0.88   +1.55          beside, no rule
+  place, lay the bottom 10%    34,312      6.9  0.937    +2.35  ( +1.76 to  +2.95)    +1.00   +3.57   +2.28   +3.25   0.998  PASS
+  place, lay the bottom 5%     16,904      7.0  0.925    +2.91  ( +2.07 to  +3.77)    +1.41   +4.78   +2.34   +4.06   0.979  PASS
+  place, back the top 10%      34,359      6.8  1.057    +6.23  ( +4.16 to  +8.34)    +4.88   +5.29   +8.44   +6.92   0.916  FAIL: DSR
+  place, back the top 5%       17,136      7.1  1.061    +5.68  ( +2.59 to  +8.77)    +3.39   +1.13  +11.22  +14.57   0.283  FAIL: DSR
+  place, lay every runner     343,961      6.6  0.999    -0.02  ( -0.09 to  +0.05)    -0.04   -0.14   +0.10   +0.08          beside, no rule
+  place, back every runner    343,961      6.6  0.999    -1.11  ( -1.55 to  -0.67)    -0.71   -1.33   -1.32   -0.86          beside, no rule
+
+PASSED: place, lay the bottom 10%, place, lay the bottom 5% of 8. A pass is read as a sign of a look ahead first and a strategy second; it earns a forward paper test.
