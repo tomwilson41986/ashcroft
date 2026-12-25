@@ -1,0 +1,16 @@
+lab: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27, 118 features, 141,867 scored (0.1s; matrix local 118)
+12,902 races with one winner; the SP alone: weight 0.996 (se 0.012)
+  beside it gate_fxhm_mem : SP 0.948 (0.025), ours +0.056 (0.026), gain +0.18 thousandths a race
+  beside it v2            : SP 0.959 (0.026), ours +0.041 (0.026), gain +0.10 thousandths a race
+  beside it v2_mem        : SP 0.939 (0.026), ours +0.063 (0.026), gain +0.22 thousandths a race
+rules at the SP, per GBP1 at risk, 1085 rules counted
+  back every runner          95,283 bets, won 0.130 against the SP's 0.130:  -0.09% (-1.46 to +1.21); folds -1.3 +0.7 -0.7 +1.3; DSR 0.0
+  lay every runner           95,283 bets, won 0.130 against the SP's 0.130:  -0.00% (-0.07 to +0.06); folds -0.0 +0.0 -0.0 -0.0; DSR 0.0
+  back, ours over by 10%     37,243 bets, won 0.105 against the SP's 0.102:  +2.04% (-0.91 to +5.25); folds -0.0 +1.9 +3.3 +3.8; DSR 0.015
+  back, ours over by 25%     24,642 bets, won 0.091 against the SP's 0.088:  +2.77% (-1.54 to +7.28); folds -1.3 +3.2 +2.8 +8.4; DSR 0.017
+  back, ours over by 50%     11,850 bets, won 0.074 against the SP's 0.070:  +1.62% (-5.24 to +8.31); folds +5.4 -0.4 -4.7 +6.8; DSR 0.002
+  back, ours over by 100%     3,087 bets, won 0.061 against the SP's 0.054:  +7.48% (-6.65 to +22.19); folds +6.4 +1.7 -5.4 +35.5; DSR 0.005
+  lay, ours under by 10%     35,380 bets, won 0.143 against the SP's 0.145:  -0.03% (-0.37 to +0.30); folds -0.0 -0.2 -0.1 +0.3; DSR 0.0
+  lay, ours under by 25%     19,158 bets, won 0.132 against the SP's 0.134:  -0.03% (-0.51 to +0.47); folds -0.0 +0.2 -0.2 -0.2; DSR 0.0
+  lay, ours under by 40%      8,243 bets, won 0.118 against the SP's 0.122:  +0.27% (-0.43 to +0.97); folds +0.9 -0.0 +0.5 -0.7; DSR 0.004
+  lay, ours under by 60%      1,931 bets, won 0.103 against the SP's 0.115:  +1.43% (+0.09 to +2.90); folds -0.1 +2.4 +0.6 +3.9; DSR 0.066
