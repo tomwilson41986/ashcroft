@@ -11,7 +11,7 @@ on:
       task:
         description: 'sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace or residual-batch'
         type: choice
-        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm, residual-lab, lab-seq, lab-columns]
+        options: [sectional-check, au-model, trainer-check, lay-backtest, take-close-refit, data-audit, edge-models, join-diag, join-aliases, maker-census, paper-vs-live, sp-debut, sp-offset, sp-offset-seeds, residual-strategies, sp-lay-review, sp-lay-review-notrainer, cut-check, twin-check, handicap-marks, sp-lay-impact, fav-back-gate, sp-lay-place-short, sp-lay-review-jun-sep, stream-place-marks, sp-lay-place-short-stream, stream-win-marks, sp-lay-equal-risk, mem-trace, residual-batch, pit-card-check, residual-fade, lay-net-edge, residual-swaps, place-residual, pit-confirm, residual-lab, lab-seq, lab-columns, blend-forward]
         default: sectional-check
       artifacts:
         description: 'sp-lay-place-short-stream, sp-lay-equal-risk: the artifact ids to read (picks and stream marks), space-separated'
@@ -22,7 +22,7 @@ on:
         type: string
         default: ''
       lab:
-        description: 'residual-lab: {"arms": ["cur,lr02", "pit"], "seeds": "1-8"}, one job an entry a fold'
+        description: 'residual-lab: {"arms": ["cur,lr02", "pit"], "seeds": "1-8"}, one job an entry a fold; blend-forward: {"task": "fit"} or {"task": "rehearse", "date": "2026-12-24", "at": "2026-12-24T08:40"}'
         type: string
         default: '{"arms": ["cur"], "seeds": "1-8"}'
 
@@ -38,7 +38,7 @@ jobs:
   study:
     # the multi-job tasks have their own jobs below
     if: >-
-      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm", "residual-lab", "lab-seq", "lab-columns"]'), inputs.task) }}
+      ${{ !contains(fromJSON('["residual-batch", "pit-card-check", "residual-fade", "lay-net-edge", "residual-swaps", "place-residual", "pit-confirm", "residual-lab", "lab-seq", "lab-columns", "blend-forward"]'), inputs.task) }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -1250,3 +1250,14 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
           retention-days: 90
+
+  # The overnight blend's paper test (ledger greyhound-blend-forward-1225): its fit and rehearsals, from its own
+  # workflow; the forward serves and settles run there on their schedule. S3 only; no Betfair key.
+  blend-forward:
+    if: inputs.task == 'blend-forward'
+    uses: ./.github/workflows/greyhound-blend-forward.yml
+    with:
+      task: ${{ fromJSON(inputs.lab).task }}
+      date: ${{ fromJSON(inputs.lab).date || '' }}
+      at: ${{ fromJSON(inputs.lab).at || '' }}
+    secrets: inherit

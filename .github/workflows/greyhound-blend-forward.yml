@@ -1,0 +1,153 @@
+name: Greyhound blend, forward on paper (read-only)
+
+# The overnight blend on paper (the owner, 25 Dec 2026: "Build blend paper test"; ledger greyhound-blend-forward-1225;
+# research/greyhound/blend_forward.py), beside the monthly refit the live lay bets from, on the same races at the same
+# SP. Reads S3; writes only under sources/greyhound/blend_forward/. Holds no Betfair key: no order is placed, and no
+# live job reads anything this writes. The card's tables are the ones the hourly price run saves (greyhound-live.yml,
+# 21 past): a serve never builds them, and a race whose tables are not saved yet waits for the next serve.
+
+on:
+  schedule:
+    - cron: '37 8-18 * * *'         # serve: after the price run has saved the card's tables; a race is written once
+    - cron: '3 13 * * *'            # settle: after the monthly refit's settle (41 past 12), the last days, and the read
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'serve, settle, rehearse (a serve written to served_dry, never read), rehearse-settle (that day settled into settled_dry), or fit (the members and the freeze, once: refused when frozen)'
+        type: choice
+        options: [serve, settle, rehearse, rehearse-settle, fit]
+        default: serve
+      date:
+        description: 'UK racing day, YYYY-MM-DD (default today)'
+        required: false
+        type: string
+      at:
+        description: 'rehearse only: the UTC time it stands at, YYYY-MM-DDTHH:MM'
+        required: false
+        type: string
+      snapshot:
+        description: 'fit only: the pit-confirm run whose snapshot is read'
+        required: false
+        type: string
+        default: '51745211161'
+
+  # from greyhound-api-research.yml (task blend-forward): the fit and the rehearsal before this file is on the default branch
+  workflow_call:
+    inputs:
+      task: {type: string, required: true}
+      date: {type: string, required: false, default: ''}
+      at: {type: string, required: false, default: ''}
+      snapshot: {type: string, required: false, default: '51745211161'}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greyhound-blend-forward-${{ github.event.schedule || inputs.task || 'serve' }}
+  cancel-in-progress: false
+
+jobs:
+  fit:
+    if: inputs.task == 'fit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['trees 1-2', 'trees 3-4', 'trees 5-6', 'linear 1-6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Install the network's library
+        if: startsWith(matrix.part, 'linear')
+        run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Fit one member
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          PART: ${{ matrix.part }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: python -m research.greyhound.blend_forward --fit "${PART% *}" --seeds "${PART#* }" --snapshot "$SNAPSHOT"
+
+  blend:
+    needs: fit
+    if: ${{ !cancelled() && (needs.fit.result == 'success' || needs.fit.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: The blend
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TASK: ${{ inputs.task }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DAY: ${{ inputs.date }}
+          AT: ${{ inputs.at }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          if [ -z "$TASK" ]; then
+            case "$SCHEDULE" in '3 13 * * *') TASK=settle ;; *) TASK=serve ;; esac
+          fi
+          ARGS=(--out out/blend)
+          if [ -n "$DAY" ]; then
+            [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "date must be YYYY-MM-DD"; exit 1; }
+            ARGS+=(--date "$DAY")
+          fi
+          if [ -n "$AT" ] && [ "$TASK" = rehearse ]; then
+            [[ "$AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$ ]] || { echo "at must be YYYY-MM-DDTHH:MM"; exit 1; }
+            ARGS+=(--at "$AT")
+          fi
+          case "$TASK" in
+            serve)           python -m research.greyhound.blend_forward --serve "${ARGS[@]}" ;;
+            settle)          python -m research.greyhound.blend_forward --settle --days 4 --read "${ARGS[@]}" ;;
+            rehearse)        python -m research.greyhound.blend_forward --serve --dry-run "${ARGS[@]}" ;;
+            rehearse-settle) python -m research.greyhound.blend_forward --settle --dry-run "${ARGS[@]}" ;;
+            fit)             python -m research.greyhound.blend_forward --freeze --snapshot "$SNAPSHOT" "${ARGS[@]}" ;;
+            *) echo "unknown task"; exit 1 ;;
+          esac
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/blend/report.md ] && cat out/blend/report.md >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greyhound-blend-forward-${{ github.run_number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90

@@ -417,8 +417,12 @@ def fit_net(X, base, won, race, w, Xe, base_e, won_e, race_e, seeds, fixed: int 
         best = int(np.argmin(curve)) + 1
         for net, states in nets:
             net.load_state_dict(states[best - 1])
-    return (lambda x, r: np.mean([score(net, M) for M in [ridge_matrix(x, *groups(r), sd)[0]] for net, _ in nets],
-                                 axis=0)), best, curve
+
+    def use_on(x, r):
+        M = ridge_matrix(x, *groups(r), sd)[0]
+        return np.mean([score(net, M) for net, _ in nets], axis=0)
+    use_on.sd, use_on.nets = sd, [net for net, _ in nets]        # to store them (blend_forward.py)
+    return use_on, best, curve
 
 
 # --------------------------------------------------------------------------------------------------------------------
