@@ -1,0 +1,354 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.7m] frame: 483,017 training rows, 23,309 to score, 1,417 columns of 1,460 features
+[   1.4m]   pooled ridge, held-out error by penalty 1e-05:0.38287 0.0001:0.38282 0.0003:0.38273 0.001:0.38274 0.003:0.38305 0.01:0.38420 0.03:0.38665 0.1:0.39166
+[   1.4m]   by cell, by the pull to the pooled    100:0.35998 300:0.35892 1000:0.35852 3000:0.35918 10000:0.36149 30000:0.36503
+[   1.4m]   chosen once, for every fold: pooled penalty 0.0003 of the rows, pull 1000 rows
+[   2.7m]   pooled ridge error 0.38822 on the training rows cross-fitted, 0.42600 on the scored; by time block 0.3986 0.3634 0.4096 0.3739 0.3784 0.4022 0.3731 0.4102 0.3791 0.3937
+[   2.7m]   sum by cell  error 0.36535 on the training rows cross-fitted, 0.39634 on the scored; by time block 0.3799 0.3442 0.3864 0.3551 0.3542 0.3760 0.3511 0.3811 0.3564 0.3691
+[   2.7m]   READ THIS: the last training block's error is 6.9% under the scored rows': a leak, or an easier season
+[   2.7m]   cell: training rows, directions its own rows set (the own fit's weight: their share of the columns); on the scored rows the spread of its shift and the error less the pooled fit's
+[   2.7m]     flat not 0         15,489   334.2 (0.236)  0.223  -0.0416 on 40
+[   2.7m]     flat not 1         13,804   490.4 (0.346)  0.163  -0.0042 on 16
+[   2.7m]     flat not 2-3       16,232   583.0 (0.411)  0.173  -0.0467 on 32
+[   2.7m]     flat not 4-7        7,929   521.1 (0.368)  0.195  -0.0439 on 10
+[   2.7m]     flat not 8+         8,960   547.5 (0.386)  0.179  -0.0091 on 5
+[   2.7m]     flat hcap 0           249    68.8 (0.049)  none scored
+[   2.7m]     flat hcap 1           266    94.9 (0.067)  none scored
+[   2.7m]     flat hcap 2-3       8,910   515.8 (0.364)  0.125  -0.0057 on 6
+[   2.7m]     flat hcap 4-7      29,155   714.2 (0.504)  0.138  -0.0220 on 34
+[   2.7m]     flat hcap 8+       81,584   852.6 (0.602)  0.140  -0.0115 on 81
+[   2.7m]     aw not 0            6,800   247.5 (0.175)  0.263  -0.0545 on 411
+[   2.7m]     aw not 1            6,929   381.6 (0.269)  0.226  -0.0456 on 450
+[   2.7m]     aw not 2-3          7,995   456.2 (0.322)  0.203  -0.0707 on 553
+[   2.7m]     aw not 4-7          2,799   354.2 (0.250)  0.182  -0.0418 on 217
+[   2.7m]     aw not 8+           5,675   458.9 (0.324)  0.180  -0.0291 on 956
+[   2.7m]     aw hcap 0             156    42.8 (0.030)  0.297  -0.0793 on 9
+[   2.7m]     aw hcap 1             178    67.0 (0.047)  0.326  -0.1921 on 5
+[   2.7m]     aw hcap 2-3         5,138   421.0 (0.297)  0.277  -0.0393 on 336
+[   2.7m]     aw hcap 4-7        17,298   626.0 (0.442)  0.174  -0.0297 on 1,112
+[   2.7m]     aw hcap 8+         58,540   796.0 (0.562)  0.139  -0.0207 on 5,425
+[   2.7m]     hurdle not 0        7,815   405.6 (0.286)  0.362  -0.1093 on 466
+[   2.7m]     hurdle not 1        9,143   498.9 (0.352)  0.231  -0.0381 on 666
+[   2.7m]     hurdle not 2-3     16,944   619.0 (0.437)  0.219  -0.0458 on 1,273
+[   2.7m]     hurdle not 4-7     11,392   578.8 (0.408)  0.184  -0.0277 on 819
+[   2.7m]     hurdle not 8+       4,875   458.0 (0.323)  0.166  -0.0023 on 306
+[   2.7m]     hurdle hcap 0         111    25.7 (0.018)  0.121  -0.0524 on 7
+[   2.7m]     hurdle hcap 1         177    65.7 (0.046)  0.344  +0.1080 on 19
+[   2.7m]     hurdle hcap 2-3     3,733   404.5 (0.285)  0.220  -0.0247 on 305
+[   2.7m]     hurdle hcap 4-7    20,009   668.8 (0.472)  0.173  -0.0190 on 1,548
+[   2.7m]     hurdle hcap 8+     41,817   777.6 (0.549)  0.140  -0.0148 on 2,859
+[   2.7m]     chase not 0           340    52.3 (0.037)  0.271  -0.0612 on 19
+[   2.7m]     chase not 1           293    91.9 (0.065)  0.407  -0.0073 on 24
+[   2.7m]     chase not 2-3         628   167.4 (0.118)  0.313  -0.0420 on 39
+[   2.7m]     chase not 4-7       2,226   331.5 (0.234)  0.230  -0.0222 on 161
+[   2.7m]     chase not 8+        8,029   546.3 (0.386)  0.216  -0.0368 on 595
+[   2.7m]     chase hcap 0           68    16.1 (0.011)  0.195  +0.1603 on 2
+[   2.7m]     chase hcap 1           85    35.7 (0.025)  0.322  -0.0800 on 4
+[   2.7m]     chase hcap 2-3        564   150.0 (0.106)  0.301  -0.0923 on 40
+[   2.7m]     chase hcap 4-7      4,942   439.2 (0.310)  0.197  -0.0190 on 333
+[   2.7m]     chase hcap 8+      37,825   760.3 (0.537)  0.141  -0.0284 on 3,002
+[   2.7m]     nhflat not 0        8,232   193.7 (0.137)  0.202  -0.0358 on 528
+[   2.7m]     nhflat not 1        4,912   319.7 (0.226)  0.203  -0.0427 on 362
+[   2.7m]     nhflat not 2-3      3,522   334.9 (0.236)  0.232  -0.0484 on 206
+[   2.7m]     nhflat not 4-7        804   178.8 (0.126)  0.179  -0.0777 on 16
+[   2.7m]     nhflat not 8+         445   123.2 (0.087)  0.229  -0.1366 on 12
+[   2.7m]   the own fits' weight, by rows: 0.456
+[   3.3m] fold 0: 483,017 training rows, 1,463 columns, 0.391 s a round: 3,000 rounds at rate 0.060
+[  22.0m]     error by rounds: 0:0.39634 375:0.37090 750:0.36406 1500:0.35731 2250:0.35435 3000:0.35306
+[  22.0m]     share of the gain of the added columns: sum 0.007, sum_share 0.007, sum_gap 0.010
+[  22.6m] frame: 506,852 training rows, 33,385 to score, 1,417 columns of 1,460 features
+[  24.0m]   pooled ridge error 0.39081 on the training rows cross-fitted, 0.40702 on the scored; by time block 0.3981 0.3638 0.4115 0.3657 0.3910 0.3963 0.3764 0.4117 0.3637 0.4301
+[  24.0m]   sum by cell  error 0.36733 on the training rows cross-fitted, 0.38486 on the scored; by time block 0.3796 0.3437 0.3888 0.3467 0.3654 0.3700 0.3528 0.3830 0.3411 0.4023
+[  24.0m]   cell: training rows, directions its own rows set (the own fit's weight: their share of the columns); on the scored rows the spread of its shift and the error less the pooled fit's
+[  24.0m]     flat not 0         15,489   334.2 (0.236)  0.267  -0.0347 on 1,702
+[  24.0m]     flat not 1         13,804   490.2 (0.346)  0.194  -0.0328 on 1,393
+[  24.0m]     flat not 2-3       16,232   582.8 (0.411)  0.184  -0.0155 on 1,489
+[  24.0m]     flat not 4-7        7,929   521.0 (0.368)  0.202  -0.0275 on 752
+[  24.0m]     flat not 8+         8,960   547.4 (0.386)  0.214  -0.0524 on 684
+[  24.0m]     flat hcap 0           249    68.8 (0.049)  0.359  -0.0339 on 33
+[  24.0m]     flat hcap 1           266    94.9 (0.067)  0.316  -0.0475 on 29
+[  24.0m]     flat hcap 2-3       8,910   515.7 (0.364)  0.184  -0.0169 on 896
+[  24.0m]     flat hcap 4-7      29,155   714.0 (0.504)  0.135  -0.0107 on 2,804
+[  24.0m]     flat hcap 8+       81,584   852.4 (0.602)  0.130  -0.0124 on 8,202
+[  24.0m]     aw not 0            7,296   256.8 (0.181)  0.253  -0.0325 on 332
+[  24.0m]     aw not 1            7,428   392.2 (0.277)  0.237  -0.0066 on 337
+[  24.0m]     aw not 2-3          8,570   467.6 (0.330)  0.195  -0.0281 on 364
+[  24.0m]     aw not 4-7          3,036   367.7 (0.259)  0.185  -0.0527 on 91
+[  24.0m]     aw not 8+           6,416   480.0 (0.339)  0.184  -0.0327 on 90
+[  24.0m]     aw hcap 0             164    44.7 (0.032)  0.405  -0.3297 on 4
+[  24.0m]     aw hcap 1             187    69.6 (0.049)  0.323  -0.2190 on 8
+[  24.0m]     aw hcap 2-3         5,468   431.4 (0.304)  0.267  -0.0619 on 257
+[  24.0m]     aw hcap 4-7        18,445   636.6 (0.449)  0.172  -0.0305 on 728
+[  24.0m]     aw hcap 8+         64,061   808.3 (0.570)  0.147  -0.0216 on 2,285
+[  24.0m]     hurdle not 0        8,436   417.9 (0.295)  0.350  -0.0907 on 376
+[  24.0m]     hurdle not 1        9,993   513.5 (0.362)  0.255  -0.0518 on 410
+[  24.0m]     hurdle not 2-3     18,378   632.3 (0.446)  0.225  -0.0504 on 793
+[  24.0m]     hurdle not 4-7     12,237   590.3 (0.417)  0.204  -0.0211 on 573
+[  24.0m]     hurdle not 8+       5,172   468.2 (0.330)  0.195  -0.0106 on 290
+[  24.0m]     hurdle hcap 0         118    26.5 (0.019)  0.000  -0.5387 on 1
+[  24.0m]     hurdle hcap 1         197    70.8 (0.050)  0.269  -0.2141 on 5
+[  24.0m]     hurdle hcap 2-3     4,018   415.7 (0.293)  0.208  -0.0557 on 175
+[  24.0m]     hurdle hcap 4-7    21,496   679.7 (0.480)  0.185  -0.0185 on 1,231
+[  24.0m]     hurdle hcap 8+     44,721   786.8 (0.555)  0.141  -0.0162 on 2,769
+[  24.0m]     chase not 0           360    54.1 (0.038)  0.239  +0.0025 on 47
+[  24.0m]     chase not 1           314    96.5 (0.068)  0.386  -0.0272 on 40
+[  24.0m]     chase not 2-3         652   171.5 (0.121)  0.356  -0.0896 on 60
+[  24.0m]     chase not 4-7       2,428   344.5 (0.243)  0.201  -0.0184 on 107
+[  24.0m]     chase not 8+        8,627   558.4 (0.394)  0.236  -0.0412 on 503
+[  24.0m]     chase hcap 0           74    17.2 (0.012)  0.104  -0.2045 on 2
+[  24.0m]     chase hcap 1           89    36.9 (0.026)  0.000  +0.6215 on 1
+[  24.0m]     chase hcap 2-3        610   157.1 (0.111)  0.250  +0.0343 on 18
+[  24.0m]     chase hcap 4-7      5,390   452.1 (0.319)  0.218  -0.0341 on 168
+[  24.0m]     chase hcap 8+      40,924   770.6 (0.544)  0.145  -0.0161 on 2,218
+[  24.0m]     nhflat not 0        8,750   198.4 (0.140)  0.199  -0.0126 on 539
+[  24.0m]     nhflat not 1        5,259   327.2 (0.231)  0.219  -0.0398 on 304
+[  24.0m]     nhflat not 2-3      3,683   340.7 (0.240)  0.231  -0.0355 on 209
+[  24.0m]     nhflat not 4-7        821   181.1 (0.128)  0.220  +0.0135 on 60
+[  24.0m]     nhflat not 8+         456   125.9 (0.089)  0.121  -0.0439 on 6
+[  24.0m]   the own fits' weight, by rows: 0.460
+[  24.6m] fold 1: 506,852 training rows, 1,463 columns, 0.424 s a round: 3,000 rounds at rate 0.060
+[  44.0m]     error by rounds: 0:0.38486 375:0.36315 750:0.35694 1500:0.35101 2250:0.34848 3000:0.34675
+[  44.0m]     share of the gain of the added columns: sum 0.007, sum_share 0.008, sum_gap 0.011
+[  44.6m] frame: 537,076 training rows, 32,471 to score, 1,417 columns of 1,460 features
+[  46.0m]   pooled ridge error 0.39203 on the training rows cross-fitted, 0.38322 on the scored; by time block 0.3972 0.3650 0.4102 0.3608 0.4007 0.3876 0.3955 0.3874 0.3896 0.4264
+[  46.0m]   sum by cell  error 0.36843 on the training rows cross-fitted, 0.35953 on the scored; by time block 0.3784 0.3442 0.3880 0.3410 0.3739 0.3631 0.3683 0.3612 0.3658 0.4004
+[  46.0m]   cell: training rows, directions its own rows set (the own fit's weight: their share of the columns); on the scored rows the spread of its shift and the error less the pooled fit's
+[  46.0m]     flat not 0         16,615   343.4 (0.242)  0.243  -0.0420 on 1,546
+[  46.0m]     flat not 1         14,607   499.4 (0.352)  0.192  -0.0333 on 1,508
+[  46.0m]     flat not 2-3       17,094   591.5 (0.417)  0.181  -0.0259 on 1,793
+[  46.0m]     flat not 4-7        8,378   530.6 (0.374)  0.199  -0.0337 on 925
+[  46.0m]     flat not 8+         9,289   554.2 (0.391)  0.218  -0.0277 on 1,129
+[  46.0m]     flat hcap 0           269    72.7 (0.051)  0.399  +0.0436 on 25
+[  46.0m]     flat hcap 1           278    98.0 (0.069)  0.347  -0.0354 on 22
+[  46.0m]     flat hcap 2-3       9,457   525.9 (0.371)  0.202  -0.0079 on 986
+[  46.0m]     flat hcap 4-7      30,751   722.8 (0.510)  0.137  -0.0178 on 3,144
+[  46.0m]     flat hcap 8+       86,295   860.9 (0.608)  0.128  -0.0222 on 9,751
+[  46.0m]     aw not 0            7,688   262.2 (0.185)  0.248  -0.0367 on 343
+[  46.0m]     aw not 1            7,820   400.1 (0.282)  0.234  -0.0480 on 333
+[  46.0m]     aw not 2-3          9,037   476.7 (0.336)  0.209  -0.0529 on 416
+[  46.0m]     aw not 4-7          3,165   374.4 (0.264)  0.211  -0.0277 on 99
+[  46.0m]     aw not 8+           6,730   487.5 (0.344)  0.212  -0.0183 on 146
+[  46.0m]     aw hcap 0             170    46.2 (0.033)  0.202  +0.0322 on 6
+[  46.0m]     aw hcap 1             193    71.4 (0.050)  0.205  -0.1460 on 5
+[  46.0m]     aw hcap 2-3         5,776   440.1 (0.311)  0.291  -0.0386 on 236
+[  46.0m]     aw hcap 4-7        19,353   644.6 (0.455)  0.170  -0.0166 on 803
+[  46.0m]     aw hcap 8+         67,625   815.7 (0.576)  0.144  -0.0107 on 2,387
+[  46.0m]     hurdle not 0        8,841   424.7 (0.300)  0.320  -0.0877 on 295
+[  46.0m]     hurdle not 1       10,465   521.5 (0.368)  0.248  -0.0488 on 298
+[  46.0m]     hurdle not 2-3     19,405   641.9 (0.453)  0.227  -0.0305 on 526
+[  46.0m]     hurdle not 4-7     12,968   600.8 (0.424)  0.203  -0.0295 on 381
+[  46.0m]     hurdle not 8+       5,525   480.0 (0.339)  0.192  -0.0084 on 172
+[  46.0m]     hurdle hcap 0         120    26.8 (0.019)  none scored
+[  46.0m]     hurdle hcap 1         210    74.3 (0.052)  0.191  -0.1384 on 3
+[  46.0m]     hurdle hcap 2-3     4,282   426.2 (0.301)  0.217  +0.0019 on 120
+[  46.0m]     hurdle hcap 4-7    23,061   690.8 (0.487)  0.174  -0.0222 on 730
+[  46.0m]     hurdle hcap 8+     47,829   796.1 (0.562)  0.144  -0.0131 on 2,077
+[  46.0m]     chase not 0           407    58.2 (0.041)  0.000  -0.8668 on 1
+[  46.0m]     chase not 1           353   104.4 (0.074)  0.389  +0.1479 on 4
+[  46.0m]     chase not 2-3         720   182.4 (0.129)  0.160  +0.0231 on 9
+[  46.0m]     chase not 4-7       2,553   353.1 (0.249)  0.252  -0.0096 on 53
+[  46.0m]     chase not 8+        9,232   571.9 (0.404)  0.186  -0.0174 on 198
+[  46.0m]     chase hcap 0           76    18.3 (0.013)  none scored
+[  46.0m]     chase hcap 1           90    37.3 (0.026)  none scored
+[  46.0m]     chase hcap 2-3        636   161.0 (0.114)  0.260  +0.0925 on 6
+[  46.0m]     chase hcap 4-7      5,588   457.8 (0.323)  0.206  -0.0220 on 79
+[  46.0m]     chase hcap 8+      43,804   780.5 (0.551)  0.153  -0.0177 on 1,323
+[  46.0m]     nhflat not 0        9,403   203.0 (0.143)  0.235  -0.0261 on 247
+[  46.0m]     nhflat not 1        5,637   335.8 (0.237)  0.235  -0.0704 on 175
+[  46.0m]     nhflat not 2-3      3,953   350.5 (0.247)  0.212  -0.0004 on 125
+[  46.0m]     nhflat not 4-7        867   187.1 (0.132)  0.240  -0.0223 on 43
+[  46.0m]     nhflat not 8+         461   126.9 (0.090)  0.081  +0.0319 on 3
+[  46.0m]   the own fits' weight, by rows: 0.466
+[  46.7m] fold 2: 537,076 training rows, 1,463 columns, 0.458 s a round: 3,000 rounds at rate 0.060
+[  67.6m]     error by rounds: 0:0.35953 375:0.33967 750:0.33423 1500:0.32935 2250:0.32739 3000:0.32617
+[  67.6m]     share of the gain of the added columns: sum 0.007, sum_share 0.008, sum_gap 0.011
+[  68.2m] frame: 569,857 training rows, 30,064 to score, 1,417 columns of 1,460 features
+[  69.6m]   pooled ridge error 0.39187 on the training rows cross-fitted, 0.42168 on the scored; by time block 0.3954 0.3698 0.4059 0.3605 0.4073 0.3750 0.4103 0.3664 0.4297 0.3987
+[  69.6m]   sum by cell  error 0.36821 on the training rows cross-fitted, 0.39285 on the scored; by time block 0.3764 0.3486 0.3842 0.3395 0.3795 0.3521 0.3801 0.3432 0.4022 0.3767
+[  69.6m]   cell: training rows, directions its own rows set (the own fit's weight: their share of the columns); on the scored rows the spread of its shift and the error less the pooled fit's
+[  69.6m]     flat not 0         18,335   357.1 (0.252)  0.262  -0.0594 on 435
+[  69.6m]     flat not 1         16,248   515.6 (0.364)  0.195  -0.0158 on 436
+[  69.6m]     flat not 2-3       18,999   609.3 (0.430)  0.185  -0.0356 on 562
+[  69.6m]     flat not 4-7        9,306   549.8 (0.388)  0.217  -0.0663 on 337
+[  69.6m]     flat not 8+        10,429   575.4 (0.406)  0.231  -0.0623 on 293
+[  69.6m]     flat hcap 0           299    78.2 (0.055)  0.489  -0.0276 on 8
+[  69.6m]     flat hcap 1           312   107.2 (0.076)  0.144  +0.0212 on 9
+[  69.6m]     flat hcap 2-3      10,472   543.5 (0.384)  0.183  -0.0272 on 253
+[  69.6m]     flat hcap 4-7      34,151   739.2 (0.522)  0.143  -0.0176 on 814
+[  69.6m]     flat hcap 8+       96,748   875.6 (0.618)  0.131  -0.0162 on 2,918
+[  69.6m]     aw not 0            7,962   265.5 (0.187)  0.262  -0.0370 on 651
+[  69.6m]     aw not 1            8,091   404.6 (0.286)  0.226  -0.0353 on 640
+[  69.6m]     aw not 2-3          9,295   481.4 (0.340)  0.192  -0.0450 on 739
+[  69.6m]     aw not 4-7          3,224   377.7 (0.267)  0.198  -0.0189 on 211
+[  69.6m]     aw not 8+           6,873   491.3 (0.347)  0.278  -0.0312 on 216
+[  69.6m]     aw hcap 0             174    47.1 (0.033)  0.309  +0.0418 on 10
+[  69.6m]     aw hcap 1             198    73.0 (0.051)  0.327  -0.0899 on 10
+[  69.6m]     aw hcap 2-3         5,954   445.3 (0.314)  0.268  -0.0339 on 403
+[  69.6m]     aw hcap 4-7        19,939   649.5 (0.458)  0.172  -0.0185 on 1,428
+[  69.6m]     aw hcap 8+         69,111   819.3 (0.578)  0.142  -0.0251 on 5,624
+[  69.6m]     hurdle not 0        9,156   430.5 (0.304)  0.336  -0.0940 on 853
+[  69.6m]     hurdle not 1       10,773   526.5 (0.372)  0.230  -0.0445 on 890
+[  69.6m]     hurdle not 2-3     19,953   647.1 (0.457)  0.216  -0.0542 on 1,354
+[  69.6m]     hurdle not 4-7     13,373   606.3 (0.428)  0.185  -0.0402 on 745
+[  69.6m]     hurdle not 8+       5,705   485.9 (0.343)  0.174  -0.0171 on 262
+[  69.6m]     hurdle hcap 0         121    27.0 (0.019)  0.280  -0.1449 on 6
+[  69.6m]     hurdle hcap 1         211    74.6 (0.053)  0.131  -0.0226 on 9
+[  69.6m]     hurdle hcap 2-3     4,394   430.6 (0.304)  0.210  -0.0225 on 269
+[  69.6m]     hurdle hcap 4-7    23,823   696.3 (0.491)  0.175  -0.0269 on 1,373
+[  69.6m]     hurdle hcap 8+     49,977   802.6 (0.566)  0.139  -0.0100 on 3,097
+[  69.6m]     chase not 0           412    58.7 (0.041)  0.212  +0.0931 on 4
+[  69.6m]     chase not 1           363   106.5 (0.075)  0.414  +0.0116 on 7
+[  69.6m]     chase not 2-3         738   185.4 (0.131)  0.227  -0.0101 on 26
+[  69.6m]     chase not 4-7       2,621   357.6 (0.252)  0.249  -0.0173 on 179
+[  69.6m]     chase not 8+        9,468   576.5 (0.407)  0.203  -0.0317 on 598
+[  69.6m]     chase hcap 0           76    18.3 (0.013)  0.229  +0.0365 on 8
+[  69.6m]     chase hcap 1           91    37.7 (0.027)  0.142  +0.0649 on 5
+[  69.6m]     chase hcap 2-3        641   162.0 (0.114)  0.271  -0.0956 on 51
+[  69.6m]     chase hcap 4-7      5,685   461.3 (0.326)  0.181  -0.0227 on 414
+[  69.6m]     chase hcap 8+      45,197   785.2 (0.554)  0.150  -0.0233 on 2,863
+[  69.6m]     nhflat not 0        9,687   205.0 (0.145)  0.200  -0.0323 on 574
+[  69.6m]     nhflat not 1        5,814   339.7 (0.240)  0.215  -0.0206 on 294
+[  69.6m]     nhflat not 2-3      4,074   355.2 (0.251)  0.239  -0.0285 on 157
+[  69.6m]     nhflat not 4-7        918   193.2 (0.136)  0.212  +0.0917 on 23
+[  69.6m]     nhflat not 8+         466   128.2 (0.090)  0.133  -0.1000 on 6
+[  69.6m]   the own fits' weight, by rows: 0.474
+[  70.3m] fold 3: 569,857 training rows, 1,463 columns, 0.477 s a round: 3,000 rounds at rate 0.060
+[  91.7m]     error by rounds: 0:0.39285 375:0.36845 750:0.36192 1500:0.35535 2250:0.35226 3000:0.35055
+[  91.7m]     share of the gain of the added columns: sum 0.007, sum_share 0.007, sum_gap 0.011
+[  92.4m] frame: 602,483 training rows, 22,638 to score, 1,419 columns of 1,460 features
+[  93.8m]   pooled ridge error 0.39294 on the training rows cross-fitted, 0.41541 on the scored; by time block 0.3951 0.3752 0.3992 0.3733 0.3999 0.3810 0.3994 0.3827 0.4243 0.3989
+[  93.8m]   sum by cell  error 0.36891 on the training rows cross-fitted, 0.38546 on the scored; by time block 0.3757 0.3533 0.3791 0.3492 0.3728 0.3559 0.3710 0.3584 0.3986 0.3748
+[  93.8m]   cell: training rows, directions its own rows set (the own fit's weight: their share of the columns); on the scored rows the spread of its shift and the error less the pooled fit's
+[  93.8m]     flat not 0         19,212   363.8 (0.256)  0.338  -0.0454 on 37
+[  93.8m]     flat not 1         17,157   524.3 (0.369)  0.131  -0.0069 on 19
+[  93.8m]     flat not 2-3       20,108   618.8 (0.436)  0.180  -0.0087 on 29
+[  93.8m]     flat not 4-7        9,953   561.9 (0.396)  0.211  -0.0653 on 5
+[  93.8m]     flat not 8+        11,071   586.8 (0.414)  0.381  -0.0696 on 9
+[  93.8m]     flat hcap 0           315    80.8 (0.057)  0.000  +0.0504 on 1
+[  93.8m]     flat hcap 1           326   110.3 (0.078)  none scored
+[  93.8m]     flat hcap 2-3      11,051   552.7 (0.389)  0.213  -0.0507 on 20
+[  93.8m]     flat hcap 4-7      35,951   746.9 (0.526)  0.185  +0.0546 on 25
+[  93.8m]     flat hcap 8+      102,536   882.6 (0.622)  0.174  -0.0482 on 81
+[  93.8m]     aw not 0            8,533   272.3 (0.192)  0.283  -0.0804 on 378
+[  93.8m]     aw not 1            8,663   413.7 (0.292)  0.240  -0.0820 on 442
+[  93.8m]     aw not 2-3         10,018   492.6 (0.347)  0.218  -0.0768 on 499
+[  93.8m]     aw not 4-7          3,423   387.3 (0.273)  0.205  +0.0133 on 186
+[  93.8m]     aw not 8+           7,078   497.2 (0.350)  0.178  -0.0291 on 918
+[  93.8m]     aw hcap 0             182    48.9 (0.034)  0.362  -0.0801 on 5
+[  93.8m]     aw hcap 1             207    75.4 (0.053)  0.197  +0.0854 on 4
+[  93.8m]     aw hcap 2-3         6,361   455.4 (0.321)  0.271  -0.0441 on 338
+[  93.8m]     aw hcap 4-7        21,342   659.9 (0.465)  0.171  -0.0284 on 1,116
+[  93.8m]     aw hcap 8+         74,090   828.3 (0.584)  0.133  -0.0148 on 5,395
+[  93.8m]     hurdle not 0        9,833   440.6 (0.311)  0.398  -0.0976 on 469
+[  93.8m]     hurdle not 1       11,392   535.6 (0.377)  0.231  -0.0606 on 674
+[  93.8m]     hurdle not 2-3     20,961   654.8 (0.461)  0.224  -0.0522 on 1,408
+[  93.8m]     hurdle not 4-7     13,949   613.5 (0.432)  0.184  -0.0366 on 805
+[  93.8m]     hurdle not 8+       5,934   492.7 (0.347)  0.181  -0.0289 on 267
+[  93.8m]     hurdle hcap 0         124    27.8 (0.020)  0.175  -0.2124 on 6
+[  93.8m]     hurdle hcap 1         218    76.4 (0.054)  0.266  -0.0169 on 15
+[  93.8m]     hurdle hcap 2-3     4,615   439.0 (0.309)  0.218  -0.0444 on 314
+[  93.8m]     hurdle hcap 4-7    24,938   703.5 (0.496)  0.167  -0.0208 on 1,450
+[  93.8m]     hurdle hcap 8+     52,737   810.0 (0.571)  0.139  -0.0201 on 2,776
+[  93.8m]     chase not 0           414    58.9 (0.042)  0.345  -0.0145 on 18
+[  93.8m]     chase not 1           369   108.0 (0.076)  0.338  +0.0717 on 15
+[  93.8m]     chase not 2-3         759   188.8 (0.133)  0.260  +0.0230 on 30
+[  93.8m]     chase not 4-7       2,760   365.2 (0.257)  0.228  +0.0237 on 123
+[  93.8m]     chase not 8+        9,926   584.1 (0.412)  0.196  -0.0307 on 567
+[  93.8m]     chase hcap 0           82    19.4 (0.014)  0.098  -0.0089 on 2
+[  93.8m]     chase hcap 1           93    38.4 (0.027)  0.055  -0.0439 on 4
+[  93.8m]     chase hcap 2-3        679   167.5 (0.118)  0.268  -0.0534 on 42
+[  93.8m]     chase hcap 4-7      5,939   468.5 (0.330)  0.195  -0.0262 on 395
+[  93.8m]     chase hcap 8+      47,372   791.7 (0.558)  0.143  -0.0180 on 2,733
+[  93.8m]     nhflat not 0       10,129   207.8 (0.146)  0.204  -0.0305 on 476
+[  93.8m]     nhflat not 1        6,042   344.5 (0.243)  0.226  -0.0531 on 336
+[  93.8m]     nhflat not 2-3      4,220   360.1 (0.254)  0.226  -0.0502 on 184
+[  93.8m]     nhflat not 4-7        949   196.8 (0.139)  0.255  -0.0251 on 21
+[  93.8m]     nhflat not 8+         472   129.4 (0.091)  0.000  -0.1942 on 1
+[  93.8m]   the own fits' weight, by rows: 0.479
+[  94.5m] fold 4: 602,483 training rows, 1,463 columns, 0.501 s a round: 3,000 rounds at rate 0.060
+[ 117.1m]     error by rounds: 0:0.38546 375:0.35738 750:0.35121 1500:0.34555 2250:0.34310 3000:0.34171
+[ 117.1m]     share of the gain of the added columns: sum 0.007, sum_share 0.008, sum_gap 0.011
+[ 117.1m] tree_sum: 141,867 runners 
+
+=== tree_sum: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  tree_sum                     error 0.3432  cross-entropy   63.55  Brier skill -0.0249  concordance 0.6685
+  gate_fxhm                    error 0.3643  cross-entropy   67.69  Brier skill -0.0270  concordance 0.6671
+  cx2                          error 0.3559  cross-entropy   67.76  Brier skill -0.0269  concordance 0.6676
+tree_sum less each, 90% race interval
+  less gate_fxhm               error -0.02105 (-0.02201 to -0.02009)  cross-entropy -4.14 (-4.50 to -3.80)  Brier skill +0.00210 (+0.00091 to +0.00325)  concordance +0.00137 (+0.00075 to +0.00198)
+  less cx2                     error -0.01269 (-0.01357 to -0.01180)  cross-entropy -4.21 (-4.57 to -3.82)  Brier skill +0.00208 (+0.00094 to +0.00331)  concordance +0.00085 (+0.00032 to +0.00140)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3531  -0.02427 (-0.02671 to -0.02167)  -2.92 (-3.94 to -1.95)
+    fold 1         33,385 0.3468  -0.01812 (-0.02008 to -0.01615)  -5.07 (-5.85 to -4.27)
+    fold 2         32,471 0.3263  -0.01730 (-0.01918 to -0.01527)  -4.53 (-5.26 to -3.81)
+    fold 3         30,064 0.3506  -0.02403 (-0.02622 to -0.02184)  -4.47 (-5.30 to -3.66)
+    fold 4         22,638 0.3420  -0.02348 (-0.02626 to -0.02082)  -3.12 (-4.04 to -2.15)
+    flat           45,328 0.3343  -0.01735 (-0.01897 to -0.01582)  -4.37 (-5.00 to -3.74)
+    aw             37,957 0.3355  -0.01855 (-0.02031 to -0.01669)  -3.04 (-3.74 to -2.32)
+    hurdle         36,535 0.3673  -0.03035 (-0.03277 to -0.02821)  -5.21 (-6.09 to -4.37)
+    chase          17,140 0.2956  -0.01467 (-0.01691 to -0.01251)  -3.06 (-3.87 to -2.27)
+    nhflat          4,907 0.4722  -0.02764 (-0.03458 to -0.02073)  -7.60 (-10.52 to -4.60)
+    BSP 1-4        15,277 0.2392  -0.01823 (-0.02002 to -0.01640)  -26.84 (-28.38 to -25.27)
+    BSP 4-8        29,343 0.2621  -0.00292 (-0.00439 to -0.00141)  -15.23 (-16.63 to -13.94)
+    BSP 8-16       32,523 0.3021  +0.00365 (+0.00225 to +0.00509)  +14.78 (+13.12 to +16.39)
+    BSP 16-40      31,120 0.3706  -0.01102 (-0.01279 to -0.00894)  +57.47 (+55.38 to +59.73)
+    BSP 40+        33,604 0.4757  -0.07136 (-0.07433 to -0.06856)  +137.46 (+134.02 to +140.99)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3531  -0.01571 (-0.01793 to -0.01340)  -4.32 (-5.39 to -3.31)
+    fold 1         33,385 0.3468  -0.00981 (-0.01151 to -0.00804)  -4.19 (-4.91 to -3.40)
+    fold 2         32,471 0.3263  -0.00879 (-0.01066 to -0.00698)  -3.28 (-4.00 to -2.54)
+    fold 3         30,064 0.3506  -0.01813 (-0.02016 to -0.01615)  -5.56 (-6.42 to -4.70)
+    fold 4         22,638 0.3420  -0.01218 (-0.01460 to -0.00979)  -3.67 (-4.65 to -2.71)
+    flat           45,328 0.3343  -0.00924 (-0.01071 to -0.00777)  -3.11 (-3.74 to -2.47)
+    aw             37,957 0.3355  -0.01115 (-0.01272 to -0.00957)  -4.21 (-4.93 to -3.47)
+    hurdle         36,535 0.3673  -0.01841 (-0.02047 to -0.01638)  -5.62 (-6.46 to -4.73)
+    chase          17,140 0.2956  -0.01060 (-0.01288 to -0.00834)  -2.87 (-3.70 to -2.10)
+    nhflat          4,907 0.4722  -0.02109 (-0.02691 to -0.01480)  -9.59 (-12.48 to -6.54)
+    BSP 1-4        15,277 0.2392  -0.01924 (-0.02102 to -0.01731)  -30.49 (-32.04 to -28.78)
+    BSP 4-8        29,343 0.2621  +0.00050 (-0.00092 to +0.00180)  -4.57 (-5.93 to -3.37)
+    BSP 8-16       32,523 0.3021  -0.00146 (-0.00292 to -0.00001)  +18.04 (+16.44 to +19.57)
+    BSP 16-40      31,120 0.3706  -0.01153 (-0.01330 to -0.00969)  +40.22 (+38.18 to +42.49)
+    BSP 40+        33,604 0.4757  -0.03316 (-0.03587 to -0.03059)  +78.30 (+75.20 to +81.51)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3410  cross-entropy   61.82  Brier skill -0.0244  concordance 0.6688  weights [0.5, 0.8, 0.75, 0.75, 0.75]
+    less gate_fxhm             error -0.02321 (-0.02393 to -0.02252)  cross-entropy -5.87 (-6.14 to -5.61)  Brier skill +0.00254 (+0.00168 to +0.00337)  concordance +0.00170 (+0.00120 to +0.00222)
+    less tree_sum              error -0.00216 (-0.00250 to -0.00184)
+  with cx2                     error 0.3402  cross-entropy   62.19  Brier skill -0.0244  concordance 0.6688  weights [0.5, 0.75, 0.7, 0.65, 0.7]
+    less cx2                   error -0.01567 (-0.01627 to -0.01504)  cross-entropy -5.57 (-5.84 to -5.31)  Brier skill +0.00256 (+0.00184 to +0.00337)  concordance +0.00117 (+0.00074 to +0.00160)
+    less tree_sum              error -0.00298 (-0.00332 to -0.00265)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  tree_sum                     error 0.3381  cross-entropy   61.89  Brier skill -0.0232  concordance 0.6688
+  gate_fxhm                    error 0.3550  cross-entropy   65.26  Brier skill -0.0249  concordance 0.6678
+  blend with gate_fxhm         error 0.3352  cross-entropy   60.18  Brier skill -0.0227  concordance 0.6690
+  less gate_fxhm               error -0.01697 (-0.01790 to -0.01603)  cross-entropy -3.38 (-3.73 to -3.05)  Brier skill +0.00171 (+0.00058 to +0.00289)  concordance +0.00107 (+0.00051 to +0.00172)
+  blend less gate_fxhm         error -0.01983 (-0.02050 to -0.01915)  cross-entropy -5.08 (-5.34 to -4.83)  Brier skill +0.00219 (+0.00135 to +0.00303)  concordance +0.00127 (+0.00078 to +0.00179)
+  cx2                          error 0.3485  cross-entropy   65.58  Brier skill -0.0249  concordance 0.6682
+  blend with cx2               error 0.3345  cross-entropy   60.52  Brier skill -0.0227  concordance 0.6692
+  less cx2                     error -0.01044 (-0.01123 to -0.00956)  cross-entropy -3.69 (-4.06 to -3.32)  Brier skill +0.00171 (+0.00063 to +0.00289)  concordance +0.00067 (+0.00016 to +0.00122)
+  blend less cx2               error -0.01397 (-0.01451 to -0.01336)  cross-entropy -5.06 (-5.30 to -4.81)  Brier skill +0.00225 (+0.00152 to +0.00304)  concordance +0.00104 (+0.00064 to +0.00149)
+  [3s]
+Curve matched, 118,558 runners of folds 1, 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  tree_sum                            raw 0.3413 (62.75)  memory 0.3357 (60.98)  curve 0.3358 (60.91)
+  gate_fxhm                           raw 0.3617 (67.13)  memory 0.3518 (64.50)  curve 0.3500 (65.80)
+  cx2                                 raw 0.3533 (66.93)  memory 0.3455 (64.59)  curve 0.3452 (65.60)
+  half (gate, cx2)                    raw 0.3521 (64.62)  memory 0.3435 (62.35)  curve 0.3422 (63.58)
+  pool (cx2, rx16)                    raw 0.3474 (65.57)  memory 0.3409 (63.25)  curve 0.3409 (62.69)
+  pool (cx2, rx16, tree_sum)          raw 0.3364 (61.62)  memory 0.3309 (59.76)  curve 0.3308 (59.38)
+  pool (rx16, tree_sum)               raw 0.3379 (61.58)  memory 0.3323 (59.77)  curve 0.3323 (59.47)
+  tree_sum less gate_fxhm      error -0.01416 (-0.01509 to -0.01325)  cross-entropy -4.89 (-5.28 to -4.50)  Brier skill +0.00153 (+0.00027 to +0.00277)  concordance +0.00086 (+0.00022 to +0.00150)
+  tree_sum less cx2            error -0.00940 (-0.01031 to -0.00851)  cross-entropy -4.69 (-5.10 to -4.29)  Brier skill +0.00180 (+0.00063 to +0.00310)  concordance +0.00041 (-0.00016 to +0.00106)
+  pool (cx2, rx16, tree_sum) less pool (cx2, rx16) error -0.01012 (-0.01063 to -0.00965)  cross-entropy -3.31 (-3.51 to -3.10)  Brier skill +0.00123 (+0.00057 to +0.00188)  concordance +0.00077 (+0.00035 to +0.00121)
+  pool (rx16, tree_sum) less pool (cx2, rx16) error -0.00863 (-0.00929 to -0.00796)  cross-entropy -3.22 (-3.48 to -2.97)  Brier skill +0.00115 (+0.00036 to +0.00194)  concordance +0.00038 (-0.00009 to +0.00084)
+  pool (cx2, rx16) less gate_fxhm error -0.00907 (-0.00955 to -0.00857)  cross-entropy -3.12 (-3.28 to -2.94)  Brier skill +0.00101 (+0.00044 to +0.00152)  concordance +0.00067 (+0.00023 to +0.00108)
+  [10s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 13,322 whole races on 414 days, 2025-02-01 to 2026-03-27
+  tree_sum                     30,321 bets, turnover GBP1,475,914, net CLV GBP+139,552 (+9.46 (+9.18 to +9.73)%), GBP+337.08 a day; held GBP+104,635
+  gate_fxhm                    28,919 bets, turnover GBP1,380,249, net CLV GBP+119,157 (+8.63 (+8.34 to +8.90)%), GBP+287.82 a day; held GBP+74,878
+  blend with gate_fxhm         30,204 bets, turnover GBP1,483,619, net CLV GBP+140,130 (+9.45 (+9.16 to +9.72)%), GBP+338.48 a day; held GBP+111,153
+  tree_sum less gate_fxhm      GBP a day +49.26 (+41.71 to +57.04) as staked, +27.41 (+19.53 to +34.86) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +50.66 (+44.40 to +57.45) as staked, +27.08 (+20.56 to +33.61) at gate_fxhm's turnover
+=== tree_sum: 42s, prices in out/lab/tree_sum.csv ===
+
+tree_sum: 117.8 minutes, peak memory 12.7 GB

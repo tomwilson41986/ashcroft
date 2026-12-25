@@ -253,11 +253,11 @@ def test_the_files_name_their_folds():
     for n, line in (("final_long", "# folds: 0 1 2 3 4"), ("folds_2024", "# parts: h1 h2"), ("live_once", "# parts: a b c")):
         assert f"\n{line}\n" in where(n).read_text()
     # the days that are read once are opened by five files, each for its own registered question: live_once, which asks for the frozen candidate first,
-    # live_prices, which takes their results away before it fits and reads nothing, candidate_replay (the candidate on the recorded books), and
+    # live_prices and live_prices_sum, which take their results away before they fit and read nothing, candidate_replay (the candidate on the recorded books), and
     # stage2_live (the market blend on the recorded books, tests/test_lab_stage2_live.py) and leftover_export (the sum on what our price leaves,
     # tests/test_lab_leftover_live.py), which ask for their lines in the ledger
     opened = sorted(f.name for f in (ROOT / "research/lab").glob("*/*.py") if re.search(r"^# *live: *yes *$", f.read_text(), re.M))
-    assert opened == ["candidate_replay.py", "leftover_export.py", "live_once.py", "live_prices.py", "stage2_live.py"]
+    assert opened == ["candidate_replay.py", "leftover_export.py", "live_once.py", "live_prices.py", "live_prices_sum.py", "stage2_live.py"]
 
 
 def test_a_prices_file_is_its_jobs_own_and_the_last_run_of_a_job_counts(env, monkeypatch):
