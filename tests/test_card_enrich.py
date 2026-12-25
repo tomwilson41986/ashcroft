@@ -328,7 +328,7 @@ def test_the_morning_jobs_serve_the_stall_fix():
         assert "CARD_AS_TABLE: stall" in text, wf
 
 
-# --- a race's name with a grade or a going's word in it (ledger card-race-facts-1225): behind CARD_RACE_NAMES until the owner says so
+# --- a race's name with a grade or a going's word in it (ledger card-race-facts-1225): on since 25 December 2026, the owner's word
 def _one_day(spans):
     import importlib
     dp = importlib.import_module("daily" + "_predictions")
@@ -344,10 +344,19 @@ def test_a_races_name_is_read_whole_when_asked(monkeypatch, name):
     day, at, info = "Sat 21st Nov 2026", "1.30 Ascot(7 runners)", "Class 1, 2m3½f , Good To Soft, 4yo+, Win: £84405"
     plain = name.startswith("Racing TV")
     monkeypatch.delenv("CARD_RACE_NAMES", raising=False)
-    assert _one_day([day, at, name, info]).race_name == (name if plain else day)            # as it is served today
+    assert _one_day([day, at, name, info]).race_name == (name if plain else day)            # without the switch
     monkeypatch.setenv("CARD_RACE_NAMES", "on")
     r = _one_day([day, at, name, info])
     assert (r.race_name, r.race_class, r.going_description, r.race_time) == (name, "Class 1", "Good To Soft", "1:30") and r.race_distance.startswith("2m3½f")
     assert _one_day([at, name, info]).race_name == name                                     # a later race of the course has no date above it
     assert _one_day([day, at, "First Name Handicap", "Going: Good (GoingStick 7.1)", info]).race_name == "First Name Handicap"        # a name found is kept
     assert _one_day([day, at, info]).race_name == day                                       # no name on the page: nothing is made up
+
+
+def test_every_run_that_prices_a_card_reads_the_names_whole():
+    from pathlib import Path
+    yaml = pytest.importorskip("yaml")
+    for f in ("predict", "predict-evening", "predict-now"):
+        d = yaml.safe_load((Path(__file__).resolve().parents[1] / f".github/workflows/{f}.yml").read_text())
+        env = [s["env"] for j in d["jobs"].values() for s in j.get("steps", []) if "CARD_AS_TABLE" in s.get("env", {})]
+        assert len(env) == 1 and env[0]["CARD_RACE_NAMES"] == "on", f
