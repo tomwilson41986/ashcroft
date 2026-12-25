@@ -16,7 +16,7 @@ Four jobs write bets, read() joins them, once:  python research/lab/done/blend_r
 # needs: db
 # needs: books
 # live: yes
-# parts: b
+# parts: a b c d
 import glob
 import io
 import logging
