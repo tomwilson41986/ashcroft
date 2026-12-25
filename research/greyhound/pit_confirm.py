@@ -79,7 +79,17 @@ LAM_RANGE = (0.3, 1.5)
 THIN = 0.5                                              # a day with a smaller share of its races wholly priced is thin
 #: columns the point-in-time check (critique.md, test 1) failed: left out of every arm. Filled in before the one run, with
 #: a ledger amendment naming them, or left empty; never after a reading
-DROP_COLUMNS: tuple[str, ...] = ()
+# the card check's failures (greyhound-pit-card-check-1224, run 51626754269), named before this test's run
+DROP_COLUMNS: tuple[str, ...] = (
+    "br_dam_ae", "br_dam_band_vs_all", "br_dam_esr", "br_dam_fsr", "br_dam_gsr", "br_dam_runs", "br_sire_ae",
+    "br_sire_band_vs_all", "br_sire_esr", "br_sire_fsr", "br_sire_gsr", "br_sire_runs", "fm_age_drift",
+    "ie_fig_vs", "ie_sec_mean3", "ka_esr_mean", "ka_fsr_mean", "ka_gsr_gap", "ka_gsr_mean", "ka_gsr_vs_par",
+    "lf_age_days", "lf_bitch", "op_real", "op_surplus", "tq_fig_best3", "tq_fig_last", "tq_fig_mean3", "tq_gap",
+    "tq_gap_last", "tq_lvl", "tq_lvl_vs_field", "tq_sess_last", "xt_pace_shape", "xt_run", "xt_run_adj",
+    "xt_run_gap", "xt_run_time", "xt_run_vs_field", "xt_sec", "xt_sec_adj", "xt_sec_clear", "xt_sec_gap",
+    "xt_sec_lead", "xt_sec_time", "xt_sec_vs_field", "xt_sec_vs_in", "xt_sec_vs_out", "xt_tot", "xt_tot_adj",
+    "xt_tot_gap", "xt_tot_lshare", "xt_tot_share", "xt_tot_time", "xt_tot_vs_field",
+)
 KEY = ["race_id", "dog_id"]
 WINDOWS = {"whole": (TEST_FROM, TEST_TO), "to_11_nov": (TEST_FROM, "2026-11-11"), "from_12_nov": (LATE_FROM, TEST_TO)}
 ENGINE = "engine"                                       # the importance table's name for the current recipe's features
