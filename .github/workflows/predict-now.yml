@@ -170,6 +170,10 @@ jobs:
           GATE_WEIGHTS: ${{ inputs.gate }}
           # the card's jumps stall as the results table records it, as the 04:00 job prices (the owner, 11 Nov 2026)
           CARD_AS_TABLE: stall
+          # a race's name is read whole, a grade or a going's word in it or not (the owner, 25 Dec 2026: "Switch on name fix"; ledger
+          # serve-card-names-1225, card-race-facts-1225): without it the page's date stood for the name and a graded jumps race was priced
+          # as a flat one. All the card's readers carry the same line. To take it off, remove it
+          CARD_RACE_NAMES: 'on'
         run: |
           mkdir -p out
           MODEL_DIR=data/models

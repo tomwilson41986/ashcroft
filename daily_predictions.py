@@ -204,7 +204,8 @@ def download_racecard_csv(
 _CARD_INFO = re.compile(r"Win:\s*£|\b\d+yo\b")
 #: the page's date as it stands above a course's first race ('Sat 21st Nov 2026')
 _CARD_DATE = re.compile(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+\d{1,2}(st|nd|rd|th)\s+[A-Z][a-z]+\s+\d{4}")
-#: 'on': a race's name is read whole, a grade or a going's word in it or not (ledger card-race-facts-1225). Off until the owner says so
+#: 'on': a race's name is read whole, a grade or a going's word in it or not (ledger card-race-facts-1225).
+#: Set in every run that prices a card since 25 Dec 2026 (the owner: "Switch on name fix"); unset, the reader is as it was
 CARD_NAMES_ENV = "CARD_RACE_NAMES"
 
 
