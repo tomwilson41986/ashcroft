@@ -1,4 +1,6 @@
-"""stage2_sum: the market blend's features' part as one weighted sum of every feature (research/lab/blend_sum.py) and not as trees.
+"""(Finished; run 51692165386. blend_sum.walk has since changed how it picks the penalty and returns the frozen form too: this file reads the old one.)
+
+stage2_sum: the market blend's features' part as one weighted sum of every feature (research/lab/blend_sum.py) and not as trees.
 
 lab-stage2-all-features-1224 and -long-1224: trees on the prices' shape and every feature, F = the two weights + (A - S), GBP+116.71 a day over the two weights.
 They read the book at trade time, need two boosters beside the trader, and were taught by the prices' shape at a morning average nobody was offered. A sum

@@ -4,7 +4,9 @@
 
 X is leftover.Rows' standardised columns (each less its race's mean, over the training spread, missing 0); w is fitted by the race cross-entropy to the BSP
 book, Newton steps with a ridge, from the two weights. The sum reads no market price, so the 03:00 job can hold it: one number a runner, fixed for the day.
-walk() is stage2.walk's calendar (weights, penalty and sum from earlier months only, the penalty from the two before).
+walk() is stage2.walk's calendar (weights, penalty and sum from earlier months only). The penalty is the one with the least cross-entropy over every pair of
+months held out so far, not the last pair's alone: two months tell 0.01 from 0.1 by chance (the attack on lab-stage2-sum-1225). The frozen sum takes the same.
+A column that repeats the price level cannot take weight from the two prices, which are held while the sum is fitted: the size of a gain is no leak test.
 """
 from __future__ import annotations
 
@@ -46,11 +48,11 @@ def ce(u, q, race) -> float:
     return -float((q * pool.soft(u, s)).sum()) / len(s) * 1000
 
 
-def penalty(Z, a, oa, b, ob, q, race) -> float:
-    """The penalty whose first Newton step on the rows a has the least cross-entropy on the later rows b."""
+def tried(Z, a, oa, b, ob, q, race) -> np.ndarray:
+    """The cross-entropy on the later rows b, summed over their races, of each penalty's first Newton step on the rows a."""
     H, G = curvature(Z, a, oa, q[a], race[a])
-    n = len(pool.starts(race[a]))
-    return min(LAMS, key=lambda lam: ce(ob + Z[b] @ (-ln.solve(H, G, lam * n)).astype(np.float32), q[b], race[b]))
+    n, m = len(pool.starts(race[a])), len(pool.starts(race[b]))
+    return np.array([m * ce(ob + Z[b] @ (-ln.solve(H, G, lam * n)).astype(np.float32), q[b], race[b]) for lam in LAMS])
 
 
 def two_weights(w, price, ix):
@@ -62,19 +64,25 @@ def two_weights(w, price, ix):
 
 
 def walk(w, price, Z, take, name, first="2025-04", every=3) -> tuple:
-    """(the two-weight logit, the sum, the book) over w's rows, NaN and 0 before the first scored month; take: the rows that may teach."""
+    """(the two-weight logit, the sum, the book) over w's rows, NaN and 0 before the first scored month, and the frozen form: (the two weights' model, the sum's
+    weights, its penalty) on every row of `take`. take: the rows that may teach."""
     q, race = rb.normalise_within(1 / w["bsp"].to_numpy(float), rb.race_codes(w["race"])), w["race"].to_numpy()
     mo, months = w["month"].to_numpy(), sorted(w["month"].unique())
-    u, f, book, used = np.full(len(w), np.nan), np.zeros(len(w)), np.full(len(w), np.nan), {}
+    u, f, book, used, held = np.full(len(w), np.nan), np.zeros(len(w)), np.full(len(w), np.nan), {}, 0.0
     late = [m for m in months if m >= first]
-    for m in late[::every]:
-        k, te = months.index(m), np.flatnonzero(np.isin(mo, late[late.index(m):late.index(m) + every]))
-        a, b = np.flatnonzero(take & (mo < months[k - 2])), np.flatnonzero(take & (mo >= months[k - 2]) & (mo < m))
-        tr = np.r_[a, b]
+    for m in [*late[::every], None]:                                       # None: the months after the last, the frozen form
+        k = len(months) if m is None else months.index(m)
+        a = np.flatnonzero(take & (mo < months[k - 2]))
+        b = np.flatnonzero(take & (mo >= months[k - 2]) & ((mo < m) if m else True))
         _, lin = two_weights(w, price, a)
-        lam = used[m] = penalty(Z, a, lin(a), b, lin(b), q, race)
+        held = held + tried(Z, a, lin(a), b, lin(b), q, race)
+        lam = used[m or "frozen"] = LAMS[int(np.argmin(held))]
+        tr = np.r_[a, b]
         c, lin = two_weights(w, price, tr)
-        u[te], book[te] = lin(te), c.book
-        f[te] = Z[te] @ fit(Z, tr, lin(tr), q[tr], race[tr], lam).astype(np.float32)
-    ln.say(f"{name}: penalty by quarter {used}")
-    return u, f, book
+        v = fit(Z, tr, lin(tr), q[tr], race[tr], lam)
+        if m:
+            te = np.flatnonzero(np.isin(mo, late[late.index(m):late.index(m) + every]))
+            u[te], book[te], f[te] = lin(te), c.book, Z[te] @ v.astype(np.float32)
+    ln.say(f"{name}: penalty by quarter {used}; the held-out cross-entropy by penalty, all of them together, above the least: "
+           + ", ".join(f"{lam:g} {x:.1f}" for lam, x in zip(LAMS, held - held.min())))
+    return u, f, book, (c, v, lam)

@@ -5,14 +5,14 @@ Part s: the short forms of its two members (tree_race_lin, race_ce), to try the 
           each fold by the days before it): seq-layer-live-1224 passed on the recorded books, trees and net together
     c2    long_race_lin and long_ce joined, weights by price at or above zero, learnt on the folds before; the layer on that
     m1,m2 the same two with the miss memory instead (no rider in it), to see what the layer adds on them
-    L     each with the closing model's two weights; the arm itself with research/lab/blend_sum.py's sum (races since January 2024, as g24)
+    L     each with the closing model's two weights; the arm itself with research/lab/blend_sum.py's sum (races since January 2024, as g24; the penalty now from every pair of months held out so far)
     g24   the same on the price live from 26 December (lab-stage2-sum-1225, PASS)
 
 READING, fixed before the run: c2 is the candidate when, with the layer, it is at least 0.0007 below c1 in error on folds 1 to 4 with the 90% race interval
 below zero and the race cross-entropy not resolved worse; else c1. The layer stays when the same holds for it less the memory on that price; else the memory. Each form's sum is written out; the candidate's goes to the replay (candidate_replay.py).
 """
 # needs: db
-# parts: s
+# parts: l
 import os
 
 import numpy as np
@@ -63,17 +63,12 @@ def run(lab):
     R = lo.Rows(lab, w["at"].to_numpy(), np.full(len(w), -1))
     Z, g, every = R.Z, rb.race_codes(w["race"]), np.ones(len(w), bool)
     w["q"] = rb.normalise_within(1 / w["bsp"].to_numpy(float), g)
-    q, race, mo, months = w["q"].to_numpy(), w["race"].to_numpy(), w["month"].to_numpy(), sorted(w["month"].unique())
     ln.say(f"\n{len(w):,} runners in whole races, {w['race_date'].min()} to {w['race_date'].max()}; {Z.shape[1]:,} columns")
     for k in P:
-        u, f, book = bs.walk(w, k, Z, every, k)
+        u, f, book, (c, v, lam) = bs.walk(w, k, Z, every, k)
         for name, z in ((f"{k}_L", u), (k + "_sum", u + f)):
             ok = np.isfinite(z)
             w[f"lq_{name}"], w[f"book_{name}"], w[f"px_{name}"] = np.where(ok, rb.group_log_softmax(np.where(ok, z, 0.0), g), np.nan), book, w[k]
-        c, lin = bs.two_weights(w, k, np.arange(len(w)))
-        a, b = np.flatnonzero(mo < months[-2]), np.flatnonzero(mo >= months[-2])
-        lam = bs.penalty(Z, a, lin(a), b, lin(b), q, race)
-        v = bs.fit(Z, np.arange(len(w)), lin(np.arange(len(w))), q, race, lam)
         lo.form(R, np.ones(len(v), bool), v).to_csv(core.out_dir() / f"cand_sum_form_{k}.txt", index=False)
         core.say(f"{k}: frozen on {len(w):,} rows, penalty {lam:g}, two weights {np.round(c.beta[:2], 3)}, the sum's spread {np.std(Z @ v.astype(np.float32)):.4f}")
     s = w[w["lq_live_L"].notna()].reset_index(drop=True)
