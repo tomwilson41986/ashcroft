@@ -75,8 +75,8 @@ ledger's line (they must agree, or it refuses), move the file to `exp/`: it fits
 
 ## The sum on the morning's card (`sum_card`)
 
-`next/sum_card.py`, a job a day for eight days (`# parts: a b c d e g h i`, about 80 minutes each: two builds of the lab's 1,460 features through the live path): does
+`done/sum_card.py`, a job a day for eight days (`# parts: a b c d e g h i`, about 80 minutes each: two builds of the lab's 1,460 features through the live path): does
 the first stored card give the frozen sum the number the results table gave it? Register sum-card-1225 first, or it refuses. The lab's live days stay shut: the table's
 side is leftover_export's artifact, and the columns that differ are found by sending the day's `race_results` rows, their results taken away, through the same path.
 A line that starts with `!!` is a fault to look at before the reading: a block silent or much emptier on the card than in the lab, the sectionals not refreshed, no memory.
-Then the reading, by hand, on the parts' artifacts in one folder (it prints those lines first): `PYTHONPATH=. python research/lab/next/sum_card.py read <folder>`.
+Then the reading, by hand, on the parts' artifacts in one folder (it prints those lines first): `PYTHONPATH=. python research/lab/done/sum_card.py read <folder>`.

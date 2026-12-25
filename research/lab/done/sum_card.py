@@ -16,7 +16,7 @@ that model is served the sum needs a second build beside its own; each build's m
 text, so a category's code is the lab's; the form's levels are found in it by their text.
 The price is the one served that morning before the memory, the memory added with misses to two days before; curve and sum as leftover_live_1224 moves them.
 
-READING, read(folder) on the parts together, by hand: `PYTHONPATH=. python research/lab/next/sum_card.py read <folder>`. The runners that ran, prices
+READING, read(folder) on the parts together, by hand: `PYTHONPATH=. python research/lab/done/sum_card.py read <folder>`. The runners that ran, prices
 renormalised in the race, 90% intervals by resampling meetings, seed 7, at least six days and 1,500 runners. PARITY HOLDS when all three:
     a) the card's sum less the memory is below zero with its interval;
     b) card less table: the interval's upper end is at most +0.0025, a quarter of what the sum added;
@@ -28,7 +28,7 @@ is much emptier there than in the lab, the sectionals not refreshed, the memory 
 """
 # needs: db
 # needs: books
-# parts: i
+# parts: a b c d e g h i
 from __future__ import annotations
 
 import gc

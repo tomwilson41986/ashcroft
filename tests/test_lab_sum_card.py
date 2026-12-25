@@ -1,4 +1,4 @@
-"""The frozen sum on the morning's card (research/lab/next/sum_card.py): leftover.number()'s arithmetic on a plain frame, a category found by its text, the prices
+"""The frozen sum on the morning's card (research/lab/done/sum_card.py): leftover.number()'s arithmetic on a plain frame, a category found by its text, the prices
 moved as leftover_live_1224 moves them, and a verdict that says what it was told to. Every frame here is MADE UP: it checks code, never horses."""
 import json
 import os
