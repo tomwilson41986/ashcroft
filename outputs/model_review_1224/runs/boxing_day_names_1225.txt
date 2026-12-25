@@ -1,0 +1,28 @@
+2026-12-25 07:15:18,191 [INFO] Found credentials in environment variables.
+racecards/2026-12-25_0316.csv: 77 races, 723 runners at 11 courses; names lost in 10 races, 62 runners; 8 of them over 1m7f or more
+        track race_time              name distance race_class  runners
+    Lingfield     12:50 Sat 26th Dec 2026       6f    Class 4        4
+      Aintree      1:05 Sat 26th Dec 2026    2m1f     Grade 1        6
+ Leopardstown      1:10 Sat 26th Dec 2026      2m     Grade 2       12
+      Kempton      1:20 Sat 26th Dec 2026      2m     Grade 2        3
+    Wincanton      1:28 Sat 26th Dec 2026    2m4f     Class 4        5
+     Limerick      1:33 Sat 26th Dec 2026    2m7f     Grade 2        6
+      Kempton      1:55 Sat 26th Dec 2026      2m     Grade 1        5
+ Leopardstown      2:20 Sat 26th Dec 2026    2m1f     Grade 1        5
+      Kempton      2:30 Sat 26th Dec 2026      3m     Grade 1        9
+Wolverhampton      4:30 Sat 26th Dec 2026    1m4f     Class 2        7
+
+races and lost names by course
+               size  sum
+track                   
+Aintree           7    1
+Down Royal        7    0
+Fontwell          7    0
+Kempton           6    3
+Leopardstown      7    2
+Limerick          7    1
+Lingfield         9    1
+Market Rasen      6    0
+Wetherby          7    0
+Wincanton         6    1
+Wolverhampton     8    1
