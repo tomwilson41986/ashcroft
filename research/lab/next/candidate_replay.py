@@ -11,7 +11,10 @@
                trader's forecast
     seq_g      the same sum on the price with the sequence layer that passed (seq-layer-live-1224, its own prices): no booster retrained
     cand_g     the candidate's own sum on the candidate's price
-Not replayed again but read beside, from seq-layer-live-1224's daily totals: served and seq. The memory must repeat its own there within GBP1 on every day.
+    seq_s      the price with the sequence layer that passed, moved by the frozen sum that passed (leftover-live-1224's all_old, one number a runner): both put on
+               today's boosters, nothing retrained
+Not replayed again but read beside, from their own daily totals: served and seq (seq-layer-live-1224), and sum, the memory's price moved by all_old
+(leftover-live-1224: GBP+53.81 a day over the memory, the one to beat). The memory must repeat its own there within GBP1 on every day.
 
 A runner without a price from the candidate (withdrawn, unmatched) is taken at the served price, its part of the race's book kept, and the layer goes on it as on
 the others; without a number it stays where the market has it. As in the test it follows, riders are the morning card's and misses two days old or older, and the runs of 28 March to
@@ -19,9 +22,9 @@ the others; without a number it stays where the market has it. As in the test it
 table -0.0005 of error on 118 features; the newer blocks were not looked at). The candidate has not learnt from a race since 27 March 2026: the served
 models had.
 
-PASS, money, one rule each of cand, memory_g, seq_g and cand_g: less the memory, GBP a day above zero as staked and at equal stakes, 90% day intervals, the memory
-repeating. Price, cand: less the memory at least 0.0007 lower in error, interval below zero, Brier skill not resolved worse. What it is worth over the layer
-alone is cand less seq, and over a refit cand less twin. The trees and the sums read the results table's rider, field, going and the day before's results:
+PASS, money, one rule each of cand, memory_g, seq_g, cand_g and seq_s: less the memory, GBP a day above zero as staked and at equal stakes, 90% day intervals, the memory
+repeating. Price, cand: less the memory at least 0.0007 lower in error, interval below zero, Brier skill not resolved worse. What a retrained model is
+worth over today's with the sum on it is cand less sum and cand_g less sum; over the layer alone cand less seq; over a refit cand less twin. The trees and the sums read the results table's rider, field, going and the day before's results:
 the races where every runner has its price and the morning's rider are read apart. The candidate's layer knows our misses since 30 September 2023; the base's
 memory starts on 1 October 2026, as served.
 
@@ -57,14 +60,16 @@ import seq_layer_live_1224 as sq  # noqa: E402  (its have_torch installs torch f
 
 mas, mm, ac, rb, data_b, strategy, sc = ll.mas, ll.mm, ll.ac, ll.rb, ll.data_b, sf.strategy, ll.sc
 LEDGER_TAG, START, LAST, READS = "candidate-live-1225", "2026-10-29", "2026-12-21", ("05:16", "08:00")
-SEQ_RUN = 51678136208
+SEQ_RUN, SUM_RUN = 51678136208, 51686241102
 CAND = {"main": ("live_prices_m", 51692347562, "long_race_lin", 51690303444), "ce": ("live_prices_c", 51692347562, "long_ce", 51684933880)}
                                                                                      # member: its live file and that run, its tag on the folds and that run
 TWIN = {"twin": ("live_prices_t", 51692347562, "gate_fxhm", 0)}                                   # its misses before 28 March: the served gate's, the same way of learning
 LAYER = "seq"                                                                        # or "memory"
 SECOND = "outputs/model_review_1224/second_stage"
+SUM = "outputs/model_review_1224/leftover/daily_leftover.csv"
 FORMS = {"g": f"{SECOND}/cand_sum_form_live.txt", "c": f"{SECOND}/cand_sum_form_c1.txt"}       # the frozen sums: on the live price, on the candidate's
-ARMS = {"memory": ("p_mem", None), "cand": ("p_cand", None), "twin": ("p_twin", None), "memory_g": ("p_mem", "g"), "seq_g": ("p_seq", "g"), "cand_g": ("p_cand", "c")}
+ARMS = {"memory": ("p_mem", None), "cand": ("p_cand", None), "twin": ("p_twin", None), "memory_g": ("p_mem", "g"), "seq_g": ("p_seq", "g"), "cand_g": ("p_cand", "c"),
+        "seq_s": ("p_seqs", None)}
 
 
 FROZEN = {"arms": list(ARMS), "layer": LAYER, "cand": {k: list(v) for k, v in CAND.items()}, "twin": {k: list(v) for k, v in TWIN.items()}, "forms": FORMS}
@@ -239,6 +244,12 @@ def run(lab):
     if got["p_seq"].isna().any() or np.nanmean(off > 1e-3) > .001:
         raise SystemExit("not the prices of the test it follows: nothing was replayed")
     d["p_seq"] = got["p_seq"].to_numpy()
+    z = [z for a, z in data_a._artifact_zips(SUM_RUN, "lab-leftover_export", {}) if a == "lab-leftover_export"][0]
+    n = pd.read_csv(io.BytesIO(z.read([n for n in z.namelist() if os.path.basename(n) == "leftover_live.csv"][0])), dtype={"race_time": str})
+    n = n.assign(day=n["race_date"], k=n["horse_name"].map(mm.horse_key))
+    v = d[["day", "k"]].merge(n[~n.duplicated(["day", "k"], keep=False)][["day", "k", "all_old"]], on=["day", "k"], how="left")["all_old"].where(d["has"]).to_numpy(float)
+    core.say(f"the passed sum's number for {np.isfinite(v).mean():.4f} of the priced runners, {np.isfinite(v)[d['has']].mean():.4f} of those in the lab")
+    d["p_seqs"] = ll.moved(d, d["p_seq"].to_numpy(), -np.nan_to_num(v), np.isfinite(v))
     for a, u in U.items():
         d[f"p_{a}"] = layered(d, lab, a, u)
     keep = ["day", "market", "sel", "k", "bsp", "result", "placing", "has", "rider", "code", "p", *dict.fromkeys(c for c, _ in ARMS.values()), *[f"n_{g}" for g in FORMS]]
@@ -280,7 +291,7 @@ def read(folder):
         v = R.level(x)
         print(f"   {c:8s} error {v['error']:.4f}  race cross-entropy to the BSP x1000 {v['ce']:.2f}  Brier skill {v['brier_skill']:+.4f}  concordance {v['concordance']:.4f}")
     r1 = {}
-    for a, b in (("p_cand", "p_mem"), ("p_cand", "p_twin"), ("p_cand", "p_seq"), ("p_twin", "p_seq"), ("p_twin", "p_mem"), ("p_seq", "p_mem"), ("p_mem", "p")):
+    for a, b in (("p_cand", "p_mem"), ("p_cand", "p_twin"), ("p_cand", "p_seq"), ("p_cand", "p_seqs"), ("p_seqs", "p_seq"), ("p_seqs", "p_mem"), ("p_twin", "p_seq"), ("p_twin", "p_mem"), ("p_seq", "p_mem"), ("p_mem", "p")):
         x = r1[a, b] = R.paired(P[a], P[b])
         print(f"   {a} less {b}: error {pool._iv(x['error'])}; CE {pool._iv(x['ce'], '+.2f')}; Brier skill {pool._iv(x['brier_skill'], '+.5f')}; concordance {pool._iv(x['concordance'])}")
         for cut in ((s["code"].fillna("unknown")), pd.cut(s["p_mem"], ll.BANDS, labels=ll.NAMES, right=False).astype(str), s["day"].str[:7]):
@@ -308,11 +319,12 @@ def read(folder):
     same = len(off) == 54 and off.max() <= 1
     print(f"   memory beside its own daily totals of run {SEQ_RUN} (GBP{was['memory'].mean():+.2f} a day): largest difference GBP{off.max():.2f}: "
           f"{'IT REPEATS' if same else 'IT DOES NOT REPEAT, the money is not as registered'}; beside: served GBP{was['served'].mean():+.2f}, seq GBP{was['seq'].mean():+.2f} a day")
-    for a, staked in (("served", 2281.0), ("seq", 2153.0)):                          # GBP a day staked, that run's print
+    was["sum"] = pd.read_csv(core.ROOT / SUM, index_col=0)["sum_all_old"].reindex(days)
+    for a, staked in (("served", 2281.0), ("seq", 2153.0), ("sum", 2152.0)):         # GBP a day staked, those runs' prints
         daily[a], stake[a] = was[a], staked
     pd.DataFrame(daily).to_csv(f"{folder}/candidate_daily.csv")
     nt, up = ll.trials.count_rules(ll.trials.parse(ll.trials.LEDGER.read_text())[0], "horse_racing"), {}
-    for a, b in [(a, "memory") for a in ARMS if a != "memory"] + [("seq", "memory"), ("cand", "twin"), ("cand", "seq"), ("twin", "seq"), ("seq_g", "seq"), ("seq_g", "memory_g"),
+    for a, b in [(a, "memory") for a in ARMS if a != "memory"] + [("seq", "memory"), ("sum", "memory"), ("cand", "sum"), ("cand_g", "sum"), ("memory_g", "sum"), ("seq_g", "sum"), ("seq_s", "sum"), ("cand", "twin"), ("cand", "seq"), ("twin", "seq"), ("seq_g", "seq"), ("seq_g", "memory_g"),
                  ("cand_g", "cand"), ("cand_g", "seq_g"), ("cand_g", "memory_g"), ("memory", "served"), ("cand", "served"), ("seq_g", "served"), ("cand_g", "served")]:
         x, eq = (daily[a] - daily[b]).to_numpy(float), (daily[a] * stake[b] / stake[a] - daily[b]).to_numpy(float)
         up[a, b] = f(x), f(eq)
@@ -325,7 +337,7 @@ def read(folder):
         print(f"   beside, {a} less {b} in the races with every price and the morning's riders {f((part(a, True) - part(b, True)).to_numpy(float))}, in the others "
               f"{f((part(a, False) - part(b, False)).to_numpy(float))}")
     ok1 = r1["p_cand", "p_mem"]["error"][0] <= -.0007 and r1["p_cand", "p_mem"]["error"][2] < 0 and r1["p_cand", "p_mem"]["brier_skill"][2] >= 0
-    for a in ("cand", "memory_g", "seq_g", "cand_g"):
+    for a in ("cand", "memory_g", "seq_g", "cand_g", "seq_s"):
         ok = up[a, "memory"][0][1] > 0 and up[a, "memory"][1][1] > 0 and same
         print(f"READING {a}: money {'PASS' if ok else 'FAIL'}" + (f", price {'PASS' if ok1 else 'FAIL'}" if a == "cand" else ""))
     return r1, up
