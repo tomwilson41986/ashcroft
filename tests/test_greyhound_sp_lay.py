@@ -94,7 +94,7 @@ def catalogue(n_races=8, minutes_apart=3, first_off_min=5, skip=()):
 
 
 def trader(store, x, live=True, clock=None, kill=lambda: False, cfg=None, cat=None):
-    t = sl.SpLay(store, x, dict(sl.CONFIG, **(cfg or {})), DAY, live, kill=kill, comm=0.02,
+    t = sl.SpLay(store, x, {**sl.CONFIG, "model": "monthly", **(cfg or {})}, DAY, live, kill=kill, comm=0.02,
                  clock=clock or (lambda: T0), catalogue=lambda day: cat)
     t.load()
     return t
@@ -198,7 +198,7 @@ def test_the_owners_settings_win_and_place_at_gbp50_and_one_gbp1000_limit():
     assert sl.CONFIG["place_mode"] == "paper"                       # the owner, 21 Dec 2026: no live place lays
     assert sl.CONFIG["daily_loss_limit"] == 1000.0
     assert sl.CONFIG["place_max_places"] == 2                       # the owner, 7 Dec 2026: no 3-place markets
-    assert sl.CONFIG["model"] == "monthly"                          # the owner, 7 Dec 2026: monthly refits
+    assert sl.CONFIG["model"] == "blend"                            # the owner, 25 Dec 2026: the blend ("monthly": back)
     assert sl.ref_for(DAY, "2.100", 106, "place") == "spl-p1121-2.100-106" and sl.is_ours("spl-p1121-2.1-1", DAY)
     assert sl.is_ours("spl-1121-1.1-1", DAY) and not sl.is_ours("spl-1120-1.1-1", DAY) and not sl.is_ours("el-1121", DAY)
 
@@ -463,3 +463,324 @@ def test_only_the_word_live_sends_a_place_lay():
         assert t.place_mode() == want
     t.cfg = {}
     assert t.place_mode() == "paper"
+
+
+# The picks from the overnight blend (the owner, 25 Dec 2026: "If it looks promising, then switch to it")
+
+BLEND = {"model": "blend"}
+BCUT = -0.07
+SERVE = "2026-11-21T09:10:00Z"
+
+
+def blend_day(store, frame, serve=SERVE, health=True, meta=True, **h):
+    from research.greyhound import blend_forward as bf
+    if meta:
+        store.put(f"{bf.PREFIX}/meta.json", json.dumps({
+            "tag": bf.TAG, "cuts": {"lay_bottom10": BCUT}, "frozen_utc": "2026-12-25T11:10:05+00:00"}).encode())
+    put_served(store, frame, prefix=f"{bf.PREFIX}/served")
+    if health:
+        store.put(f"{bf.PREFIX}/served/{DAY}.health.json", json.dumps(
+            {"day": f"{DAY}", "serve_utc": serve, "complete": True, "why": [], "changed_code": [], **h}).encode())
+
+
+def blend_served(n_races=8, serve=SERVE, trap=2, **kw):
+    """The blend's file: its pick is trap 2, never the monthly refit's trap 6; trap 1 lies between the two cuts."""
+    f = served(n_races, **kw)
+    return f.assign(s=f.trap.map({trap: -0.09, 1: -0.05}).fillna(0.035), served_utc=serve)
+
+
+def ledger(store):
+    return pd.read_csv(io.BytesIO(store.get(f"greyhound/sp_lay/live/{DAY}/ledger.csv")), dtype={"market_id": str})
+
+
+def test_the_blends_picks_at_its_own_cut_win_only_and_no_other_models_files(store):
+    put_served(store, served().assign(s=-0.5), prefix="greyhound/sp_offset/served")
+    store.put("greyhound/sp_offset/meta.json", json.dumps({"cuts": {"lay_bottom10": 0.5}}).encode())
+    put_served(store, blend_served().assign(s=-0.5), prefix="greyhound/blend_forward/served_dry")
+    blend_day(store, blend_served())
+    x = FakeX()
+    t = trader(store, x, cfg=BLEND, cat=catalogue())
+    assert t.cut == BCUT and t.model == "blend 2026-12-25"
+    assert t.step() == 2 and [s[:3] for s in x.sent] == [("1.100", 2, 50.0), ("1.101", 2, 50.0)]
+    led = ledger(store)
+    assert set(led.model) == {"blend 2026-12-25"} and set(led.kind) == {"win"} and set(led.action) == {"lay"}
+    t.status("running", force=True)
+    st = json.loads(store.get(f"greyhound/sp_lay/live/{DAY}/status.json"))
+    assert st["place_on"] is False and st["model"] == "blend 2026-12-25"
+    x2 = FakeX()                                                    # no place lay either way
+    t2 = trader(store, x2, cfg={**BLEND, "place_mode": "live"}, cat=catalogue())
+    t2.step()
+    assert not [m for m, *_ in x2.sent if m.startswith("2.")]
+
+
+def test_a_day_the_blend_did_not_serve_lays_nothing_whatever_the_others_served(store):
+    x = FakeX()
+    t = trader(store, x, cfg=BLEND)                                 # the fixture's monthly picks are there; no blend at all
+    assert t.cut is None and t.step() == 0 and not x.sent
+    blend_day(store, blend_served())
+    from research.greyhound import blend_forward as bf
+    (store.root / bf.PREFIX / f"served/{DAY}.csv").unlink()         # frozen, but nothing served yet
+    t.load()
+    assert t.cut == BCUT and t.step() == 0 and not x.sent
+
+
+def test_a_later_serve_adds_races_and_never_changes_one_already_read(store):
+    clock = {"now": T0}
+    blend_day(store, blend_served(2))
+    x = FakeX()
+    t = trader(store, x, clock=lambda: clock["now"], cfg=BLEND)
+    assert t.step() == 2
+    later = blend_served(5, trap=3)                                 # the file rewritten: other picks in the first two races
+    later.loc[later.race_id.isin(["r2", "r3", "r4"]), "served_utc"] = "2026-11-21T12:04:00Z"
+    blend_day(store, later, serve="2026-11-21T12:04:00Z")
+    t.load()
+    t.load()
+    assert t.served.race_id.value_counts().to_dict() == {f"r{i}": 6 for i in range(5)}
+    assert t.step() == 0
+    clock["now"] = T0 + timedelta(minutes=6)                        # race 1 is still in the window: not laid again
+    assert t.step() == 2 and [s[:2] for s in x.sent] == [("1.100", 2), ("1.101", 2), ("1.102", 3), ("1.103", 3)]
+    t2 = trader(store, x, clock=lambda: clock["now"], cfg=BLEND)    # and a restart repeats nothing
+    t2.resume()
+    blend_day(store, blend_served(5), serve="2026-11-21T12:04:00Z")
+    assert not t2.blocked and t2.placed.keys() == {("1.100", 2), ("1.101", 2), ("1.102", 3), ("1.103", 3)}
+
+
+def test_a_race_waits_for_the_health_of_its_own_serve(store):
+    blend_day(store, blend_served(1), health=False)
+    x = FakeX()
+    t = trader(store, x, cfg=BLEND)
+    assert t.step() == 0 and not t.blocked                          # no health file: nothing is laid, nothing is blocked
+    blend_day(store, blend_served(1))
+    t.load()
+    assert t.step() == 1
+    two = blend_served(2)
+    two.loc[two.race_id == "r1", "served_utc"] = "2026-11-21T11:59:00Z"
+    blend_day(store, two, health=False)                             # the next serve's races, its health not yet written
+    t.load()
+    assert t.step() == 0
+    blend_day(store, two, serve="2026-11-21T11:59:00Z", complete=False, why=["GBGB 2026-11-20: runs left out"])
+    t.load()
+    assert t.step() == 0 and len(x.sent) == 1 and "left out" in t.blocked
+
+
+@pytest.mark.parametrize("bad, word", [({"complete": False, "why": ["GBGB: runs left out"]}, "left out"),
+                                       ({"changed_code": ["engine"]}, "changed code: engine")])
+def test_an_incomplete_serve_or_changed_code_blocks_the_day(store, bad, word):
+    blend_day(store, blend_served(), **bad)
+    x = FakeX()
+    t = trader(store, x, cfg=BLEND)
+    t.load()
+    assert t.step() == 0 and not x.sent
+    led = ledger(store)
+    assert led.action.tolist() == ["block"] and word in led.note[0]
+    assert sl.CONFIG["lay_on_changed_code"] is False
+
+
+def test_changed_code_is_laid_only_when_the_config_says_so(store):
+    blend_day(store, blend_served(), changed_code=["engine"])
+    assert trader(store, FakeX(), cfg={**BLEND, "lay_on_changed_code": True}).step() == 2
+
+
+@pytest.mark.parametrize("first, then", [("monthly", "blend"), ("blend", "monthly")])
+def test_a_day_begun_on_one_model_is_not_finished_on_another(store, first, then):
+    blend_day(store, blend_served())
+    x = FakeX()
+    trader(store, x, cfg={"model": first, "place": False}).step()
+    assert len(x.sent) == 2
+    t = trader(store, x, cfg={"model": then, "place": False, "place_from_seconds": 3600})
+    t.resume()
+    assert t.step() == 0 and len(x.sent) == 2 and "starts tomorrow" in t.blocked and t.open_liability() == 100.0
+
+
+def test_a_misspelt_model_or_another_models_meta_ends_the_job(store):
+    with pytest.raises(ValueError, match="not one of"):
+        trader(store, FakeX(), cfg={"model": "Blend"})
+    store.put("greyhound/blend_forward/meta.json", json.dumps({"tag": "x", "cuts": {"lay_bottom10": CUT}}).encode())
+    with pytest.raises(ValueError, match="not the frozen blend"):
+        trader(store, FakeX(), cfg=BLEND)
+
+
+def test_a_reload_that_fails_keeps_the_races_held_and_one_before_the_cut_is_read_ends_the_job(store, monkeypatch):
+    blend_day(store, blend_served(1))
+    clock = {"now": T0}
+    t = trader(store, FakeX(), clock=lambda: clock["now"], cfg={**BLEND, "reload_seconds": 0})
+    real, fail = store.get, {"on": True}
+
+    def get(k):
+        if fail["on"] and "blend_forward" in k:
+            raise OSError("S3")
+        return real(k)
+    monkeypatch.setattr(store, "get", get)
+
+    def sleep(_):
+        clock["now"] += timedelta(minutes=1)
+    out = t.run(T0 + timedelta(minutes=3), sleep=sleep)
+    assert out["lays"] == 1 and out["model"] == "blend 2026-12-25"
+    t = sl.SpLay(store, FakeX(), dict(sl.CONFIG), DAY, True, clock=lambda: T0)
+    with pytest.raises(OSError):
+        t.run(T0 + timedelta(minutes=1), sleep=sleep)
+
+
+def alerts(store):
+    led = ledger(store)
+    return led.note[led.action == "alert"].tolist()
+
+
+@pytest.mark.parametrize("model, fault", [("blend", "refused"), ("blend", "no column s"), ("blend", "health"),
+                                          ("monthly", "refused"), ("monthly", "no column s")])
+def test_served_picks_never_read_are_said_and_not_a_quiet_day(store, monkeypatch, model, fault):
+    if model == "blend":
+        blend_day(store, blend_served())
+    real, clock, on = store.get, {"now": T0}, {"on": True}
+
+    def get(k):
+        if on["on"] and k.endswith(f"served/{DAY}.csv") and fault != "health":
+            if fault == "refused":
+                raise OSError("AccessDenied")
+            return b"day,race_id,market_id,selection_id,off_utc,served_utc\n"
+        return b"{" if on["on"] and fault == "health" and k.endswith("health.json") else real(k)
+    monkeypatch.setattr(store, "get", get)
+
+    def sleep(_):
+        clock["now"] += timedelta(minutes=1)
+
+    def session(minutes):
+        t = sl.SpLay(store, FakeX(), {**sl.CONFIG, "model": model, "place": False}, DAY, True,
+                     clock=lambda: clock["now"], catalogue=lambda d: None)
+        return t.run(clock["now"] + timedelta(minutes=minutes), sleep=sleep)
+    out = session(3)
+    st = json.loads(real(f"greyhound/sp_lay/live/{DAY}/status.json"))
+    assert out["lays"] == 0 and out["load_error"] == st["load_error"]
+    assert st["load_error"]["since_utc"] == "2026-11-21T12:00:00Z" and st["load_error"]["error"]
+    assert len(alerts(store)) == 1 and "not read" in alerts(store)[0]          # once, however many polls failed
+    on["on"] = False                                                # read again: the error is cleared, the lays go
+    out = session(1)
+    assert out["lays"] == 3 and out["load_error"] is None and len(alerts(store)) == 1
+
+
+@pytest.mark.parametrize("error, code", [(None, 0), ({"since_utc": "x", "error": "OSError: S3"}, 1)])
+def test_a_session_that_ends_unable_to_read_its_picks_fails_the_job(tmp_path, monkeypatch, error, code):
+    from trading import exchange as ex
+
+    class X(FakeX):
+        def login(self):
+            pass
+    monkeypatch.setattr(ex, "BetfairData", lambda **k: None)
+    monkeypatch.setattr(ex, "LiveExchange", lambda d: X())
+    monkeypatch.setattr(sl.SpLay, "run", lambda self, until: {"load_error": error})
+    assert sl.main(["--trade", "--store", str(tmp_path)]) == code
+
+
+def test_a_serve_whose_health_never_came_is_never_laid_and_a_restart_remembers(store):
+    clock = {"now": T0}
+    late = "2026-11-21T11:59:00Z"
+    two = blend_served(2)
+    two.loc[two.race_id == "r1", "served_utc"] = late
+    blend_day(store, two)                                           # r1's serve wrote its races and died
+    x = FakeX()
+    t = trader(store, x, clock=lambda: clock["now"], cfg={**BLEND, "place_from_seconds": 3600})
+    clock["now"] = T0 + timedelta(minutes=1)
+    t.load()
+    assert t.step() == 1 and [s[0] for s in x.sent] == ["1.100"]    # the race its health covers is laid
+    clock["now"] = T0 + timedelta(minutes=10)
+    t.load()
+    t.load()
+    assert t.dead_serves == {late} and len(alerts(store)) == 1 and late in alerts(store)[0] and not t.blocked
+    three = blend_served(6)                                         # the next serve is whole: it speaks for its own races
+    three.loc[three.race_id == "r1", "served_utc"] = late
+    three.loc[~three.race_id.isin(["r0", "r1"]), "served_utc"] = "2026-11-21T12:09:00Z"
+    blend_day(store, three, serve="2026-11-21T12:09:00Z")
+    t2 = sl.SpLay(store, x, {**sl.CONFIG, "place_from_seconds": 3600}, DAY, True, clock=lambda: clock["now"],
+                  catalogue=lambda d: None)
+    t2.resume()
+    for s in (t, t2):
+        s.load()
+        assert set(s.served.race_id) == {"r0", "r2", "r3", "r4", "r5"}
+    t2.status("running", force=True)
+    assert json.loads(store.get(f"greyhound/sp_lay/live/{DAY}/status.json"))["serves_without_health"] == [late]
+    assert len(alerts(store)) == 1
+
+
+def test_a_later_serves_health_never_covers_one_seen_without_its_own_nor_harms_one_not(store):
+    two = blend_served(2)
+    two.loc[two.race_id == "r1", "served_utc"] = "2026-11-21T11:59:00Z"
+    blend_day(store, two)
+    t = trader(store, FakeX(), cfg=BLEND)
+    three = blend_served(3)
+    three.loc[three.race_id == "r1", "served_utc"] = "2026-11-21T11:59:00Z"
+    three.loc[three.race_id == "r2", "served_utc"] = "2026-11-21T12:03:00Z"
+    blend_day(store, three, serve="2026-11-21T12:03:00Z")           # within the 10 minutes: r1's own never came
+    t.load()
+    assert set(t.served.race_id) == {"r0", "r2"} and len(alerts(store)) == 1
+    fresh = trader(store, FakeX(), cfg=BLEND)                       # a session started later has not seen it: as covered
+    assert set(fresh.served.race_id) == {"r0", "r1", "r2"}
+
+
+def test_a_real_serve_that_dies_before_its_health_is_not_covered_by_the_next(tmp_path, monkeypatch):
+    """The 09:00 serve reads a broken history, writes its races and dies before its health; the 10:00 serve is whole."""
+    from contextlib import contextmanager
+    tb, bf, st, card = real_blend(tmp_path, monkeypatch)
+    missed = [{"day": "2027-01-04", "used": "left out"}]
+
+    @contextmanager
+    def tolerant(_):
+        yield st, missed
+    monkeypatch.setattr(bf.ch, "gbgb_outage_tolerant", tolerant)
+    monkeypatch.setattr(bf.fw, "card_frame", lambda s, d: card)
+    now = datetime(2027, 1, 5, 9, 0, tzinfo=timezone.utc)
+    clock = {"now": now + timedelta(minutes=1)}
+    files = [("f", tb._tables(card))]
+
+    def boom(*a):
+        raise OSError("S3 read failed")
+    with monkeypatch.context() as m:
+        m.setattr(bf, "changed_code", boom)
+        with pytest.raises(OSError):
+            bf.serve(st, tb.DAY, now=now, files=files)
+    x = FakeX()
+    t = sl.SpLay(st, x, dict(sl.CONFIG), tb.DAY, True, clock=lambda: clock["now"], catalogue=lambda d: None)
+    t.load()
+    missed.clear()
+    assert bf.serve(st, tb.DAY, now=now + timedelta(hours=1), files=files)["complete"] is True
+    clock["now"] = datetime(2027, 1, 5, 12, 52, tzinfo=timezone.utc)
+    t.load()
+    assert t.dead_serves == {"2027-01-05T09:00:00Z"} and not len(t.served) and t.step() == 0 and not x.sent
+
+
+def real_blend(tmp_path, monkeypatch):
+    """The blend's own test module, its module, a store holding a stand-in frozen blend, and a card of two races."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("tb", Path(__file__).with_name("test_greyhound_blend_forward.py"))
+    tb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tb)
+    from greyhound import fastloop as fl
+    from research.greyhound import blend_forward as bf
+    monkeypatch.setattr(fl, "code_hash", lambda *a: "h")
+    st = Store(root=tmp_path)
+    tb._frozen(st)
+    meta = json.loads(st.get(f"{bf.PREFIX}/meta.json"))
+    st.put(f"{bf.PREFIX}/meta.json", json.dumps(
+        {**meta, "tag": bf.TAG, "frozen_utc": "2026-12-25T11:10:05+00:00", "cuts": {bf.RULE: -0.3}}).encode())
+    card = tb._card(races=2, dogs=5, off="13:00:00")
+    return tb, bf, st, card.assign(market_id=card.market_id.map({"1.0": "1.265831820", "1.1": "1.265831821"}))
+
+
+def test_the_trader_reads_what_the_blend_writes(tmp_path, monkeypatch):
+    """A real serve (research/greyhound/blend_forward.py ``serve``) of a stand-in blend, laid 10 minutes before the
+    off: the race's columns, the health and the lead are the ones the trader needs."""
+    tb, bf, st, card = real_blend(tmp_path, monkeypatch)
+    now = datetime(2027, 1, 5, 12, 50, tzinfo=timezone.utc)
+    assert bf.fw.LEAD_MIN * 60 >= sl.CONFIG["place_from_seconds"] > sl.CONFIG["reload_seconds"] + sl.CONFIG["place_to_seconds"]
+    card.loc[card.race_id == 101, "race_time"] = "12:59:00"         # nine minutes from the serve: never served
+    bf.serve(st, tb.DAY, now=now, card=card, files=[("f", tb._tables(card))])
+    x = FakeX()
+    t = sl.SpLay(st, x, dict(sl.CONFIG), tb.DAY, True, clock=lambda: now + timedelta(seconds=150),
+                 catalogue=lambda d: None)
+    t.load()
+    got = bf._csv(st.get(f"{bf.PREFIX}/served/{tb.DAY}.csv"))
+    want = got[got.s <= -0.3]
+    assert set(got.race_id) == {"100"} and len(want) and not t.blocked
+    assert t.step() == len(want)
+    assert {(m, s) for m, s, *_ in x.sent} == {("1.265831820", int(s)) for s in want.selection_id}
+    assert {r["dog"] for r in t.rows} == set(want.dog_name) and all(r["track"] and r["trap"] for r in t.rows)

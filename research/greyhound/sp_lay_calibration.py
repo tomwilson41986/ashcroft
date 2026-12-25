@@ -13,7 +13,9 @@ For each completed UK day from ``--from`` (default 21 Nov 2026, the first live d
    gives; A/E with its 90% interval by day (research/greyhound/sp_harness.py ``ratio_t``) and the binomial z,
    (A - E) / sqrt(sum p(1 - p)). Below 1, the laid dogs win less often than the SP says: the edge. Split by day
    (running), by SP band and by pick strength (the bottom 2%, 2-5%, 5-10% of the frozen residual: its own cuts). Beside
-   it the gross return of a lay risking 1 at the SP (-1 if it wins, else 1 / (BSP - 1); before commission).
+   it the gross return of a lay risking 1 at the SP (-1 if it wins, else 1 / (BSP - 1); before commission). Split by
+   the model the ledger names too (greyhound/sp_lay.py CONFIG model): the overnight blend, the monthly refit or the
+   frozen model. The blend has one cut, so its lays carry no pick-strength tier.
 2. **The residual on every runner it served** (sources/greyhound/sp_offset/served/<day>.csv, the frozen model; and
    challenger/served/<day>.csv, the monthly refit, from 1 Dec), in races wholly priced at the SP with one winner: the
    SP's chance normalised in the race, p, and the model's, q = the race softmax of log p + s (sp_offset.py: the
@@ -104,7 +106,7 @@ def live_frame(ledger: pd.DataFrame, close: pd.DataFrame, day: str,
     j = lays.merge(cl, on=["market_id", "selection_id"], how="left")
     j["bsp"] = pd.to_numeric(j.bsp, errors="coerce")
     ok = j.bsp > 1
-    cols = [c for c in ("kind", "market_id", "selection_id", "track", "s", "bsp", "won") if c in j]
+    cols = [c for c in ("kind", "market_id", "selection_id", "track", "s", "bsp", "won", "model") if c in j]
     return (j[ok][cols].assign(day=day, s=pd.to_numeric(j[ok].get("s"), errors="coerce")),
             {"lays": int(len(j)), "no_book": int((~ok).sum())})
 
@@ -181,6 +183,10 @@ def live_read(frame: pd.DataFrame, cuts: dict | None) -> dict:
         r["by_sp_band"] = [{"band": str(k), **ae(x.day, x.won, 1.0 / x.bsp),
                             "gross_per_lay": round(float(lay_gross(x.bsp, x.won).mean()), 4)}
                            for k, x in g.groupby(band, observed=True)]
+        if "model" in g:
+            who = g["model"].fillna("").astype(str).str.split(" ").str[0].replace("", "frozen")   # none: before 8 Dec
+            r["by_model"] = [{"model": k, **ae(x.day, x.won, 1.0 / x.bsp),
+                              "gross_per_lay": round(float(lay_gross(x.bsp, x.won).mean()), 4)} for k, x in g.groupby(who)]
         if "tier" in g:                                # each day's own cuts (the monthly refit's from 8 Dec 2026)
             t = g["tier"]
             r["by_tier"] = [{"tier": k, **ae(x.day, x.won, 1.0 / x.bsp)} for k, x in g.groupby(t) if len(x)]
@@ -237,10 +243,11 @@ def run(store, first: date, last: date, s3=None, closing=None) -> dict:
             lf, lc = live_frame(led, close, ds)
             if len(lf) and "s" in lf:
                 # the day's lays came from the model its ledger names: the monthly refit (the owner, 7 Dec 2026) is
-                # tiered by that day's own cuts (its pin), the frozen model by the frozen cuts
+                # tiered by that day's own cuts (its pin), the frozen model by the frozen cuts; the blend has no tiers
                 monthly = led is not None and "model" in led and led.model.astype(str).str.startswith("monthly").any()
                 pin = store.get(f"{CH_SERVED}/{ds}.json") if monthly else None
-                day_cuts = json.loads(pin)["cuts"] if pin else (None if monthly else cuts)
+                blend = led is not None and "model" in led and led.model.astype(str).str.startswith("blend").any()
+                day_cuts = json.loads(pin)["cuts"] if pin else (None if monthly or blend else cuts)
                 lf = lf.assign(tier=tier(lf.s, day_cuts) if day_cuts else pd.Series(pd.NA, index=lf.index))
             ff, fc = model_frame(_csv(store, f"{SERVED}/{ds}.csv"), close, ds)
             cf, cc = model_frame(_csv(store, f"{CH_SERVED}/{ds}.csv"), close, ds)
@@ -284,6 +291,10 @@ def markdown(res: dict) -> str:
               "| SP band | n | A | E | A/E | 90% | gross a lay |", "|---|---|---|---|---|---|---|"]
         L += [f"| {b['band']} | {b['n']} | {b['A']} | {b['E']} | {b['ae']} | {b['lo']} to {b['hi']} | {b['gross_per_lay']:+.4f} |"
               for b in r["by_sp_band"]]
+        if r.get("by_model"):
+            L += ["", "| Model | n | A | E | A/E | 90% | gross a lay |", "|---|---|---|---|---|---|---|"]
+            L += [f"| {m['model']} | {m['n']} | {m['A']} | {m['E']} | {m['ae']} | {m['lo']} to {m['hi']} | "
+                  f"{m['gross_per_lay']:+.4f} |" for m in r["by_model"]]
         if r.get("by_tier"):
             L += ["", "| Tier | n | A | E | A/E | 90% |", "|---|---|---|---|---|---|"]
             L += [f"| {t['tier']} | {t['n']} | {t['A']} | {t['E']} | {t['ae']} | {t['lo']} to {t['hi']} |" for t in r["by_tier"]]

@@ -655,6 +655,8 @@ TRADERS = [
            notes=("Live from 21 Nov 2026 (the owner): GBP50 of liability a lay to win and GBP50 to be placed, one "
                   "GBP1,000 daily loss limit fixed in its code, its own STOP (greyhound/sp_lay/STOP); greyhound/STOP "
                   "does not stop it.",
+                  "The picks are the overnight blend's while the trader's CONFIG model is 'blend' (win only), else the "
+                  "monthly refit's; the ledger names the model of each lay.",
                   "Staked is the liability laid. A race settles on the recorder's settled books (WIN and PLACE) at "
                   "the Betfair SP, 2% off each market's net winnings.",
                   "No CLV: a lay at the SP is matched at the closing price itself. No expected value is logged: the "

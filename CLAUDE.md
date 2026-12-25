@@ -245,6 +245,10 @@ python -m research.greyhound.tradeout_study --source retimed --out out/greyhound
 # the favourite at its first traded book backed at the forecast SP x 1.20, closed at the SP; no order call (paper-models.yml)
 python -m greyhound.fav_back --trade --until 21:30
 python -m greyhound.fav_back --settle --days 3
+# the lay at the SP (real orders with GREYHOUND_SP_LAY=live, GBP50 a win lay, GBP1,000 a day; paper-models.yml): picks
+# from the overnight blend (the owner, 25 Dec 2026: "If it looks promising, then switch to it"), served by
+# greyhound-blend-forward.yml, a race not served is not laid; to switch back: greyhound/sp_lay.py CONFIG model "monthly"
+python -m greyhound.sp_lay --trade --live --until 22:30
 # The greyhound fast loop (the owner, 3 Nov 2026: no more 2-3 hour runs; reports/greyhound_roadmap.md 10): the features
 # cached once a change of the feature code (S3 greyhound/feature_cache/<hash>/), an experiment a line of JSON
 # (research/greyhound/experiments/current.json: feature set, greyhound/blocks/ to add, prefixes to drop, objective

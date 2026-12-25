@@ -53,10 +53,37 @@ jobs:
           # picks and the day's pin (model month and cut); the ledger's model column says which model a day used
           aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/challenger/served/$D.csv" served_monthly.csv > /dev/null 2>&1 || true
           aws s3 cp "s3://$BUCKET/sources/greyhound/sp_offset/challenger/served/$D.json" pin_monthly.json > /dev/null 2>&1 || true
+          # the overnight blend (greyhound/sp_lay.py CONFIG model "blend"): its served races, frozen cut and health
+          B="s3://$BUCKET/sources/greyhound/blend_forward"
+          aws s3 cp "$P/status.json" status.json > /dev/null 2>&1 || true
+          aws s3 cp "$B/served/$D.csv" served_blend.csv > /dev/null 2>&1 || true
+          aws s3 cp "$B/served/$D.health.json" health_blend.json > /dev/null 2>&1 || true
+          aws s3 cp "$B/meta.json" meta_blend.json > /dev/null 2>&1 || true
           python3 - <<'PY'
           import csv, collections, json, os
           led = list(csv.DictReader(open("ledger.csv"))) if os.path.exists("ledger.csv") else []
           monthly = any((r.get("model") or "").startswith("monthly") for r in led)
+          named = {(r.get("model") or "").split(" ")[0] for r in led}
+          if os.path.exists("status.json"):
+              named.add(str(json.load(open("status.json")).get("model") or "").split(" ")[0])
+          if "blend" in named and not monthly:
+              for f in ("served.csv", "meta.json"):
+                  if os.path.exists(f):
+                      os.remove(f)
+              if os.path.exists("meta_blend.json"):
+                  m = json.load(open("meta_blend.json"))
+                  print(f"the overnight blend frozen {str(m.get('frozen_utc'))[:10]}: cut {m['cuts']['lay_bottom10']:.5f}")
+                  os.replace("meta_blend.json", "meta.json")
+              else:
+                  print("ATTENTION no frozen blend stored")
+              if os.path.exists("served_blend.csv"):
+                  os.replace("served_blend.csv", "served.csv")
+              else:
+                  print("the blend has served no race this day yet: nothing is laid")
+              h = json.load(open("health_blend.json")) if os.path.exists("health_blend.json") else None
+              print("the blend's health:", h or "none (no race is laid without it)")
+              if h and (not h.get("complete", True) or h.get("changed_code")):
+                  print("ATTENTION the blend's health blocks the day:", h.get("why"), h.get("changed_code"))
           if monthly:
               # the day's lays came from the monthly refit: its served picks at the day's own cut
               if os.path.exists("served_monthly.csv") and os.path.exists("pin_monthly.json"):
@@ -110,6 +137,6 @@ jobs:
               print(f"  {r['time_utc']} {r.get('kind') or 'win'} {r['track']} {r['race_time']} trap {r['trap']} {r['dog']}: {r['status']} "
                     f"{r['bet_id']} s {r['s']} {r['error']}")
           for r in rows:
-              if r["action"] in ("hold", "cancel") or (r["action"] == "lay" and r["status"] == "FAILURE"):
+              if r["action"] in ("hold", "cancel", "block", "alert") or (r["action"] == "lay" and r["status"] == "FAILURE"):
                   print("  ATTENTION", r["action"], r["market_id"], r["selection_id"], r["status"], r["error"], r["note"])
           PY
