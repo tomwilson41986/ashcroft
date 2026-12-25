@@ -36,7 +36,7 @@ jobs:
       PRED_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
       PYTHONPATH: '.'
       # the commit whose features the frozen boosters read (moved only with a line in the ledger): a repair of a feature must not change what they see
-      PIN: ''
+      PIN: '353f22e8a82f3130861806e08f52f98e0080dc61'      # 25 Dec 2026, pull request 751
     steps:
       - uses: actions/checkout@v4
         with:

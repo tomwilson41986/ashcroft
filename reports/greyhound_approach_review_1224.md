@@ -189,3 +189,8 @@ What tempers it:
   tables the same blend gains nothing (+0.00019 over the SP).
 - These are lays at the final SP of races already run. Whether the residual can be computed in time, and the liability
   taken, is for a paper forward test.
+
+**The wider sequence network in the blend** (`greyhound-overnight-lab-1224-wide`, run 51739090656): no verdict yet. It
+was built too late for the final test. On 2024 and 2025 (100,580 races) it adds 0.00019 a race to the frozen blend (90%
+0.00005 to 0.00034): 0.00037 in 2024 and 0.00001 in 2025. The 2026 fold was lost with its runner and is being refitted
+for both blends on the same tables (runs 51745771504 and 51745813900).
