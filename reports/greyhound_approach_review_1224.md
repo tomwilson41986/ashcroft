@@ -179,6 +179,9 @@ May 2026 like the rest, so these are its test figures and not the account's.
 
 What tempers it:
 
+- **The frozen blend cannot be computed before a race** (corrected 25 December). Its sequence network reads the SP of
+  every runner in the race it scores, and the SP is not known until the off. Its lays above could not have been placed.
+  The middle row reads no price of the race and can be served; the network's own part was not proven in any case.
 - **It was not a clean test of the tables.** The 24 tables were chosen on data to 11 November 2026, inside this window.
   On the days after that (12 November to 5 December, 3,065 races) the blend's lead over the live recipe is +0.00065 (90%
   -0.00096 to 0.00220), and its lays returned +0.50% (90% -1.59 to 2.58): neither is resolved. Test 3 below failed.
@@ -191,7 +194,7 @@ What tempers it:
 - **The network's own part is not proven**: +0.00025 over the blend without it (90% -0.00010 to 0.00060). Without the
   tables the same blend gains nothing (+0.00019 over the SP).
 - These are lays at the final SP of races already run. Whether the residual can be computed in time, and the liability
-  taken, is for a paper forward test.
+  taken, is for a paper forward test (below).
 
 **The wider sequence network in the blend** (`greyhound-overnight-lab-1224-wide`, run 51739090656): no verdict. It
 was built too late for the final test. On 2024 and 2025 (100,580 races) it adds 0.00019 a race to the frozen blend (90%
@@ -209,3 +212,14 @@ frozen blend keeps the smaller network.
 - All 37 nightly tables did better (+0.0011, 90% 0.0004 to 0.0018) but could not pass by the rule, and also gained
   nothing from 12 November (+0.0001, 90% -0.0009 to 0.0010).
 - This is one fit of the tables with the trees alone, not the overnight blend.
+
+**The paper forward test** (`greyhound-blend-forward-1225`; the owner, 25 December: "Build blend paper test";
+`research/greyhound/blend_forward.py`). The middle row, tables, trees and the averaged member, is served before each race
+and settled at the SP beside the monthly refit the live lay bets from. No Betfair key and no order.
+
+- After the tables were chosen (12 November to 5 December, 3,065 races) this blend led the live recipe by +0.00183 a race
+  (90% 0.00058 to 0.00309) and the SP by +0.00212 (0.00046 to 0.00376); its lays returned +1.59% (-0.30 to 3.48). These
+  were read after the fact, beside the primary.
+- It is read once, on the first 120 complete days, and must pass four checks: better than the live recipe, better than the
+  SP, lays that earn (each with its 90% interval above zero), and a deflated Sharpe of at least 0.95 with the holdout's
+  days. One look at 45 days, for futility only. A pass changes nothing live.
