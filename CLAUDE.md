@@ -151,8 +151,9 @@ python -m morning.live --settle --live
 # The lay book (the owner, 25 Dec 2026: "Bring all profitable strategies live"; ledger lays-attack-1225, lay-book-forward-1227):
 # horses laid 05:15-07:30 UK where the closing model expects their SP 3%+ longer than the best lay, each closed by a back
 # at the SP; GBP1,000 of liability a day, the live trader's money and horses first. Its own process on the football runner
-# (lay-book.yml), paper on the delayed key; real orders only with the repository variable LAY_BOOK_LIVE=yes, --live and the
-# live key (order reference dlb). The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
+# (lay-book.yml), LIVE from 27 Dec 2026 (the owner, 26 Dec: "Go live with lay book"; order reference dlb): real orders with
+# LAY_BOOK_LIVE=yes, --live and the live key together; the repository variable LAY_BOOK_LIVE=no puts it back on paper, on
+# the delayed key. It keeps back what is left of the live trader's GBP4,000 day, so it lays nothing until the account holds more. The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
 # LAY_BOOK_LIVE at yes until every lay has its back
 python -m laybook.live --trade
 python -m laybook.live --settle --days 3

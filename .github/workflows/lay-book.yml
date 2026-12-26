@@ -1,4 +1,4 @@
-name: Lay book (lays closed at the SP, 05:15 to 07:30 UK; paper unless LAY_BOOK_LIVE=yes)
+name: Lay book (lays closed at the SP, 05:15 to 07:30 UK; real orders, paper with LAY_BOOK_LIVE=no)
 
 # The owner, 25 Dec 2026: "Bring all profitable strategies live". laybook/live.py: horses laid where the closing model
 # expects their Betfair SP at least 3% longer than the best lay, each backed at the SP for the lay's stake; GBP1,000 of
@@ -18,7 +18,9 @@ name: Lay book (lays closed at the SP, 05:15 to 07:30 UK; paper unless LAY_BOOK_
 # before its off (at once: from 08:05 UTC to 10:15 UK the morning models have the runner and it would wait for them), or
 # back it by hand. Leave LAY_BOOK_LIVE at 'yes' for that: with it off nothing here can place the back.
 #
-# The key: the live application key and --live only when the repository variable LAY_BOOK_LIVE is 'yes'; otherwise the
+# Live from 27 Dec 2026 (the owner, 26 Dec 2026: "Go live with lay book"): LAY_BOOK_LIVE is 'yes' unless the repository
+# variable says otherwise.
+# The key: the live application key and --live only when LAY_BOOK_LIVE is 'yes'; otherwise the
 # delayed key, and no order. The runner: vars.LAY_BOOK_RUNNER || 'football', never the live horse trader's or the paper
 # models'. To stop new lays within a minute: the S3 object laybook/STOP, desk/STOP or trading/STOP (the backs at the SP
 # still go). Cancelling a run is no stop: it finishes the order in hand, and the second run then takes the morning up.
@@ -107,7 +109,9 @@ jobs:
           BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
           BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
           BETFAIR_LIVE_APP_KEY: ${{ secrets.BETFAIR_LIVE_APP_KEY }}
-          LAY_BOOK_LIVE: ${{ vars.LAY_BOOK_LIVE || 'no' }}
+          # the owner, 26 Dec 2026, on being asked for real money at GBP1,000 of liability a day: "Go live with lay book".
+          # The repository variable LAY_BOOK_LIVE set to 'no' puts it back on paper
+          LAY_BOOK_LIVE: ${{ vars.LAY_BOOK_LIVE || 'yes' }}
           STEP: ${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || 'trade' }}
           EVENT: ${{ github.event_name }}
           DAY: ${{ inputs.date }}

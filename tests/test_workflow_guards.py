@@ -499,7 +499,8 @@ def test_the_lay_book_bets_only_when_switched_on_and_is_out_of_the_way_in_time()
     for lab in ("$LIVE_RUNNER_LABEL", "$PAPER_RUNNER_LABEL"):
         assert f'"$LAY_BOOK_RUNNER_LABEL" = "{lab}"' in guard["run"]
     step = next(s for s in job["steps"] if s.get("name", "").startswith("Trade or settle"))
-    assert step["env"]["LAY_BOOK_LIVE"] == "${{ vars.LAY_BOOK_LIVE || 'no' }}"
+    # the owner, 26 Dec 2026: "Go live with lay book"; the repository variable at 'no' puts it back on paper
+    assert step["env"]["LAY_BOOK_LIVE"] == "${{ vars.LAY_BOOK_LIVE || 'yes' }}"
     assert not any("LIVE_APP_KEY" in str(s) for s in job["steps"] if s is not step)
     lines = [ln.strip() for ln in step["run"].splitlines() if ln.strip() and not ln.strip().startswith("#")]
     assert 'LAYKEY="$BETFAIR_APP_KEY"' in lines and 'LIVEFLAG=""' in lines
