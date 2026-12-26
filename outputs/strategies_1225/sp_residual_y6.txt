@@ -1,0 +1,79 @@
+sp-residual-1225, y6: 2,281 horse-racing rules counted; registered in the ledger: yes
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+none of the 1,460 features is one of the 24 columns of a race's own price or result the blocks and the table name, nor one the engine's own check bars
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+  a_market betfair_prices: 1,266,440 rows before the holdout in, 1,266,440 kept (0 before 2018-01-01, 0 not UK/IE win or place, 0 with no market or selection id, 0 repeated (market, selection) dropped); win 634,267, place 632,173
+  a_market win rows: 634,267 in 67,721 markets; with a BSP 634,267; markets where no selection lacks a BSP 67,721; joined to race_results 632,929 (633,393 carried an id, 427 of them point at no row before the holdout, 0 at a row of another day, 37 at a row another selection already holds: all left unjoined); markets with no winner 45 (a held bet there is no bet), with two or more (a dead heat: each settles on its share) 60
+  a_market PAIR-A: 634,267 win rows and 632,173 place rows in, 632,147 pairs in 67,033 races out (37 win and 0 place rows with a repeated key dropped; win rows with no place row 2,083); races with more than one place market 0 (their 0 place rows dropped: not read); every runner with a win BSP has a place BSP in 67,015; k passes K9 in 66,856
+
+runners 633,535 in 67,636 races, 2021-01-01 to 2026-03-27; a runner twice 0. Races dropped for the win: 77 not joined whole to one Betfair market, 79 with a runner that has no SP or another field, 45 with no winner. For the place beside those: 730 whose place prices or results are not whole, 0 paying other than 2 to 4 places by their book, 0 whose results do not fit it. Kept beside the plain ones: 91 with a dead heat for the last place (settled on its share), 24 with fewer home than places
+      races    win  place
+year                     
+2021  13373  13350  13186
+2022  13091  13063  12838
+2023  12890  12872  12756
+2024  12873  12794  12720
+2025  13008  12959  12840
+2026   2401   2397   2365
+the winner by Betfair is the results table's in 0.99996 of 631,602 runners; its SP the table's within 1% in 1.0000. Sum of 1/SP a race, 5%, half, 95%: win [0.9757, 1.0016, 1.0276], place over the places paid [0.9825, 1.0006, 1.0147]
+   1.1 GB held (height 2.9, the mapped matrix in it) [0.4m]
+
+win, 2026: fitted on 547,715 runners in 58,286 races, 2021-01-01 to 2025-06-30; 62,934 in 6,752 kept back, 2025-07-01 to 2025-12-31; scored 20,953 in 2,397, 2026-01-01 to 2026-03-27 [0.4m]
+   the screen, 1,460 features on 58,286 races of the fit: past 2 0.282 of them (chance 0.046), past 3 108 (chance 4); largest z cm_co_mkt +5.4, cm_co_res +5.1, cm_co_clk +4.9, ff_l5_n3_nfp +4.5, hm_lbs_l1 +4.4, ff_l5_n2_nfp +4.3, ff_l5_n5_nfp +4.3, hm_pr_l1 -4.2
+   nearest to the SP inside the race (1.000 would be a copy of it): cx_lshare +0.844, cx_idx +0.844, cx_res +0.836, cx_gap +0.824, cx_abil +0.744, db_x +0.725
+   the SP by itself there, results over its chance from the longest fifth of the runners to the shortest: 0.962 1.001 1.004 1.010 0.996
+!! LOOK BEFORE A PASS IS READ, kept but far for a card (z past 5, 2 of them): cm_co_mkt +5.4, cm_co_res +5.1
+   binned in 36s; 8.6 GB held (height 12.3, the mapped matrix in it)
+   10 seeds, 34s the longest; the months kept back, thousandths of a nat a race over the SP by trees: 10 +0.05, 30 +0.15, 50 +0.10, 100 +0.10, 150 -0.03, 200 -0.01, 250 -0.10, 300 -0.20. 30 trees a seed
+   the gain, first features: cm_co_clk 0.013, preracejockeycareerWIV 0.009, tp_gap 0.009, pl_tr_cycle_s 0.007, cm_co_mkt 0.006, ff_l3_n5_perf 0.006, ff_l1_n1_perf 0.005, fv_lbpf_l1 0.005, Horse_Career_EPF 0.005, ff_l3_n3_perf 0.005, ff_l5_n3_nfp 0.005, rw_totalLRPjockeyindex_z 0.004, ff_l5_n2_nfp 0.004, rr_LR_ORR2_z 0.004, et_uplift 0.004
+   by block: engine 0.35, race_relative_wide 0.11, future_form 0.08, race_relative 0.07, hrb_machine 0.04, form_variants 0.03, class_move 0.03, pedigree_bayes 0.02
+   win, lay the bottom 10%: cut -0.0287, 1,843 bets, 0.111 of the runners at 1.5 to 50, +0.05%; matched on them before the off: GBP 5,654 at the lowest tenth, 19,190 at the middle
+   win, lay the bottom 5%: cut -0.0364, 953 bets, 0.057 of the runners at 1.5 to 50, +1.31%; matched on them before the off: GBP 5,455 at the lowest tenth, 17,441 at the middle
+   win, back the top 10%: cut +0.0259, 1,778 bets, 0.107 of the runners at 1.5 to 50, +15.34%; matched on them before the off: GBP 3,833 at the lowest tenth, 11,380 at the middle
+   win, back the top 5%: cut +0.0351, 921 bets, 0.055 of the runners at 1.5 to 50, +7.14%; matched on them before the off: GBP 3,620 at the lowest tenth, 10,874 at the middle
+y6, 1 of 2 markets saved [6.9m]
+
+place, 2026: fitted on 545,406 runners in 57,656 races, 2021-01-01 to 2025-06-30; 62,754 in 6,684 kept back, 2025-07-01 to 2025-12-31; scored 20,832 in 2,365, 2026-01-01 to 2026-03-27 [6.9m]
+   the screen, 1,460 features on 57,656 races of the fit: past 2 0.340 of them (chance 0.046), past 3 194 (chance 4); largest z cr_jk_delta_s +7.0, cr_sum_s +6.8, cr_sum_s_z +6.6, cr_jk_s +6.1, cr_jk_new_s +5.9, pl_tr_cycle_s +5.9, cm_co_res +5.9, cm_co_mkt +5.8
+   nearest to the SP inside the race (1.000 would be a copy of it): cx_lshare +0.851, cx_idx +0.851, cx_res +0.849, cx_gap +0.835, cx_abil +0.755, cx_lb +0.736
+   the SP by itself there, results over its chance from the longest fifth of the runners to the shortest: 0.968 0.993 1.009 1.003 0.998
+!! LOOK BEFORE A PASS IS READ, kept but far for a card (z past 5, 18 of them): cr_jk_delta_s +7.0, cr_sum_s +6.8, cr_sum_s_z +6.6, cr_jk_s +6.1, cr_jk_new_s +5.9, pl_tr_cycle_s +5.9, cm_co_res +5.9, cm_co_mkt +5.8, ff_l3_n2_nfp +5.5, cm_co_clk +5.5, ff_l5_n2_nfp +5.4, fl_l3_plc +5.4, ff_l3_n3_nfp +5.3, ff_l5_n3_nfp +5.3, ff_l3_n5_nfp +5.2, tp_h +5.1, ff_l5_n5_nfp +5.1, cm_held +5.1
+   binned in 41s; 8.4 GB held (height 12.4, the mapped matrix in it)
+   10 seeds, 33s the longest; the months kept back, thousandths of a nat a race over the SP by trees: 10 +0.22, 30 +0.53, 50 +0.78, 100 +1.40, 150 +1.92, 200 +2.23, 250 +2.50, 300 +2.68. 300 trees a seed; the most allowed
+   the gain, first features: hx_jk_min 0.006, cr_jk_delta_s 0.006, tp_gap 0.005, ss2_ds_class 0.005, DSLR12diff 0.004, cm_co_clk 0.004, mmr_draw 0.004, ex_gain_trainer 0.004, pl_tr_cycle_s 0.004, cx_fresh 0.004, cr_sum_s_z 0.003, pr_sire 0.003, tp_l1_race 0.003, draw_bias_ev_stall 0.003, cx_lb 0.003
+   by block: engine 0.34, race_relative_wide 0.11, race_relative 0.05, hrb_machine 0.05, future_form 0.05, form_variants 0.03, connections_rating 0.03, pedigree_bayes 0.03
+   place, lay the bottom 10%: cut -0.0802, 1,836 bets, 0.100 of the runners at 1.5 to 50, +3.25%; matched on them before the off: GBP 479 at the lowest tenth, 1,706 at the middle
+   place, lay the bottom 5%: cut -0.1049, 923 bets, 0.050 of the runners at 1.5 to 50, +4.06%; matched on them before the off: GBP 459 at the lowest tenth, 1,675 at the middle
+   place, back the top 10%: cut +0.0791, 1,828 bets, 0.099 of the runners at 1.5 to 50, +6.92%; matched on them before the off: GBP 482 at the lowest tenth, 1,817 at the middle
+   place, back the top 5%: cut +0.1016, 860 bets, 0.047 of the runners at 1.5 to 50, +14.57%; matched on them before the off: GBP 444 at the lowest tenth, 1,706 at the middle
+y6, 2 of 2 markets saved [13.5m]
+
+======================================== THE READING, sp-residual-1225
+years [2023, 2024, 2025, 2026]; 2,281 horse-racing rules counted
+
+Is there anything? (above zero: the card adds to the SP)
+  win   the result         +0.255 (-0.069 to +0.585) thousandths of a nat a race over the SP; 2023 +0.693  2024 +0.179  2025 -0.208  2026 +0.809
+  win   pounds beaten      +0.008 (+0.002 to +0.014) % of the squared error left by the SP; 2023 +0.022  2024 -0.001  2025 +0.008  2026 -0.030
+  win   normalised finish  +0.024 (+0.012 to +0.035) % of the squared error left by the SP; 2023 +0.049  2024 +0.004  2025 +0.024  2026 -0.018
+  place the result         +1.880 (+1.198 to +2.540) thousandths of a nat a race over the SP; 2023 +0.181  2024 +2.545  2025 +2.280  2026 +5.298
+  place pounds beaten      +0.068 (+0.045 to +0.091) % of the squared error left by the SP; 2023 +0.021  2024 +0.126  2025 +0.047  2026 +0.137
+  place normalised finish  +0.086 (+0.064 to +0.108) % of the squared error left by the SP; 2023 +0.034  2024 +0.108  2025 +0.099  2026 +0.201
+
+The rules, % of the money at risk after 2% commission, GBP1 at risk a bet; A/E: winners (placed) over the SP's chance
+                                 bets  mean SP    A/E   return   90% by day              2023    2024    2025    2026     DSR  reading
+  win, lay the bottom 10%      30,329     14.4  0.958    +0.44  ( +0.08 to  +0.81)    +0.50   +0.41   +0.50   +0.05   0.075  FAIL: DSR
+  win, lay the bottom 5%       15,349     15.2  0.969    +0.22  ( -0.29 to  +0.74)    +0.48   +0.45   -0.48   +1.31   0.003  FAIL: interval, DSR
+  win, back the top 10%        30,741     18.3  1.026    +1.53  ( -2.29 to  +5.37)    +0.96   +1.11   -0.02  +15.34   0.002  FAIL: interval, DSR
+  win, back the top 5%         15,152     19.6  1.017    -1.13  ( -6.85 to  +4.38)    -5.57   +4.61   -4.54   +7.14   0.000  FAIL: interval, years, DSR
+  win, lay every runner       305,345     14.5  1.001    +0.01  ( -0.03 to  +0.04)    +0.02   -0.02   +0.02   +0.05          beside, no rule
+  win, back every runner      305,345     14.5  1.001    -0.35  ( -1.01 to  +0.33)    -0.66   +0.14   -0.88   +1.55          beside, no rule
+  place, lay the bottom 10%    34,312      6.9  0.937    +2.35  ( +1.76 to  +2.95)    +1.00   +3.57   +2.28   +3.25   0.998  PASS
+  place, lay the bottom 5%     16,904      7.0  0.925    +2.91  ( +2.07 to  +3.77)    +1.41   +4.78   +2.34   +4.06   0.979  PASS
+  place, back the top 10%      34,359      6.8  1.057    +6.23  ( +4.16 to  +8.34)    +4.88   +5.29   +8.44   +6.92   0.916  FAIL: DSR
+  place, back the top 5%       17,136      7.1  1.061    +5.68  ( +2.59 to  +8.77)    +3.39   +1.13  +11.22  +14.57   0.283  FAIL: DSR
+  place, lay every runner     343,961      6.6  0.999    -0.02  ( -0.09 to  +0.05)    -0.04   -0.14   +0.10   +0.08          beside, no rule
+  place, back every runner    343,961      6.6  0.999    -1.11  ( -1.55 to  -0.67)    -0.71   -1.33   -1.32   -0.86          beside, no rule
+
+PASSED: place, lay the bottom 10%, place, lay the bottom 5% of 8. A pass is read as a sign of a look ahead first and a strategy second; it earns a forward paper test.
+
+sp_residual_1225: 13.5 minutes, peak memory 12.4 GB

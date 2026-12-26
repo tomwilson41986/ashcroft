@@ -48,6 +48,7 @@ def test_every_trader_that_can_place_an_order_is_registered_with_the_prefix_its_
     assert 'ref = f"gh-' in src("greyhound/live.py") and by["greyhound-win-paper"].order_ref_prefix == "gh-"
     assert 'ref=f"fb-' in src("football/live.py") and by["football-match-odds"].order_ref_prefix == "fb-"
     assert f'REF_PREFIX = "{by["football-b2l"].order_ref_prefix}"' in src("football/b2l_trader.py")
+    assert f'REF = "{by["horse-lay-book"].order_ref_prefix}"' in src("laybook/live.py")
 
 
 def test_the_registry_covers_every_trader_on_the_dashboard():
@@ -321,11 +322,8 @@ def test_the_warden_only_reads():
     with pytest.raises(ValueError):
         warden._paged(object(), "placeOrders", {}, "x")
     for p in (ROOT / "desk").glob("*.py"):
-        # one trader in the package can place an order (the owner, 25 Dec 2026: the lay book); nothing else here imports it
-        trader = p.name == "live_lay_book.py"
-        for word in ("cancelOrders", "replaceOrders", "updateOrders") + (() if trader else ("placeOrders",)):
+        for word in ("placeOrders", "cancelOrders", "replaceOrders", "updateOrders"):
             assert word not in p.read_text(), (p.name, word)
-        assert trader or not re.search(r"^\s*(from|import) .*(live_lay_book|trading\.exchange)", p.read_text(), re.M), p.name
 
 
 # --- the research ledger ---------------------------------------------------------------------------------------------

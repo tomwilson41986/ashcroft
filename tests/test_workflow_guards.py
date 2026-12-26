@@ -170,17 +170,16 @@ def test_only_the_trader_runs_on_the_live_key():
     # Australian greyhound book recorder alone, read-only (test_the_australian_paper_test_only_records below)
     assert named <= {"live-trade.yml", "greyhound-trade.yml", "football-trade.yml", "paper-models.yml",
                      "morning-models.yml", "greyhound-au-paper.yml",
-                     "horse-lay-book.yml",          # the owner, 25 Dec 2026: the desk's lay book, live only when switched
                      "sports-stream.yml",           # the owner, 26 Nov 2026: every sport's main markets, read-only
                      "us-stream.yml",               # the owner, 2 Dec 2026: the US markets in detail, read-only
-                     "us-tom-paper.yml"}, named     # the owner, 10 Dec 2026: the Tom paper watch on the live key, read-only
+                     "us-tom-paper.yml",            # the owner, 10 Dec 2026: the Tom paper watch on the live key, read-only
+                     "lay-book.yml"}, named         # the owner, 25 Dec 2026: the lay book, on it only with LAY_BOOK_LIVE=yes
     # the greyhound stream recorder too (the owner, 5 Nov 2026, the audit C1): read-only, no order subscription; and
     # the horse WIN markets' stream beside the horse trader (the owner, 10 Nov 2026): read-only, no delayed key opens it
     traders = ("auto_trade.py", "greyhound.live --trade", "football.live --trade", "greyhound.book_record",
                "greyhound.stream_record", "research.horse_stream_record",
                "greyhound.early_lay --trade", "greyhound.quote_mid --trade", "greyhound.fav_back --trade",
-               "greyhound.take_close --trade", "morning.live",
-               "desk.live_lay_book",                          # test_the_lay_book_is_off_and_apart below
+               "greyhound.take_close --trade", "morning.live", "laybook.live",
                "greyhound.sp_lay --trade",                    # the owner, 21 Nov 2026: the residual's lay at the SP
                "allsports.stream",                            # the owner, 26 Nov 2026: read-only, no order route
                "us.stream_record",                            # the owner, 2 Dec 2026: read-only, no order route
@@ -192,7 +191,7 @@ def test_only_the_trader_runs_on_the_live_key():
             ln = ln.strip()
             if ln.startswith("#"):
                 continue
-            if "python" in ln and any(k in ln for k in ("LIVE_APP_KEY", "TRADER_KEY", "FBKEY", "GHKEY", "MKEY", "LBKEY")):
+            if "python" in ln and any(k in ln for k in ("LIVE_APP_KEY", "TRADER_KEY", "FBKEY", "GHKEY", "MKEY", "LAYKEY")):
                 assert any(t in ln for t in traders), (name, ln)
             if "FBKEY=" in ln and ("LIVE_APP_KEY" in ln or "TRADER_KEY" in ln):
                 # the football trader reads on the live key (the owner, 4 Nov 2026: "use live key"); it bets only with
@@ -200,10 +199,10 @@ def test_only_the_trader_runs_on_the_live_key():
                 assert name == "football-trade.yml" and "LIVEFLAG" not in ln, (name, ln)
             if "MKEY=" in ln and ("LIVE_APP_KEY" in ln or "TRADER_KEY" in ln):
                 assert '"$MORNING_LIVE" = yes' in ln, (name, ln)
-            if "LBKEY=" in ln and "LIVE_APP_KEY" in ln:
-                assert '"$LAY_BOOK_LIVE" = yes' in ln and "--check-switches" in ln, (name, ln)
+            if "LAYKEY=" in ln and ("LIVE_APP_KEY" in ln or "TRADER_KEY" in ln):
+                assert '"$LAY_BOOK_LIVE" = yes' in ln, (name, ln)
             if "betfair_recorder.py" in ln or "tote_recorder.py" in ln:
-                assert not any(k in ln for k in ("LIVE_APP_KEY", "TRADER_KEY", "FBKEY", "GHKEY", "LBKEY")), (name, ln)
+                assert not any(k in ln for k in ("LIVE_APP_KEY", "TRADER_KEY", "FBKEY", "GHKEY")), (name, ln)
         # on paper: read-only, the delayed key (paper-models.yml gives the football trader the delayed key by default,
         # with no FBKEY at all: its own test below holds that)
         if "football.live --trade" in text and name != "paper-models.yml":
@@ -376,11 +375,11 @@ def test_the_runner_setup_registers_only_its_own_label():
     live horse trader's runner label may be), for the two jobs that need one, from a checked download."""
     text = (Path(__file__).resolve().parents[1] / "scripts" / "setup_runner.sh").read_text()
     assert "--no-default-labels" in text and '--labels "$LABEL"' in text
-    assert "football|paper-models|data|morning|streams|us|lay-book) ;;" in text
+    assert "football|paper-models|data|morning|streams|us) ;;" in text
     assert "sha256sum -c -" in text and 'read -r -s -p "Registration token' in text
     for name, label in (("football-trade.yml", "'football'"), ("paper-models.yml", "'paper-models'"),
                         ("other-data.yml", "'data'"), ("morning-models.yml", "'football'"),
-                        ("sports-stream.yml", "'streams'"), ("us-stream.yml", "'us'")):
+                        ("sports-stream.yml", "'streams'"), ("us-stream.yml", "'us'"), ("lay-book.yml", "'football'")):
         assert label in (WORKFLOWS / name).read_text()
 
 
@@ -482,6 +481,52 @@ def test_the_morning_models_bet_only_when_switched_on_and_never_beside_the_live_
     import morning.live as ML
     assert ML.TO_WIN == 50.0 and ML.MAX_STAKE == 100.0 and ML.DAY_LIMIT == 2000.0
     assert not any(p.startswith(ML.LIVE_TRADER_PREFIX) for p in ML.MODELS.values())
+
+
+def test_the_lay_book_bets_only_when_switched_on_and_is_out_of_the_way_in_time():
+    """The owner, 25 Dec 2026: "Bring all profitable strategies live". The live key and --live only with
+    LAY_BOOK_LIVE=yes, to laybook.live alone; the football runner, never the live horse trader's or the paper models';
+    started early enough for 05:15 UK in winter and in summer, off the runner before the morning models' 08:05 UTC."""
+    import yaml as _yaml
+    from datetime import date, datetime, timedelta, timezone
+    text = (WORKFLOWS / "lay-book.yml").read_text()
+    wf = _yaml.safe_load(text)
+    assert set(wf["jobs"]) == {"lay-book"}
+    job = wf["jobs"]["lay-book"]
+    assert job["runs-on"] == "${{ vars.LAY_BOOK_RUNNER || 'football' }}"
+    guard = job["steps"][0]
+    assert guard["name"] == "Not on another job's runner" and guard["run"].count("exit 1") == 2
+    for lab in ("$LIVE_RUNNER_LABEL", "$PAPER_RUNNER_LABEL"):
+        assert f'"$LAY_BOOK_RUNNER_LABEL" = "{lab}"' in guard["run"]
+    step = next(s for s in job["steps"] if s.get("name", "").startswith("Trade or settle"))
+    # the owner, 26 Dec 2026: "Go live with lay book"; the repository variable at 'no' puts it back on paper
+    assert step["env"]["LAY_BOOK_LIVE"] == "${{ vars.LAY_BOOK_LIVE || 'yes' }}"
+    assert not any("LIVE_APP_KEY" in str(s) for s in job["steps"] if s is not step)
+    lines = [ln.strip() for ln in step["run"].splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    assert 'LAYKEY="$BETFAIR_APP_KEY"' in lines and 'LIVEFLAG=""' in lines
+    assert [ln for ln in lines if "BETFAIR_LIVE_APP_KEY" in ln] == [
+        'if [ "$LAY_BOOK_LIVE" = yes ] && [ -n "$BETFAIR_LIVE_APP_KEY" ]; then LAYKEY="$BETFAIR_LIVE_APP_KEY"; '
+        'LIVEFLAG="--live"; fi']
+    assert [ln for ln in lines if "python" in ln] == [lines[-1]] == [
+        'BETFAIR_APP_KEY="$LAYKEY" exec timeout -s INT -k 60 "$SECS" nice -n 10 python -m laybook.live --"$STEP" '
+        '${DAY:+--date "$DAY"} $LIVEFLAG']
+    assert "$LAYKEY" not in "".join(ln for ln in lines if "echo" in ln)
+    # the clock: a start inside the two hours the trader waits, in both seasons, and the settle after the morning models'
+    from laybook import live as LB
+    crons = [c["cron"].split()[:2] for c in wf[True]["schedule"]]
+    assert crons == [["35", "3"], ["35", "4"], ["5", "23"]] and "- cron: '50 22 * * *'" in (WORKFLOWS / "morning-models.yml").read_text()
+    for day in (date(2026, 12, 27), date(2026, 7, 1)):
+        opens, closes = (LB.uk_time_on(day, LB.load_settings()[k]) for k in ("from", "close_until"))
+        start = datetime(day.year, day.month, day.day, 3, 35, tzinfo=timezone.utc)
+        assert opens - LB.EARLIEST <= start <= opens - timedelta(minutes=30)
+        assert closes <= datetime(day.year, day.month, day.day, 7, 45, tzinfo=timezone.utc)
+        assert (closes - start).total_seconds() / 60 + 5 <= job["timeout-minutes"]
+    assert "date -d 07:43 +%s" in step["run"]
+    assert all(s["timeout-minutes"] == 15 for s in job["steps"] if s.get("name", "").startswith(("Python", "Install")))
+    # the runs of a public repository: nothing kept on them as a file
+    assert not any("upload-artifact" in str(s.get("uses")) for s in job["steps"])
+    for name in ("live-trade.yml", "live-record.yml", "paper-models.yml", "football-trade.yml", "morning-models.yml"):
+        assert "laybook" not in (WORKFLOWS / name).read_text()
 
 # ---------------------------------------------------------------------------
 # The live horse server installs requirements.txt: nothing built for another model may pin a package there
@@ -725,40 +770,3 @@ def test_the_recorder_is_not_asked_for_again_off_the_wrong_runner():
     wf = _yaml.safe_load((WORKFLOWS / "live-record.yml").read_text())
     assert set(wf["jobs"]) == {"record"}
 
-
-def test_the_lay_book_is_off_and_apart():
-    """horse-lay-book.yml (the owner, 25 Dec 2026: "Go live with; Horse lay book", the stakes still the owner's to set):
-    off by default, its limits without defaults, the live key only behind every switch, never on another job's runner
-    or in the morning models' way, and never one trading session cancelled by, or beside, another."""
-    import yaml as _yaml
-    text = (WORKFLOWS / "horse-lay-book.yml").read_text()
-    wf = _yaml.safe_load(text)
-    assert wf["concurrency"]["cancel-in-progress"] is False and "'orders'" in wf["concurrency"]["group"]
-    job = wf["jobs"]["trade"]
-    assert job["runs-on"] == "${{ vars.LAY_BOOK_RUNNER || 'football' }}"
-    guard = job["steps"][0]
-    assert "uses" not in guard and "self-hosted" in guard["run"] and "exit 1" in guard["run"]
-    assert {"LIVE_RUNNER_LABEL", "PAPER_RUNNER_LABEL", "MORNING_RUNNER_LABEL"} <= set(guard["env"])
-    step = job["steps"][-1]
-    assert step["env"]["LAY_BOOK_LIVE"] == "${{ vars.LAY_BOOK_LIVE || 'no' }}"
-    for v in ("LIABILITY", "DAY_LIABILITY", "DAILY_LOSS", "FUNDS_RESERVE"):          # no default, so unset is paper
-        assert step["env"][f"LAY_BOOK_{v}"] == "${{ vars.LAY_BOOK_%s }}" % v
-    from desk.envelope import VARS
-    for v in VARS:                                             # the desk's envelope too: unset is paper only
-        assert step["env"][v] == "${{ vars.%s }}" % v
-    lines = [ln.strip() for ln in step["run"].splitlines()]
-    assert 'LBKEY="$BETFAIR_APP_KEY"' in lines and 'LIVEFLAG=""' in lines
-    assert sum("--live" in ln for ln in lines) == 1 and sum("BETFAIR_LIVE_APP_KEY" in ln for ln in lines) == 1
-    assert 'RELEASE="07:45"' in step["run"] and "07:52" in step["run"] and "timeout --signal=TERM" in step["run"]
-    morning = (WORKFLOWS / "morning-models.yml").read_text()
-    assert "cron: '5 8 * * *'" in morning and "|| 'football' }}" in morning     # what 07:45 is set by
-    switch = _yaml.safe_dump(wf["jobs"]["switch"])
-    assert "BETFAIR" not in switch and wf["jobs"]["switch"]["runs-on"] == "ubuntu-latest"
-
-
-def test_the_live_horse_trader_does_not_import_the_lay_book():
-    root = WORKFLOWS.parents[1]
-    for p in [root / "auto_trade.py", root / "betfair_recorder.py", *(root / "trading").glob("*.py")]:
-        assert not re.search(r"^\s*(from|import) desk\b", p.read_text(), re.M), p
-    for wf in ("live-trade.yml", "live-record.yml"):
-        assert "lay_book" not in (WORKFLOWS / wf).read_text()

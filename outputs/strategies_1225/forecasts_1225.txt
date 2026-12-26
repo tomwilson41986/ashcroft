@@ -1,0 +1,289 @@
+forecasts-1225: 154 rules counted (142 kinds of combination, 12 fixed rules); 2026-10-06 to 2026-12-21
+   Tote 2026-10-06: 35 races   [1 s]
+   Tote 2026-10-21: 35 races   [2 s]
+   Tote 2026-11-05: 45 races   [3 s]
+   Tote 2026-11-20: 31 races   [3 s]
+   Tote 2026-12-05: 43 races   [4 s]
+   Tote 2026-12-20: 16 races   [5 s]
+   days asked 77, held 77, not held or empty 0: none; races dated another day, dropped: 0
+
+============================================================
+1. What data exists   [5 s]
+          races  declared  no dividend  median pool GBP  median paid / pool's own dividend
+pool                                                                                      
+EXACTA     2507      2504            3           3181.0                                1.0
+PLACE      2396      2341           55           2112.0                                1.0
+QUINELLA     19        19            0         506537.0                                1.0
+SWINGER    1702      1700            2            564.0                                1.0
+TRIFECTA   2507      2440           67           3021.0                                1.0
+WIN        2511      2509            2           8728.0                                1.0
+   pools with money and no dividend (nobody held the winner, so it is carried forward, or the last answer came too soon): EXACTA 3, GBP 8,356; SWINGER 2, GBP 1,169; TRIFECTA 66, GBP 79,217
+   other pools named in the answers: IRISHJACKPOT, JACKPOT, PLACEPOT, QUADPOT, TREBLE
+   race_results: 53 columns; any that could be a forecast, tricast or Tote dividend: none
+   Betfair markets recorded since 1 Oct by type: nan 2, PLACE 2,932, WIN 2,967
+   Betfair's own list of horse racing market types, every country, 28 evening censuses: WIN (28), PLACE (28), OTHER_PLACE (28), EACH_WAY (28), MATCH_BET (20), ANTEPOST_WIN (7), EXACTA (4), QUINELLA (4), MONEY_BACK_2ND (3), ANTEPOST_PLACE (2), WITHOUT_FAV (1), WILL_RACING_GO_AHEAD (1)
+   of them a forecast, tricast or like market: EXACTA, QUINELLA
+   race_results 2026-10-06 to 2026-12-21: 25,815 rows, 0 duplicates dropped, 2,700 races on 77 days; Betfair SP from the price files by name 25,803, by id only 2 (the two disagree on 0), from the results table 0, none 10; runners at the same SP as another in their race 1050; rows whose horse is in two races that day (not used to find a race): 2; rows are not the declared runners in 0 races
+
+============================================================
+   the books three minutes before the off   [7 s]
+   prices three minutes before the off: 25,919 runners on 77 days
+
+============================================================
+   our own served price   [8 s]
+   predictions: 27,776 priced runners on 77 of 77 days (0 with Betfair ids)
+   Tote races 2,511 in, 2,483 kept, 2026-10-06 to 2026-12-21; left out:
+         75  (kept, swinger not read) not three dividends
+         16  a dead heat for first or second in the Tote's own result
+          7  under 3 runners, or a runner without a Betfair SP
+          2  the Tote's first two are not the results table's
+          2  a dead heat for first or second, or no placing
+          1  the SP book is not whole (outside 0.90 to 1.15)
+   with a whole book three minutes before the off 2,481; with our price for every runner 2,412
+   chances 0 of 2,483 races   [25 s]
+   chances 500 of 2,483 races   [26 s]
+   chances 1,000 of 2,483 races   [26 s]
+   chances 1,500 of 2,483 races   [27 s]
+   chances 2,000 of 2,483 races   [27 s]
+   swinger dividends read as 12,13,23 (rank correlation 12,13,23 0.623, 12,23,13 0.567)
+
+============================================================
+2. The fair chances checked   [28 s]
+   log chance given to the first two in order, 2,483 races: fitted exponents -3.4567, plain Harville -3.4744, gain +0.0177 a race (standard error 0.0033)
+   three minutes before the off the favourite was already the SP favourite in 82.9% of 2,481 races
+
+============================================================
+3. Every kind of combination: paid against fair, and the return of GBP 1 spread by chance   [28 s]
+
+============================================================
+   the winners' paid / fair, by pool   [30 s]
+          winners  median paid/fair  10th  90th  99th  largest  over 5  GBP on the winner, median  over the net pool
+kind                                                                                                                
+exacta       2481              0.78  0.60  0.94  1.16     1.97       0                     111.01                  4
+swinger      4827              0.73  0.26  1.97  7.50    49.10     105                      23.75                 19
+trifecta     2408              0.77  0.49  1.11  1.66     3.28       0                      20.01                162
+   'over the net pool': by the rules a dividend is never more than the pool's net money, so any count here is money carried in from another race, or a wrong unit.
+
+============================================================
+   the kinds   [30 s]
+
+exacta
+          cut              kind  winners expected  no ticket paid/fair SELECT CONFIRM          90% GBP2 on it return SELECT return CONFIRM           90%        reads
+          all every combination     2483   2483.0          2             0.77    0.79 [0.78, 0.79]       0.75         -0.23          -0.21 [-0.22, -0.21]            
+         rank          1 over 2      304    311.1          1             0.79    0.79 [0.78, 0.80]       0.79         -0.22          -0.25 [-0.36, -0.13]            
+         rank          1 over 3      231    200.8          0             0.76    0.78 [0.76, 0.80]       0.78         -0.06          -0.18 [-0.29, -0.06]            
+         rank          1 over 4      116    133.8          0             0.76    0.81 [0.77, 0.84]       0.80         -0.34          -0.30 [-0.49, -0.10]            
+         rank         1 over 5+      242    250.7          0             0.79    0.83 [0.81, 0.85]       0.80         -0.24          -0.20 [-0.32, -0.07]            
+         rank          2 over 1      215    217.4          0             0.82    0.84 [0.83, 0.85]       0.83         -0.24          -0.10  [-0.22, 0.02]            
+         rank          2 over 3      112    101.1          0             0.73    0.76 [0.73, 0.79]       0.75         -0.10          -0.27 [-0.43, -0.11]            
+         rank          2 over 4       63     69.3          0             0.77    0.78 [0.74, 0.82]       0.77         -0.44          -0.11  [-0.40, 0.17]            
+         rank         2 over 5+      144    135.8          0             0.77    0.78 [0.75, 0.82]       0.74         -0.21          -0.13  [-0.31, 0.06]            
+         rank          3 over 1      108    120.7          0             0.79    0.81 [0.78, 0.85]       0.80         -0.26          -0.31 [-0.44, -0.17]            
+         rank          3 over 2       80     84.9          0             0.71    0.74 [0.71, 0.77]       0.73         -0.40          -0.21 [-0.39, -0.01]            
+         rank          3 over 4       52     45.4          0             0.71    0.68 [0.61, 0.73]       0.65         -0.19          -0.22  [-0.49, 0.09]            
+         rank         3 over 5+      116     92.4          0             0.74    0.78 [0.75, 0.81]       0.73         -0.17           0.12  [-0.12, 0.37]            
+         rank          4 over 1       68     74.2          0             0.82    0.77 [0.74, 0.80]       0.75         -0.29          -0.25 [-0.47, -0.01]            
+         rank          4 over 2       44     52.3          0             0.73    0.76 [0.72, 0.80]       0.74         -0.28          -0.51 [-0.74, -0.26] few winners
+         rank          4 over 3       48     40.2          0             0.70    0.76 [0.70, 0.83]       0.74         -0.04          -0.26  [-0.52, 0.02] few winners
+         rank         4 over 5+       70     67.8          0             0.73    0.70 [0.64, 0.76]       0.65         -0.26          -0.26  [-0.50, 0.00]            
+         rank         5+ over 1      104    126.9          1             0.83    0.86 [0.82, 0.90]       0.77         -0.35          -0.27 [-0.44, -0.10]            
+         rank         5+ over 2       78     89.8          0             0.80    0.76 [0.73, 0.80]       0.71         -0.34          -0.30 [-0.45, -0.14]            
+         rank         5+ over 3       65     69.7          0             0.76    0.77 [0.72, 0.82]       0.70         -0.25          -0.34 [-0.56, -0.11]            
+         rank         5+ over 4       63     56.3          0             0.80    0.74 [0.65, 0.82]       0.62         -0.12          -0.15  [-0.45, 0.18]            
+         rank        5+ over 5+      160    142.3          0             0.70    0.72 [0.68, 0.76]       0.59         -0.17          -0.26 [-0.41, -0.12]            
+        field               2-7      802    802.0          0             0.75    0.78 [0.77, 0.78]       0.76         -0.25          -0.22 [-0.23, -0.22]            
+        field              8-11      982    982.0          0             0.77    0.80 [0.79, 0.81]       0.77         -0.23          -0.20 [-0.21, -0.19]            
+        field             12-15      565    565.0          0             0.79    0.78 [0.76, 0.79]       0.73         -0.21          -0.22 [-0.24, -0.21]            
+        field               16+      134    134.0          2             0.76    0.79 [0.74, 0.84]       0.69         -0.25          -0.23 [-0.28, -0.17]            
+     handicap          handicap     1505   1505.0          2             0.78    0.79 [0.78, 0.80]       0.75         -0.23          -0.21 [-0.22, -0.21]            
+     handicap             other      978    978.0          0             0.76    0.78 [0.77, 0.79]       0.75         -0.24          -0.22 [-0.23, -0.21]            
+         code              flat      375    375.0          0             0.79                 [, ]                    -0.21                          [, ] few winners
+         code                aw      706    706.0          0             0.77    0.79 [0.78, 0.81]       0.77         -0.23          -0.21 [-0.22, -0.19]            
+         code            hurdle      828    828.0          1             0.77    0.79 [0.78, 0.80]       0.75         -0.23          -0.21 [-0.22, -0.20]            
+         code             chase      466    466.0          1             0.75    0.77 [0.76, 0.79]       0.74         -0.25          -0.23 [-0.25, -0.21]            
+         code            nhflat      108    108.0          0             0.75    0.75 [0.71, 0.81]       0.73         -0.25          -0.25 [-0.29, -0.19]            
+      country                GB     1927   1927.0          2             0.78    0.79 [0.78, 0.80]       0.77         -0.22          -0.21 [-0.22, -0.20]            
+      country                IE      556    556.0          0             0.74    0.76 [0.74, 0.78]       0.69         -0.26          -0.24 [-0.26, -0.22]            
+         pool       under 1,000       66     66.0          0             0.73    0.76 [0.66, 0.84]       0.68         -0.27          -0.24 [-0.34, -0.16] few winners
+         pool       1,000-3,000     1061   1061.0          0             0.76    0.79 [0.78, 0.80]       0.74         -0.24          -0.21 [-0.22, -0.20]            
+         pool            3,000+     1356   1356.0          2             0.78    0.78 [0.77, 0.79]       0.76         -0.22          -0.22 [-0.23, -0.21]            
+fair dividend          under 10      490    490.8          0             0.79    0.80 [0.79, 0.81]       0.80         -0.23          -0.17 [-0.24, -0.10]            
+fair dividend             10-30      768    783.5          0             0.77    0.80 [0.79, 0.81]       0.79         -0.22          -0.25 [-0.31, -0.19]            
+fair dividend            30-100      757    760.0          1             0.76    0.79 [0.77, 0.80]       0.76         -0.27          -0.18 [-0.24, -0.13]            
+fair dividend           100-300      335    320.9          1             0.77    0.77 [0.74, 0.79]       0.68         -0.19          -0.20 [-0.31, -0.09]            
+fair dividend              300+      133    127.8          0             0.68    0.68 [0.61, 0.74]       0.48         -0.21          -0.40 [-0.54, -0.26]            
+
+reverse (both exactas of a pair, the order not asked)
+ cut      kind  winners expected  no ticket paid/fair SELECT CONFIRM          90% GBP2 on it return SELECT return CONFIRM           90%  reads
+rank   1 and 2      519    528.5          1             0.80    0.81 [0.80, 0.82]       0.81         -0.23          -0.19 [-0.27, -0.11]      
+rank   1 and 3      339    321.5          0             0.77    0.79 [0.78, 0.81]       0.79         -0.14          -0.23 [-0.33, -0.13]      
+rank   1 and 4      184    208.0          0             0.78    0.79 [0.77, 0.81]       0.78         -0.32          -0.28 [-0.42, -0.14]      
+rank  1 and 5+      346    377.7          1             0.80    0.84 [0.82, 0.86]       0.79         -0.28          -0.22 [-0.31, -0.13]      
+rank   2 and 3      192    186.0          0             0.72    0.75 [0.73, 0.77]       0.74         -0.24          -0.24 [-0.37, -0.11]      
+rank   2 and 4      107    121.6          0             0.75    0.78 [0.75, 0.80]       0.76         -0.37          -0.28 [-0.48, -0.09]      
+rank  2 and 5+      222    225.5          0             0.78    0.78 [0.76, 0.80]       0.73         -0.26          -0.20 [-0.32, -0.07]      
+rank   3 and 4      100     85.6          0             0.71    0.71 [0.67, 0.75]       0.69         -0.12          -0.24 [-0.43, -0.03]      
+rank  3 and 5+      181    162.1          0             0.75    0.78 [0.75, 0.81]       0.72         -0.20          -0.07  [-0.24, 0.10]      
+rank  4 and 5+      133    124.1          0             0.76    0.72 [0.66, 0.78]       0.63         -0.20          -0.21 [-0.40, -0.01]      
+rank 5+ and 5+      160    142.3          0             0.70    0.72 [0.68, 0.76]       0.59         -0.17          -0.26 [-0.41, -0.12]      
+
+quinella
+ cut              kind  winners expected  no ticket paid/fair SELECT CONFIRM  90% GBP2 on it return SELECT return CONFIRM 90%        reads
+ all every combination       19     19.0          0             0.85         [, ]                    -0.15                [, ] few winners
+rank           1 and 2        7      3.4          0             0.93         [, ]                     0.90                [, ] few winners
+rank           1 and 3        0      2.2          0                          [, ]                    -1.00                [, ] few winners
+rank           1 and 4        0      1.4          0                          [, ]                    -1.00                [, ] few winners
+rank          1 and 5+        3      3.5          0             1.00         [, ]                    -0.13                [, ] few winners
+rank           2 and 3        1      1.3          0             1.01         [, ]                    -0.21                [, ] few winners
+rank           2 and 4        1      0.8          0             0.61         [, ]                    -0.21                [, ] few winners
+rank          2 and 5+        1      1.9          0             0.65         [, ]                    -0.66                [, ] few winners
+rank           3 and 4        1      0.5          0             0.71         [, ]                     0.35                [, ] few winners
+rank          3 and 5+        2      1.3          0             0.83         [, ]                     0.23                [, ] few winners
+rank          4 and 5+        0      1.0          0                          [, ]                    -1.00                [, ] few winners
+rank         5+ and 5+        3      1.7          0             0.66         [, ]                     0.15                [, ] few winners
+
+swinger
+          cut              kind  winners expected  no ticket paid/fair SELECT CONFIRM          90% GBP2 on it return SELECT return CONFIRM           90%                     reads
+          all every combination     4827   4827.0          0             1.09    1.07 [1.02, 1.12]       0.89          0.09           0.07   [0.02, 0.12]      pays, not over fair
+         rank           1 and 2      574    606.7          0             1.89    2.11 [1.78, 2.50]       1.81          0.69           1.10   [0.74, 1.53] LEAD: over fair and pays
+         rank           1 and 3      456    466.7          0             1.76    1.30 [1.15, 1.45]       1.16          0.85           0.17  [-0.00, 0.35]                over fair
+         rank           1 and 4      314    352.0          0             1.39    1.26 [1.09, 1.45]       1.07          0.25           0.12  [-0.08, 0.33]                over fair
+         rank          1 and 5+      812    805.5          0             1.17    1.11 [1.01, 1.22]       0.89          0.22           0.07  [-0.05, 0.21]                         
+         rank           2 and 3      375    361.4          0             1.21    1.01 [0.90, 1.13]       0.88          0.25           0.05  [-0.12, 0.24]                         
+         rank           2 and 4      246    265.6          0             0.87    0.91 [0.77, 1.06]       0.79         -0.24          -0.11  [-0.32, 0.11]                         
+         rank          2 and 5+      619    592.0          0             0.77    0.80 [0.73, 0.88]       0.63         -0.23          -0.11  [-0.23, 0.00]                         
+         rank           3 and 4      217    196.6          0             0.78    0.72 [0.62, 0.82]       0.63         -0.14          -0.20 [-0.36, -0.02]                         
+         rank          3 and 5+      454    442.0          0             0.68    0.66 [0.60, 0.71]       0.54         -0.28          -0.35 [-0.45, -0.25]                         
+         rank          4 and 5+      337    347.4          0             0.67    0.55 [0.51, 0.60]       0.45         -0.35          -0.46 [-0.54, -0.37]                         
+         rank         5+ and 5+      423    391.2          0             0.49    0.48 [0.43, 0.52]       0.35         -0.49          -0.47 [-0.56, -0.37]                         
+        field               2-7     1173   1173.0          0             0.99    0.97 [0.92, 1.03]       0.88         -0.01          -0.03  [-0.08, 0.03]                         
+        field              8-11     2481   2481.0          0             1.04    1.09 [1.01, 1.17]       0.90          0.04           0.09   [0.01, 0.17]      pays, not over fair
+        field             12-15     1044   1044.0          0             1.27    1.13 [1.05, 1.21]       0.92          0.27           0.13   [0.05, 0.21]      pays, not over fair
+        field               16+      129    129.0          0             1.20    1.15 [1.04, 1.24]       0.91          0.20           0.15   [0.04, 0.24]      pays, not over fair
+     handicap          handicap     3204   3204.0          0             0.98    0.97 [0.93, 1.00]       0.81         -0.02          -0.03  [-0.07, 0.00]                         
+     handicap             other     1623   1623.0          0             1.32    1.25 [1.14, 1.38]       1.05          0.32           0.25   [0.14, 0.38] LEAD: over fair and pays
+         code              flat      759    759.0          0             1.11                 [, ]                     0.11                          [, ]              few winners
+         code                aw     1677   1677.0          0             1.18    1.10 [1.04, 1.15]       0.93          0.18           0.10   [0.04, 0.15]      pays, not over fair
+         code            hurdle     1512   1512.0          0             1.09    1.12 [1.02, 1.25]       0.93          0.09           0.12   [0.02, 0.25]      pays, not over fair
+         code             chase      669    669.0          0             0.88    0.91 [0.86, 0.95]       0.76         -0.12          -0.09 [-0.14, -0.05]                         
+         code            nhflat      210    210.0          0             0.94    1.01 [0.86, 1.20]       0.79         -0.06           0.01  [-0.14, 0.20]                         
+      country                GB     4827   4827.0          0             1.09    1.07 [1.02, 1.12]       0.89          0.09           0.07   [0.02, 0.12]      pays, not over fair
+         pool       under 1,000     4698   4698.0          0             1.07    1.07 [1.02, 1.12]       0.90          0.07           0.07   [0.02, 0.12]      pays, not over fair
+         pool       1,000-3,000       78     78.0          0             2.03    1.10 [0.91, 1.29]       0.81          1.03           0.10  [-0.09, 0.29]                         
+         pool            3,000+       51     51.0          0             1.06                 [, ]                     0.06                          [, ]              few winners
+fair dividend          under 10     3032   3071.4          0             1.33    1.27 [1.19, 1.36]       1.09          0.31           0.26   [0.19, 0.34] LEAD: over fair and pays
+fair dividend             10-30     1320   1275.6          0             0.78    0.73 [0.68, 0.77]       0.57         -0.19          -0.25 [-0.31, -0.19]                         
+fair dividend            30-100      416    402.6          0             0.63    0.53 [0.47, 0.60]       0.35         -0.33          -0.48 [-0.57, -0.39]                         
+fair dividend           100-300       48     65.7          0             0.32    0.35 [0.20, 0.54]       0.16         -0.75          -0.77 [-0.90, -0.63]              few winners
+fair dividend              300+       11     11.8          0             0.11    0.32 [0.13, 0.50]       0.11         -0.93          -0.59 [-0.89, -0.19]              few winners
+
+trifecta
+          cut              kind  winners expected  no ticket paid/fair SELECT CONFIRM          90% GBP2 on it return SELECT return CONFIRM           90%        reads
+          all every combination     2466   2466.0         58             0.79    0.79 [0.78, 0.80]       0.66         -0.22          -0.23 [-0.24, -0.21]            
+         rank          1 over 2      304    307.4          1             0.84    0.81 [0.79, 0.83]       0.78         -0.15          -0.22 [-0.34, -0.09]            
+         rank          1 over 3      228    198.7          0             0.78    0.81 [0.78, 0.84]       0.78         -0.05          -0.15 [-0.27, -0.03]            
+         rank          1 over 4      114    133.0          0             0.78    0.81 [0.76, 0.86]       0.74         -0.32          -0.32 [-0.51, -0.12]            
+         rank         1 over 5+      242    249.8          2             0.88    0.86 [0.82, 0.90]       0.69         -0.15          -0.18 [-0.32, -0.04]            
+         rank          2 over 1      214    215.2          0             0.81    0.85 [0.82, 0.88]       0.80         -0.25          -0.09  [-0.21, 0.05]            
+         rank          2 over 3      111    100.2          0             0.69    0.71 [0.68, 0.76]       0.67         -0.16          -0.31 [-0.46, -0.15]            
+         rank          2 over 4       63     68.9          0             0.72    0.72 [0.67, 0.78]       0.65         -0.47          -0.18  [-0.44, 0.08]            
+         rank         2 over 5+      144    135.2          3             0.77    0.79 [0.72, 0.86]       0.55         -0.22          -0.14  [-0.35, 0.08]            
+         rank          3 over 1      107    119.7          0             0.76    0.76 [0.72, 0.81]       0.71         -0.30          -0.35 [-0.48, -0.21]            
+         rank          3 over 2       79     84.2          0             0.69    0.70 [0.66, 0.74]       0.63         -0.43          -0.24 [-0.43, -0.05]            
+         rank          3 over 4       51     45.1          0             0.70    0.67 [0.59, 0.76]       0.51         -0.23          -0.22  [-0.49, 0.09]            
+         rank         3 over 5+      115     92.1          4             0.82    0.83 [0.77, 0.90]       0.60         -0.12           0.16  [-0.12, 0.46]            
+         rank          4 over 1       67     73.7          0             0.85    0.71 [0.66, 0.76]       0.65         -0.28          -0.30 [-0.51, -0.07]            
+         rank          4 over 2       44     52.0          0             0.69    0.86 [0.71, 1.01]       0.66         -0.31          -0.44 [-0.71, -0.14] few winners
+         rank          4 over 3       46     40.0          0             0.74    0.86 [0.78, 0.93]       0.66         -0.02          -0.21  [-0.52, 0.13] few winners
+         rank         4 over 5+       70     67.5          2             0.77    0.77 [0.71, 0.85]       0.50         -0.26          -0.18  [-0.42, 0.07]            
+         rank         5+ over 1      103    126.4          8             0.90    0.81 [0.71, 0.91]       0.51         -0.33          -0.38 [-0.56, -0.19]            
+         rank         5+ over 2       77     89.4          6             0.84    0.78 [0.70, 0.87]       0.55         -0.37          -0.34 [-0.51, -0.17]            
+         rank         5+ over 3       65     69.5          6             0.82    0.79 [0.64, 0.98]       0.50         -0.25          -0.40 [-0.62, -0.16]            
+         rank         5+ over 4       63     56.1          5             0.89    0.82 [0.68, 0.95]       0.48         -0.05          -0.19  [-0.49, 0.12]            
+         rank        5+ over 5+      159    141.8         21             0.71    0.67 [0.60, 0.75]       0.32         -0.29          -0.38 [-0.52, -0.23]            
+        field               2-7      791    791.0          0             0.78    0.80 [0.78, 0.82]       0.75         -0.22          -0.20 [-0.22, -0.18]            
+        field              8-11      979    979.0          6             0.80    0.82 [0.80, 0.84]       0.67         -0.20          -0.19 [-0.21, -0.17]            
+        field             12-15      563    563.0         25             0.81    0.76 [0.73, 0.80]       0.53         -0.22          -0.27 [-0.31, -0.23]            
+        field               16+      133    133.0         27             0.69    0.65 [0.58, 0.73]       0.44         -0.45          -0.48 [-0.56, -0.40]            
+     handicap          handicap     1496   1496.0         42             0.79    0.79 [0.77, 0.80]       0.63         -0.23          -0.23 [-0.25, -0.22]            
+     handicap             other      970    970.0         16             0.79    0.80 [0.78, 0.82]       0.70         -0.22          -0.21 [-0.24, -0.19]            
+         code              flat      375    375.0         13             0.80                 [, ]                    -0.23                          [, ] few winners
+         code                aw      703    703.0          9             0.79    0.82 [0.80, 0.84]       0.65         -0.22          -0.19 [-0.21, -0.17]            
+         code            hurdle      821    821.0         26             0.79    0.78 [0.76, 0.80]       0.66         -0.24          -0.25 [-0.27, -0.22]            
+         code             chase      460    460.0          9             0.79    0.78 [0.75, 0.80]       0.66         -0.22          -0.25 [-0.28, -0.22]            
+         code            nhflat      107    107.0          1             0.80    0.77 [0.71, 0.83]       0.65         -0.20          -0.25 [-0.31, -0.18]            
+      country                GB     1912   1912.0         10             0.80    0.80 [0.79, 0.82]       0.69         -0.20          -0.20 [-0.21, -0.19]            
+      country                IE      554    554.0         48             0.78    0.74 [0.70, 0.78]       0.51         -0.29          -0.33 [-0.38, -0.28]            
+         pool       under 1,000      255    255.0         35             0.73    0.71 [0.64, 0.78]       0.45         -0.35          -0.42 [-0.50, -0.33]            
+         pool       1,000-3,000      966    966.0         20             0.79    0.78 [0.76, 0.80]       0.62         -0.22          -0.23 [-0.26, -0.21]            
+         pool            3,000+     1245   1245.0          3             0.81    0.81 [0.80, 0.82]       0.71         -0.19          -0.19 [-0.21, -0.18]            
+fair dividend          under 10      118    111.7          0             0.84    0.83 [0.78, 0.89]       0.83         -0.09          -0.16 [-0.29, -0.01]            
+fair dividend             10-30      285    298.6          0             0.82    0.82 [0.80, 0.85]       0.81         -0.26          -0.16 [-0.25, -0.07]            
+fair dividend            30-100      561    566.5          0             0.79    0.82 [0.80, 0.84]       0.78         -0.18          -0.23 [-0.29, -0.17]            
+fair dividend           100-300      610    600.4          0             0.79    0.81 [0.78, 0.83]       0.70         -0.23          -0.14 [-0.21, -0.07]            
+fair dividend              300+      892    888.8         58             0.79    0.74 [0.71, 0.77]       0.44         -0.25          -0.32 [-0.39, -0.26]            
+
+============================================================
+4. Is the shortfall the same for every kind?   [30 s]
+    pool           cut  winners  p, typical  p, mean      lowest mean     highest mean
+  exacta          rank     2481      0.0005   0.0005    3 over 4 0.70   5+ over 1 0.84
+  exacta         field     2481      0.2114   0.0275         2-7 0.76       12-15 0.78
+  exacta      handicap     2481      0.0465   0.0875       other 0.77    handicap 0.78
+  exacta          code     2481      0.2149   0.0415      nhflat 0.75        flat 0.79
+  exacta       country     2481      0.0005   0.0005          IE 0.75          GB 0.78
+  exacta          pool     2481      0.0165   0.0375 under 1,000 0.74      3,000+ 0.78
+  exacta fair dividend     2481      0.0005   0.0005        300+ 0.68    under 10 0.80
+ swinger          rank     4827      0.0005   0.0005   5+ and 5+ 0.48     1 and 2 2.00
+ swinger         field     4827      0.7161   0.0375         2-7 0.98       12-15 1.21
+ swinger      handicap     4827      0.6797   0.0005    handicap 0.97       other 1.28
+ swinger          code     4827      0.8936   0.0525       chase 0.89          aw 1.13
+ swinger          pool     4827      0.3968   0.0280      3,000+ 1.06 1,000-3,000 1.78
+ swinger fair dividend     4827      0.0005   0.0005     100-300 0.33    under 10 1.30
+trifecta          rank     2408      0.0005   0.0005    3 over 4 0.69   1 over 5+ 0.87
+trifecta         field     2408      0.0005   0.0005         16+ 0.68        8-11 0.81
+trifecta      handicap     2408      0.6642   0.6592    handicap 0.79       other 0.80
+trifecta          code     2408      0.6782   0.3943       chase 0.78          aw 0.81
+trifecta       country     2408      0.0005   0.0045          IE 0.76          GB 0.80
+trifecta          pool     2408      0.0005   0.0005 under 1,000 0.72      3,000+ 0.81
+trifecta fair dividend     2408      0.0005   0.0115        300+ 0.77    under 10 0.84
+   p: the chance of a split this wide if every kind paid the same. 40 tests: read a p under 0.0013 as a difference (Bonferroni). The shuffles treat a race's three swinger pairs as three draws, so those p are a little small.
+
+============================================================
+5. Twelve fixed rules   [33 s]
+   rules counted for the deflated Sharpe: 2,281 (the ledger's 2,281, this test among them)
+   SELECT 2026-10-06 to 2026-11-15, 41 race days; CONFIRM to 2026-12-21, 36 race days; GBP 1 a race, spread over the rule's combinations in proportion to their chance
+rule     pool                                                                              what     races SELECT CONFIRM               90% hits/expected paid/fair 5% worse ordered 3 min out GBP10 of ours in  no ticket their pools   DSR
+  X1   exacta                                              the favourite over the 2nd favourite 1404/1079 -20.8%  -23.2%   -37.0% to -8.7%     133/139.3      0.79   -27.1%     -29.7% (1079)           -25.8%          0       +0.0% 0.000
+  X2   exacta                                                        the favourite over the 3rd 1404/1079  -9.0%  -22.3%  -34.3% to -10.6%       93/88.3      0.78   -26.2%     -21.1% (1079)           -25.4%          0       +0.0% 0.000
+  X3   exacta                                                        the favourite over the 4th 1373/1061 -23.6%  -31.8%  -50.7% to -11.8%       51/59.0      0.81   -35.3%     -18.7% (1061)           -36.9%          0       +0.0% 0.000
+  X4   exacta                                              the 2nd favourite over the favourite 1404/1079 -30.9%   -9.0%   -22.2% to +5.4%      105/98.2      0.84   -13.6%     -17.8% (1079)           -13.2%          0       +0.0% 0.000
+  X5   exacta                                the favourite over each horse ranked 5th or longer 1296/1024 -32.5%  -20.4%   -34.0% to -5.4%     106/109.7      0.83   -24.4%     -22.7% (1024)           -24.1%          0       +0.0% 0.000
+  X6   exacta                                each horse ranked 5th or longer over the favourite 1296/1024 -43.2%  -34.9%  -52.5% to -15.4%       47/54.1      0.86   -38.1%     -31.1% (1024)           -41.2%          1      +12.9% 0.000
+  X7   exacta                                             the first three in the betting, boxed 1404/1079 -20.9%  -23.7%  -29.3% to -17.7%     459/461.2      0.80   -27.5%     -26.3% (1079)           -24.1%          0       +0.0% 0.000
+  S1  swinger                                              the favourite with the 2nd favourite   859/750 +60.1%  +90.2% +63.3% to +119.4%     301/301.3      2.11   +80.7%      +68.0% (750)           +18.7%          0       +0.0% 1.000
+  S2  swinger                                the favourite with each horse ranked 5th or longer   859/750 +15.4%   -0.4%  -12.5% to +12.0%     355/367.7      1.11    -5.4%       -3.3% (750)           -21.7%          0       +0.0% 0.021
+  T1 trifecta                                             the first three in the betting, boxed 1394/1072 -30.7%  -28.0%  -40.2% to -14.5%     176/185.4      0.82   -31.6%     -24.9% (1072)           -30.5%          0       +0.0% 0.000
+  M1   exacta                                          the exacta our own price makes likeliest 1373/1039 -11.9%  -18.9%   -34.5% to -2.5%     114/118.1      0.78   -22.9%     -18.9% (1039)           -22.4%          0       +0.0% 0.000
+  M2   exacta the exacta our price underrates most against the market (chance 2%+, ours 1.25x+)  1061/855 -32.3%  -32.9%   -59.6% to +0.1%       30/32.0      0.70   -36.3%      -19.5% (828)           -39.7%          0       +0.0% 0.000
+
+   X1  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X2  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X3  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X4  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X5  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X6  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   X7  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   S1  PASS
+   S2  FAIL: interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   T1  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   M1  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   M2  FAIL: not chosen, interval, deflated Sharpe, 5% worse, order three minutes out, GBP 10 of ours in the pool
+   from hits/expected to 'their pools' CONFIRM's; the deflated Sharpe on every day. paid/fair is on the hits. 'no ticket': our combination won and nobody held it, so no dividend was declared. It is counted as lost in every return; 'their pools' is what those pools would have added to a return if ours had been the only ticket.
+
+============================================================
+6. Power, and the reading
+   the 90% interval on CONFIRM is a rule's return give or take 14.2% at the median rule (5.8% to 29.8%): an edge smaller than that cannot be seen on this record.
+   READING: PASS, worth a second look by hand: S1
+   paid / fair is read to within 0.04 at the median kind of 118 with 20+ winners on CONFIRM
+   kinds flagged (leads only: the best of many, to be registered again before anything): swinger all every combination (pays, not over fair); swinger rank 1 and 2 (LEAD: over fair and pays); swinger rank 1 and 3 (over fair); swinger rank 1 and 4 (over fair); swinger field 8-11 (pays, not over fair); swinger field 12-15 (pays, not over fair); swinger field 16+ (pays, not over fair); swinger handicap other (LEAD: over fair and pays); swinger code aw (pays, not over fair); swinger code hurdle (pays, not over fair); swinger country GB (pays, not over fair); swinger pool under 1,000 (pays, not over fair); swinger fair dividend under 10 (LEAD: over fair and pays)
+   done in 36 s

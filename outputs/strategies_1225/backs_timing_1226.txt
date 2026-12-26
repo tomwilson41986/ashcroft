@@ -1,0 +1,27 @@
+  2026-12-24: no ledger (NoSuchKey)
+
+49 days with backs. GBP staked a day: mean 2,579, middle 2,524, tenth to ninetieth 1,699 to 3,845, most 4,000
+share of the day's money on, minutes after the first bet: 5: 29% (worst day 6%); 10: 32% (worst day 10%); 15: 33% (worst day 11%); 20: 35% (worst day 11%); 25: 35% (worst day 12%); 30: 36% (worst day 12%); 45: 41% (worst day 16%); 60: 53% (worst day 22%)
+GBP still to go on after 15 minutes: middle 1,631, ninetieth 2,466, most 3,171
+GBP still to go on after 20 minutes: middle 1,618, ninetieth 2,427, most 3,152
+GBP still to go on after 30 minutes: middle 1,560, ninetieth 2,340, most 3,111
+days the funds ran short:
+       day first  staked  horses_short  rows_short
+2026-12-26 05:17  3607.0           172         173
+
+last 14:
+       day first  staked  by15  by20  by30  left20  horses_short
+2026-12-10 05:22 2597.77  0.22  0.26  0.28 1918.57             0
+2026-12-11 05:22 3036.48  0.54  0.54  0.56 1390.18             0
+2026-12-12 05:20 3403.23  0.42  0.43  0.44 1943.39             0
+2026-12-13 05:19 2323.57  0.26  0.27  0.29 1696.84             0
+2026-12-14 05:23 2530.41  0.40  0.40  0.41 1519.50             0
+2026-12-15 05:22  641.82  0.25  0.25  0.27  478.64             0
+2026-12-16 05:25 2395.53  0.28  0.30  0.31 1676.51             0
+2026-12-17 05:26 3054.90  0.16  0.17  0.20 2525.63             0
+2026-12-18 05:16 2247.96  0.25  0.26  0.28 1652.61             0
+2026-12-19 05:17 3640.50  0.36  0.36  0.38 2333.15             0
+2026-12-20 05:16 1191.63  0.37  0.39  0.41  728.30             0
+2026-12-21 05:22 2125.55  0.32  0.33  0.37 1433.40             0
+2026-12-22 05:17 1759.14  0.39  0.39  0.41 1065.01             0
+2026-12-26 05:17 3607.21  0.81  0.83  0.87  627.46           172
