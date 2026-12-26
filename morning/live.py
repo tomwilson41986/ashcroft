@@ -139,7 +139,9 @@ def s3_get(key: str) -> bytes | None:
 
 
 def s3_put(key: str, body: bytes) -> None:
-    _s3().put_object(Bucket=bucket(), Key=key, Body=body)
+    """Gives up soon: the ledger is copied between a matched back and its lay at SP, and an S3 that hangs must not hold the
+    lay up; the next copy has every row."""
+    _s3(**S3_QUICK).put_object(Bucket=bucket(), Key=key, Body=body)
 
 
 def _fail(why: str) -> None:

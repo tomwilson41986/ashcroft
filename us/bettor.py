@@ -717,6 +717,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--trade", action="store_true")
     ap.add_argument("--settle", action="store_true")
+    ap.add_argument("--if-unsettled", action="store_true", help="with --settle: nothing for a day settled already")
     ap.add_argument("--live", action="store_true", help="real orders (also needs US_LIVE=yes)")
     ap.add_argument("--date", default=None, help="the US racing day (default today, UK)")
     ap.add_argument("--until", default="04:30", help="UK time to stop (before 12:00: the next morning)")
@@ -732,6 +733,9 @@ def main(argv=None) -> int:
     data = BetfairData(source="us_bets")
     ex = LiveExchange(data) if live else PaperExchange(data)
     ex.login()
+    if a.settle and a.if_unsettled and store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}_settled.json") is not None:
+        log.info("%s is settled already: its record is left as it is", day)
+        return 0
     if a.settle:
         raw = store.get(f"{LEDGER_PREFIX}/{day:%Y-%m-%d}.jsonl") or b""
         bets = [json.loads(x) for x in raw.decode().splitlines() if x.strip()]

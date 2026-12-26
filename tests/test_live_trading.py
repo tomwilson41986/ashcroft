@@ -1148,6 +1148,15 @@ def test_the_accounts_amounts_go_to_s3_and_the_email_and_never_to_the_public_log
     assert mailed["funds_start"]["available"] == mailed["funds_end"]["available"] == out["funds_end"]["available"] == 1520.37
 
 
+def test_a_trading_run_says_it_has_started_even_when_the_funds_could_not_be_read(monkeypatch):
+    import auto_trade
+    puts = {}
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: type("S3", (), {"put_object": lambda s, Bucket, Key, Body: puts.update({Key: Body})})())
+    for job in ("trade", "settle"):
+        auto_trade.keep_funds(date(2027, 1, 16), "live", f"funds_{job}_045012.json", None, None, [])
+    assert list(puts) == ["trading/private/live/2027-01-16/funds_trade_045012.json"]     # pipeline/retrained.py started
+
+
 def test_how_the_account_stands_is_said_in_words():
     import auto_trade
     said = [auto_trade.funds_words(f, LIVE.limits) for f in ({"available": 4000.0}, {"available": 3999.99}, {}, None)]

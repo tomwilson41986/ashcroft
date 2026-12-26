@@ -15,9 +15,10 @@ name: US night (markets on the Exchange Stream; the US picks bettor)
 # 51598203745), and the 653 of 3-16 Dec had a CLV of -3.62% (95% -5.31 to -1.89; reports/us_racing_review_1217.md
 # section 3, action 1: "Move the picks to paper at the BSP, or keep GBP2 with limits set"). Two locks: the bettor is
 # never given --live, and US_LIVE is 'no' in its environment (us/bettor.py needs both for a real order). All else carries on: the recorder, the settle of the day
-# before (it reads Betfair's record of our real bets and needs neither lock open, so the run of 27 Dec settles the
+# before, and of the one before that when it is not settled yet (it reads Betfair's record of our real bets and needs neither lock open, so the run of 27 Dec settles the
 # last real night, 26 Dec), the paper bets (us/bets/<day>_paper.jsonl, never the live <day>.jsonl) and the status
-# check. The way back, on the owner's word only and in one change: US_LIVE: ${{ vars.US_LIVE }} in the step's env, the
+# check. The way back, on the owner's word only and in one change: us/bettor.py
+# stop_check made to fail safe first (it reads a STOP object S3 will not give as not set), US_LIVE: ${{ vars.US_LIVE }} in the step's env, the
 # bettor's --live branch as it was at commit 4aa9e0e7, "on_paper" taken out of horse-us-picks.json, and the two tests
 # that hold this (tests/test_us_bettor_paper.py; the us.bettor line of tests/test_workflow_guards.py).
 # Do not re-run a night from before 27 Dec 2026: GitHub runs that commit's own file, which reads US_LIVE and bets.
@@ -94,7 +95,7 @@ jobs:
           BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$YDAY" || echo "::warning::yesterday's US bets not settled"
           # and the day before again, for a night whose one try failed (26 Dec 2026, the last with real bets, among them)
           BEFORE=$(date -u -d '2 days ago' +%F)
-          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$BEFORE" || echo "::warning::the US bets of $BEFORE not settled"
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --if-unsettled --date "$BEFORE" || echo "::warning::the US bets of $BEFORE not settled"
           # the picks: us/picks/live/<day>.csv if made by hand, else the Power Picks download in S3 (us-power-picks.yml)
           # on paper from 27 Dec 2026 whatever the repository variable US_LIVE says: the header has why and the way back
           BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"

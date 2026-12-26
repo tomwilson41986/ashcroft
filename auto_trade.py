@@ -359,8 +359,9 @@ def funds_words(funds: dict | None, limits) -> str:
 def keep_funds(day: date, mode: str, name: str, start: dict | None, end: dict | None, during: list) -> None:
     """The account's funds as a run read them (at its start, at each hold for want of funds, at its end) to an S3 file of
     the run's own, under trading/private/: the evening queries print the .json files of trading/live/<day>/ to public
-    logs, so no amount of the account's goes there (26 Dec 2026). A trading run's file also says that it has started."""
-    if not (start or end or during):
+    logs, so no amount of the account's goes there (26 Dec 2026). A trading run's file also says that
+    it has started (pipeline/retrained.py started), so it is written even when the funds could not be read."""
+    if not (start or end or during or name.startswith("funds_trade_")):
         return
     try:
         body = json.dumps({"start": start, "during": during, "end": end}, indent=2, default=str)

@@ -48,7 +48,7 @@ def test_the_night_job_bets_on_paper_with_us_live_yes_and_records_and_settles_as
     bettor = [c for _, c in got if c.startswith("-m us.bettor")]
     assert not any("--live" in c for _, c in got) and {live for live, _ in got} == {"no"}          # the two locks
     assert re.fullmatch(r"-m us\.bettor --settle --date \d{4}-\d{2}-\d{2}", bettor[0])               # yesterday first
-    assert re.fullmatch(r"-m us\.bettor --settle --date \d{4}-\d{2}-\d{2}", bettor[1]) and bettor[1] < bettor[0]  # and the day before
+    assert re.fullmatch(r"-m us\.bettor --settle --if-unsettled --date \d{4}-\d{2}-\d{2}", bettor[1]) and bettor[1][-10:] < bettor[0][-10:]
     assert bettor[2:] == ["-m us.bettor --trade --until 04:45"]
     rest = sorted(re.sub(r"\d{4}-\d{2}-\d{2}", "DAY", c) for _, c in got if not c.startswith("-m us.bettor"))
     assert rest == ["-m us.stream_record --check-status --date DAY --until 04:45", "-m us.stream_record --until 04:45"]
@@ -130,6 +130,9 @@ def test_last_nights_real_bets_are_settled_by_the_paper_job(night, monkeypatch):
     assert (out["bets_logged"], out["settled"], out["profit_gbp"], out["by_kind"]["win"]) == (1, 1, 6.0, 6.0)
     assert json.loads(Store.d["us/bets/2026-12-26_settled.json"])["cleared"][0]["customerOrderRef"] == ref
     assert [(r["ref"], r["bsp"], r["profit"]) for r in _rows("us/bets/2026-12-26_bets_bsp.csv")] == [(ref, "4.4", "6.0")]
+    was = dict(Store.d)                                       # the night after: settled already, so a poorer second read is not taken
+    monkeypatch.setattr(Data, "settled", [])
+    assert b.main(["--settle", "--if-unsettled", "--date", "2026-12-26"]) == 0 and Store.d == was
 
 
 @pytest.mark.parametrize("args,var", [((), "yes"), (("--live",), "no")])            # either lock alone holds it

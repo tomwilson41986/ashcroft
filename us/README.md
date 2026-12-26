@@ -72,7 +72,7 @@ recommendation was to stop its real bets). `us-stream.yml` never gives it `--liv
 whatever the repository variable says; the code sends a real order only with both. Its real bets lost: 880 settled
 3-23 Dec at -GBP286.51 before commission (the settle lines of us-stream runs 47347662295 to 51598203745), and the 653
 of 3-16 Dec had a CLV of -3.62% (95% -5.31 to -1.89; `reports/us_racing_review_1217.md` section 3). The recorder, the
-settle of the day before and every record below carry on. The way back is in the header of `us-stream.yml` and in
+settle of the day before (and of the one before that, if not settled yet) and every record below carry on. The way back is in the header of `us-stream.yml` and in
 `desk/strategies/horse_racing/horse-us-picks.json` (`on_paper`), its registration. No edge is claimed for it.
 
 - The bet: a back of GBP2 (`STAKE`, the owner, 5 Dec 2026; GBP5 on 3-4 Dec) on each pick in the race's WIN market,
