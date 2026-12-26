@@ -505,6 +505,12 @@ class LaySession:
             return None
         return max(staked, self.live_orders[0]), backed | self.live_orders[1]
 
+    def backs_need(self) -> float:
+        """GBP the live trader may still want this morning: its day limit, or GBP live_reserve_per_runner for every runner
+        priced today when that is less (what its backs have staked before 08:00, ledger lay-book-bank-1226)."""
+        each = self.cfg["live_reserve_per_runner"]
+        return self.reserve if each is None else min(self.reserve, each * len(self.prices))
+
     def account_room(self, staked: float) -> float | None:
         """GBP of liability the account can carry for lays: what it has available, or its room under the exposure limit
         if that is less, after what the live trader may still stake. The trader's stakes are read before the funds, so
@@ -513,10 +519,10 @@ class LaySession:
         has, risk, limit = (_num(f.get(k)) for k in ("available", "exposure", "exposure_limit"))
         if has is None or risk is None or not limit:
             return None
-        kept = max(0.0, self.reserve - staked)
+        kept = max(0.0, self.backs_need() - staked) + self.cfg["spare"]
         room = min(has, abs(limit) - abs(risk)) - kept
         self.why_room = (f"GBP{has:,.2f} available, GBP{abs(risk):,.2f} at risk under a limit of GBP{abs(limit):,.2f}, "
-                         f"GBP{kept:,.2f} kept for the live trader: GBP{room:,.2f} for lays")
+                         f"GBP{kept:,.2f} kept for the live trader and the small ones: GBP{room:,.2f} for lays")
         low = self.funds["lowest_room"]
         self.funds["lowest_room"] = round(room if low is None else min(low, room), 2)
         return room
@@ -1036,7 +1042,7 @@ def trade(day: date, live: bool) -> int:
         return finish(s, why, red=True)
     log.info("%s %s: %d runners priced in %d markets, GBP%.0f of liability a day, GBP%.0f a race, GBP%.0f kept for the live "
              "trader", s.mode.capitalize(), day, len(s.prices), len(s.markets), cfg["params"]["day_liability"],
-             cfg["market_liability"], s.reserve)
+             cfg["market_liability"], s.backs_need())
     s.run()
     return finish(s)
 

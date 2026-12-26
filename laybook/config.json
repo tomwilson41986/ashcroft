@@ -1,5 +1,5 @@
 {
-  "note": "The lay book's own settings. params is the registered rule (desk/strategies/horse_racing/horse-lay-book.json) but for day_liability, GBP1,000 for the registered 4,000 (ledger lays-attack-1225: what the account can hold beside the live trader). day_loss is measured on the worst case, since no race is run in the window. live_reserve null keeps back the live trader's whole day limit (trading/config_live.json), less what it has staked; a number keeps back that many pounds instead (the owner's to set).",
+  "note": "The lay book's own settings. params is the registered rule (desk/strategies/horse_racing/horse-lay-book.json) but for day_liability, GBP1,000 for the registered 4,000 (ledger lays-attack-1225: what the account can hold beside the live trader). day_loss is measured on the worst case, since no race is run in the window. The backs' money comes first (the owner, 26 Dec 2026: \"Just work with the money we have\"): live_reserve_per_runner pounds for every runner priced that morning, what the live trader's backs have staked before 08:00 UK on four days in five (ledger lay-book-bank-1226), never more than live_reserve (null: its whole day limit, trading/config_live.json), less what it has staked; null keeps back the limit whatever the card. spare is left for the morning models and the other small bets.",
   "from": "05:15",
   "until": "07:30",
   "close_until": "07:40",
@@ -17,6 +17,8 @@
   "market_liability": 500.0,
   "day_loss": 1000.0,
   "live_reserve": null,
+  "live_reserve_per_runner": 7.5,
+  "spare": 150.0,
   "max_unclosed": 2,
   "max_book_age_s": 60,
   "commission": 0.02
