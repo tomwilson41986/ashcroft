@@ -2232,3 +2232,14 @@ account-day-1214,2026-12-26T19:37Z,note,horse_racing,,,,,,2074
 paper-agents-rescore-1104b,2026-12-26T19:37Z,note,horse_racing,,,,,,2075
 review-fixes-1226,2026-12-26T19:37Z,note,horse_racing,,,,,,2076
 clv-forward-live,2026-12-26T19:38Z,result,horse_racing,,,research-query.yml 51997943499,"{""bets"": 1539, ""days"": 30, ""halves"": [""+3.69% on 851 to 16 Oct"", ""+1.67% on 688 after""], ""net CLV"": ""+2.78% (90% by race +0.88 to +4.69)"", ""races"": 819, ""window"": ""2026-10-01 to 2026-10-31""}","PASS as registered: the interval is above zero and both date halves are positive, with 25 to 30 Sep not opened. Read once. Beside it, deciding nothing: 90% by day +0.62 to +4.82; deflated Sharpe 0.094 with 2,315 rules counted, so it is no basis for a new rule; at the best back recorded near 08:00 UK the same rule's bets lose 6.90% (-11.75 to -2.23; 950 bets, 19 days): the morning average price it is read at could not be had at 08:00. The registered comparison with the backtest's forecast for the same days stays open.",2077
+live-day-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2078
+account-day-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2079
+model-quality-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2080
+price-memory-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2081
+marks-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2082
+tote-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2083
+aw-served-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2084
+morning-live-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2085
+results-load-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2086
+settle-email-result-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2087
+runner-guard-1226,2026-12-26T22:53Z,result,horse_racing,,,,,,2088
