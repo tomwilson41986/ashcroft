@@ -27,7 +27,7 @@ while day <= date(2026, 12, 26):
             K = ["market_id", "selection_id"]
             s = d[d["event"] == "settle"].drop_duplicates(K, keep="last").set_index(K)
             g = b.groupby(K).apply(lambda x: (x["m"] * x["a"]).sum() / x["m"].sum(), include_groups=False)
-            x = b.assign(h=h).join(g.rename("mean"), on=K).join(s[["bsp", "avg_price"]].rename(columns={"avg_price": "cut"}), on=K)
+            x = b.drop(columns=["bsp"], errors="ignore").assign(h=h).join(g.rename("mean"), on=K).join(s[["bsp", "avg_price"]].rename(columns={"avg_price": "cut"}), on=K)
             x[["bsp", "cut"]] = x[["bsp", "cut"]].apply(pd.to_numeric, errors="coerce")
             x["ev"] = x["m"] * (x["a"] * (x["cut"].fillna(x["mean"]) / x["mean"]) / x["bsp"] - 1)
             val.append(x.dropna(subset=["ev"])[["h", "m", "ev"]].assign(day=day))
