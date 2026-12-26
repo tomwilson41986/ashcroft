@@ -29,6 +29,7 @@ OPEN = datetime(2026, 12, 27, 5, 15, tzinfo=UTC)
 M1, M2 = "1.101", "1.102"
 A, B, C, D = 11, 12, 21, 22
 CFG = LB.load_settings()
+WHOLE = {"live_reserve_per_runner": None, "spare": 0.0}         # the live trader's whole day limit kept back, as most of these tests have it
 CLOSING = LB.closing                                       # the real one: the sessions here run on a stand-in (_model)
 #: what the stand-in closing model expects of each horse's SP: A, B, C and D drift, the rest do not
 EXPECTED = {A: 6.0, B: 6.0, C: 6.0, D: 12.0}
@@ -135,7 +136,7 @@ def _session(acct, live=True, now=OPEN, ledger=None, stopped=lambda: "", reserve
     x._reread_waits = ()
     at = {"t": now}
     s = LB.LaySession(x, DAY, {k: 50.0 for k in ((M1, A), (M1, B), (M2, C), (M2, D))}, _markets(),
-                      {**CFG, "params": {**CFG["params"], **over}, **(cfg or {})}, reserve=reserve, model="", clock=lambda: at["t"],
+                      {**CFG, **WHOLE, "params": {**CFG["params"], **over}, **(cfg or {})}, reserve=reserve, model="", clock=lambda: at["t"],
                       live_ledger=ledger or (lambda: None), stopped=stopped)
     s.at = at
     return s
@@ -208,7 +209,7 @@ def _paper_on_the_replay(D, monkeypatch, **cfg):
     at = {"t": core.session_start(D, "win")}
     s = LB.LaySession(PaperLays(data), D.day, {(r.market_id, int(r.selection_id)): float(r.predicted_bfsp)
                                                for r in D.preds.itertuples()}, D.markets,
-                      {**CFG, "max_book_age_s": 360, "market_liability": 4000.0, "day_loss": 4000.0, **cfg}, reserve=4000.0,
+                      {**CFG, **WHOLE, "max_book_age_s": 360, "market_liability": 4000.0, "day_loss": 4000.0, **cfg}, reserve=4000.0,
                       model=tcfg.closing_model_novol, draws=2000, clock=lambda: at["t"])
     while at["t"] <= D.markets[0].start:
         data.now = at["t"]
@@ -316,6 +317,29 @@ def test_the_lays_take_only_what_is_over_the_live_traders_limit():
     _step(s)
     assert 240 < sum(o["risk"] for o in acct.ours("LAY")) <= 250.0 + 1e-6 and _held_by_backs(acct)
     assert s.funds["minutes"] == 1
+
+
+def test_the_backs_money_is_kept_by_the_size_of_the_card():
+    """The owner, 26 Dec 2026: "Just work with the money we have": GBP7.50 a priced runner for the backs, GBP150 for the
+    small bets, the rest for lays; never more than the live trader's day limit."""
+    assert (CFG["live_reserve_per_runner"], CFG["spare"], CFG["live_reserve"]) == (7.5, 150.0, None)
+    mine = {k: CFG[k] for k in WHOLE}
+
+    def laid(runners, bank, live=None):
+        acct = Account(bank=bank)
+        s = _session(acct, ledger=live, cfg={**mine, "market_liability": 4000.0})
+        s.prices.update({("1.900", n): 50.0 for n in range(runners - len(s.prices))})
+        for _ in range(3):
+            _step(s)
+        return s, sum(o["risk"] for o in acct.ours("LAY"))
+    s, risk = laid(350, 3500.0)
+    assert s.backs_need() == 2625.0 and 700 < risk <= 725.0 + 1e-6 and _held_by_backs(s.x.data.client)
+    s, risk = laid(723, 3500.0)                             # Boxing Day's card: the backs have it all
+    assert s.backs_need() == 4000.0 and risk == 0.0 and s.why_room and not s.faulty()
+    s, risk = laid(350, 2500.0, live=lambda: _ledger([("back", "1.999", 5, 1000.0)]))      # 1,000 of 3,500 staked already
+    assert 700 < risk <= 725.0 + 1e-6
+    s, risk = laid(20, 3500.0)                              # a small card: the lay book's own day is the limit
+    assert 900 < risk <= 1000.0 + 1e-6
 
 
 def test_betfairs_own_refusal_for_funds_is_said_and_ends_the_minute(caplog):

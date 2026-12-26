@@ -42,7 +42,7 @@
       "source": "outputs/strategies_1225/lays_attack_1225.txt part 2 (live1000, live3, liveserved3)"
     },
     {
-      "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; the live trader's day limit kept back from the account's funds and exposure limit; real orders from 27 Dec 2026 (LAY_BOOK_LIVE yes, --live and the live key together), paper with the repository variable LAY_BOOK_LIVE=no",
+      "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; GBP7.50 a priced runner (at most the live trader's day limit) and GBP150 kept back from the account's funds and exposure limit; real orders from 27 Dec 2026 (LAY_BOOK_LIVE yes, --live and the live key together), paper with the repository variable LAY_BOOK_LIVE=no",
       "source": "laybook/config.json; laybook/live.py; tests/test_laybook.py"
     }
   ],

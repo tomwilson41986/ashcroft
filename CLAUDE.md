@@ -153,7 +153,9 @@ python -m morning.live --settle --live
 # at the SP; GBP1,000 of liability a day, the live trader's money and horses first. Its own process on the football runner
 # (lay-book.yml), LIVE from 27 Dec 2026 (the owner, 26 Dec: "Go live with lay book"; order reference dlb): real orders with
 # LAY_BOOK_LIVE=yes, --live and the live key together; the repository variable LAY_BOOK_LIVE=no puts it back on paper, on
-# the delayed key. It keeps back what is left of the live trader's GBP4,000 day, so it lays nothing until the account holds more. The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
+# the delayed key. It shares
+# the bank (the owner, 26 Dec: "Just work with the money we have"): GBP7.50 a priced runner is kept for the live trader's backs
+# (at most its GBP4,000 day) and GBP150 for the small bets, so on a big card it lays nothing. The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
 # LAY_BOOK_LIVE at yes until every lay has its back
 python -m laybook.live --trade
 python -m laybook.live --settle --days 3
