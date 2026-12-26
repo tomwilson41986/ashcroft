@@ -384,12 +384,15 @@ class LaySession:
             log.error("Betfair's record of the orders was not read (%s): no new lay this minute", _err(exc))
             return False
         self.x.note_orders(orders)                   # a reply lost later is never settled by one of these
-        laid, closed, staked, backed, unsized = {}, {}, 0.0, set(), set()
+        laid, closed, staked, backed, unsized, hand = {}, {}, 0.0, set(), set(), {}
         for o in orders:
             who, key = str(o.get("customerOrderRef") or ""), (str(o["marketId"]), int(o["selectionId"]))
             size = float(o.get("sizeMatched") or 0.0)
             if who.startswith(f"{LIVE_TRADER}{self.day:%m%d}") and o.get("side") == "BACK" and size > 0:
                 staked, backed = staked + size, backed | {key}
+            elif not who:                            # placed on Betfair's site: no reference. A hand lay takes a back off
+                hand[key] = hand.get(key, 0.0) + (-size if o.get("side") == "LAY" else sp_stake(o)
+                                                  if o.get("orderType") == "MARKET_ON_CLOSE" else size)
             elif not who.startswith(f"{REF}{self.day:%m%d}"):
                 continue
             elif o.get("side") == "LAY" and size > 0:
@@ -401,13 +404,18 @@ class LaySession:
                 closed[key] = closed.get(key, 0.0) + got
                 if got <= 0 and o.get("status") != "EXECUTION_COMPLETE":
                     unsized.add(key)
+        for key, by_hand in hand.items():            # it closes a lay as ours would, up to what is owed: never backed again
+            owed = laid.get(key, (0.0, 0.0))[0] - closed.get(key, 0.0)
+            if owed > 0 and by_hand > 0 and key not in unsized:
+                closed[key] = closed.get(key, 0.0) + min(owed, by_hand)
         first, self.synced = not self.synced, True
         self.live_orders = (staked, backed)
         self.record = {k: round(s - closed.get(k, 0.0), 2) for k, (s, _) in laid.items() if k not in unsized}
         for key, (stake, cost) in laid.items():
             more = round(stake - (self.held[key].laid if key in self.held else 0.0), 2)
             if more >= PENNY:
-                price = cost / stake
+                had = self.held[key].cost if key in self.held else 0.0      # the price of what is missing, not of the whole
+                price = min(max((cost - had) / more, 1.01), self.cfg["params"]["max_price"])
                 self._took(key, more, price)
                 if first:                            # an earlier run's: its back may be on its way to the record too
                     self.held[key].unclear = self.clock()
@@ -576,17 +584,19 @@ class LaySession:
         return self._closing[mid][1]
 
     def size(self, it: Intent, read_at: datetime) -> Intent | None:
-        """The order as it stands now: the rule's size after every earlier fill, cut to the race's room and the limits.
+        """The order as it stands now: the rule's size after every earlier fill, cut to the race's and the horse's room and the limits.
         None: nothing to send."""
         key, smallest = (it.market_id, it.selection_id), self.cfg["params"]["min_stake"]
         it = self.algo.revise(it)
         if it is None or key in self.unclosed():
             return None                              # nothing wanted, or its last lay is not backed at the SP yet
         race = self.cfg["market_liability"] - sum(h.liability for k, h in self.held.items() if k[0] == key[0])
+        # the rule sizes at the best lay and tops up by stake, so a price that moves could take a horse past its figure
+        race = min(race, self.cfg["params"]["liability"] - (self.held[key].liability if key in self.held else 0.0))
         if it.liability() > race + 1e-9:
             it = replace(it, size=math.floor(max(race, 0.0) / (it.price - 1.0) * 100) / 100)
             if it.size < smallest:
-                self._once("skipped", key, "the race's liability is full", **_view(it))
+                self._once("skipped", key, "the race's or the horse's liability is full", **_view(it))
                 return None
         v = self.kernel.check(replace(it, book_age_s=(self.clock() - read_at).total_seconds()))
         if "the funds" in v.reason:
@@ -750,10 +760,11 @@ def settle_live(day: date, held: dict, data) -> dict:
     """What Betfair paid under our references (before commission); a horse with nothing settled is void when its book
     says it did not run, else unsettled."""
     runners, _ = closed_markets(data, sorted({k[0] for k in held}))
-    bets: dict = {}
+    bets, by_hand = {}, {}
     for o in data.cleared(sorted({k[0] for k in held})):
-        if str(o.get("customerOrderRef") or "").startswith(f"{REF}{day:%m%d}"):
-            bets.setdefault((str(o["marketId"]), int(o["selectionId"])), []).append(o)
+        who = str(o.get("customerOrderRef") or "")
+        if not who or who.startswith(f"{REF}{day:%m%d}"):
+            (bets if who else by_hand).setdefault((str(o["marketId"]), int(o["selectionId"])), []).append(o)
     out = {}
     for key in held:
         got, (status, sp) = bets.get(key, []), runners.get(key, (None, None))
@@ -764,7 +775,11 @@ def settle_live(day: date, held: dict, data) -> dict:
             continue
         stake = sum(float(o.get("sizeSettled") or 0) for o in lays)
         won = status == "WINNER" if status in ("WINNER", "LOSER") else sum(float(o.get("profit") or 0) for o in lays) < 0
-        out[key] = {"result": "WINNER" if won else "LOSER", "bsp": sp, "settled_price": round(price, 4),
+        # what ran without a back, on Betfair's own word: ours, and what was backed by hand net of what was laid by hand
+        size = lambda os, side: sum(float(o.get("sizeSettled") or 0) for o in os if o.get("side") == side)  # noqa: E731
+        hand = max(0.0, size(by_hand.get(key, []), "BACK") - size(by_hand.get(key, []), "LAY"))
+        out[key] = {"open": round(stake - size(backs, "BACK") - hand, 2),
+                    "result": "WINNER" if won else "LOSER", "bsp": sp, "settled_price": round(price, 4),
                     "locked": round(stake * (1 - price / sp), 2) if sp else None,
                     "pnl": round(sum(float(o.get("profit") or 0) for o in got), 2)}
     return out
@@ -782,7 +797,8 @@ def settle(day: date, mode: str, data, cfg: dict) -> dict | None:
     raw, rows = s3_read(s3_key(mode, day, "summary.json"), tries=4), read_ledger(mode, day)
     summary = json.loads(raw) if raw else None
     if rows is None or ((summary or {}).get("settled") or {}).get("unsettled") == 0:
-        return summary                               # no ledger: its morning laid nothing, and the summary says why
+        # no ledger: its morning laid nothing, and the summary says why. Settled already: that run said what was wrong
+        return {**summary, "again": True} if summary and rows is not None else summary
     rows, held = [r for r in rows if r["event"] != "settle"], {}
     for r in rows:
         if r["event"] in ("lay", "sync", "close", "sync_close"):
@@ -804,10 +820,14 @@ def settle(day: date, mode: str, data, cfg: dict) -> dict | None:
                                                       "model_price")},
                      "ts": now, "event": "settle", "asked": round(h["backed"], 2), "matched": round(stake, 2),
                      "avg_price": round(cost / stake, 4), "liability": round(cost - stake, 2), **res})
-    open_ = {k: round(sum(s for _, s, _ in h["fills"]) - h["backed"], 2) for k, h in held.items()
-             if mode == "live" and results[k]["result"] == "UNSETTLED"}
+    open_ = {k: results[k].get("open", round(sum(s for _, s, _ in h["fills"]) - h["backed"], 2)) for k, h in held.items()
+             if mode == "live" and results[k]["result"] != "REMOVED"}
     open_ = {k: v for k, v in open_.items() if v >= DUST}
     for key, owed in open_.items():
+        if results[key]["result"] != "UNSETTLED":
+            alarm(f"RAN NOT CLOSED: GBP{owed:.2f} laid on {held[key]['runner'] or key} has no back on Betfair's record, "
+                  f"and the race is settled ({results[key]['result']})")
+            continue
         alarm(f"NOT CLOSED: GBP{owed:.2f} laid on {held[key]['runner'] or key} has no back at the SP in the ledger. Only a "
               "settle with LAY_BOOK_LIVE=yes can place it (a STOP object keeps new lays off meanwhile), or a hand")
     done = [r for r in results.values() if r["result"] in ("WINNER", "LOSER")]
@@ -861,7 +881,8 @@ def words(out: dict) -> list[str]:
                     f"{_n(short['horses'], 'horse')}, in {_n(short['minutes'], 'minute')}.")
     left = r.get("not_closed", len(out.get("unclosed") or []))
     if left:
-        said.append(f"- **NOT CLOSED: {_n(left, 'lay')} without a back at the SP.** The red line on this run says which.")
+        said.append(f"- **NOT CLOSED: {_n(left, 'lay')} without a back at the SP.** The red line on "
+                    f"{'its first settle run' if out.get('again') else 'this run'} says which.")
     if r.get("horses") or r.get("void"):
         said.append(f"- Result after commission: {_gbp(r['locked_after_commission'])} with every lay closed evenly at the SP "
                     f"(the figure the tests read), {_gbp(r['pnl_after_commission'])} as the two orders pay. {r['horses']} ran, "
@@ -1020,6 +1041,12 @@ def trade(day: date, live: bool) -> int:
     if day != uk_today() or now() < first - EARLIEST:
         log.warning("Not the morning of %s, or hours before its window (%s UTC): nothing to do", day, f"{now():%d %b %H:%M}")
         return 0
+    if not live and live_left(day):                  # said at once, and the run is red whatever paper goes on to do
+        return max(1, trade_day(day, live, cfg, tcfg, now, first))
+    return trade_day(day, live, cfg, tcfg, now, first)
+
+
+def trade_day(day: date, live: bool, cfg: dict, tcfg, now, first) -> int:
     while now() < first - timedelta(minutes=1):
         _time.sleep(20)
     s = opened(day, live, {}, cfg, tcfg, now)
@@ -1051,19 +1078,45 @@ def unclosed_code(s: LaySession) -> int:
     """1, and an error GitHub shows on the run, while a lay stands without its back at the SP, in our notes or on
     Betfair's own record, read again here (and once more after 20 s: a back just sent can be slow to show), or with
     more than its own."""
-    if s.sync() and s.gaps():
+    read = s.sync()
+    if not read or s.gaps():
         _time.sleep(20)
-        s.sync()
+        read = s.sync()
+    unread = not read and any(m.start > s.clock() for m in s.markets.values())
+    if unread:                                       # a lay whose reply was lost could stand there unseen
+        alarm("Betfair's record of the day's orders was not read at the end: whether every lay has its back is not known")
     left = {**s.gaps(), **{k: s.held[k].owed for k in s.unclosed()}}
     for key, owed in left.items():
         h = s.held[key]
         alarm(f"NOT CLOSED: GBP{owed:.2f} laid on {h.name or key} has no back at the SP"
               f"{'' if h.owed >= DUST else ' on Betfair (our notes hold one)'}; GBP{h.liability:.2f} is lost if it wins. "
-              "Look at the account, then run the settle step again before its off, or back it by hand")
+              + ("Look at the account, then run the settle step again before its off, or back it by hand" if h.owed >= DUST
+                 else "Look at the account and back it by hand before its off: the settle step will not send it again"))
     for key, more in s.over().items():
         alarm(f"BACKED TWICE: GBP{more:.2f} more at the SP than was laid on {s.held[key].name or key}, lost if it loses. "
               "Betfair cancels no back at the SP: only a lay of it, by hand, closes that")
-    return 1 if left or s.over() else 0
+    return 1 if left or unread or s.over() else 0
+
+
+def live_left(day: date) -> bool:
+    """On paper: whether the day's live ledger holds a lay without its back (the switch was turned off with one open)."""
+    try:
+        rows = read_ledger("live", day) or []
+    except Exception as exc:
+        alarm(f"The day's live ledger was not read ({_err(exc)}): whether a real lay stands open is not known")
+        return True
+    owed: dict = {}
+    for r in rows:
+        key = (str(r["market_id"]), str(r["selection_id"]))
+        if r["event"] in ("lay", "sync"):
+            owed[key] = owed.get(key, 0.0) + float(r["matched"])
+        elif r["event"] in ("close", "sync_close", "void"):
+            owed[key] = owed.get(key, 0.0) - float(r["asked"])
+    left = sum(v >= DUST for v in owed.values())
+    if left:
+        alarm(f"NOT CLOSED: {_n(left, 'real lay')} without a back at the SP, and LAY_BOOK_LIVE is off, so nothing here can "
+              "place it. Set it to yes and run the settle step before the off, or back it by hand")
+    return bool(left)
 
 
 def settle_days(day: date, days: int, live: bool) -> int:
@@ -1093,7 +1146,7 @@ def settle_days(day: date, days: int, live: bool) -> int:
                 code = ran = 1
                 continue
             if out:
-                ran, code = 1, code or int(bool((out.get("settled") or {}).get("not_closed")))
+                ran, code = 1, code or int(bool((out.get("settled") or {}).get("not_closed")) and not out.get("again"))
                 tell(words(out))
         if not ran:
             tell([f"### Lay book, {d}: no run on record"])
