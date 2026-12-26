@@ -1,0 +1,174 @@
+
+======================================== THE READING, place-lays-attack-1225
+parts n, y3, y4, y5, y6, t3, t4, t5, t6; 2,307 horse-racing rules counted
+
+1. FRESH DAYS, 2026-10-01 to 2026-12-21
+                                                          bets mean SP    A/E at price  return   90% by day
+  THE RULE: lay the bottom 10%                           2,401     8.7  0.948    0.951   +1.46  ( -0.56 to  +3.45)   DSR 0.013
+     2026-10: 1,073 lays, +1.83%
+     2026-11: 759 lays, +0.28%
+     2026-12: 569 lays, +2.34%
+  beside: lay the bottom 5%                              1,228     9.1  0.921    0.924   +2.82  ( -0.22 to  +5.77)   DSR 0.025
+  beside: back the top 10%                               2,455     6.6  1.055    1.057   +5.83  ( -2.87 to +14.69)   DSR 0.006
+  beside: lay the bottom 10%, the riders out             2,392     7.5  0.938    0.941   +2.23  ( -0.15 to  +4.49)   DSR 0.029
+  beside: lay the bottom 10%, a card alone               2,327     6.6  0.922    0.926   +2.80  ( +0.44 to  +5.16)   DSR 0.065
+     full: +1.518 (-0.989 to +4.027) thousandths of a nat a race over the place SP
+     full: +0.804 (+0.375 to +1.234) slope of the results on the residual
+     riders: +1.543 (-0.844 to +3.861) thousandths of a nat a race over the place SP
+     riders: +0.843 (+0.386 to +1.285) slope of the results on the residual
+     morning: +1.066 (-1.199 to +3.302) thousandths of a nat a race over the place SP
+     morning: +0.825 (+0.318 to +1.327) slope of the results on the residual
+  the four years and the fresh days together            36,713     7.0  0.938    0.939   +2.29  ( +1.70 to  +2.85)   DSR 0.999
+  THE PASS, sp-residual-1225's place lays: UNRESOLVED
+
+2. THE FOUR YEARS: the registered rule, without the riders, and on what a 05:00 card knows
+                                                          bets mean SP    A/E at price  return   90% by day               2023    2024    2025    2026
+  as registered                                         34,312     6.9  0.937    0.938   +2.35  ( +1.76 to  +2.95)   +1.00   +3.57   +2.28   +3.25   DSR 0.998
+  the riders out                                        34,044     6.3  0.926    0.927   +3.03  ( +2.46 to  +3.60)   +1.92   +4.09   +2.82   +4.53   DSR 1.000
+  a card alone                                          34,444     5.8  0.952    0.953   +1.89  ( +1.27 to  +2.50)   +1.22   +2.58   +1.44   +4.23   DSR 0.934
+  a card alone, with those whose SP came under 1.5      37,206     5.4  0.957    0.957   +2.19  ( +1.43 to  +2.93)   +1.46   +3.33   +1.69   +2.54   DSR 0.905
+     full: +1.880 (+1.198 to +2.540) thousandths of a nat a race over the place SP
+     full: +0.886 (+0.766 to +1.002) slope of the results on the residual
+     riders: +2.065 (+1.412 to +2.709) thousandths of a nat a race over the place SP
+     riders: +0.940 (+0.819 to +1.061) slope of the results on the residual
+     morning: +1.345 (+0.780 to +1.903) thousandths of a nat a race over the place SP
+     morning: +0.935 (+0.793 to +1.075) slope of the results on the residual
+  as registered less the riders out -0.67 (-1.20 to -0.16); less a card alone +0.46 (-0.15 to +1.11)
+  THE RIDERS DO NOT CARRY IT ALONE
+  THE MORNING ORDER: UNRESOLVED
+
+3. WHERE IT COMES FROM (a description, no verdict)
+                                                          bets mean SP    A/E at price  return   90% by day               2023    2024    2025    2026
+  the trees started from both markets' SPs              34,120     7.1  0.945    0.946   +2.02  ( +1.41 to  +2.63)   +1.29   +3.18   +1.69   +1.16   DSR 0.973
+  no trees: the win SP's view alone (not known in time)  38,761     7.3  0.973    0.975   +0.72  ( +0.23 to  +1.22)   +0.72   +1.36   -0.04   +2.22   DSR 0.141
+     both markets: +2.848 (+2.143 to +3.551) thousandths of a nat a race over the place SP
+     both markets: +2.319 (+1.600 to +3.013) of it over both markets' SPs, what only the card knows
+     both markets: +0.922 (+0.807 to +1.033) slope of the results on the residual
+     the win SP's view: +0.530 (+0.170 to +0.886) thousandths of a nat a race over the place SP
+     the win SP's view: +0.751 (+0.552 to +0.947) slope of the results on the residual
+  GBP1,000 or more matched on the horse                 26,738     4.1  0.942    0.941   +2.71  ( +1.97 to  +3.44)   +1.37   +4.08   +2.41   +3.66   DSR 0.993
+  every runner laid at the SP, the four years          343,961     6.6  0.999    1.000   -0.02  ( -0.09 to  +0.05)   -0.04   -0.14   +0.10   +0.08
+  the registered lays at another price, the four years
+     with those whose SP came under 1.5                 36,093     6.6  0.942    0.943   +2.40  ( +1.75 to  +3.05)   +1.26   +3.40   +2.43   +2.72
+     the SP 1% longer                                   34,312     7.0  0.937    0.938   +1.86  ( +1.28 to  +2.45)   +0.55   +3.03   +1.80   +2.79
+     the SP 2% longer                                   34,312     7.0  0.937    0.938   +1.39  ( +0.81 to  +1.97)   +0.11   +2.52   +1.33   +2.34
+     the SP 3% longer                                   34,312     7.1  0.937    0.938   +0.93  ( +0.36 to  +1.52)   -0.31   +2.02   +0.88   +1.91
+     the SP 5% longer                                   34,312     7.3  0.937    0.938   +0.07  ( -0.49 to  +0.64)   -1.11   +1.07   +0.03   +1.09
+     the SP 10% longer                                  34,312     7.6  0.937    0.938   -1.86  ( -2.41 to  -1.31)   -2.89   -1.05   -1.88   -0.74
+     the place market's average price before the off    34,283     5.8  0.937    0.938   +6.46  ( +5.83 to  +7.08)   +7.03   +8.14   +4.29   +5.76
+  every runner laid at the SP, the fresh days           24,663     7.1  0.997    1.000   +0.03  ( -0.21 to  +0.27)
+  the registered lays at another price, the fresh days
+     with those whose SP came under 1.5                  2,486     8.4  0.946    0.947   +1.97  ( -0.25 to  +4.24)
+     the SP 1% longer                                    2,401     8.8  0.948    0.951   +1.05  ( -0.95 to  +3.02)
+     the SP 2% longer                                    2,401     8.8  0.948    0.951   +0.65  ( -1.34 to  +2.61)
+     the SP 3% longer                                    2,401     8.9  0.948    0.951   +0.27  ( -1.71 to  +2.22)
+     the SP 5% longer                                    2,401     9.1  0.948    0.951   -0.46  ( -2.41 to  +1.47)
+     the SP 10% longer                                   2,401     9.5  0.948    0.951   -2.09  ( -4.02 to  -0.22)
+     the place market's average price before the off     2,400     7.3  0.949    0.952   +4.72  ( +2.65 to  +6.74)
+     the best lay price in the last book                 2,059     6.3  0.950    0.952   +0.43  ( -1.90 to  +2.72)
+     the same lays at the SP                             2,059     5.9  0.950    0.952   +1.60  ( -0.77 to  +3.91)
+
+  the four years' lays by cell, each as if only its bets were made; every runner of the cell laid beside. 51 cells: a few stand out by luck
+                                                    lays    A/E  return  +-90%   every  years above 0   matched, middle
+  places paid: 2                                   4,733  0.963   +1.47   1.66   -0.06  3 of 4         GBP 2,506
+  places paid: 3                                  25,456  0.934   +2.52   0.70   -0.03  4 of 4         GBP 2,415
+  places paid: 4                                   4,123  0.928   +2.34   1.47   +0.05  4 of 4         GBP 1,758
+  runners: 7 or fewer                              6,068  0.955   +1.98   1.55   -0.11  3 of 4         GBP 2,662
+  runners: 8 to 11                                14,819  0.940   +2.46   0.98   +0.04  4 of 4         GBP 2,730
+  runners: 12 to 15                                9,567  0.922   +2.47   1.03   -0.11  4 of 4         GBP 1,903
+  runners: 16 or more                              3,858  0.927   +2.22   1.45   +0.14  4 of 4         GBP 1,576
+  code: aw                                         8,681  0.944   +2.11   1.19   +0.03  4 of 4         GBP 2,573
+  code: chase                                      4,017  0.911   +3.61   1.66   +0.02  4 of 4         GBP 2,278
+  code: flat                                      12,413  0.957   +1.76   1.00   +0.03  2 of 4         GBP 2,606
+  code: hurdle                                     8,434  0.917   +2.64   1.14   -0.14  4 of 4         GBP 1,864
+  code: nhflat                                       767  0.870   +4.95   3.61   -0.23  4 of 4         GBP 1,447
+  country: ire                                     9,381  0.938   +2.28   1.09   +0.04  4 of 4         GBP 1,495
+  country: uk                                     24,931  0.937   +2.38   0.71   -0.04  4 of 4         GBP 2,724
+  month: 01                                        2,690  0.899   +3.73   2.09   +0.19  3 of 4         GBP 2,406
+  month: 02                                        2,382  0.992   -0.17   2.37   -0.24  1 of 4         GBP 2,427
+  month: 03                                        2,861  0.892   +4.83   2.12   +0.36  4 of 4         GBP 2,512
+  month: 04                                        2,819  0.919   +3.40   2.07   +0.27  2 of 3         GBP 2,463
+  month: 05                                        3,469  0.933   +2.72   1.95   +0.22  3 of 3         GBP 2,357
+  month: 06                                        3,049  0.944   +2.60   2.00   +0.18  3 of 3         GBP 2,463
+  month: 07                                        3,111  0.965   +0.81   1.99   -0.05  2 of 3         GBP 2,469
+  month: 08                                        3,028  0.955   +1.35   1.97   -0.37  3 of 3         GBP 2,413
+  month: 09                                        3,009  0.949   +1.84   1.99   -0.42  3 of 3         GBP 2,270
+  month: 10                                        3,111  0.955   +0.83   1.88   -0.15  2 of 3         GBP 2,111
+  month: 11                                        2,501  0.890   +4.43   2.21   -0.28  3 of 3         GBP 2,099
+  month: 12                                        2,282  0.947   +1.97   2.10   -0.01  3 of 3         GBP 2,259
+  place SP: 1.5 to 2                               4,393  0.953   +4.91   2.92   -0.42  3 of 4         GBP 6,582
+  place SP: 2 to 3                                 8,378  0.937   +3.59   1.52   -0.38  4 of 4         GBP 4,082
+  place SP: 3 to 5                                 8,734  0.937   +1.79   1.03   -0.46  3 of 4         GBP 2,337
+  place SP: 5 to 10                                6,854  0.963   +0.37   0.83   -0.22  3 of 4         GBP 1,377
+  place SP: 10 to 20                               3,421  0.798   +1.49   0.74   +0.26  4 of 4         GBP 749
+  place SP: 20 to 50                               2,532  0.607   +1.31   0.49   +0.12  4 of 4         GBP 377
+  today's rider: first run or not known            2,123  0.923   +2.81   2.33   +0.50  3 of 4         GBP 1,955
+  today's rider: not last time's                  20,670  0.949   +1.62   0.74   -0.24  4 of 4         GBP 2,177
+  today's rider: rode it last time                11,519  0.921   +3.46   1.16   -0.15  4 of 4         GBP 2,744
+  matched on the horse, tenths: 01                 3,361  0.814   +1.24   0.76   +0.15  4 of 4         GBP 331
+  matched on the horse, tenths: 02                 3,200  0.948   +0.35   1.12   -0.20  3 of 4         GBP 713
+  matched on the horse, tenths: 03                 3,254  0.979   +0.07   1.34   -0.32  1 of 4         GBP 1,088
+  matched on the horse, tenths: 04                 3,230  0.896   +2.30   1.49   -0.79  4 of 4         GBP 1,486
+  matched on the horse, tenths: 05                 3,241  0.920   +2.15   1.65   -0.06  3 of 4         GBP 1,955
+  matched on the horse, tenths: 06                 3,221  0.961   +1.60   1.91   -0.82  3 of 4         GBP 2,464
+  matched on the horse, tenths: 07                 3,385  0.947   +2.10   2.00   -0.88  4 of 4         GBP 3,107
+  matched on the horse, tenths: 08                 3,491  0.964   +1.51   2.29   -1.39  2 of 4         GBP 3,998
+  matched on the horse, tenths: 09                 3,723  0.925   +4.59   2.37   +0.29  4 of 4         GBP 5,380
+  matched on the horse, tenths: 10                 4,206  0.936   +5.55   2.60   +0.39  4 of 4         GBP 8,443
+  matched on the horse: GBP1,000 or more          26,738  0.942   +2.71   0.75   -0.10  4 of 4         GBP 3,052
+  matched on the horse: less                       7,574  0.890   +1.02   0.64   +0.03  3 of 4         GBP 566
+  matched in its place market: 1,000 or less          29  1.020   -4.18  23.19   -1.10  2 of 4         GBP 0
+  matched in its place market: 1,000 to 10,000       482  0.941   +1.28   5.13   +0.04  2 of 4         GBP 842
+  matched in its place market: 10,000 to 30,000   16,790  0.944   +2.16   0.84   -0.09  4 of 4         GBP 1,853
+  matched in its place market: 30,000 or more     17,011  0.930   +2.58   0.83   +0.05  4 of 4         GBP 3,065
+
+4. MORE TREES (for the form frozen for paper; uncounted)
+  300 trees a seed                                      34,300     7.2  0.935    0.936   +2.34  ( +1.78 to  +2.92)   +1.16   +3.40   +2.28   +3.25   DSR 0.999
+     300 trees: +1.533 (+0.703 to +2.341) thousandths of a nat a race over the place SP
+     300 trees: +0.742 (+0.640 to +0.841) slope of the results on the residual
+  600 trees a seed                                      34,724     7.8  0.932    0.933   +2.31  ( +1.77 to  +2.85)   +1.20   +2.99   +2.44   +4.19   DSR 1.000
+     600 trees: +0.242 (-0.890 to +1.350) thousandths of a nat a race over the place SP
+     600 trees: +0.568 (+0.495 to +0.640) slope of the results on the residual
+  1200 trees a seed                                     34,650     8.2  0.928    0.929   +2.30  ( +1.78 to  +2.84)   +1.49   +2.90   +2.15   +4.52   DSR 1.000
+     1200 trees: -3.426 (-4.975 to -1.926) thousandths of a nat a race over the place SP
+     1200 trees: +0.429 (+0.376 to +0.482) slope of the results on the residual
+  the number the months kept back would take, of 1,200: 2023 160, 2024 190, 2025 380, 2026 1040
+
+5. WHAT IT IS WORTH: at most a tenth of the money matched on the horse (or a fiftieth), nothing under GBP10, 2% commission; GBP a race day
+                                                                  a day    lays liability   placed  worst day  deep fall in a row  most a day   in 30 min
+  as registered, four years, GBP10                                +6.85    29.2       292     0.99       -125        430       11         730         140
+  as registered, four years, GBP20                               +13.64    29.2       581     0.99       -251        864       11       1,443         280
+  as registered, four years, GBP50                               +33.56    29.2     1,414     0.96       -603      2,176       11       3,430         700
+  as registered, four years, GBP100                              +65.17    29.2     2,652     0.90     -1,208      4,527       11       6,478       1,358
+  as registered, four years, GBP10, a fiftieth                    +6.54    26.7       267     0.91       -121        438       11         640         140
+  as registered, four years, GBP20, a fiftieth                   +12.86    26.7       514     0.88       -237        908       11       1,239         272
+  as registered, four years, GBP50, a fiftieth                   +30.07    26.7     1,051     0.72       -547      2,197       10       2,540         569
+  as registered, four years, GBP100, a fiftieth                  +47.83    26.7     1,485     0.51       -873      3,529        8       3,825         811
+  as registered, fresh days, GBP10                                +4.02    29.0       290     0.99        -78        172        4         570         130
+  as registered, fresh days, GBP20                                +7.97    29.0       574     0.98       -156        342        4       1,137         257
+  as registered, fresh days, GBP50                               +21.69    29.0     1,329     0.91       -383        824        4       2,704         600
+  as registered, fresh days, GBP100                              +41.68    29.0     2,286     0.78       -692      1,614        4       4,595         980
+  as registered, fresh days, GBP10, a fiftieth                    +4.56    22.8       228     0.78        -74        153        4         460         100
+  as registered, fresh days, GBP20, a fiftieth                    +8.56    22.8       419     0.72       -144        312        4         838         180
+  as registered, fresh days, GBP50, a fiftieth                   +17.05    22.8       720     0.49       -278        577        4       1,500         342
+  as registered, fresh days, GBP100, a fiftieth                  +21.95    22.8       872     0.30       -339        947        5       1,967         465
+  a card alone, any SP to 50, four years, GBP10                   +6.83    31.7       317     1.00       -140        668        9         730         150
+  a card alone, any SP to 50, four years, GBP20                  +13.63    31.7       632     0.99       -279      1,335        9       1,444         300
+  a card alone, any SP to 50, four years, GBP50                  +33.42    31.7     1,552     0.98       -689      3,314        9       3,460         724
+  a card alone, any SP to 50, four years, GBP100                 +66.89    31.7     2,959     0.93     -1,294      6,251        9       6,447       1,339
+  a card alone, any SP to 50, four years, GBP10, a fiftieth       +6.60    29.8       298     0.94       -132        651        9         650         130
+  a card alone, any SP to 50, four years, GBP20, a fiftieth      +13.29    29.8       579     0.91       -253      1,237        9       1,284         253
+  a card alone, any SP to 50, four years, GBP50, a fiftieth      +30.77    29.8     1,209     0.76       -593      2,034        9       2,886         568
+  a card alone, any SP to 50, four years, GBP100, a fiftieth     +45.83    29.8     1,717     0.54     -1,020      3,044        7       4,296         952
+  a card alone, any SP to 50, fresh days, GBP10                   +5.72    30.4       304     0.99       -111        378        3         480          90
+  a card alone, any SP to 50, fresh days, GBP20                  +11.51    30.4       604     0.99       -223        755        3         960         180
+  a card alone, any SP to 50, fresh days, GBP50                  +27.46    30.4     1,435     0.94       -572      1,884        5       2,299         450
+  a card alone, any SP to 50, fresh days, GBP100                 +45.72    30.4     2,548     0.83     -1,173      3,790        3       4,205         806
+  a card alone, any SP to 50, fresh days, GBP10, a fiftieth       +4.44    25.6       256     0.84       -121        384        5         440          90
+  a card alone, any SP to 50, fresh days, GBP20, a fiftieth       +8.09    25.6       479     0.78       -241        766        3         814         160
+  a card alone, any SP to 50, fresh days, GBP50, a fiftieth      +20.39    25.6       855     0.56       -478      1,244        4       1,450         339
+  a card alone, any SP to 50, fresh days, GBP100, a fiftieth     +24.70    25.6     1,033     0.34       -618      1,707        4       1,871         434
+  liability: GBP a day; placed: of what was asked, the share the horse's matched money lets through; in a row: losing days; most a day: the liability open at once if every order is
+  left in the morning; in 30 min: if each goes in near its off and is settled within half an hour. The SP is taken as unmoved by our own lay: section 3's longer SPs say what that costs.
+
+READING: {'pass': 'UNRESOLVED', 'riders': 'THE RIDERS DO NOT CARRY IT ALONE', 'morning': 'UNRESOLVED'}. Small stakes may be proposed only when 'pass' and 'morning' are both CONFIRMED; 'pass' KILLED ends it whatever 'morning' says; no order follows from this file.
