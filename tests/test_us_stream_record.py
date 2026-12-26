@@ -420,9 +420,8 @@ def test_the_night_fails_when_the_recorder_stopped_early_and_tests_run_first():
     run = steps[names.index("Record (read-only)")]["run"]
     assert 'wait "$STREAM" || true' not in run                                 # the recorder's exit is not swallowed
     assert 'wait "$STREAM" || RC=$?' in run and "--check-status" in run and 'exit "$FAIL"' in run
-    # the bettor's three calls, as they were
+    # the bettor's settle and paper calls, as they were (its --live call went on 26 Dec 2026: tests/test_us_bettor_paper.py)
     for call in ('python -m us.bettor --settle --date "$YDAY" || echo "::warning::yesterday\'s US bets not settled"',
-                 'python -m us.bettor --trade --live --until "$UNTIL" || echo "::warning::the US bettor stopped"',
                  'python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"'):
         assert call in run
     assert run.index("us.stream_record --until") < run.index("us.bettor --settle") < run.index('wait "$STREAM"')

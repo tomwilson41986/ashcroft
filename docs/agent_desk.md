@@ -115,26 +115,69 @@ Review is deterministic CI, not a second agent's approval: one bot identity cann
 
 ## 0a Lock-down: the owner's checklist before anything autonomous bets
 
-Found in review, 10 Nov 2026, verified in the workflow files:
+Found in review, 10 Nov 2026; every item gone through again on 26 Dec 2026 against the workflow files and what GitHub's
+API answers. **No agent may bet yet: seven of the nine are open, and none of the seven can be closed from the code.** The
+lay book bets from 27 Dec 2026 on the owner's own word (ledger `lay-book-live-1226`), not on this list.
 
-- [ ] **Branch workflows hold secrets.** A push to `claude/happy-ritchie-*` runs that branch's own workflow file on
-      the UK runner with the Betfair login (`live-odds.yml:13,82-99`). Move the Betfair and AWS write secrets into a
-      GitHub Environment limited to the default branch.
-- [ ] **A research query holds the AWS key.** `research-query.yml:61-62` gives any pushed query the key that also
-      writes and deletes STOP objects (`greyhound-stop.yml`). Give research a read-only key.
-- [ ] **Branch protection.** Require `desk-ci.yml` and code-owner review (`.github/CODEOWNERS`) on the default branch.
-- [ ] **STOP resume behind approval.** `greyhound-stop.yml resume` behind an Environment with a required reviewer.
-- [ ] **The horse and morning kill switches fail open** (`auto_trade.py:141-145`, `morning/live.py:84-88,326-330`): a
-      separate change to `auto_trade.py`, the owner's to approve.
+Done, 26 Dec 2026 change (the owner: "fix all the findings and implement recommendations"):
+
+- [x] **The horse kill switch failed open.** `auto_trade.KillSwitch`: `trading/STOP` not read for three minutes, or not
+      once yet, holds new backs and top-ups until S3 answers; the lays at the SP and the settling go on. Check:
+      `tests/test_live_trading.py test_no_bet_goes_on_until_the_kill_switch_has_been_read_once`,
+      `test_a_switch_unread_for_three_minutes_holds_new_bets_only_and_the_day_goes_on`.
+- [x] **The morning kill switch failed open.** `morning/live.py`: no new order while S3 will not say whether a STOP
+      object is there; asked again each minute to 10:15 UK. Check: `tests/test_morning_live.py
+      test_no_new_order_while_s3_will_not_say_and_the_lays_go_on`. The lay book's own fails safe since its first day
+      (`laybook/live.py` STOP_KEYS; `tests/test_laybook.py`).
+
+Open, the owner's alone (GitHub's settings, AWS):
+
+- [ ] **Branch workflows hold secrets.** A push to `claude/happy-ritchie-*` runs that branch's own workflow files, and a
+      workflow file may ask for any secret of the repository, the live key among them: whoever can push there has them
+      all. As written on 26 Dec 2026 those that run on such a push take: the Betfair login, the AWS key and the e-mail
+      login (`live-odds.yml`); the AWS key (`research-query.yml`, `research-lab.yml`, `research-loop.yml`,
+      `residual-screen.yml`, `shadow-candidate.yml`); the horseracebase login (`hrb-card-probe.yml`). No workflow names a
+      GitHub Environment. In this order, never on a race morning: (1) *owner:* Settings > Environments, one named
+      `live`, limited to the default branch, holding copies of the Betfair, e-mail and AWS secrets; (2) *the code:*
+      `environment: live` on each job that uses them; (3) *owner:* those secrets taken off the repository. Step 3 before
+      step 2 would leave the trader with no login.
+- [ ] **A research query holds the AWS key** (`research-query.yml`, "Run the queries"), the one that writes and deletes
+      STOP objects (`greyhound-stop.yml`). *Owner:* an AWS user that may only read the bucket and write under the
+      research jobs' own folders, its key added as a new pair of repository secrets. *Then the code:* the five research
+      workflows above read that pair.
+- [ ] **Branch protection.** GitHub's API on 26 Dec 2026: the default branch is not protected and there is no ruleset.
+      `desk-ci.yml` runs on every pull request and passes, and `.github/CODEOWNERS` is written; neither is required.
+      *Owner:* Settings > Rules, on the default branch: a pull request, the check "check" (Desk checks) and code-owner
+      review required. A job that pushes to it itself (`train-bfsp.yml`, `h2h-fetch.yml`) then needs an exception or a pull
+      request of its own.
+- [ ] **STOP resume behind approval.** `greyhound-stop.yml` still takes `resume` from anyone who can run a workflow.
+      *Owner:* an Environment with themselves as required reviewer. *Then the code:* `resume` as its own job in it, with
+      `stop` left free.
 - [ ] **The envelope:** `DESK_BANKROLL`, `DESK_DAILY_LOSS`, `DESK_SPORT_SHARE`, `DESK_RESERVE`, `DESK_PILOT_BUDGET`,
-      `DESK_MAX_MARKET_EXPOSURE` (`desk/envelope.py`).
-- [ ] **The warden's runner:** `DESK_RUNNER`, an existing UK label such as `data`; never the horse racing runner.
-- [ ] **The repository is public:** every strategy, gate and ledger line the agents write is readable by anyone.
+      `DESK_MAX_MARKET_EXPOSURE` (`desk/envelope.py`; unset means paper, `tests/test_desk.py
+      test_no_envelope_means_paper`). *Owner:* the figures, as repository variables; no code sets them. The lay book does
+      not read them: its limits are its registry entry and `laybook/config.json`.
+- [ ] **The warden's runner.** `desk-warden.yml` has never run: 1,463 of its 1,463 starts to 26 Dec 2026 were skipped, for
+      want of `DESK_RUNNER`, so nothing watches the account as a whole. *Owner:* that repository variable, an existing UK
+      label that is up, never the horse racing runner (the job refuses that one). It only alerts.
+- [ ] **The repository is public:** every strategy, gate and ledger line is readable by anyone, and so are its runs'
+      logs. *Owner:* private, or accepted as it is. The code keeps the account's balance out of the live trader's log and
+      artifact from the 26 Dec 2026 change (`auto_trade.public`, `tests/test_live_trading.py
+      test_the_accounts_amounts_go_to_s3_and_the_email_and_never_to_the_public_log_or_artifact`); what older logs and
+      this repository's history already show stays there. While it is public, Settings > Actions > General should ask for
+      approval of every outside contributor's run: the runners are the owner's own machines.
+
+Found since, 15 Dec 2026: **live jobs on the wrong machine.** The live runner's label is the generic `self-hosted`, and
+the US paper machine answers to it too. A job that lands there stops before anything runs and the trader is asked for
+again (`tests/test_workflow_guards.py test_live_runner_jobs_run_only_on_the_uk_server`,
+`test_a_session_on_the_wrong_runner_is_asked_for_again_and_nothing_else`); in the 26 Dec 2026 change
+`hold-us-paper.yml` keeps that machine busy so that none lands there. The cure is the *owner's,* on the server: that
+machine registered again with its own label alone (`docs/RUNNERS.md`).
 
 ## What exists in 0b
 
 ```bash
-python -m desk.registry --list      # the inventory: 8 traders, every one that can place an order
+python -m desk.registry --list      # the inventory: every trader that can place an order (17 entries, 26 Dec 2026)
 python -m desk.registry --check     # ids, prefixes (unique, never ash for a new one), gates, limits
 python -m desk.trials --check --base origin/claude/scrape-horse-racing-results-vaHKc
 python -m desk.warden --out out/warden.json    # read-only; exit 2 on a breach, 3 on a read error
@@ -197,6 +240,15 @@ Stages, each gated on the last:
     horse-racing trial counted.
   - A pass makes it a candidate for pilot, the owner's decision after the lock-down and the envelope.
   - Check-ins: a count-only run on 27 Nov; the reading from 14 Dec.
+- **Lay book, read on 25 Dec** (`desk-lay-book-paper-1112`, research-query 51848674856): **missed its gate.** 30 unseen
+  days, 13 Nov to 12 Dec, on GBP4,000 of liability a day: GBP+50.30 a day (90% +32.93 to +66.43), up on 26 of 30, the
+  deflated Sharpe 0.858 with 565 trials against the 0.95 asked (`outputs/strategies_1225/lay_book_forward_1112.txt`).
+- **Lay book, live from 27 Dec** (the owner, 26 Dec: "Go live with lay book"; ledger `lay-book-live-1226`; stage `pilot`),
+  through its own trader (`laybook/live.py`) and at GBP1,000 of liability a day at most. What to expect of it is the figure
+  at that size, not the GBP+41.45 or GBP+50.30 above: GBP+25.40 a day at the SP (90% +18.69 to +31.75), GBP+20.33 (+4.79
+  to +37.47) closed as the order Betfair takes, on 39 days from 12 Nov to 21 Dec on the price served then (ledger
+  `lays-small-1226`), and less on a day the backs leave it less. Replays are kinder than real fills. Its forward test is
+  `lay-book-forward-1227`.
 - **Next move, Stage 1** (`micro-next-move-1111`, research-query 43050471729). Data: 6 greyhound days, 685 markets,
   4.29m book rows, 4 test days walk-forward. Every pair beat the baseline on every test day:
 

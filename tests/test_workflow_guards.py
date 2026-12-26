@@ -183,7 +183,7 @@ def test_only_the_trader_runs_on_the_live_key():
                "greyhound.sp_lay --trade",                    # the owner, 21 Nov 2026: the residual's lay at the SP
                "allsports.stream",                            # the owner, 26 Nov 2026: read-only, no order route
                "us.stream_record",                            # the owner, 2 Dec 2026: read-only, no order route
-               "us.bettor --trade", "us.bettor --settle",    # the owner, 2 Dec 2026: GBP2 a bet, live only with US_LIVE=yes
+               "us.bettor --trade", "us.bettor --settle",    # the owner, 2 Dec 2026: GBP2 a bet; on paper from 27 Dec
                "us.tom_paper --watch")                       # the owner, 10 Dec 2026: paper only, no order route
     for name in named:
         text = (WORKFLOWS / name).read_text()
@@ -191,6 +191,8 @@ def test_only_the_trader_runs_on_the_live_key():
             ln = ln.strip()
             if ln.startswith("#"):
                 continue
+            # losing: on paper whatever US_LIVE says (the owner, 26 Dec 2026; tests/test_us_bettor_paper.py)
+            assert "us.bettor" not in ln or "--live" not in ln, (name, ln)
             if "python" in ln and any(k in ln for k in ("LIVE_APP_KEY", "TRADER_KEY", "FBKEY", "GHKEY", "MKEY", "LAYKEY")):
                 assert any(t in ln for t in traders), (name, ln)
             if "FBKEY=" in ln and ("LIVE_APP_KEY" in ln or "TRADER_KEY" in ln):
@@ -763,10 +765,19 @@ def test_every_timeout_in_a_workflow_is_one_number_and_one_unit():
 
 
 
-def test_the_recorder_is_not_asked_for_again_off_the_wrong_runner():
-    """18 Dec 2026: the retry of PR 713 dispatched the recorder 9 times and every run landed on the US server: the UK
-    server is the trader's all day, and the trader's job records the day's books itself. Removed."""
+def test_the_recorder_and_the_price_files_are_asked_for_again_off_the_wrong_runner():
+    """The recorder's first retry (PR 713) was removed on 18 Dec 2026: nine tries by day all went to the US server, the
+    UK one being the trader's. From 26 Dec its run on a live day is at 21:31 UTC, when the UK server is free, and it is
+    asked for again as live-trade.yml's session is; so are the price files, whose nights of 17, 24 and 25 Dec were lost."""
     import yaml as _yaml
-    wf = _yaml.safe_load((WORKFLOWS / "live-record.yml").read_text())
-    assert set(wf["jobs"]) == {"record"}
-
+    for name, main, cap in (("live-record.yml", "record", 8), ("betfair-prices.yml", "archive", 5)):
+        wf = _yaml.safe_load((WORKFLOWS / name).read_text())
+        assert set(wf["jobs"]) == {main, "retry"}
+        job, retry = wf["jobs"][main], wf["jobs"]["retry"]
+        assert job["outputs"]["wrong_runner"] == "${{ steps.uk.outputs.wrong_runner }}"
+        assert job["steps"][0]["id"] == "uk" and "wrong_runner=true" in job["steps"][0]["run"]
+        assert retry["needs"] == main and retry["if"] == f"always() && needs.{main}.outputs.wrong_runner == 'true'"
+        assert retry["runs-on"] == "ubuntu-latest" and retry["permissions"] == {"actions": "write"}
+        run, env = retry["steps"][0]["run"], retry["steps"][0]["env"]
+        assert len(retry["steps"]) == 1 and f'"$ATTEMPT" -ge {cap}' in run and f"actions/workflows/{name}/dispatches" in run
+        assert not any("secrets." in str(v) for v in env.values())

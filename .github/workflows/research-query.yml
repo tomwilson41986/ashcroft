@@ -104,7 +104,8 @@ jobs:
           for q in research/queries/*.py; do
             name=$(basename "$q" .py)
             echo "::group::$name"
-            python "$q" 2>&1 | tee "out/$name.txt" || true
+            # the log and the artifact are public: the account's own amounts, as summary.json held them to 26 Dec 2026, are taken out
+            python "$q" 2>&1 | sed -uE "s/((available|exposure|exposure_limit|lowest_room|funds_room)[\"']?[:=] *[\"']?)-?[0-9][0-9.]*/\1hidden/g; s/GBP-?[0-9][0-9.,]* (available|at risk|kept for|for lays)/GBPhidden \1/g; s/(under a limit of GBP)-?[0-9][0-9.,]*/\1hidden/g" | tee "out/$name.txt" || true
             echo "::endgroup::"
           done
           for f in out/*.txt; do { echo "## $(basename "$f")"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; done

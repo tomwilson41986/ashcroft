@@ -1,0 +1,82 @@
+name: Hold the US paper machine (keeps the UK server's jobs off it)
+
+# The owner, 26 Dec 2026: "fix all the findings". The live jobs ask for vars.BETFAIR_RUNNER, the generic label
+# 'self-hosted', and two machines answer to it: 'ashcroft' (the UK server) and 'vultr-us-paper', registered with the
+# default labels beside its own 'us-paper'. Free, it takes the UK server's jobs and their guard stops them: the market
+# recorder on every racing day from 15 to 26 Dec 2026, the trader's 05:15 start on 8 of the 11 mornings from 16 Dec,
+# the price files on three nights.
+# This job sits on that machine and does nothing (scripts/hold_runner.py: a look a minute at us-tom-paper.yml, the one
+# workflow the machine is for), so a 'self-hosted' job can only go to the UK server. No order, no Betfair, no secret.
+#
+# The watch comes first. The hold lets go within about a minute of its job waiting for the machine, 'again' queues
+# behind it, and at 13:45 UTC it lets go whatever GitHub answers (the watch is scheduled at 13:53). The 14:30 run
+# queues behind the watch and takes the machine the moment that ends (at once when there was none). The 04:55 run is
+# the spare, before the trader's 05:15, should the first have died: it waits its turn (one hold at a time) and at
+# 13:45 finds nothing to do. By hand at any time: it holds to the next 13:45 UTC.
+#
+# The cure is to register that machine again with '--labels us-paper --no-default-labels' (docs/RUNNERS.md; it needs
+# the owner). This workflow can go then. The guards and the retries stay whatever this does.
+
+on:
+  schedule:
+    - cron: '30 14 * * *'    # behind the watch (queued 14:06 to 14:26 UTC, once its forecast has run)
+    - cron: '55 4 * * *'     # the spare: after the watch's latest end (04:45 UK), before the trader's 05:15 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read              # us-tom-paper.yml's runs and jobs; nothing is written anywhere
+
+concurrency:
+  group: hold-us-paper       # one hold on the machine at a time; a second run waits for the first to end
+  cancel-in-progress: false
+
+jobs:
+  hold:
+    runs-on: us-paper
+    timeout-minutes: 1410                # 23 h 30: the longest hold is 14:25 to 13:45; the token lasts 24 h
+    outputs:
+      released: ${{ steps.hold.outputs.released }}
+    steps:
+      - name: Never on the UK server
+        env:
+          UK_RUNNER: ${{ vars.BETFAIR_RUNNER_NAME || 'ashcroft' }}
+        run: |
+          if [ "$RUNNER_NAME" = "$UK_RUNNER" ]; then
+            echo "::error::this is the UK server ($RUNNER_NAME): it is never held"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hold the machine until it is wanted
+        id: hold
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_LABEL: ${{ vars.US_PAPER_RUNNER || 'us-paper' }}
+        run: python3 scripts/hold_runner.py
+
+  # Let go for a watch: back in the queue behind it, so the machine is held again when that watch ends (24 Dec 2026:
+  # it ended at 21:37 UTC and the 22:30 price files landed there). Also after a hold that died (the machine restarted).
+  again:
+    needs: hold
+    if: ${{ !cancelled() && (needs.hold.outputs.released == 'true' || needs.hold.result == 'failure') }}
+    runs-on: us-paper
+    timeout-minutes: 1410
+    steps:
+      - name: Never on the UK server
+        env:
+          UK_RUNNER: ${{ vars.BETFAIR_RUNNER_NAME || 'ashcroft' }}
+        run: |
+          if [ "$RUNNER_NAME" = "$UK_RUNNER" ]; then
+            echo "::error::this is the UK server ($RUNNER_NAME): it is never held"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hold the machine until it is wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_LABEL: ${{ vars.US_PAPER_RUNNER || 'us-paper' }}
+        run: python3 scripts/hold_runner.py

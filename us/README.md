@@ -65,31 +65,59 @@ Each gate is pass/fail. A fail stops the work, and the next stage costs nothing 
   Benter stage; p_tom_blind, p_tom, and p_combo with HRN + Cramer) and its three-way comparison with the HRN + Cramer
   model (`us-tom-model.yml`; ledger `us-tom-model-1209`, `us-compare-hc-tom-1209`; reports/us_tom_model_1209.md).
 
-## The bettor (us/bettor.py), as the code stands on 4 Dec 2026
+## The bettor (us/bettor.py), as the code stands on 26 Dec 2026
 
-It runs inside `us-stream.yml` after the recorder starts, and sends real orders only with `--live` and the
-repository variable `US_LIVE=yes`; otherwise every bet is logged and none is sent. It is registered as
-`desk/strategies/horse_racing/horse-us-picks.json`. No edge is claimed for it.
+**On paper from 27 Dec 2026** (the owner, 26 Dec 2026: "fix all the findings and implement recommendations"; the
+recommendation was to stop its real bets). `us-stream.yml` never gives it `--live` and sets `US_LIVE` to `no`,
+whatever the repository variable says; the code sends a real order only with both. Its real bets lost: 880 settled
+3-23 Dec at -GBP286.51 before commission (the settle lines of us-stream runs 47347662295 to 51598203745), and the 653
+of 3-16 Dec had a CLV of -3.62% (95% -5.31 to -1.89; `reports/us_racing_review_1217.md` section 3). The recorder, the
+settle of the day before (and of the one before that, if not settled yet) and every record below carry on. The way back is in the header of `us-stream.yml` and in
+`desk/strategies/horse_racing/horse-us-picks.json` (`on_paper`), its registration. No edge is claimed for it.
 
-- The bet: a back of GBP2 (`STAKE`; GBP5 on 3-4 Dec) on each pick in the race's WIN market, decided at the first book seen inside
-  2 minutes of the scheduled off (`TAKE_MINUTES`).
+- The bet: a back of GBP2 (`STAKE`, the owner, 5 Dec 2026; GBP5 on 3-4 Dec) on each pick in the race's WIN market,
+  decided at the first book seen inside 2 minutes of the scheduled off (`TAKE_MINUTES`).
 - `US_ORDER_MODE` unset or `take` (the default): a LIMIT back at the best back once it holds the stake, any part
-  unmatched at the off taken at the BSP; with no price holding the stake by 1 minute out, the whole bet at the BSP.
+  unmatched at the turn in play lapsed (`LIMIT_PERSISTENCE`, 7 Dec; taken at the BSP until then); with no price
+  holding the stake by 1 minute out, the whole bet at the BSP.
 - `US_ORDER_MODE=sp`: the whole stake at the BSP (one MARKET_ON_CLOSE back). Not verified live.
-- No bet where the best back is over 30-1 (`MAX_EARLY_PRICE` 31.0). In `sp` mode a horse with no back price to hold
+- No bet where the best back or Betfair's near SP is over 30-1 (`cap_ok`, `MAX_EARLY_PRICE` 31.0). The far SP counted
+  too from 7 to 24 Dec (the owner: "Drop far SP"); it is still logged. In `sp` mode a horse with no back price to hold
   the cap against is not bet.
-- No money cap (`MAX_DAY_STAKE` None): the day's ceiling is the number of bets the picks allow.
+- The limits: every order passes `desk/risk.py`'s kernel (`us/guard.py`) at the owner's limits of 17 Dec in
+  `horse-us-picks.json`: GBP4 worst case a market, GBP120 a day (every bet sent counts as lost until it is settled, so
+  60 bets of GBP2), no bet on a book over 30 seconds old; no funds floor is set. The bettor's own day cap is unset
+  (`MAX_DAY_STAKE` None, the owner, 3 Dec: "no cap"): beside the owner's limits, the ceiling is the number of bets the
+  picks allow. The paper bets keep the same limits.
 - Every ledger line carries the book as the bet was decided: best back and lay with their sizes, the top three
-  levels each side, the runner's and the market's matched money, and the best back when the horse was first seen
-  inside 2 minutes.
-- One order reference a bet (`usp-`), read back from Betfair before placing, so a restart does not bet twice. The
-  S3 objects `us/STOP` and `trading/STOP` stop new bets.
-- `US_BETTOR_HARDEN=yes` (on for paper, off for live unless set): decisions restored from the ledger after a
-  restart, the catalogue read again every 300 seconds, the loop kept until every pick's market is off.
+  levels each side, the runner's and the market's matched money, the near and far SP, and the best back when the horse
+  was first seen inside 2 minutes. Each line is read back from the store.
+- One order reference a bet (`usp-`), read back from Betfair before placing, so a restart does not bet twice; an order
+  whose reply is lost is looked up under it (`us/reconcile.py`) and never sent again. The S3 objects `us/STOP` and
+  `trading/STOP` stop new bets, paper ones too.
+- The picks file is waited for and read again every 10 minutes: a track posted late is added, no pick is changed.
+- `US_BETTOR_HARDEN` (unset: on for paper, off for live): decisions restored from the ledger after a restart, the
+  catalogue read again every 300 seconds, the loop kept until every pick's market is off (or `--until`).
 - The PLACE leg. The code still looks for a PLACE market on the pick's race and would back it the same way. Betfair
   has listed none on any US day we hold: the 3 Dec 2026 catalogue has 74 WIN markets and no PLACE market (run
   47317662083), and every `usaplace` price file for 15 Nov - 1 Dec 2026 has 0 rows (ledger `us-picks-bsp-1202`). In
   practice every bet is a WIN bet.
+
+Its files, under `s3://$CAPTURE_BUCKET/sources/us/bets/`: real and paper bets never share a ledger.
+
+| File | Holds |
+|---|---|
+| `<day>.jsonl` | the real bets, a line a decision; none is written from 27 Dec 2026 while it is on paper |
+| `<day>_paper.jsonl` | the paper bets, the same line with `live` false and the status `PAPER` |
+| `<day>_unbet.json`, `<day>_paper_unbet.json` | every matched pick left with no WIN bet, and why |
+| `<day>_settled.json`, `<day>_bets_bsp.csv` | `--settle`, the day after: Betfair's settled record of the real bets under `usp-`, and each with its BSP. On a day with no real bets, 0 settled and an empty file |
+| `<day>_decisions_bsp.csv` | `--settle`: both ledgers, told apart by the column `ledger` (`live` or `paper`), each decision beside its BSP |
+
+`--settle` needs neither `--live` nor `US_LIVE`: it reads the live ledger and Betfair's record, so real bets are
+settled after a switch to paper. Paper bets have a BSP there and no profit: nothing here settles them against a result.
+`us/commission_check_us.py`, `us/sp_verify.py` and `us/programme_check.py` read the real bets only; `us/review_diag.py`
+reads both ledgers and counts them apart. `us/review/bets_<day>.csv`, which `us/review_day.py` calls our bets, is made
+by hand from a night's log: real bets only, so a paper day has none.
 
 ## Commission and settlement (us/config.py, us/settle.py)
 
@@ -113,9 +141,9 @@ lines and the 150 pick-rule variants searched to choose lines B and D (winchell_
 `contests/scripts/eval_pick_rules.py`). `python -m us.gate --count` prints it. Nothing has been put through the gate
 yet: no US rule has 30 days of settled P&L.
 
-## Where each stage stands (4 Dec 2026)
+## Where each stage stands (4 Dec 2026; stage 5 and the BSP against the taken price, 26 Dec 2026)
 
-Every figure is from `reports/research_ledger.jsonl`, under the tag given.
+Every figure is from `reports/research_ledger.jsonl`, under the tag given, or the run or report named.
 
 | Stage | Stands | Source |
 |---|---|---|
@@ -123,9 +151,9 @@ Every figure is from `reports/research_ledger.jsonl`, under the tag given.
 | 2. Picks at the BSP | Descriptive only: 617 of 1,240 picks matched (15-30 Nov 2026), 524 at meetings Betfair did not list. No line passes anything | `us-picks-bsp-1202`, run 46844319864 |
 | 3. Model | M0's error against the BSP is 0.7235 (last-run baseline 0.8564); its blend with the BSP gains 0.09 millinats a race, no tradable edge. M1 is void (MORNINGWAP is not a pre-off price). The year-split M2 read was closed unread (the HRN archive starts 6 Feb 2026). On the months held: M2's p_norm-weighted error on 7,767 HRN-covered races of Aug-Nov 2026 is 0.3966 against 0.5600 for M0 and 0.4148 for the morning line alone (pass); beside the BSP the line's coefficient is -0.10 (fail: no second opinion at the BSP) | `us-bsp-model-1202`, `us-morningwap-check-1202`, `us-bsp-m2-hrn-1202`, `us-m2-2026-1205`, `us-ml-benter-1205` |
 | 4. Books | The stream is recorded from 3 Dec 2026. That night 61 of 74 markets ended CLOSED with a BSP and a winner | `us-b2l-stream-1203` diagnostic, run 47317662083 |
-| 5. Trading | The picks are bet at GBP5 as above. On 3 Dec the 91 settled bets were about level at the BSP and lost 16% at the prices taken (per GBP1, 5% charged bet by bet). One day | `us-b2l-stream-1203` result, run 47306310871 |
+| 5. Trading | On paper from 27 Dec 2026. The picks were bet with real money 3-26 Dec, at GBP5 on 3-4 Dec and GBP2 from 5 Dec: 880 bets settled to 23 Dec at -GBP286.51 before commission; CLV -3.62% (95% -5.31 to -1.89) on the 653 of 3-16 Dec | us-stream runs 47347662295 to 51598203745; `reports/us_racing_review_1217.md` section 3 |
 | Lay at the BSP | Fail: no cell of 103 is a candidate at 5% | `us-lay-bsp-1204` result, run 47308970259 |
-| BSP against the taken price | Registered, forward, 30 days, not started | `us-sp-vs-take-1205` |
+| BSP against the taken price | Registered, forward, 30 days with bets from 5 Dec 2026, read once after the 30th; it reads the live and the paper ledger, so it carries on while the bettor is on paper. Not read as registered, but its rule of no interim look was broken (the day reviews and the review of 17 Dec) | `us-sp-vs-take-1205`; `reports/us_racing_review_1217.md` section 5 |
 
 ## The Benter test (us/benter.py)
 

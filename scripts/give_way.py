@@ -2,10 +2,12 @@
 
 One self-hosted runner on the UK server serves the live trader (live-trade.yml) and the market recorder
 (live-record.yml). GitHub hands a free runner to the job that has waited longest, so the recorder's 10:10 UTC run,
-queued behind the morning's trader, takes the runner the moment the owner cancels the trader to restart it, and
-holds it to the last race. On 7 Oct 2026 the trader was cancelled at 11:07 UTC to restart on the new stake; the
-recorder took the runner two seconds later, and both restarts (11:06 and 11:54 UTC) sat queued behind it until it
-was cancelled at 11:57.
+queued behind the morning's trader until 26 Dec 2026, took the runner the moment the owner cancelled the trader to
+restart it, and held it to the last race. On 7 Oct 2026 the trader was cancelled at 11:07 UTC to restart on the new
+stake; the recorder took the runner two seconds later, and both restarts (11:06 and 11:54 UTC) sat queued behind it
+until it was cancelled at 11:57. From 26 Dec the recorder is not queued through a day the trader is live (it runs at
+21:31 UTC, after it); this still counts for a run started by hand, for a trader switched on during a recording day and
+for a trader restarted in the evening.
 
 So the recorder steps aside: at its start, and every minute while it records, it asks GitHub whether a Live trading
 run has a job waiting for a runner. If one has, it stops its records (the trader's job records the same files, on the

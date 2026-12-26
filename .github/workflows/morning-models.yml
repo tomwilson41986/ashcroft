@@ -5,15 +5,18 @@ name: Morning models (steamer, quick return; WIN at 10:00 UK, half stakes; real 
 # 10:00 UK. morning/live.py; spec docs/morning_models_live.md.
 #
 #   select  06:45 UTC, GitHub's runner: the day's selections from the 06:00 card and the HRB database, to
-#           s3://$BUCKET/morning/selections/<day>.csv (no Betfair key: nothing here can bet)
-#   trade   08:05 UTC on the morning runner (08:05 UK in winter, 09:05 in summer): waits for 10:00 UK, then one order
+#           s3://$BUCKET/morning/selections/<day>.csv (no Betfair key: nothing here can bet); "no racing" on a day with none
+#   trade   08:05 UTC on the football runner (08:05 UK in winter, 09:05 in summer): waits for 10:00 UK, then one order
 #           a selection, each minute to 10:15 for a horse with no book; the live trader's horses (its ledger) left out
-#   settle  22:50 UTC on the morning runner: Betfair's record of the settled bets (live), or the closed books (paper)
+#   settle  22:50 UTC on the football runner: Betfair's record of the settled bets (live), or the closed books (paper)
+#
+# Green on a day with no UK or Irish racing (the trade job asks Betfair and ends at once); red where there is racing and
+# no selections, or S3 would not say to 10:15 UK whether a STOP object is there (no new order goes in meanwhile).
 #
 # The key: the live application key and --live only when the repository variable MORNING_LIVE is 'yes'; otherwise the
-# delayed key and paper orders against the live books. Its own runner (vars.MORNING_RUNNER || 'morning';
-# scripts/setup_runner.sh morning), never the live horse trader's or the paper models'. To stop new orders within a
-# minute: the S3 object morning/STOP (or trading/STOP). To stop at once: cancel the run.
+# delayed key and paper orders against the live books. The football runner from 14 Dec 2026 (vars.MORNING_RUNNER ||
+# 'football'), never the live horse trader's or the paper models'. To stop new orders within a minute: the S3 object
+# morning/STOP (or trading/STOP). To stop at once: cancel the run.
 
 on:
   schedule:
@@ -69,6 +72,8 @@ jobs:
           ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           DAY: ${{ inputs.date }}
         run: |
+          # without pipefail the step took tee's word for it: with no card it was green (24 Dec 2026, run 51529884803)
+          set -o pipefail
           if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
           python -m morning.live --select ${DAY:+--date "$DAY"} | tee selections.txt
           { echo '```'; tail -80 selections.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

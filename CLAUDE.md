@@ -339,6 +339,9 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
   by our own past misses on the horse, its rivals and the jockey, read against the price before it (`predicted_bfsp_pre_memory`);
   on with `MISS_MEMORY_FILE` and `MISS_MEMORY_REPLACE` (predict.yml, predict-evening.yml), its own refit of the all-weather
   correction going on with it; any failure leaves the prices unchanged
+- `pipeline/retrained.py` - the retrained price served from race day 16 Jan 2027 (the owner, 26 Dec 2026; ledger `serve-retrained-0116`):
+  `shadow/candidate_v2/<day>.csv` put into `predictions/<day>.csv` by 05:10 London (serve-retrained.yml), whole races only, the price
+  before it kept in `predicted_bfsp_before_retrained`; the switch is `data/models/retrained_price.json`; any failure leaves the file as it was
 - `train_bfsp.py` — Walk-forward training with all custom metrics
 - `predict_bfsp_today.py` — Daily BFSP predictions
 - `model/trainer.py` — Win probability model (classification)

@@ -12,7 +12,14 @@ racing day:
   "timed_out" or "startup_failure": restart it (live-trade.yml, mode trade, today's date), at most 3 times a day,
   never once the S3 kill switch trading/STOP is set, never after 20:30 UK (the last races are near), and tell the
   owner;
-- the latest one "cancelled" (the owner stopping it) or "success" (ended by itself): nothing to do.
+- the latest one "cancelled" (the owner stopping it) or "success" (ended by itself): nothing to do;
+- the latest one stopped by its guard on another machine than the UK server (a bounce): live-trade.yml's own retry job
+  asks for the session again a minute later, so nothing to do for five minutes after it has asked; restarted here only
+  when that retry gave up or its run never came.
+
+A bounce and its retry are one session, so they are no restarts (26 Dec 2026: on 25 Dec the 05:15 start bounced three
+times, the three retries used up the day's 3 restarts, and when the server's shutdown signal ended the session at
+06:44 it was left for the owner; a day without racing, or it would have cost the morning).
 
 It also reads the day's live ledger (s3://<bucket>/trading/live/<day>/ledger.csv, which the session copies after
 every order; the workflow downloads it and passes its path in LEDGER) and tells the owner the same hour (OPS-2, 24
@@ -40,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import json
 import os
 import sys
@@ -64,6 +72,9 @@ MISSING_AFTER_UTC = "05:45"
 LAST_RESTART_UK = "20:30"
 MAX_RESTARTS = 3
 QUEUED_TOO_LONG = timedelta(minutes=20)
+#: live-trade.yml: the step that stops a run off the UK server, the job that then asks for the session again, and how
+#: long after that run's end its new one may take to show
+GUARD_STEP, RETRY_JOB, RETRY_GRACE = "On the UK server only", "retry", timedelta(minutes=5)
 #: the trader's limit on refused lays at SP before a back is left to the result (trading/session.py MAX_HEDGE_TRIES)
 MAX_HEDGE_TRIES = 5
 #: a lay at SP that went through (trading/session.py _lay_at_bsp)
@@ -100,13 +111,36 @@ def trading_runs(runs: list[dict], day) -> list[dict]:
     return sorted(out, key=lambda r: r["created_at"], reverse=True)
 
 
-def restarts_today(sessions: list[dict]) -> int:
-    return sum(1 for r in sessions if r.get("event") == "workflow_dispatch"
-               and (r.get("triggering_actor") or {}).get("login") == BOT)
+def bounced(run: dict, jobs_of) -> str:
+    """Whether the guard stopped this run off the UK server: "" (it did not, or its jobs could not be read), "asked"
+    (the run's retry job asked for the session again) or "gave up" (that job failed or never ran)."""
+    if run.get("conclusion") not in DROPPED:
+        return ""
+    jobs = jobs_of(run["id"])
+    if not any(s.get("name") == GUARD_STEP and s.get("conclusion") == "failure"
+               for j in jobs for s in j.get("steps") or []):
+        return ""
+    return "asked" if any(j.get("name") == RETRY_JOB and j.get("conclusion") == "success" for j in jobs) else "gave up"
 
 
-def decide(runs: list[dict], now: datetime, stop: str = "0") -> Decision:
-    """What to do about today's trading session, from the Live trading runs (newest first or not), at `now` (UTC)."""
+def restarts_today(sessions: list[dict], jobs_of=lambda run_id: []) -> int:
+    """The restarts among today's sessions (newest first): the dispatches by the job's token, but for those of
+    live-trade.yml's own retry job, each made as the bounced run before it ended."""
+    n = 0
+    for k, r in enumerate(sessions):
+        if r.get("event") != "workflow_dispatch" or (r.get("triggering_actor") or {}).get("login") != BOT:
+            continue
+        before = sessions[k + 1] if k + 1 < len(sessions) else None
+        if before and _at(r["created_at"]) - _at(before["updated_at"]) < RETRY_GRACE \
+                and bounced(before, jobs_of) == "asked":
+            continue
+        n += 1
+    return n
+
+
+def decide(runs: list[dict], now: datetime, stop: str = "0", jobs_of=lambda run_id: []) -> Decision:
+    """What to do about today's trading session, from the Live trading runs (newest first or not), at `now` (UTC).
+    `jobs_of` gives a run's jobs with their steps, asked only for sessions that dropped."""
     now_uk = now.astimezone(UK)
     day = now_uk.date()
     sessions = trading_runs(runs, day)
@@ -126,6 +160,13 @@ def decide(runs: list[dict], now: datetime, stop: str = "0") -> Decision:
         why = f"the trading session (run {last['id']}) ended in {last.get('conclusion')} at " \
               f"{_at(last['updated_at']).astimezone(UK):%H:%M} UK"
         key = f"dropped:{last['id']}"
+        off = bounced(last, jobs_of)
+        if off == "asked" and now - _at(last["updated_at"]) < RETRY_GRACE:
+            return Decision("ok", f"run {last['id']} landed off the UK server and its retry job has asked for the "
+                            "session again")
+        if off:
+            why += ": it landed off the UK server and " + ("the run its retry job asked for never came" if off == "asked"
+                                                          else "its retry job gave up")
     else:
         if _before(now, MISSING_AFTER_UTC):
             return Decision("ok", "before the morning session is due")
@@ -137,7 +178,7 @@ def decide(runs: list[dict], now: datetime, stop: str = "0") -> Decision:
                         key=key)
     if not _before(now_uk, LAST_RESTART_UK):
         return Decision("alert", why + f"; after {LAST_RESTART_UK} UK, so it is not restarted", key=key)
-    if restarts_today(sessions) >= MAX_RESTARTS:
+    if restarts_today(sessions, jobs_of) >= MAX_RESTARTS:
         return Decision("alert", why + f"; already restarted {MAX_RESTARTS} times today, so it is left for the owner",
                         key=key)
     return Decision("restart", why, key=key)
@@ -193,6 +234,16 @@ def github(method: str, path: str, body: dict | None = None, timeout: float = 20
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
     return json.loads(raw) if raw else {}
+
+
+@functools.lru_cache(maxsize=None)
+def run_jobs(run_id: int) -> list[dict]:
+    """A run's jobs with their steps; none when they cannot be read (the run then counts as a session that dropped)."""
+    try:
+        return github("GET", f"actions/runs/{run_id}/jobs").get("jobs") or []
+    except Exception as exc:
+        print(f"run {run_id}'s jobs could not be read ({type(exc).__name__}): taken as a session that dropped")
+        return []
 
 
 def restart(day: str) -> None:
@@ -251,8 +302,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(tell_owner(day, la, False, run_url, advice="Nothing is restarted for this. "))
             except Exception as e:
                 print(f"could not tell the owner: {e}")
-    runs = github("GET", f"actions/workflows/{TRADER}/runs?per_page=30").get("workflow_runs") or []
-    d = decide(runs, now, os.environ.get("STOP", "unknown"))
+    runs = github("GET", f"actions/workflows/{TRADER}/runs?per_page=60").get("workflow_runs") or []
+    d = decide(runs, now, os.environ.get("STOP", "unknown"), run_jobs)
     print(f"{now:%Y-%m-%d %H:%M} UTC: {d.action}: {d.reason}")
     if a.dry_run or d.action == "ok":
         return 0

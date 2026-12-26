@@ -11,19 +11,29 @@ name: Betfair market recorder (read-only)
 #      Every other market, and the archive's backfill, is the nightly job betfair-prices.yml.
 # The nightly job daily-results.yml, the one job that writes horse_racing.db, loads both.
 #
-# One runner serves trading too, so this job gives way to it: the 06:55 UTC run records the morning only when the
-# owner is not trading live (with TRADING_LIVE=yes the trader records the books it reads itself); the 10:10 UTC run
-# waits for the runner behind the trader (it trades to the last race from 7 Oct) and takes the evening's part after it.
+# One runner serves trading too, so this job gives way to it. While the owner trades live (TRADING_LIVE=yes) the
+# trader's job records the day itself, and this one does the evening's part alone, from its 21:31 UTC run, just after
+# that job's end (21:30 UK). With the trader off, the 06:55 UTC run records the whole day and the evening, the 10:10
+# run after it.
+# The 21:31 run is from 26 Dec 2026. Until then the 10:10 run waited for the runner behind the trader, about 11 hours
+# (to 10 Dec it did: run 48523837714, queued 10:19 UTC, on the runner 21:30). But a job waiting for 'self-hosted'
+# goes to whichever machine is free first, and the US paper machine answers to that label too: run 49923395843, queued
+# behind this server on 16 Dec, was taken by it the second its own job ended (04:08 UTC) and stopped by the guard, as
+# every 10:10 run was from 15 to 26 Dec but Christmas Day's. hold-us-paper.yml keeps that machine busy now, but it
+# lets go once a day for its own watch, so nothing of ours may be left waiting through the day. The runs that have
+# nothing to do are skipped before they ask for the runner.
+# With the trader live, a day on which the owner stops it for good is not taken over by itself: start this by hand.
 # The trader always comes first (scripts/give_way.py, from 7 Oct): a Live trading run waiting for the runner, as when
-# the owner restarts the trader and this run took the runner meanwhile, is seen at this job's start and every minute
-# while it records; the records stop (the trader's job records the same files on the same server), this run ends,
-# and a fresh run queues behind the trader for the evening's part. On 7 Oct, before this, the 10:10 run took the
-# runner at 11:07 UTC when the trader was cancelled to restart, and both restarts waited behind it until 11:57.
+# the owner restarts the trader while this records, is seen at this job's start and every minute while it records;
+# the records stop (the trader's job records the same files on the same server), this run ends, and a fresh run
+# queues behind the trader for the evening's part. On 7 Oct, before this, the 10:10 run took the runner at 11:07 UTC
+# when the trader was cancelled to restart, and both restarts waited behind it until 11:57.
 
 on:
   schedule:
     - cron: '55 6 * * *'     # the whole day, on days the trader is not live
-    - cron: '10 10 * * *'    # after the morning session, to the last race
+    - cron: '10 10 * * *'    # the same, should the first have failed
+    - cron: '31 21 * * *'    # the evening's part, on days the trader is live: its job ends at 21:30 UK, settles at 22:25
   workflow_dispatch:
     inputs:
       until:
@@ -31,6 +41,11 @@ on:
         required: false
         type: string
         default: '21:30'
+      attempt:
+        description: 'set by the retry job: how many times this run has been started again off the wrong runner'
+        required: false
+        type: string
+        default: '0'
 
 permissions:
   contents: read
@@ -42,11 +57,17 @@ concurrency:
 
 jobs:
   record:
-    if: vars.BETFAIR_RUNNER != ''
+    # a schedule runs when it has something to do: 21:31 with the trader live, the two morning ones with it off
+    if: >-
+      vars.BETFAIR_RUNNER != '' && (github.event_name != 'schedule' ||
+      (vars.TRADING_LIVE == 'yes') == (github.event.schedule == '31 21 * * *'))
     runs-on: ${{ vars.BETFAIR_RUNNER }}
     timeout-minutes: 900
+    outputs:
+      wrong_runner: ${{ steps.uk.outputs.wrong_runner }}
     steps:
       - name: On the UK server only
+        id: uk
         # 15 Dec 2026: the live job's label is the generic 'self-hosted', and a restart ran on the US server
         # (vultr-us-paper, registered with the default labels); the owner: "cancel. Fix". Nothing runs elsewhere.
         env:
@@ -54,6 +75,7 @@ jobs:
         run: |
           if [ "$RUNNER_ENVIRONMENT" != github-hosted ] && [ "$RUNNER_NAME" != "$UK_RUNNER" ]; then
             echo "::error::runner $RUNNER_NAME is not the UK server ($UK_RUNNER): stopping before anything runs"
+            echo "wrong_runner=true" >> "$GITHUB_OUTPUT"
             exit 1
           fi
       - name: Choose the run
@@ -223,3 +245,35 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
         run: timeout 300 python betfair_recorder.py --antepost
+
+  # Started again when it landed on another server, as live-trade.yml's. Taken out on 18 Dec 2026, when nine tries by
+  # day all went to the US machine (the trader had the UK server); back on 26 Dec with the 21:31 run, when the UK
+  # server is free: each try is a minute after the last, at most 8, and passes the same guard.
+  retry:
+    needs: record
+    if: always() && needs.record.outputs.wrong_runner == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the run again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          UNTIL: ${{ inputs.until }}
+          ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          ATTEMPT=${ATTEMPT:-0}
+          if ! [[ "$ATTEMPT" =~ ^[0-9]+$ ]]; then echo "attempt must be a number"; exit 1; fi
+          if [ "$ATTEMPT" -ge 8 ]; then
+            echo "::error::the recorder landed off the UK server 9 times running: not started again"
+            exit 1
+          fi
+          UNTIL="${UNTIL:-21:30}"
+          if ! [[ "$UNTIL" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then echo "until must be HH:MM"; exit 1; fi
+          sleep 60
+          gh api -X POST "repos/$REPO/actions/workflows/live-record.yml/dispatches" -f ref="$REF" \
+            -f "inputs[until]=$UNTIL" -f "inputs[attempt]=$(( ATTEMPT + 1 ))"
+          echo "asked for the recorder again (attempt $(( ATTEMPT + 1 )) of 8)"
