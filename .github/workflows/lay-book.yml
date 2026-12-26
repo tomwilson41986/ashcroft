@@ -1,0 +1,133 @@
+name: Lay book (lays closed at the SP, 05:15 to 07:30 UK; paper unless LAY_BOOK_LIVE=yes)
+
+# The owner, 25 Dec 2026: "Bring all profitable strategies live". laybook/live.py: horses laid where the closing model
+# expects their Betfair SP at least 3% longer than the best lay, each backed at the SP for the lay's stake; GBP1,000 of
+# liability a day; the live trader's money and horses come first. Ledger: s3://$BUCKET/laybook/<paper|live>/<day>/.
+#
+#   trade   03:35 and 04:35 UTC, about nine minutes later on GitHub's clock: one works from 05:15 UK in winter and in summer
+#           (it waits for its window), the other takes the morning up if the first never started or died, else finds it
+#           done. Out by 07:45 UK, before the morning models' 08:05 UTC job needs the runner. The day's prices are in S3 by
+#           then: predict.yml ended between 03:34 and 03:56 UTC on every day from 14 Nov to 25 Dec 2026 but one it failed
+#   settle  23:05 UTC, after the morning models' settle: the results of the last three days, paper and live. Run by hand
+#           after 07:40 UK and before the off, it first tries again any lay still without its back at the SP (real orders
+#           only; before 07:40 the trade step does that itself)
+#
+# Each run's page says in plain words what was laid, why not, and what came of it. The repository is public and so are its
+# runs: no account balance on them, and no horse's name but one left open. Green: worked, stopped by a STOP object, or a day with
+# no racing. Red: look. "NOT CLOSED" means a lay stands without its back: look at the account, then run settle by hand
+# before its off (at once: from 08:05 UTC to 10:15 UK the morning models have the runner and it would wait for them), or
+# back it by hand. Leave LAY_BOOK_LIVE at 'yes' for that: with it off nothing here can place the back.
+#
+# The key: the live application key and --live only when the repository variable LAY_BOOK_LIVE is 'yes'; otherwise the
+# delayed key, and no order. The runner: vars.LAY_BOOK_RUNNER || 'football', never the live horse trader's or the paper
+# models'. To stop new lays within a minute: the S3 object laybook/STOP, desk/STOP or trading/STOP (the backs at the SP
+# still go). Cancelling a run is no stop: it finishes the order in hand, and the second run then takes the morning up.
+
+on:
+  schedule:
+    - cron: '35 3 * * *'     # trade
+    - cron: '35 4 * * *'     # trade, held behind the first (concurrency) until it ends
+    - cron: '5 23 * * *'     # settle
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'trade (05:15 to 07:30 UK only) or settle'
+        required: true
+        default: settle
+        type: choice
+        options: [trade, settle]
+      date:
+        description: 'UK racing day YYYY-MM-DD (default today)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lay-book-${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || 'trade' }}
+  cancel-in-progress: false
+
+jobs:
+  lay-book:
+    runs-on: ${{ vars.LAY_BOOK_RUNNER || 'football' }}
+    timeout-minutes: 260
+    steps:
+      - name: Not on another job's runner
+        env:
+          LAY_BOOK_RUNNER_LABEL: ${{ vars.LAY_BOOK_RUNNER || 'football' }}
+          LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
+          PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+        run: |
+          if [ -n "$LIVE_RUNNER_LABEL" ] && [ "$LAY_BOOK_RUNNER_LABEL" = "$LIVE_RUNNER_LABEL" ]; then
+            echo "LAY_BOOK_RUNNER is the live horse trader's runner ($LIVE_RUNNER_LABEL): the lay book does not run there"
+            exit 1
+          fi
+          if [ "$LAY_BOOK_RUNNER_LABEL" = "$PAPER_RUNNER_LABEL" ]; then
+            echo "LAY_BOOK_RUNNER is the paper models' runner ($PAPER_RUNNER_LABEL), busy all day: give the lay book another"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Python (the morning models' environment, the same pins on the same runner)
+        timeout-minutes: 15                # a hung download must not hold the runner into the morning models' time
+        run: |
+          VENV="$HOME/.venvs/ashcroft-morning"
+          if ! "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+            UV="$HOME/.venvs/uv-morning"
+            [ -x "$UV/bin/uv" ] || { python3 -m venv "$UV" && "$UV/bin/pip" install -q uv==0.8.17; }
+            rm -rf "$VENV"
+            "$UV/bin/uv" venv --seed --python 3.12 "$VENV"
+          fi
+          echo "$VENV/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        timeout-minutes: 15
+        run: pip install -q -e ".[pipeline]" && pip install -q -r requirements.txt
+      - name: Write the Betfair certificate (its own folder)
+        env:
+          BETFAIR_CERT: ${{ secrets.BETFAIR_CERT }}
+          BETFAIR_KEY: ${{ secrets.BETFAIR_KEY }}
+        run: |
+          if [ -n "$BETFAIR_CERT" ] && [ -n "$BETFAIR_KEY" ]; then
+            D="$HOME/.betfair/certs-laybook"
+            mkdir -p "$D"
+            printf '%s\n' "$BETFAIR_CERT" > "$D/betfair.crt"
+            printf '%s\n' "$BETFAIR_KEY" > "$D/betfair.key"
+            chmod 600 "$D/betfair.key"
+            echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
+            echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
+          fi
+      - name: Trade or settle (real orders only with LAY_BOOK_LIVE=yes)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          PRED_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
+          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
+          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          BETFAIR_LIVE_APP_KEY: ${{ secrets.BETFAIR_LIVE_APP_KEY }}
+          LAY_BOOK_LIVE: ${{ vars.LAY_BOOK_LIVE || 'no' }}
+          STEP: ${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || 'trade' }}
+          EVENT: ${{ github.event_name }}
+          DAY: ${{ inputs.date }}
+        run: |
+          if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
+          # the night's settle is past UK midnight in summer: the UK date 8 hours ago is the day just raced (live-trade.yml)
+          if [ "$STEP" = settle ] && [ "$EVENT" = schedule ]; then DAY=$(TZ=Europe/London date -d "@$(( $(date +%s) - 8 * 3600 ))" +%F); fi
+          LAYKEY="$BETFAIR_APP_KEY"
+          LIVEFLAG=""
+          if [ "$LAY_BOOK_LIVE" = yes ] && [ -n "$BETFAIR_LIVE_APP_KEY" ]; then LAYKEY="$BETFAIR_LIVE_APP_KEY"; LIVEFLAG="--live"; fi
+          if [ -n "$LIVEFLAG" ]; then echo "lay book: real orders on"
+          elif [ "$LAY_BOOK_LIVE" = yes ]; then echo "::warning::LAY_BOOK_LIVE is yes but there is no live key in the secrets: paper"
+          else echo "lay book: paper"; fi
+          # out of the morning models' way whatever happens: told to stop at 07:43 UK, a minute to finish the order in hand;
+          # a start later than that has five minutes (it only looks for a lay left open), the settle ten
+          SECS=600
+          if [ "$STEP" = trade ]; then
+            SECS=$(( $(TZ=Europe/London date -d 07:43 +%s) - $(date +%s) ))
+            if [ "$SECS" -lt 300 ]; then SECS=300; fi
+          fi
+          # exec: a cancelled run's signal goes to this step's own process, so that has to be the trader's, not a shell's
+          # nice: the live trader is on the same server
+          BETFAIR_APP_KEY="$LAYKEY" exec timeout -s INT -k 60 "$SECS" nice -n 10 python -m laybook.live --"$STEP" ${DAY:+--date "$DAY"} $LIVEFLAG

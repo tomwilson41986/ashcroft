@@ -1,0 +1,434 @@
+[  0.0 min] angles-1225: 249 angles, 985 rules; the ledger's 1,296 other horse rules counted too: 2,281 for the deflated Sharpe
+[  0.2 min] race_results: 1,453,360 rows, 2014-01-01 to 2026-03-27
+[  0.3 min] betfair_prices: 1,977,763 rows, 2018-01-01 to 2026-03-27
+  a_market race_results: 1,453,360 rows before the holdout in, 1,453,360 kept (0 with no date, id or horse name dropped, 0 repeated ids dropped); 2014-01-01 .. 2026-03-27
+  a_market betfair_prices: 1,977,763 rows before the holdout in, 1,977,763 kept (0 before 2018-01-01, 0 not UK/IE win or place, 0 with no market or selection id, 0 repeated (market, selection) dropped); win 996,989, place 980,774
+  a_market win rows: 996,989 in 107,000 markets; with a BSP 983,925; markets where no selection lacks a BSP 103,917; joined to race_results 982,312 (990,606 carried an id, 0 of them point at no row before the holdout, 0 at a row of another day, 8,294 at a row another selection already holds: all left unjoined); markets with no winner 140 (a held bet there is no bet), with two or more (a dead heat: each settles on its share) 60
+  a_market PAIR-A: 996,989 win rows and 980,774 place rows in, 980,413 pairs in 102,865 races out (8,262 win and 0 place rows with a repeated key dropped; win rows with no place row 8,314); races with more than one place market 0 (their 0 place rows dropped: not read); every runner with a win BSP has a place BSP in 102,840; k passes K9 in 102,604
+  a_market runs: 1,453,360 race_results rows, 983,632 from 2018-01-01; with a win price record 982,312 (99.9% of the rows from 2018-01-01)
+  a_market: 2,905 race days 2018-01-01 .. 2026-03-27; built in 15s
+[  0.6 min] place markets 102,864; a dead heat for the last place in 91: 182 runners paid a share
+[  0.6 min] runs 1,453,360, 2014-01-01 to 2026-03-27; the same horse twice in a race 0; with a win SP and result 981,398, a place SP 979,469
+[  0.8 min] facts built; runners with an earlier run 91.5%, whole career held 83.9%
+[  0.8 min] scored runners 982,312 in 103,762 win markets, 1,734 race days to 2022-12-31 and 1,170 from 2023-01-01; bets SELECT and CONFIRM: BW 597,803 and 383,595, LW 597,803 and 383,595, BP 596,819 and 382,637, AM 472,386 and 303,198
+[  0.8 min] 25 of 243 angles read (0s)
+[  0.9 min] comments read from 2016-01-01: share of the 1,222,170 that say trouble 5.9%, switched 3.8%, slow_start 3.9%, keen 4.5%, wide 3.7%, finished_well 34.0%, tender 0.1%, weakened 46.3%, no_finish 6.1%, problem 2.2%, easy_win 0.6%, excuse 18.4%, denied 2.5%, headed_late 3.8%, strongly 0.9%, jumped_badly 11.8%, made_all 1.3%, led 10.8%, never 9.9%, hung 2.1%, green 0.3%, tack 0.2%, eased 1.6%, outpaced 1.3%
+[  0.9 min] 50 of 243 angles read (6s)
+[  0.9 min] 75 of 243 angles read (9s)
+[  1.2 min] 100 of 243 angles read (23s)
+[  1.2 min] 125 of 243 angles read (26s)
+[  1.4 min] 150 of 243 angles read (36s)
+[  1.4 min] 175 of 243 angles read (40s)
+[  1.5 min] 200 of 243 angles read (46s)
+[  1.6 min] 225 of 243 angles read (47s)
+
+CONTROL: every scored runner (not a rule)
+  angle                                                          bet  SELECT  wins/SP   return            | CONFIRM wins/SP   return (90% by race day; a normal one where the rule was not chosen)
+  every runner                                                   BW 597,803  0.998   -3.11% t -2.96 | 383,595  0.998   -2.77% (-4.92 to -0.62) 
+  every runner                                                   LW 597,803  0.998   +0.04% t +0.74 | 383,595  0.998   +0.01% (-0.09 to +0.12) 
+  every runner                                                   BP 596,819  1.001   -1.75% t -4.37 | 382,637  1.000   -2.06% (-2.90 to -1.22) 
+  every runner                                                   AM 472,386          -3.57% t -59.34 | 303,198          -3.69% (-3.82 to -3.55) 
+[  1.6 min] 985 rules read; 153 too thin for SELECT (under 300 bets or 20 expected winners); chosen 20 (0 at the SP, 20 at the morning average); across everything alone it would be 20
+
+==== THE READING ====
+at the SP: 747 rules, chosen 0 (by chance at most 0.0 of them), held 0 (by chance 0.0), PASSED 0
+  of all 729 with 300+ bets in CONFIRM, chosen or not, 11 are above zero there (t over 1.645; by chance 36 at most)
+at the morning average (a yardstick, no bet): 238 rules, chosen 20 (by chance at most 2.0 of them), held 13 (by chance 1.0); those chances hold only if the usual runner makes nothing there, and it returned -3.69%
+  of all 231 with 300+ bets in CONFIRM, chosen or not, 14 are above zero there (t over 1.645; by chance 12 at most)
+  BW: does an angle's record carry over? rank correlation of wins over the SP's, SELECT with CONFIRM: +0.19 (p 0.002) over 243 angles
+  LW: does an angle's record carry over? rank correlation of wins over the SP's, SELECT with CONFIRM: +0.21 (p 0.001) over 243 angles
+  BP: does an angle's record carry over? rank correlation of wins over the SP's, SELECT with CONFIRM: +0.33 (p 0.000) over 243 angles
+  SELECT of a 'yards best at it' rule is 2021-2022, its yards chosen on 2018-2020
+
+PASSED, bets at the SP
+  angle                                                          bet  SELECT  wins/SP   return            | CONFIRM wins/SP   return (90% by race day; a normal one where the rule was not chosen)
+  none
+
+CHOSEN AND HELD, not deflated enough to pass (DSR below)
+  angle                                                          bet  SELECT  wins/SP   return            | CONFIRM wins/SP   return (90% by race day; a normal one where the rule was not chosen)
+  none
+
+THE BEST 40 OF SELECT, bets at the SP
+  angle                                                          bet  SELECT  wins/SP   return            | CONFIRM wins/SP   return (90% by race day; a normal one where the rule was not chosen)
+  raced wide last time, beaten                                   BP  17,268  1.030   +6.19% t +2.71 |  15,096  1.021   +0.58% (-2.82 to +3.98) 
+  the lowest stall in a field of 12+                             LW  10,607  0.898   +0.82% t +2.70 |   5,730  1.077   -0.93% (-1.58 to -0.27) 
+  the only runner back within 30 days                            LW   2,689  0.895   +2.90% t +2.63 |   2,012  0.962   +0.47% (-1.38 to +2.31) 
+  20lb or more below the top rated in a handicap                 BW  27,951  1.070  +11.10% t +2.46 |  18,027  1.026   +6.01% (-2.86 to +14.88) 
+  second run after 60+ days off, beaten 5 lengths or less first  LW  20,447  0.952   +0.76% t +2.27 |  13,513  0.961   +0.73% (+0.05 to +1.42) 
+  denied a clear run last time                                   BP  12,311  1.037   +4.66% t +2.18 |   9,000  1.010   -0.60% (-4.45 to +3.25) 
+  yard's few raids pay: 2+ wins from 10 or fewer here in a year  LW  23,324  0.968   +0.62% t +1.98 |  15,463  0.994   -0.21% (-0.82 to +0.41) 
+  hampered last time and beaten 3 lengths or less                BP   7,824  1.032   +3.65% t +1.95 |   5,840  1.000   -1.49% (-4.85 to +1.87) 
+  20lb or more below the top rated in a handicap                 BP  27,962  1.045   +3.55% t +1.95 |  18,008  1.002   -0.13% (-3.64 to +3.38) 
+  second time over hurdles                                       LW  16,129  0.953   +0.57% t +1.79 |  10,505  1.012   -0.71% (-1.37 to -0.05) 
+  slowly away last time and beaten 5 lengths or less             LW   6,495  0.939   +0.97% t +1.77 |   4,696  0.958   +0.76% (-0.29 to +1.82) 
+  handicap winner here, on or under its last winning mark        LW  14,819  0.946   +0.48% t +1.77 |  10,806  0.982   +0.04% (-0.52 to +0.59) 
+  down two or more classes                                       LW  16,521  0.963   +0.72% t +1.73 |  11,652  1.009   -0.58% (-1.39 to +0.23) 
+  one run in the last year                                       LW   9,404  0.937   +0.58% t +1.73 |   5,397  0.951   +0.30% (-0.42 to +1.02) 
+  on the mark it last won off, or 3 under                        LW  29,060  0.948   +0.31% t +1.68 |  21,667  0.973   +0.17% (-0.19 to +0.54) 
+  Pontefract to 1m, low third                                    BP     885  1.100  +11.29% t +1.65 |     528  1.043   +8.86% (-6.63 to +24.35) 
+  hampered or short of room last time                            BP  33,216  1.027   +2.39% t +1.64 |  22,541  1.015   -0.44% (-3.28 to +2.39) 
+  yards best at it: back within 7 days                           LW     974  0.870   +2.59% t +1.61 |   1,277  0.892   +2.24% (+0.13 to +4.36) 
+  pulled up last time at an SP of 6.0 or less                    LW   1,711  0.886   +1.52% t +1.57 |   1,265  1.015   -0.58% (-2.45 to +1.30) 
+  top rated in a field of 5 or fewer                             LW   7,847  0.970   +1.67% t +1.57 |   4,829  0.982   +1.46% (-0.67 to +3.59) 
+  third or fourth favourite in the morning, last race            LW  16,446  0.955   +0.46% t +1.57 |  10,886  1.045   -0.79% (-1.40 to -0.19) 
+  steamed 25%+ last time and lost                                BW  51,612  1.003   +4.05% t +1.56 |  32,904  0.983   -7.39% (-12.03 to -2.74) 
+  led until headed late last time                                LW  21,049  0.967   +0.55% t +1.55 |  13,945  0.939   +1.09% (+0.37 to +1.80) 
+  hampered or short of room last time                            BW  33,247  1.017   +6.75% t +1.54 |  22,590  0.990   -0.30% (-9.63 to +9.03) 
+  300km or more, the yard's only runner there                    BW   6,418  1.047   +9.78% t +1.53 |   4,685  1.021  +14.20% (-4.62 to +33.02) 
+  every win it has had was here (2+, 5+ runs elsewhere)          LW   5,012  0.926   +0.91% t +1.51 |   3,277  0.929   +1.11% (-0.10 to +2.32) 
+  back on the Flat after a jumps run                             LW   7,486  0.954   +0.50% t +1.50 |   4,487  1.055   -0.50% (-1.21 to +0.20) 
+  turf to 6f on soft or heavy, low third                         BW   3,650  1.038  +22.12% t +1.50 |   2,467  1.156   +7.18% (-16.51 to +30.88) 
+  traded at a third of its SP or less last time and lost         LW  96,529  0.977   +0.19% t +1.49 |  45,652  0.970   +0.27% (-0.03 to +0.57) 
+  made all last time                                             LW   7,128  0.974   +1.13% t +1.45 |   5,096  0.994   +0.36% (-1.03 to +1.74) 
+  first time over hurdles, rated 75+ on the Flat                 LW     962  0.893   +2.10% t +1.45 |     546  0.970   +0.97% (-2.45 to +4.39) 
+  pulled up last time, down in class                             LW   3,958  0.925   +0.75% t +1.44 |   2,555  1.096   -1.01% (-2.06 to +0.03) 
+  beaten half a length or less last time                         LW  19,591  0.974   +0.56% t +1.44 |  13,388  0.967   +0.43% (-0.35 to +1.21) 
+  placed in half of 10+ runs, won one in ten or fewer            LW   9,593  0.955   +0.61% t +1.40 |   6,235  1.012   -0.45% (-1.36 to +0.46) 
+  lowest handicap mark of its life (6+ handicaps)                LW  37,838  0.963   +0.21% t +1.36 |  26,693  1.025   -0.34% (-0.65 to -0.04) 
+  claimer on last time, a full jockey today                      LW  62,708  0.976   +0.19% t +1.36 |  39,389  0.993   -0.05% (-0.34 to +0.24) 
+  morning favourite in a handicap of 16+                         LW   2,478  0.930   +1.29% t +1.35 |   1,409  0.932   +1.04% (-1.01 to +3.09) 
+  4yo against older horses over hurdles, January to April        LW   1,795  0.923   +2.09% t +1.34 |   1,308  0.867   +1.78% (+0.08 to +3.47) 
+  second run of its life                                         LW  41,521  0.981   +0.27% t +1.31 |  25,720  0.982   -0.04% (-0.48 to +0.40) 
+  brought down last time                                         BW     414  1.172 +143.56% t +1.31 |     231  0.619  -55.92% (-161.24 to +49.39) 
+
+THE BEST 40 OF SELECT at the morning average (yardstick)
+  angle                                                          bet  SELECT  wins/SP   return            | CONFIRM wins/SP   return (90% by race day; a normal one where the rule was not chosen)
+  steamed in its last two runs and lost both                     AM  16,124          +8.10% t +24.95 |  10,295          +4.59% (+4.00 to +5.17) held
+  steamed 25%+ last time and lost                                AM  46,553          +3.55% t +18.40 |  29,628          +1.88% (+1.50 to +2.24) held
+  back within 7 days, beaten 3 lengths or less                   AM   7,219          +6.29% t +16.28 |   4,475          +3.64% (+2.82 to +4.45) held
+  back within 7 days at the same course                          AM   5,599          +7.52% t +13.60 |   3,539          +3.22% (+2.17 to +4.30) held
+  Pontefract to 1m, low third                                    AM     822         +16.78% t +11.19 |     495          +7.86% (+5.29 to +10.39) held
+  20lb or more below the top rated in a handicap                 AM  20,201          +3.58% t +9.52 |  13,709          +2.59% (+1.94 to +3.24) held
+  Kempton to 6f, low third                                       AM   1,279         +11.88% t +9.39 |     738          +5.95% (+3.85 to +7.99) held
+  SP half its morning price or less last time                    AM   7,828          +4.73% t +9.15 |   4,375          +2.27% (+1.26 to +3.29) held
+  first time over fences                                         AM   5,710          +4.90% t +8.57 |   3,744          +1.45% (+0.43 to +2.47) held
+  badly drawn last time, well drawn today                        AM  18,530          +2.78% t +8.18 |  12,174          +0.27% (-0.31 to +0.86) chosen
+  first time over fences, a hurdles winner                       AM   3,503          +5.47% t +8.15 |   2,254          +2.49% (+1.25 to +3.72) held
+  yard's runners backed: SPs 5% under the morning in 14 days     AM  20,895          +2.23% t +8.08 |  12,232          +0.83% (+0.25 to +1.42) held
+  yards best at it: back within 7 days                           AM   1,042          +7.89% t +7.16 |   2,135          +2.54% (+1.25 to +3.83) held
+  won last time, back within 7 days                              AM   3,893          +3.20% t +6.87 |   2,405          -0.81% (-1.70 to +0.07) chosen
+  Beverley 5f, low third                                         AM     599          +8.54% t +5.22 |     357          -1.51% (-4.76 to +1.72) chosen
+  Chester to 7.6f, low third                                     AM     554          +6.72% t +5.11 |     456          +0.06% (-2.10 to +2.12) chosen
+  Goodwood 7f to 1m, low third                                   AM     459          +7.55% t +3.41 |     283          +3.07% (-0.02 to +6.27) chosen
+  back within 7 days, beaten 15+ lengths                         AM   2,009          +3.90% t +3.16 |     829          -0.23% (-2.96 to +2.62) chosen
+  bottom rated in a field of 5 or fewer                          AM   7,206          +1.39% t +3.00 |   4,468          +1.13% (+0.24 to +2.01) held
+  the only course winner in the race                             AM  11,160          +0.98% t +2.96 |   7,147          +0.05% (-0.63 to +0.74) chosen
+  best third of the draw here by earlier finishes                AM  78,641          +0.47% t +2.83 |  49,917          -1.76% (-2.08 to -1.45) 
+  weakened last time, down in trip                               AM  46,216          +0.55% t +2.50 |  28,515          -1.50% (-1.92 to -1.08) 
+  yard and rider winning 30%+ together (20+ rides in a year)     AM   7,116          +0.83% t +2.29 |   4,912          -2.02% (-2.72 to -1.32) 
+  beaten favourite in its last two runs                          AM   5,590          +0.80% t +1.76 |   3,653          -0.76% (-1.57 to +0.05) 
+  lowest handicap mark of its life (6+ handicaps)                AM  29,870          +0.41% t +1.50 |  20,888          -2.20% (-2.71 to -1.68) 
+  maiden after 10+ runs, five or more places                     AM   6,290          +0.79% t +1.46 |   3,911          -1.91% (-2.92 to -0.90) 
+  beaten favourite last time, by a length or less                AM   6,714          +0.40% t +1.05 |   4,550          -2.39% (-3.04 to -1.74) 
+  5yo or younger against older horses over fences                AM   3,328          +0.67% t +0.98 |   1,860          +0.10% (-1.29 to +1.49) 
+  steamed 25%+ last time and won                                 AM  10,067          +0.24% t +0.75 |   6,264          -2.36% (-3.01 to -1.71) 
+  yards best at it: first run after 60+ days off                 AM   3,652          +0.31% t +0.52 |   4,550          +0.90% (+0.03 to +1.78) 
+  down in trip by 13% or more                                    AM  57,846          +0.09% t +0.46 |  36,166          -2.52% (-2.89 to -2.16) 
+  small yard with a winner in the last 14 days                   AM   2,788          +0.39% t +0.43 |   1,723          +0.14% (-1.55 to +1.82) 
+  maiden after 20+ runs                                          AM   3,150          +0.31% t +0.34 |   1,966          -3.08% (-4.71 to -1.46) 
+  led until headed late last time, down in trip                  AM   5,267          +0.05% t +0.10 |   3,362          -1.12% (-2.06 to -0.18) 
+  down to five furlongs                                          AM  11,087          +0.00% t +0.00 |   7,185          -1.62% (-2.32 to -0.92) 
+  placed in its last three, no win                               AM   9,113          -0.13% t -0.37 |   6,298          -1.43% (-2.05 to -0.81) 
+  turf to 6f on soft or heavy, low third                         AM   3,005          -0.43% t -0.51 |   2,061          -2.46% (-4.13 to -0.80) 
+  5.0 or less in each of its last three, no win                  AM   2,947          -0.51% t -0.83 |   1,934          -1.11% (-2.26 to +0.03) 
+  traded odds on in its last two runs and lost both              AM   5,780          -0.49% t -1.26 |   2,320          -2.07% (-3.01 to -1.13) 
+  shortest SP of its life last time and lost (5+ runs)           AM  25,911          -0.32% t -1.31 |  15,897          -1.40% (-1.89 to -0.91) 
+
+LEADS FOR THE PRICE, not bets: chosen and held at the morning average, no bet of the angle at the SP held, and more than the runners of the same code and morning price returned (over its like, before commission). Every runner returned -3.69% there (-8.48% at a price 5% worse), so above zero alone says little
+  Pontefract to 1m, low third                                        495 bets  +7.86% (+5.29 to +10.39), over its like +11.00% (+8.38 to +13.63); at a price 5% worse  +2.52% (+0.07 to +4.94)  still above zero
+  Kempton to 6f, low third                                           738 bets  +5.95% (+3.85 to +7.99), over its like +11.11% (+9.02 to +13.17); at a price 5% worse  +0.71% (-1.28 to +2.65)
+  steamed in its last two runs and lost both                      10,295 bets  +4.59% (+4.00 to +5.17), over its like +7.95% (+7.35 to +8.54); at a price 5% worse  -0.59% (-1.15 to -0.04)
+  back within 7 days, beaten 3 lengths or less                     4,475 bets  +3.64% (+2.82 to +4.45), over its like +6.02% (+5.20 to +6.86); at a price 5% worse  -1.50% (-2.27 to -0.72)
+  back within 7 days at the same course                            3,539 bets  +3.22% (+2.17 to +4.30), over its like +6.64% (+5.57 to +7.72); at a price 5% worse  -1.89% (-2.89 to -0.87)
+  20lb or more below the top rated in a handicap                  13,709 bets  +2.59% (+1.94 to +3.24), over its like +6.49% (+5.83 to +7.15); at a price 5% worse  -2.50% (-3.12 to -1.87)
+  yards best at it: back within 7 days                             2,135 bets  +2.54% (+1.25 to +3.83), over its like +5.86% (+4.58 to +7.17); at a price 5% worse  -2.54% (-3.77 to -1.31)
+  first time over fences, a hurdles winner                         2,254 bets  +2.49% (+1.25 to +3.72), over its like +4.32% (+3.06 to +5.55); at a price 5% worse  -2.59% (-3.76 to -1.41)
+  SP half its morning price or less last time                      4,375 bets  +2.27% (+1.26 to +3.29), over its like +5.87% (+4.84 to +6.92); at a price 5% worse  -2.80% (-3.76 to -1.83)
+  steamed 25%+ last time and lost                                 29,628 bets  +1.88% (+1.50 to +2.24), over its like +5.48% (+5.09 to +5.84); at a price 5% worse  -3.16% (-3.53 to -2.83)
+  first time over fences                                           3,744 bets  +1.45% (+0.43 to +2.47), over its like +3.22% (+2.17 to +4.25); at a price 5% worse  -3.58% (-4.56 to -2.61)
+  bottom rated in a field of 5 or fewer                            4,468 bets  +1.13% (+0.24 to +2.01), over its like +3.67% (+2.78 to +4.56); at a price 5% worse  -3.88% (-4.73 to -3.04)
+  yard's runners backed: SPs 5% under the morning in 14 days      12,232 bets  +0.83% (+0.25 to +1.42), over its like +4.35% (+3.75 to +4.93); at a price 5% worse  -4.17% (-4.72 to -3.61)
+  13 leads, 1 above zero at a price 5% worse; 0 more held above zero but did no better than their like
+
+BY FAMILY (rules, chosen, held, passed; SP bets then the yardstick)
+  last run: result             66   0   0   0   |   22   1   0
+  fell or pulled up            36   0   0   0   |   12   0   0
+  trouble in running           72   0   0   0   |   24   0   0
+  days since a run             45   0   0   0   |   15   3   2
+  trainer form                 39   0   0   0   |   13   1   1
+  stable companions            33   0   0   0   |    7   0   0
+  class and rating             51   0   0   0   |   17   0   0
+  trip                         27   0   0   0   |    9   0   0
+  going                        21   0   0   0   |    7   0   0
+  course record                21   0   0   0   |    7   1   0
+  first times                  48   0   0   0   |   16   2   2
+  age and allowances           24   0   0   0   |    8   0   0
+  riders                       42   0   0   0   |   14   0   0
+  weights                      15   0   0   0   |    5   1   1
+  the race and the card        39   0   0   0   |    8   1   1
+  travel                       24   0   0   0   |    8   0   0
+  price history                57   0   0   0   |   17   3   3
+  placed without winning       24   0   0   0   |    8   0   0
+  draw                         45   0   0   0   |   15   6   2
+  yard by situation            18   0   0   0   |    6   1   1
+
+EVERY ANGLE: bets to win, then a bet a column: wins over the SP's expectation (or the mean of price / SP) and return, SELECT then CONFIRM
+  beaten favourite last time                                      38,877  25,667  BW 1.00 0.99 -2.4% -3.0% | LW 1.00 0.99 -0.4% -0.2% | BP 1.00 1.00 -0.8% -2.3% | AM 0.98 0.98 -1.7% -2.6%
+  beaten favourite last time, by a length or less                  6,790   4,643  BW 1.00 1.01 -0.2% -6.9% | LW 1.00 1.01 -0.1% -1.1% | BP 0.99 1.00 -1.7% -2.0% | AM 1.01 0.98 +0.4% -2.4%
+  beaten favourite last time, by 10+ lengths or not finishing      9,721   5,962  BW 1.00 1.04 -3.3% +9.8% | LW 1.00 1.04 -0.3% -0.9% | BP 1.00 1.01 -2.4% -1.0% | AM 0.95 0.96 -4.8% -3.8%
+  beaten at odds on last time                                      3,250   2,184  BW 1.06 1.00 +1.7% -10.3% | LW 1.06 1.00 -2.6% -1.1% | BP 1.03 1.00 +1.7% -5.4% | AM 0.98 0.98 -2.2% -2.7%
+  beaten favourite in its last two runs                            5,751   3,787  BW 0.99 0.96 -5.8% -12.7% | LW 0.99 0.96 +0.1% +0.1% | BP 1.00 0.99 -2.3% -5.4% | AM 1.01 0.99 +0.8% -0.8%
+  beaten favourite last time, down in class                        4,306   2,561  BW 1.01 0.97 -3.6% -8.9% | LW 1.01 0.97 -1.3% -0.1% | BP 1.00 1.01 -2.3% -0.8% | AM 0.99 0.98 -1.1% -1.9%
+  won last time                                                   60,624  39,681  BW 0.99 0.99 -2.7% -2.8% | LW 0.99 0.99 -0.0% -0.1% | BP 0.99 1.00 -1.8% -1.2% | AM 0.95 0.94 -5.2% -6.0%
+  won its last two                                                11,491   7,297  BW 1.00 0.99 -2.0% +0.9% | LW 1.00 0.99 -0.7% -0.1% | BP 0.99 1.00 -2.5% -1.7% | AM 0.94 0.94 -5.9% -6.5%
+  won last time by 5+ lengths                                     10,360   6,008  BW 0.99 1.02 +0.5% +0.9% | LW 0.99 1.02 +0.2% -1.1% | BP 0.98 0.99 -2.5% -3.6% | AM 0.98 0.97 -2.2% -3.2%
+  won last time by a neck or less                                 11,175   7,537  BW 0.99 0.96 -2.2% -11.6% | LW 0.99 0.96 -0.0% +0.5% | BP 1.00 0.99 -1.2% -3.4% | AM 0.92 0.92 -8.1% -8.5%
+  won last time over today's course and trip                       7,312   4,892  BW 1.01 0.97 -2.9% -5.3% | LW 1.01 0.97 -1.1% +0.8% | BP 1.01 1.00 +0.7% -1.3% | AM 0.99 0.97 -0.7% -3.2%
+  won last time, back within 7 days                                3,927   2,441  BW 0.98 1.02 -4.2% +2.3% | LW 0.98 1.02 +0.3% -1.5% | BP 0.99 1.02 -3.1% +2.2% | AM 1.03 0.99 +3.2% -0.8%
+  won a handicap last time, same mark today                          752     552  BW 0.90 1.10 -23.0% +16.3% | LW 0.90 1.10 +3.1% -4.8% | BP 0.96 1.01 -9.6% +2.9% | AM 0.96 0.95 -4.3% -5.2%
+  second last time                                                60,554  39,845  BW 0.99 0.97 -2.8% -7.8% | LW 0.99 0.97 -0.1% +0.5% | BP 0.99 0.99 -1.7% -2.8% | AM 0.97 0.96 -3.5% -3.8%
+  second in its last two runs                                      9,265   6,207  BW 0.99 0.96 +0.3% -11.2% | LW 0.99 0.96 +0.2% +0.7% | BP 0.99 1.00 -3.1% -3.2% | AM 0.99 0.98 -0.8% -2.1%
+  beaten half a length or less last time                          19,591  13,388  BW 0.97 0.97 -4.8% -8.8% | LW 0.97 0.97 +0.6% +0.4% | BP 0.98 0.99 -3.5% -2.7% | AM 0.97 0.97 -3.7% -3.5%
+  beaten 30+ lengths last time                                    64,962  36,584  BW 1.02 1.03 -12.4% -5.7% | LW 1.02 1.03 -0.2% -0.3% | BP 0.99 1.00 -8.6% -6.4% | AM 0.92 0.93 -8.1% -7.4%
+  finished 4+ places above its price rank last time               71,759  43,715  BW 1.00 1.00 -2.1% -3.5% | LW 1.00 1.00 -0.1% -0.2% | BP 1.00 1.00 -1.0% -2.0% | AM 0.95 0.95 -5.4% -5.6%
+  finished 6+ places below its price rank last time               24,467  14,421  BW 1.03 1.05 +1.8% +0.8% | LW 1.03 1.05 -0.4% -0.7% | BP 1.02 0.99 -0.3% -3.3% | AM 0.98 0.99 -2.6% -1.3%
+  won its only run                                                 3,366   2,178  BW 0.97 1.04 -0.1% +4.8% | LW 0.97 1.04 +0.9% -2.8% | BP 0.99 1.01 -1.3% +2.5% | AM 0.94 0.92 -6.0% -8.3%
+  second run of its life                                          41,521  25,720  BW 0.98 0.98 -8.8% -17.0% | LW 0.98 0.98 +0.3% -0.0% | BP 1.00 1.01 -5.3% -4.9% | AM 0.91 0.91 -9.1% -9.0%
+  beat more of the field in each of its last three runs           64,742  41,253  BW 0.99 0.98 -3.0% -6.0% | LW 0.99 0.98 -0.1% +0.1% | BP 1.00 1.00 -1.6% -1.0% | AM 0.97 0.96 -3.6% -4.6%
+  fell, unseated or brought down last time                         8,802   4,951  BW 1.00 1.00 -4.1% +26.5% | LW 1.00 1.00 -0.0% +0.0% | BP 0.98 0.97 -7.2% -7.2% | AM 0.87 0.93 -12.9% -7.6%
+  came down last time at an SP of 5.0 or less                      1,408     779  BW 0.95 1.01 -8.1% -6.4% | LW 0.95 1.01 +1.6% -0.2% | BP 1.02 1.00 -0.3% -2.5% | AM 0.89 0.97 -11.2% -2.8%
+  came down last time having halved its SP in running              2,293   1,133  BW 1.02 1.22 -4.0% +40.3% | LW 1.02 1.22 -0.5% -2.6% | BP 1.02 1.07 +3.3% +6.4% | AM 0.84 0.85 -16.2% -15.3%
+  brought down last time                                             414     231  BW 1.17 0.62 +143.6% -55.9% | LW 1.17 0.62 -2.0% +5.0% | BP 1.01 1.03 +7.9% -8.0% | AM 0.87 0.97 -13.0% -3.0%
+  unseated last time                                               3,457   2,031  BW 1.13 1.15 -6.4% +94.2% | LW 1.13 1.15 -1.4% -1.6% | BP 1.04 1.01 -5.8% -4.0% | AM 0.88 0.93 -11.9% -7.1%
+  pulled up last time                                             18,458  13,398  BW 0.99 1.09 -13.8% +11.4% | LW 0.99 1.09 +0.0% -0.7% | BP 0.99 1.02 -3.5% -1.2% | AM 0.95 0.92 -5.3% -8.3%
+  pulled up last time at an SP of 6.0 or less                      1,711   1,265  BW 0.89 1.01 -17.8% -1.7% | LW 0.89 1.01 +1.5% -0.6% | BP 0.92 0.98 -12.4% -6.0% | AM 0.96 0.96 -4.3% -4.5%
+  pulled up in its last two runs                                   2,568   1,990  BW 1.03 1.09 -13.6% +3.6% | LW 1.03 1.09 -0.2% -0.4% | BP 1.01 1.07 +7.9% +8.5% | AM 0.95 0.91 -5.5% -9.2%
+  pulled up last time, 60+ days off since                          7,266   4,987  BW 0.98 1.08 -2.9% +19.3% | LW 0.98 1.08 +0.1% -0.8% | BP 0.99 1.03 +2.2% +4.1% | AM 0.94 0.94 -6.3% -6.6%
+  pulled up last time, down in class                               3,958   2,555  BW 0.93 1.10 -1.2% +24.5% | LW 0.93 1.10 +0.8% -1.0% | BP 0.92 1.03 -10.1% +2.7% | AM 0.92 0.86 -8.2% -13.7%
+  refused, ran out or carried out last time                          458     290  BW 1.13 0.96 +7.9% -22.3% | LW 1.13 0.96 -0.7% +0.7% | BP 1.14 1.08 +22.9% -10.8% | AM 0.88 0.98 -12.6% -2.7%
+  pulled up two back, first three last time                        3,740   2,734  BW 1.00 0.95 -6.0% -14.2% | LW 1.00 0.95 -0.2% +0.3% | BP 0.97 0.96 -5.0% -6.7% | AM 0.96 0.95 -4.4% -5.4%
+  hampered or short of room last time                             33,247  22,590  BW 1.02 0.99 +6.8% -0.3% | LW 1.02 0.99 -0.4% -0.1% | BP 1.03 1.02 +2.4% -0.4% | AM 0.95 0.95 -5.4% -5.1%
+  hampered last time and beaten 3 lengths or less                  7,835   5,845  BW 0.99 0.97 -0.8% -6.9% | LW 0.99 0.97 -0.1% +0.2% | BP 1.03 1.00 +3.6% -1.5% | AM 0.95 0.95 -5.6% -5.1%
+  denied a clear run last time                                    12,324   9,013  BW 0.98 1.01 -0.0% -1.7% | LW 0.98 1.01 +0.3% -0.4% | BP 1.04 1.01 +4.7% -0.6% | AM 0.95 0.95 -5.3% -5.2%
+  hampered in its last two runs                                    2,241   1,562  BW 1.05 0.99 +1.7% -6.4% | LW 1.05 0.99 -0.9% -0.3% | BP 1.05 1.04 +3.9% +0.4% | AM 0.94 0.94 -6.1% -5.9%
+  slowly away last time                                           21,415  14,302  BW 0.99 0.98 -6.2% -6.4% | LW 0.99 0.98 +0.0% +0.2% | BP 0.99 0.97 -2.7% -5.2% | AM 0.93 0.93 -7.3% -7.5%
+  slowly away last time and beaten 5 lengths or less               6,495   4,696  BW 0.94 0.96 -11.3% +0.3% | LW 0.94 0.96 +1.0% +0.8% | BP 0.97 0.97 -3.7% -3.3% | AM 0.94 0.94 -6.4% -6.3%
+  slowly away in its last two runs                                 2,460   1,847  BW 0.94 1.05 -0.3% +17.5% | LW 0.94 1.05 +0.4% -0.7% | BP 1.01 0.97 -4.6% -8.8% | AM 0.91 0.91 -9.6% -9.1%
+  raced keenly last time                                          23,287  16,164  BW 1.03 1.00 +2.7% -6.5% | LW 1.03 1.00 -0.7% -0.2% | BP 1.00 1.01 -1.0% -0.0% | AM 0.97 0.95 -3.5% -4.7%
+  raced wide last time, beaten                                    17,284  15,132  BW 1.03 1.02 +3.6% +0.5% | LW 1.03 1.02 -0.8% -0.5% | BP 1.03 1.02 +6.2% +0.6% | AM 0.96 0.96 -4.1% -3.8%
+  not knocked about last time                                        252     129  BW 1.00 1.03 -17.8% -9.1% | LW 1.00 1.03 +0.4% -0.4% | BP 1.02 1.02 -1.2% +1.3% | AM 0.96 0.99 -4.4% -1.6%
+  not knocked about last time, beaten 5 lengths or less               92      56  BW 1.00 1.03 -10.0% +10.9% | LW 1.00 1.03 -2.0% -0.8% | BP 0.89 0.97 -20.5% +6.1% | AM 0.89 1.02 -10.8% +2.1%
+  led until headed late last time                                 21,049  13,945  BW 0.97 0.94 -3.8% -10.9% | LW 0.97 0.94 +0.5% +1.1% | BP 0.98 0.98 -2.7% -3.8% | AM 0.99 0.98 -1.6% -2.1%
+  led until headed late last time, down in trip                    5,447   3,530  BW 0.98 0.99 -2.2% -7.9% | LW 0.98 0.99 +0.1% -0.2% | BP 0.98 0.99 -1.1% -1.6% | AM 1.00 0.99 +0.0% -1.1%
+  travelled strongly last time, beaten                             2,201   1,911  BW 0.98 0.99 +11.1% -5.6% | LW 0.98 0.99 +0.1% -0.5% | BP 1.00 1.01 +0.4% -4.6% | AM 0.97 0.96 -2.8% -4.6%
+  ran on last time, beaten                                       155,116  96,321  BW 1.00 0.98 -3.2% -5.2% | LW 1.00 0.98 -0.1% +0.1% | BP 1.01 1.00 -0.1% -1.7% | AM 0.97 0.97 -3.1% -3.3%
+  outpaced then stayed on last time, up in trip                    2,289   1,657  BW 0.97 0.90 -1.0% -18.2% | LW 0.97 0.90 +0.6% +1.1% | BP 1.00 0.96 -3.2% -7.2% | AM 0.92 0.95 -8.6% -5.5%
+  weakened last time, down in trip                                63,013  39,347  BW 1.00 1.02 -1.0% +2.3% | LW 1.00 1.02 -0.1% -0.3% | BP 1.00 1.01 -2.2% -1.5% | AM 1.01 0.99 +0.5% -1.5%
+  hung last time                                                  11,590   8,546  BW 0.99 1.00 -7.0% -16.0% | LW 0.99 1.00 -0.2% -0.4% | BP 1.00 0.99 -0.4% -6.3% | AM 0.97 0.96 -2.9% -3.9%
+  ran green last time                                              1,635   1,167  BW 1.00 1.10 +28.2% +26.6% | LW 1.00 1.10 +0.7% -1.4% | BP 1.05 1.06 +5.6% +1.9% | AM 0.90 0.91 -9.9% -9.4%
+  lost a shoe, its action or its tack last time                      743     457  BW 1.02 1.04 -36.9% +14.1% | LW 1.02 1.04 -1.2% -0.4% | BP 1.06 1.15 +13.4% +21.5% | AM 0.92 0.88 -8.3% -12.3%
+  jumped badly last time over jumps                               62,265  39,741  BW 1.00 1.01 -7.0% -2.9% | LW 1.00 1.01 -0.3% -0.3% | BP 1.00 1.00 -3.5% -2.5% | AM 0.97 0.97 -3.2% -2.8%
+  made all last time                                               7,128   5,096  BW 0.97 0.99 -0.8% -0.9% | LW 0.97 0.99 +1.1% +0.4% | BP 0.98 1.00 -3.0% -0.0% | AM 0.97 0.96 -2.9% -4.1%
+  never a factor last time                                        53,852  33,979  BW 1.01 1.06 -14.3% -1.0% | LW 1.01 1.06 -0.1% -0.5% | BP 0.99 1.01 -8.1% -5.0% | AM 0.93 0.93 -7.1% -7.2%
+  eased last time, beaten 10+ lengths                              5,045   2,539  BW 1.17 0.99 +16.1% -13.8% | LW 1.17 0.99 -1.0% +0.2% | BP 1.06 1.05 -5.6% +8.0% | AM 0.90 0.90 -10.5% -10.7%
+  back within 7 days, beaten 3 lengths or less                     7,465   4,673  BW 1.02 0.99 +2.0% +1.5% | LW 1.02 0.99 -1.0% +0.1% | BP 1.00 1.01 -0.9% +0.6% | AM 1.07 1.04 +6.3% +3.6%
+  back within 7 days, beaten 15+ lengths                           4,085   1,834  BW 1.06 0.89 -5.1% -12.0% | LW 1.06 0.89 -0.5% +0.5% | BP 0.98 0.96 -12.4% -18.5% | AM 1.04 1.00 +3.9% -0.2%
+  back within 7 days at the same course                            6,856   4,334  BW 0.98 0.99 -8.9% -11.8% | LW 0.98 0.99 +0.2% -0.1% | BP 1.02 1.01 -1.7% -5.7% | AM 1.08 1.03 +7.5% +3.2%
+  60 to 119 days off                                              40,311  27,781  BW 1.02 1.01 -5.6% -4.8% | LW 1.02 1.01 -0.4% -0.3% | BP 0.99 0.99 -2.8% -2.7% | AM 0.94 0.95 -6.6% -4.9%
+  120 to 364 days off                                             63,753  37,896  BW 1.03 1.00 +1.8% -3.6% | LW 1.03 1.00 -0.5% -0.1% | BP 1.01 1.00 +1.1% -3.0% | AM 0.92 0.95 -7.9% -5.5%
+  a year or more off                                               8,599   4,762  BW 1.05 1.00 -11.3% -20.9% | LW 1.05 1.00 -0.4% -0.4% | BP 1.03 0.97 -2.5% -13.9% | AM 0.84 0.86 -15.8% -14.0%
+  60+ days off, has won after 60+ days off                        22,733  14,988  BW 1.02 1.03 +0.5% +4.7% | LW 1.02 1.03 -0.4% -0.5% | BP 1.00 1.02 -1.2% +2.0% | AM 0.90 0.93 -9.8% -7.6%
+  60+ days off, off a lower mark than its last run                17,606  10,268  BW 1.04 1.02 +5.0% -1.2% | LW 1.04 1.02 -0.3% -0.3% | BP 0.99 0.99 -1.4% -6.2% | AM 0.97 0.95 -3.8% -4.8%
+  second run after 60+ days off                                   85,708  53,797  BW 0.99 0.98 -2.7% +0.1% | LW 0.99 0.98 +0.1% +0.1% | BP 0.99 0.98 -4.6% -4.5% | AM 0.94 0.94 -6.0% -6.2%
+  second run after 60+ days off, beaten 5 lengths or less first   20,447  13,513  BW 0.95 0.96 -4.0% +0.7% | LW 0.95 0.96 +0.8% +0.7% | BP 0.98 0.98 -1.1% -2.4% | AM 0.96 0.96 -4.0% -3.8%
+  second run after 60+ days off, in the last third first          27,313  17,101  BW 1.05 1.04 -4.1% -1.7% | LW 1.05 1.04 -0.4% -0.3% | BP 1.01 0.99 -8.4% -6.6% | AM 0.85 0.87 -15.1% -12.9%
+  third run after 60+ days off                                    64,194  41,072  BW 0.99 1.00 -4.6% -1.4% | LW 0.99 1.00 -0.1% -0.3% | BP 1.01 1.00 -0.6% -1.8% | AM 0.99 0.98 -1.1% -2.3%
+  first run since the autumn, turf Flat, March to May             11,565   8,308  BW 1.03 1.00 -0.6% +5.4% | LW 1.03 1.00 -0.5% +0.0% | BP 1.00 1.00 +2.0% -2.5% | AM 0.97 0.98 -3.6% -2.2%
+  five or more runs in 60 days                                     9,431   6,083  BW 0.98 0.98 -7.4% -3.2% | LW 0.98 0.98 -0.1% +0.1% | BP 1.01 1.00 +0.2% -1.1% | AM 0.99 0.97 -1.5% -2.7%
+  one run in the last year                                         9,404   5,397  BW 0.94 0.95 -6.1% -4.8% | LW 0.94 0.95 +0.6% +0.3% | BP 0.93 0.95 -8.9% -6.4% | AM 0.89 0.88 -11.7% -12.4%
+  yard hot: 8+ runners in 14 days, wins 1.5 times the SP's        56,431  37,822  BW 1.00 0.99 -4.6% -8.7% | LW 1.00 0.99 -0.1% -0.2% | BP 1.00 1.00 -3.0% -3.8% | AM 0.97 0.97 -2.7% -2.8%
+  yard cold: 15+ runners in 14 days, no winner                    15,630  10,315  BW 1.00 1.03 -0.2% +22.5% | LW 1.00 1.03 -0.2% -0.4% | BP 1.01 1.01 -1.4% +0.2% | AM 0.95 0.93 -5.3% -6.7%
+  yard cold: 30+ runners in 30 days, no winner                     3,178   2,120  BW 1.02 1.16 -2.5% -13.1% | LW 1.02 1.16 -0.1% -1.6% | BP 1.01 1.02 -8.5% -6.7% | AM 0.93 0.91 -7.0% -9.4%
+  yard winning a quarter of 10+ runners in 14 days                31,446  20,031  BW 1.00 1.01 -5.2% -2.9% | LW 1.00 1.01 -0.1% -0.7% | BP 0.99 0.99 -3.1% -3.9% | AM 0.98 0.99 -1.8% -1.7%
+  yard placing half of 10+ runners in 14 days                     57,259  37,275  BW 1.00 1.02 -3.8% -0.1% | LW 1.00 1.02 -0.3% -0.7% | BP 1.00 0.99 -2.6% -2.2% | AM 0.99 0.99 -1.6% -1.3%
+  yard winners back: two in 7 days after a winless three weeks     3,834   2,472  BW 0.98 0.97 -12.6% -15.1% | LW 0.98 0.97 +0.1% +0.2% | BP 0.97 1.02 -7.7% -6.9% | AM 0.96 0.99 -4.0% -1.2%
+  yard's runners backed: SPs 5% under the morning in 14 days      23,668  13,816  BW 1.00 1.01 -0.8% -3.8% | LW 1.00 1.01 -0.2% -0.6% | BP 0.99 1.00 -1.5% -0.3% | AM 1.03 1.01 +2.2% +0.8%
+  yard's runners easy to back: SPs 10% over in 14 days           170,791 110,038  BW 1.00 0.99 -3.3% -5.7% | LW 1.00 0.99 -0.1% -0.0% | BP 1.00 1.00 -1.7% -1.6% | AM 0.94 0.94 -5.9% -5.8%
+  yard and rider both hot in 14 days                              25,676  16,887  BW 0.98 1.02 -5.4% -2.0% | LW 0.98 1.02 +0.2% -0.7% | BP 1.00 1.01 -1.5% -2.5% | AM 0.98 0.99 -2.1% -1.6%
+  yard with no runner for 14 days                                 24,049  15,581  BW 1.01 1.04 -8.6% -4.8% | LW 1.01 1.04 -0.1% -0.3% | BP 0.99 1.00 -7.5% -1.4% | AM 0.95 0.95 -5.2% -4.8%
+  small yard: 20 or fewer runners in a year                       23,533  13,637  BW 1.02 1.02 -5.3% +6.9% | LW 1.02 1.02 -0.2% -0.3% | BP 1.02 1.01 -1.9% -0.1% | AM 0.96 0.97 -4.4% -3.2%
+  small yard with a winner in the last 14 days                     3,843   2,341  BW 1.11 1.02 -5.0% -16.6% | LW 1.11 1.02 -2.0% -0.7% | BP 1.05 0.99 -5.8% -2.9% | AM 1.01 1.00 +0.4% +0.1%
+  yard's few raids pay: 2+ wins from 10 or fewer here in a year   23,324  15,463  BW 0.97 0.99 -6.0% -5.5% | LW 0.97 0.99 +0.6% -0.2% | BP 0.98 1.00 -5.0% -1.2% | AM 0.99 0.98 -1.5% -2.5%
+  yard runs two or more                                           73,171  48,013  BW 0.98 0.98 -8.2% -7.3% | LW 0.98 0.98 +0.0% +0.0% | BP 0.99 0.99 -4.1% -3.4% | AM 0.95 0.94 -4.8% -5.8%
+  the lower rated of the yard's runners                           24,216  16,349  BW 1.00 1.01 -2.8% -1.7% | LW 1.00 1.01 -0.2% -0.2% | BP 1.01 1.02 +0.3% +0.7% | AM 0.97 0.95 -3.6% -5.4%
+  the higher rated of the yard's runners                          26,006  17,403  BW 0.98 0.98 -0.3% -13.8% | LW 0.98 0.98 +0.0% +0.1% | BP 0.99 0.99 -2.6% -4.9% | AM 0.95 0.94 -5.6% -6.2%
+  the one the yard's usual rider takes                            33,660  22,027  BW 0.97 1.02 -10.1% -11.1% | LW 0.97 1.02 +0.1% -0.5% | BP 1.00 1.01 -2.5% -6.2% | AM 0.96 0.95 -4.3% -5.3%
+  the one the yard's usual rider leaves                           38,659  25,518  BW 0.99 0.94 -8.0% -4.2% | LW 0.99 0.94 -0.1% +0.4% | BP 0.97 0.98 -6.1% -1.7% | AM 0.95 0.94 -5.4% -6.4%
+  the lower rated, yet the yard's usual rider takes it             9,378   6,267  BW 0.99 1.09 -6.8% +0.5% | LW 0.99 1.09 -0.1% -1.0% | BP 1.02 1.04 +1.3% -2.3% | AM 0.97 0.95 -3.1% -5.0%
+  the longer mate in the morning                                  25,214  16,388  BW 0.96 0.97 -6.6% -11.0% | LW 0.96 0.97 +0.2% +0.1% | BP 0.98 0.99 -5.0% -2.3% | AM -
+  the shorter mate in the morning                                 21,862  14,146  BW 0.99 1.00 -1.7% -3.3% | LW 0.99 1.00 -0.3% -0.3% | BP 0.98 1.01 -3.2% -1.5% | AM -
+  the longer mate, its shorter one 4.0 or less                     4,010   3,010  BW 0.93 0.97 -13.1% -2.4% | LW 0.93 0.97 +0.6% +0.3% | BP 0.95 0.97 -9.0% -0.0% | AM -
+  the longer mate, within twice the shorter one's price           10,874   6,774  BW 0.99 1.00 -5.1% -4.3% | LW 0.99 1.00 -0.1% -0.1% | BP 0.98 0.99 -4.4% -2.5% | AM -
+  yard's only runner in the race, 5+ at the meeting               34,872  20,999  BW 1.01 0.99 +0.8% -4.0% | LW 1.01 0.99 -0.4% -0.1% | BP 0.99 0.99 -1.6% -3.7% | AM 0.97 0.98 -2.9% -2.1%
+  down in class                                                   89,385  54,860  BW 0.99 1.01 -3.8% -0.3% | LW 0.99 1.01 +0.0% -0.3% | BP 0.99 1.01 -3.4% +0.7% | AM 0.96 0.96 -4.0% -4.1%
+  down two or more classes                                        16,521  11,652  BW 0.96 1.01 -3.5% +7.1% | LW 0.96 1.01 +0.7% -0.6% | BP 0.99 1.01 -2.8% +2.4% | AM 0.96 0.96 -3.7% -3.7%
+  up in class                                                     84,467  48,949  BW 1.01 0.99 -2.3% -3.9% | LW 1.01 0.99 -0.2% -0.1% | BP 1.01 1.00 -0.7% -1.9% | AM 0.95 0.94 -5.4% -5.8%
+  up two or more classes                                          18,919  11,680  BW 1.04 0.98 +4.2% -0.7% | LW 1.04 0.98 -0.6% +0.1% | BP 1.01 0.99 +0.7% -3.4% | AM 0.93 0.94 -6.7% -5.8%
+  won last time, up in class                                      21,404  12,939  BW 1.02 1.00 +0.4% -2.8% | LW 1.02 1.00 -0.8% -0.5% | BP 1.00 1.01 -0.9% -0.5% | AM 0.95 0.95 -4.8% -5.4%
+  lowest class of its last six runs                               14,799   8,270  BW 0.99 0.99 -5.9% +5.6% | LW 0.99 0.99 -0.1% -0.1% | BP 0.99 1.00 -3.7% -1.9% | AM 0.97 0.97 -3.2% -3.7%
+  handicap mark down 5+ since its last run                        17,481   8,718  BW 0.99 1.02 -0.4% +5.1% | LW 0.99 1.02 -0.0% -0.3% | BP 0.99 1.01 -1.1% -1.3% | AM 0.98 0.94 -2.6% -6.7%
+  handicap mark up 5+ since its last run                          26,986  16,480  BW 1.00 1.01 -1.2% +0.7% | LW 1.00 1.01 -0.2% -0.3% | BP 0.99 1.02 -1.6% +0.6% | AM 0.95 0.95 -5.1% -5.4%
+  handicap mark up 10+ since its last run                          3,880   1,996  BW 1.05 1.04 -3.6% +5.6% | LW 1.05 1.04 -1.2% -1.0% | BP 1.03 0.96 +2.1% -10.2% | AM 0.93 0.94 -7.5% -6.6%
+  10+ under its last winning mark                                 19,802  12,384  BW 1.03 1.02 +3.9% -0.2% | LW 1.03 1.02 -0.4% -0.4% | BP 1.00 0.99 -2.1% -4.8% | AM 0.98 0.97 -2.5% -3.0%
+  on the mark it last won off, or 3 under                         29,060  21,667  BW 0.95 0.97 -9.5% -3.9% | LW 0.95 0.97 +0.3% +0.2% | BP 0.99 0.99 -2.7% -2.3% | AM 0.94 0.95 -5.7% -5.2%
+  lowest handicap mark of its life (6+ handicaps)                 37,838  26,693  BW 0.96 1.03 -2.1% +4.6% | LW 0.96 1.03 +0.2% -0.3% | BP 1.00 1.00 -1.3% -0.2% | AM 1.01 0.98 +0.4% -2.2%
+  highest handicap mark of its life (6+ handicaps)                15,054   9,939  BW 0.97 1.00 -1.5% -2.2% | LW 0.97 1.00 +0.3% -0.4% | BP 1.01 1.01 +1.1% -0.1% | AM 0.94 0.96 -6.0% -4.6%
+  top rated by 5+ in a non-handicap                                5,376   2,904  BW 0.97 1.01 -2.8% -1.3% | LW 0.97 1.01 +1.0% -2.2% | BP 1.01 1.00 +0.7% -1.2% | AM 0.98 0.97 -2.1% -2.9%
+  first time in a seller or claimer                                4,346   1,837  BW 0.98 1.02 -12.9% +42.6% | LW 0.98 1.02 +0.2% -0.2% | BP 0.99 1.00 -8.8% +7.3% | AM 0.99 0.97 -1.3% -3.1%
+  seller or claimer last time, a handicap today                    4,789   1,801  BW 1.01 0.91 -10.2% -1.3% | LW 1.01 0.91 -0.2% +0.6% | BP 0.97 0.95 -4.2% -0.2% | AM 0.88 0.90 -12.6% -10.3%
+  Group, Grade or Listed last time, a handicap today               7,979   4,269  BW 0.95 1.01 -11.9% +2.9% | LW 0.95 1.01 +0.5% -0.2% | BP 0.97 1.00 -6.7% -0.4% | AM 0.95 0.97 -5.0% -3.5%
+  up in trip by 15% or more                                      103,602  63,365  BW 0.99 0.99 -7.6% -2.9% | LW 0.99 0.99 -0.0% +0.0% | BP 1.00 1.00 -2.8% -4.0% | AM 0.91 0.94 -8.7% -6.6%
+  up in trip by 30% or more                                       23,480  13,674  BW 1.00 1.01 -1.5% +1.3% | LW 1.00 1.01 -0.1% -0.3% | BP 1.01 1.01 -3.3% -5.3% | AM 0.88 0.92 -11.8% -8.3%
+  down in trip by 13% or more                                     74,984  46,803  BW 1.00 1.02 -1.7% +1.7% | LW 1.00 1.02 -0.2% -0.4% | BP 1.00 1.00 -2.5% -1.7% | AM 1.00 0.98 +0.1% -2.5%
+  down in trip by 23% or more                                     15,160   9,182  BW 1.02 1.06 +6.3% +13.6% | LW 1.02 1.06 -0.3% -0.6% | BP 0.98 1.00 -0.9% +0.5% | AM 0.98 0.95 -2.1% -5.6%
+  longest trip of its life (3+ runs)                              54,926  33,831  BW 1.01 1.00 -1.8% +0.7% | LW 1.01 1.00 -0.3% -0.1% | BP 1.00 1.01 -2.2% -1.3% | AM 0.93 0.94 -7.5% -5.7%
+  shortest trip of its life (3+ runs)                              6,117   3,780  BW 1.02 1.04 -4.2% +3.9% | LW 1.02 1.04 -0.5% -0.8% | BP 0.98 0.99 -5.2% +0.1% | AM 0.99 0.92 -1.0% -8.7%
+  back at a trip it has won over                                  47,745  31,650  BW 0.98 1.00 -4.1% -1.4% | LW 0.98 1.00 +0.0% -0.1% | BP 1.00 1.00 -2.7% -2.9% | AM 0.97 0.97 -3.0% -2.8%
+  first try at three miles over jumps                              6,679   4,526  BW 1.02 1.02 -2.0% +3.9% | LW 1.02 1.02 -0.4% -0.5% | BP 1.01 1.01 +1.3% +0.2% | AM 0.94 0.98 -6.0% -2.0%
+  down to five furlongs                                           13,524   8,635  BW 0.99 1.04 +0.5% +2.4% | LW 0.99 1.04 +0.0% -0.5% | BP 0.99 1.01 -3.3% -0.8% | AM 1.00 0.99 +0.0% -1.6%
+  ground two or more steps softer than last time                  45,720  27,405  BW 0.99 1.01 -7.4% -2.9% | LW 0.99 1.01 +0.1% -0.4% | BP 0.99 1.00 -2.7% -2.9% | AM 0.95 0.97 -4.9% -3.4%
+  ground two or more steps firmer than last time                  45,534  27,680  BW 0.99 1.00 -3.1% +0.7% | LW 0.99 1.00 +0.0% -0.1% | BP 0.99 1.00 -3.2% -2.7% | AM 0.97 0.97 -3.0% -3.0%
+  first time on soft or heavy (3+ runs)                            9,636   6,566  BW 1.02 1.06 +2.2% -2.9% | LW 1.02 1.06 -0.3% -1.0% | BP 1.00 1.02 -0.6% -0.1% | AM 0.94 0.93 -6.2% -7.0%
+  first time on good to firm or firmer (3+ runs)                   8,956   4,977  BW 1.02 0.96 -0.6% -10.1% | LW 1.02 0.96 -0.5% +0.2% | BP 0.98 0.97 -6.8% -6.7% | AM 0.96 0.95 -4.1% -5.3%
+  back on soft or heavy, has won on it                            17,467  12,249  BW 0.99 0.99 -1.5% -2.0% | LW 0.99 0.99 +0.1% -0.1% | BP 1.00 0.98 -0.7% -3.9% | AM 0.98 0.99 -2.6% -1.2%
+  back on good to firm or firmer, has won on it                    8,759   4,547  BW 1.00 0.96 +1.0% -8.8% | LW 1.00 0.96 -0.2% +0.5% | BP 0.99 1.00 +0.4% -0.6% | AM 0.98 0.99 -2.3% -0.9%
+  never in the first three in 4+ runs on today's going            13,233   8,236  BW 0.96 1.00 -7.3% -7.5% | LW 0.96 1.00 +0.3% -0.2% | BP 1.02 0.99 -0.0% -4.7% | AM 0.97 0.95 -3.6% -4.8%
+  course and distance winner, two or more                         12,766  10,673  BW 0.96 0.97 -7.9% -7.6% | LW 0.96 0.97 +0.3% +0.2% | BP 0.99 1.00 -2.7% -1.4% | AM 0.95 0.95 -4.7% -5.1%
+  course winner, not at the trip                                  40,497  27,285  BW 0.98 1.00 -5.5% -0.8% | LW 0.98 1.00 +0.1% -0.0% | BP 1.00 1.00 -1.5% -2.2% | AM 0.99 0.98 -0.9% -1.7%
+  every win it has had was here (2+, 5+ runs elsewhere)            5,012   3,277  BW 0.93 0.93 -15.5% -9.7% | LW 0.93 0.93 +0.9% +1.1% | BP 1.00 0.96 -2.6% -7.1% | AM 0.99 0.98 -1.0% -2.1%
+  never in the first three in 4+ runs here                         5,752   3,728  BW 0.99 1.15 +4.0% +2.2% | LW 0.99 1.15 -0.0% -1.1% | BP 1.01 1.02 +2.4% -7.3% | AM 0.93 0.92 -7.3% -8.1%
+  first look at the course after 10+ runs                         90,529  55,949  BW 0.99 1.03 -1.3% -2.5% | LW 0.99 1.03 -0.0% -0.5% | BP 1.00 1.01 -1.5% -1.3% | AM 0.94 0.94 -6.1% -5.6%
+  handicap winner here, on or under its last winning mark         14,819  10,806  BW 0.95 0.98 -6.8% -2.8% | LW 0.95 0.98 +0.5% +0.0% | BP 0.97 0.98 -5.0% -3.9% | AM 0.97 0.96 -3.7% -4.0%
+  the only course winner in the race                              11,899   7,658  BW 0.97 0.99 -4.7% +6.2% | LW 0.97 0.99 +0.2% -0.0% | BP 1.00 0.99 -2.3% -1.1% | AM 1.01 1.00 +1.0% +0.1%
+  first run in a handicap                                         31,346  19,724  BW 1.03 0.98 +3.0% -2.1% | LW 1.03 0.98 -0.4% +0.2% | BP 1.00 0.98 -0.2% -3.7% | AM 0.89 0.91 -11.3% -9.1%
+  first handicap, exactly three runs before, Flat                 14,221   8,647  BW 1.04 0.99 +3.0% +4.1% | LW 1.04 0.99 -0.7% -0.0% | BP 1.01 0.97 +1.0% -4.4% | AM 0.89 0.92 -11.4% -8.3%
+  first handicap, up in trip 15%+                                 10,012   6,321  BW 1.05 0.96 +6.4% -1.7% | LW 1.05 0.96 -0.7% +0.4% | BP 1.00 0.98 -0.8% -1.4% | AM 0.85 0.88 -15.4% -12.1%
+  first handicap over jumps                                       12,622   8,466  BW 0.96 0.97 -2.6% -8.2% | LW 0.96 0.97 +0.3% +0.3% | BP 0.97 0.99 -5.4% -3.6% | AM 0.86 0.87 -14.4% -13.1%
+  first handicap, never in the first three                        13,317   8,314  BW 1.07 1.01 +6.1% +0.7% | LW 1.07 1.01 -0.5% -0.2% | BP 1.04 1.02 +4.3% +1.1% | AM 0.84 0.88 -15.8% -11.8%
+  second run in a handicap, first three in the first               7,132   4,589  BW 0.96 0.98 -4.3% -3.2% | LW 0.96 0.98 +0.6% +0.4% | BP 0.96 0.96 -4.6% -5.6% | AM 0.95 0.94 -5.1% -5.8%
+  first time on all-weather (2+ turf runs)                         9,696   5,727  BW 1.03 1.00 -3.2% -18.0% | LW 1.03 1.00 -0.4% -0.3% | BP 1.01 1.00 +0.2% -0.5% | AM 0.99 0.99 -1.4% -1.0%
+  first time on turf (2+ all-weather runs)                         3,823   2,414  BW 1.05 0.97 -9.8% -26.4% | LW 1.05 0.97 -0.5% +0.1% | BP 1.01 0.98 -9.2% -10.9% | AM 0.90 0.90 -10.6% -10.3%
+  first time over hurdles                                         12,301   7,141  BW 1.01 1.00 -7.7% -24.4% | LW 1.01 1.00 +0.1% +0.1% | BP 1.02 1.00 +2.2% -10.8% | AM 0.84 0.86 -15.7% -14.0%
+  first time over hurdles, a bumper winner                         1,738   1,004  BW 0.97 0.98 +2.5% -16.3% | LW 0.97 0.98 +1.7% +0.8% | BP 1.02 0.99 +0.8% -2.9% | AM 0.97 0.98 -3.4% -2.4%
+  first time over hurdles, rated 75+ on the Flat                     962     546  BW 0.89 0.97 -22.2% +18.0% | LW 0.89 0.97 +2.1% +1.0% | BP 0.94 1.01 -10.5% -1.6% | AM 0.85 0.88 -15.3% -12.5%
+  second time over hurdles                                        16,129  10,505  BW 0.95 1.01 -26.2% -8.2% | LW 0.95 1.01 +0.6% -0.7% | BP 0.99 1.02 -11.8% -11.1% | AM 0.92 0.91 -8.6% -9.3%
+  first time over fences                                           7,372   4,737  BW 1.00 0.95 -17.1% -16.0% | LW 1.00 0.95 -0.4% +0.7% | BP 0.98 0.94 -10.3% -8.8% | AM 1.05 1.02 +4.9% +1.4%
+  first time over fences, a hurdles winner                         4,107   2,661  BW 0.99 0.95 -14.1% -17.7% | LW 0.99 0.95 -0.5% +1.0% | BP 0.97 0.94 -9.1% -6.1% | AM 1.06 1.03 +5.5% +2.5%
+  second time over fences                                          6,580   4,249  BW 1.04 0.98 +2.6% -9.7% | LW 1.04 0.98 -1.1% +0.2% | BP 0.99 0.96 -2.5% -7.3% | AM 0.99 1.01 -0.7% +0.3%
+  back on the Flat after a jumps run                               7,486   4,487  BW 0.95 1.06 -11.5% -3.9% | LW 0.95 1.06 +0.5% -0.5% | BP 0.96 0.99 -6.4% -8.1% | AM 0.84 0.85 -15.8% -15.2%
+  3yo against older horses, April to June                          9,329   6,013  BW 0.99 0.98 -8.3% -6.4% | LW 0.99 0.98 +0.0% +0.0% | BP 0.99 0.99 -7.3% -3.8% | AM 0.96 0.95 -4.6% -5.4%
+  3yo against older horses at 1m4f and over, July to October       6,292   3,062  BW 1.02 0.99 +0.5% +21.8% | LW 1.02 0.99 -0.3% +0.1% | BP 0.99 0.99 -6.4% -5.4% | AM 0.99 0.97 -1.5% -3.3%
+  4yo against older horses over hurdles, January to April          1,795   1,308  BW 0.92 0.87 -27.5% -33.5% | LW 0.92 0.87 +2.1% +1.8% | BP 0.93 0.98 -12.2% -13.2% | AM 0.86 0.84 -13.7% -16.1%
+  5yo or younger against older horses over fences                  4,078   2,284  BW 1.01 0.97 -8.7% +3.6% | LW 1.01 0.97 -0.2% +0.6% | BP 0.98 1.00 -8.4% -2.3% | AM 1.01 1.00 +0.7% +0.1%
+  the youngest in the race by itself                              11,594   7,633  BW 1.03 0.98 -0.1% -11.2% | LW 1.03 0.98 -0.9% +0.4% | BP 0.99 0.99 -5.4% -4.4% | AM 0.97 0.96 -3.7% -4.0%
+  the oldest in the race by itself                                30,448  20,239  BW 1.01 1.05 -11.0% -5.7% | LW 1.01 1.05 -0.2% -0.8% | BP 1.01 1.02 -3.4% -2.6% | AM 0.90 0.92 -10.4% -7.8%
+  8yo or older on the Flat                                        21,576  14,696  BW 0.98 1.00 -13.0% -11.2% | LW 0.98 1.00 -0.0% -0.2% | BP 1.00 1.03 -3.4% -1.9% | AM 0.88 0.92 -12.6% -8.3%
+  11yo or older over jumps                                        10,933   5,021  BW 0.98 1.05 +1.6% -5.8% | LW 0.98 1.05 +0.2% -0.5% | BP 1.01 1.03 +0.3% -3.6% | AM 0.90 0.95 -9.9% -5.3%
+  7lb claimer in a handicap                                       37,252  22,678  BW 1.01 1.04 +3.0% +11.9% | LW 1.01 1.04 -0.2% -0.5% | BP 1.01 1.02 -0.9% +2.4% | AM 0.96 0.96 -4.1% -3.9%
+  5lb claimer in a handicap                                       35,518  22,629  BW 0.98 0.99 -2.7% -4.3% | LW 0.98 0.99 +0.0% -0.0% | BP 1.01 0.99 +0.4% -2.5% | AM 0.98 0.97 -2.4% -3.5%
+  claimer on last time, a full jockey today                       62,708  39,389  BW 0.98 0.99 -8.6% -9.3% | LW 0.98 0.99 +0.2% -0.1% | BP 0.99 0.99 -4.5% -6.6% | AM 0.94 0.94 -5.8% -6.1%
+  a 5lb+ claimer put on today                                     41,803  25,851  BW 1.00 1.04 -3.3% +9.7% | LW 1.00 1.04 -0.1% -0.5% | BP 1.01 1.03 -0.9% +2.2% | AM 0.97 0.97 -3.5% -3.6%
+  top weight with a 5lb+ claimer                                  10,765   6,742  BW 0.99 1.01 -2.9% +2.1% | LW 0.99 1.01 -0.2% -0.6% | BP 0.99 0.99 -3.6% -1.9% | AM 0.94 0.95 -6.2% -5.7%
+  switch to one of the yard's main riders                         31,334  23,974  BW 0.98 1.02 -2.1% -1.4% | LW 0.98 1.02 -0.0% -0.6% | BP 0.99 1.00 -0.2% -5.4% | AM 0.98 0.97 -2.3% -2.7%
+  switch away from the yard's main riders                         35,225  26,362  BW 1.00 1.00 -5.0% -0.7% | LW 1.00 1.00 -0.2% -0.1% | BP 1.01 1.01 -0.8% -0.6% | AM 0.96 0.95 -4.5% -5.2%
+  a rider who has won on it is back                               44,548  30,569  BW 0.99 1.00 -5.0% -0.1% | LW 0.99 1.00 -0.1% -0.3% | BP 1.00 1.00 +0.2% -1.6% | AM 0.98 0.98 -2.0% -2.0%
+  its last rider is on another in the race                        53,064  32,103  BW 1.00 1.01 -5.2% -5.3% | LW 1.00 1.01 -0.2% -0.2% | BP 1.00 1.01 -2.3% -3.2% | AM 0.96 0.95 -4.7% -4.9%
+  its last rider, who won on it, is on another                     3,715   2,399  BW 1.01 0.98 +6.4% -10.6% | LW 1.01 0.98 -0.5% +0.1% | BP 1.01 0.99 +1.3% -5.1% | AM 0.93 0.93 -7.1% -6.9%
+  rider hot: 15+ rides in 14 days, wins 1.5 times the SP's        46,811  28,508  BW 0.99 1.00 -1.4% -7.4% | LW 0.99 1.00 +0.0% -0.3% | BP 1.00 0.99 -2.1% -3.2% | AM 0.98 0.98 -2.1% -2.4%
+  rider cold: 30+ rides in 14 days, 1 winner or none              11,274   5,202  BW 0.97 1.01 -19.1% +5.4% | LW 0.97 1.01 +0.0% -0.3% | BP 0.99 1.02 -4.0% -3.9% | AM 0.92 0.94 -7.7% -6.1%
+  first ride for the yard in a year, 200+ rides elsewhere         31,993  20,344  BW 1.01 1.02 -0.9% -1.0% | LW 1.01 1.02 -0.2% -0.4% | BP 1.00 0.99 -2.6% -1.0% | AM 0.96 0.96 -4.4% -4.4%
+  yard and rider winning 30%+ together (20+ rides in a year)       7,186   4,990  BW 1.01 1.00 +0.1% -2.9% | LW 1.01 1.00 -1.3% -0.4% | BP 1.00 1.00 -2.3% -1.2% | AM 1.01 0.98 +0.8% -2.0%
+  top weight by 4lb or more                                        8,510   5,661  BW 0.97 0.97 -5.5% -6.1% | LW 0.97 0.97 +0.2% +0.5% | BP 0.99 0.98 -3.0% -6.5% | AM 0.94 0.93 -5.9% -6.7%
+  top weight over jumps on soft or heavy                           5,750   4,073  BW 1.01 1.00 -1.5% -2.2% | LW 1.01 1.00 -0.6% -0.5% | BP 1.02 0.98 -3.3% -5.5% | AM 0.92 0.92 -8.4% -8.0%
+  weight 2lb+ over its mark, did not win last time                   512     493  BW 1.00 0.91 +2.9% +25.1% | LW 1.00 0.91 +0.1% +0.6% | BP 0.96 0.87 -16.2% -3.4% | AM 1.04 1.12 +3.5% +11.6%
+  won last time, 4lb+ penalty today                                   19      33  BW 1.09 0.86 -3.1% -33.0% | LW 1.09 0.86 -0.9% -1.2% | BP 0.91 0.82 -20.7% -28.8% | AM 1.00 1.18 +0.2% +17.7%
+  20lb or more below the top rated in a handicap                  27,951  18,027  BW 1.07 1.03 +11.1% +6.0% | LW 1.07 1.03 -0.6% -0.3% | BP 1.04 1.00 +3.6% -0.1% | AM 1.04 1.03 +3.6% +2.6%
+  top rated in a field of 5 or fewer                               7,847   4,829  BW 0.97 0.98 -3.9% -1.6% | LW 0.97 0.98 +1.7% +1.5% | BP 1.00 0.99 -1.5% -2.7% | AM 0.97 0.97 -2.9% -2.9%
+  bottom rated in a field of 5 or fewer                            7,572   4,677  BW 1.02 1.01 -2.1% +2.1% | LW 1.02 1.01 -0.4% -0.0% | BP 1.02 1.00 -1.5% -2.0% | AM 1.02 1.01 +1.4% +1.1%
+  the only last-time winner in the race                           18,226  11,865  BW 0.98 0.98 -5.3% -4.4% | LW 0.98 0.98 -0.0% +0.3% | BP 0.99 1.00 -2.4% -2.2% | AM 0.94 0.92 -6.1% -7.8%
+  the only one that led last time                                 21,329  14,138  BW 1.00 1.02 -4.9% -4.7% | LW 1.00 1.02 -0.4% -0.3% | BP 0.98 1.02 -2.8% -0.4% | AM 0.99 0.98 -1.1% -1.8%
+  behind and ran on last time, three or more led theirs           14,568   8,676  BW 1.01 0.97 -5.8% -1.9% | LW 1.01 0.97 -0.3% +0.3% | BP 1.02 1.02 +0.1% +0.7% | AM 0.96 0.97 -4.0% -3.5%
+  the only runner back within 30 days                              2,689   2,012  BW 0.89 0.96 -27.6% -11.0% | LW 0.89 0.96 +2.9% +0.5% | BP 0.98 0.96 -13.4% -14.0% | AM 0.95 0.93 -5.0% -7.0%
+  top rated in the first race                                      5,138   3,736  BW 1.00 1.00 -9.6% -4.8% | LW 1.00 1.00 -0.4% -0.6% | BP 1.01 0.98 +0.1% -2.9% | AM 0.96 0.97 -4.3% -3.3%
+  top rated in the last race                                       7,746   5,692  BW 1.00 1.04 -6.9% +0.7% | LW 1.00 1.04 -0.3% -0.9% | BP 0.99 1.01 -5.2% -1.4% | AM 0.96 0.95 -4.0% -5.0%
+  morning favourite in the first race                              8,606   5,732  BW 1.00 1.01 -0.8% +0.3% | LW 1.00 1.01 +0.4% -1.6% | BP 1.00 0.99 -0.1% -2.0% | AM -
+  third or fourth favourite in the morning, last race             16,446  10,886  BW 0.95 1.04 -6.1% +5.6% | LW 0.95 1.04 +0.5% -0.8% | BP 0.98 1.02 -2.3% +1.7% | AM -
+  30.0 or more in the morning, last race                           6,114   3,759  BW 0.99 1.06 -2.2% -12.6% | LW 0.99 1.06 -0.0% -0.2% | BP 0.99 0.97 -2.8% -10.2% | AM -
+  morning favourite in a field of 5 or fewer                       7,964   4,986  BW 0.99 0.98 -1.9% -3.8% | LW 0.99 0.98 +0.9% +2.2% | BP 0.99 1.00 -1.3% -0.9% | AM -
+  morning favourite in a handicap of 16+                           2,478   1,409  BW 0.93 0.93 -8.9% -11.8% | LW 0.93 0.93 +1.3% +1.0% | BP 0.98 0.99 -3.7% -3.9% | AM -
+  300km or more from the yard's usual courses                     14,759  10,230  BW 1.01 1.04 +2.1% +9.2% | LW 1.01 1.04 -0.3% -0.9% | BP 1.00 1.01 -0.4% +1.0% | AM 0.97 0.98 -2.7% -2.6%
+  300km or more, the yard's only runner there                      6,418   4,685  BW 1.05 1.02 +9.8% +14.2% | LW 1.05 1.02 -1.0% -0.4% | BP 1.01 1.01 +2.5% +2.5% | AM 0.97 0.96 -3.2% -3.8%
+  sent twice as far as the yard usually goes (150km+)             33,335  21,771  BW 1.00 0.98 -2.3% +1.3% | LW 1.00 0.98 -0.1% +0.2% | BP 0.99 1.00 -0.4% +1.5% | AM 0.97 0.97 -3.3% -3.2%
+  at home: within 30km                                            45,277  30,345  BW 1.01 0.98 -2.1% -8.4% | LW 1.01 0.98 -0.2% +0.1% | BP 1.00 0.98 -4.7% -3.9% | AM 0.96 0.96 -4.4% -4.1%
+  Irish yard in Britain                                            5,539   4,799  BW 1.02 0.98 +8.8% +10.8% | LW 1.02 0.98 -0.5% +0.0% | BP 1.01 0.99 +3.4% +0.7% | AM 0.99 1.00 -0.9% -0.1%
+  British yard in Ireland                                          1,086     577  BW 1.08 1.08 -2.0% +18.2% | LW 1.08 1.08 -0.9% -1.4% | BP 1.03 1.06 -4.1% +7.2% | AM 0.91 0.95 -8.8% -4.8%
+  yard's first runner here for a year (50+ elsewhere)             20,691  12,857  BW 1.01 1.00 -2.8% -3.6% | LW 1.01 1.00 -0.5% -0.1% | BP 1.00 1.03 -3.4% +4.0% | AM 0.94 0.94 -6.1% -6.1%
+  back near home after a trip of 300km+                            5,648   3,860  BW 0.97 0.96 -3.3% -19.4% | LW 0.97 0.96 +0.0% +0.2% | BP 0.97 0.95 -4.4% -12.7% | AM 0.95 0.96 -4.8% -3.9%
+  won last time at an SP of 20.0 or more                           5,111   3,115  BW 0.99 0.98 -8.3% -7.6% | LW 0.99 0.98 -0.2% -0.1% | BP 0.99 0.99 -5.8% -1.3% | AM 0.88 0.88 -12.2% -12.0%
+  first three last time at an SP of 30.0 or more                  14,984   9,373  BW 0.99 1.01 -9.1% -7.1% | LW 0.99 1.01 +0.1% -0.5% | BP 1.01 1.01 -2.5% -2.2% | AM 0.88 0.89 -12.3% -10.7%
+  drifted 30%+ last time and lost                                130,022  82,996  BW 1.00 1.02 -3.9% +1.6% | LW 1.00 1.02 -0.2% -0.3% | BP 1.01 1.00 -1.8% -2.4% | AM 0.91 0.92 -9.0% -8.3%
+  drifted 30%+ last time and won                                   8,896   5,695  BW 0.99 0.99 -7.5% -1.5% | LW 0.99 0.99 -0.2% -0.3% | BP 1.00 1.01 -3.4% -0.4% | AM 0.88 0.89 -12.6% -11.1%
+  steamed 25%+ last time and lost                                 51,612  32,904  BW 1.00 0.98 +4.1% -7.4% | LW 1.00 0.98 -0.2% +0.1% | BP 1.00 0.99 -0.4% -2.7% | AM 1.04 1.02 +3.5% +1.9%
+  steamed 25%+ last time and won                                  10,207   6,447  BW 1.02 1.01 +0.7% +0.2% | LW 1.02 1.01 -1.1% -0.5% | BP 1.00 1.02 -0.8% +0.2% | AM 1.00 0.98 +0.2% -2.4%
+  SP half its morning price or less last time                      8,820   4,989  BW 1.03 1.01 +9.8% -11.7% | LW 1.03 1.01 -0.8% -0.6% | BP 1.00 1.00 +2.5% -3.1% | AM 1.05 1.03 +4.7% +2.3%
+  SP twice its morning price or more last time                    39,241  25,290  BW 1.01 1.03 -3.8% +7.0% | LW 1.01 1.03 -0.2% -0.4% | BP 1.02 1.00 -2.3% -5.5% | AM 0.85 0.86 -14.9% -14.5%
+  steamed in its last two runs and lost both                      17,185  11,022  BW 0.99 0.98 +0.4% -2.5% | LW 0.99 0.98 +0.0% +0.3% | BP 0.99 1.00 -1.2% -1.4% | AM 1.08 1.05 +8.1% +4.6%
+  traded at a third of its SP or less last time and lost          96,529  45,652  BW 0.98 0.97 -4.2% -4.9% | LW 0.98 0.97 +0.2% +0.3% | BP 1.00 0.99 -1.1% -2.9% | AM 0.96 0.95 -4.6% -5.5%
+  traded at 1.5 or less last time and lost                        21,946  10,582  BW 0.98 0.94 -1.5% -14.5% | LW 0.98 0.94 +0.4% +1.3% | BP 0.98 0.97 -3.4% -5.7% | AM 0.97 0.97 -2.7% -3.2%
+  traded odds on in its last two runs and lost both                5,872   2,371  BW 0.99 0.95 -3.0% -15.1% | LW 0.99 0.95 -0.2% +0.8% | BP 0.99 1.02 -2.5% +1.9% | AM 1.00 0.98 -0.5% -2.1%
+  never traded 10% under its SP last time                         99,954 100,393  BW 1.02 1.02 -1.7% -1.9% | LW 1.02 1.02 -0.4% -0.4% | BP 1.02 1.01 -0.5% -1.0% | AM 0.97 0.97 -3.5% -3.1%
+  SP last time three times the one before                         82,989  53,823  BW 0.99 1.01 -4.2% -4.3% | LW 0.99 1.01 +0.0% -0.3% | BP 1.00 1.00 -5.0% -3.3% | AM 0.94 0.95 -5.7% -5.2%
+  SP last time a third of the one before                          84,783  53,909  BW 1.01 0.99 -2.1% -1.0% | LW 1.01 0.99 -0.4% +0.0% | BP 1.01 1.01 -1.6% -1.0% | AM 0.95 0.95 -4.8% -5.1%
+  shortest SP of its life last time and lost (5+ runs)            31,272  19,358  BW 1.02 0.97 +4.2% -9.8% | LW 1.02 0.97 -0.6% +0.3% | BP 1.00 0.99 -1.3% -2.7% | AM 1.00 0.99 -0.3% -1.4%
+  5.0 or less in each of its last three, no win                    3,015   1,970  BW 1.00 0.96 -7.0% -11.3% | LW 1.00 0.96 -0.4% +1.5% | BP 0.99 1.01 -3.9% +1.7% | AM 1.00 0.99 -0.5% -1.1%
+  half its last SP or less this morning                          130,139  83,621  BW 1.00 1.01 -1.6% +1.2% | LW 1.00 1.01 -0.0% -0.3% | BP 1.01 1.01 -0.4% +0.2% | AM -
+  twice its last SP or more this morning                          80,593  52,045  BW 1.00 0.97 -1.6% -7.2% | LW 1.00 0.97 -0.1% +0.1% | BP 1.00 0.98 -0.4% -3.5% | AM -
+  placed in its last three, no win                                 9,271   6,467  BW 1.00 1.02 -0.8% +1.2% | LW 1.00 1.02 -0.3% -0.6% | BP 0.98 1.00 -1.4% -1.0% | AM 1.00 0.99 -0.1% -1.4%
+  maiden after 10+ runs, five or more places                       7,698   4,821  BW 0.96 1.03 -5.6% -9.3% | LW 0.96 1.03 +0.4% -0.7% | BP 0.99 1.02 -2.5% -1.1% | AM 1.01 0.98 +0.8% -1.9%
+  maiden after 20+ runs                                            5,309   3,265  BW 0.98 1.01 -5.8% +0.5% | LW 0.98 1.01 +0.1% -0.3% | BP 1.05 1.02 +5.7% +0.9% | AM 1.01 0.97 +0.3% -3.1%
+  placed in half of 10+ runs, won one in ten or fewer              9,593   6,235  BW 0.96 1.01 -5.2% +1.7% | LW 0.96 1.01 +0.6% -0.4% | BP 1.01 1.00 -1.5% -2.1% | AM 1.00 0.99 -0.7% -1.2%
+  first four in each of its last four, no win                      9,714   6,752  BW 1.00 1.02 -4.0% -4.4% | LW 1.00 1.02 -0.5% -0.7% | BP 1.00 1.01 +0.7% -1.3% | AM 1.00 0.98 -0.7% -1.7%
+  has won, but not for two years and 8+ runs                      26,486  15,264  BW 0.97 0.99 -4.8% -2.4% | LW 0.97 0.99 +0.1% -0.1% | BP 1.00 0.99 -2.7% -6.0% | AM 0.97 0.97 -3.2% -3.3%
+  second three or more times in its last six                      15,489  10,384  BW 1.01 1.00 -0.6% -0.5% | LW 1.01 1.00 -0.1% -0.3% | BP 1.01 1.00 +0.8% -1.0% | AM 1.00 0.99 -0.5% -0.9%
+  wins 30%+ of its races (8+ runs)                                18,462  12,298  BW 1.00 1.02 -0.9% +0.0% | LW 1.00 1.02 -0.2% -0.4% | BP 1.00 1.03 -0.8% +1.8% | AM 0.99 0.99 -1.3% -1.1%
+  best third of the draw here by earlier wins against SP          95,410  60,925  BW 1.00 0.98 -2.8% -6.6% | LW 1.00 0.98 -0.2% +0.1% | BP 1.01 0.99 -0.5% -2.4% | AM 0.97 0.97 -2.7% -3.0%
+  worst third of the draw here by earlier wins against SP         97,444  62,473  BW 0.98 1.01 -6.1% -0.3% | LW 0.98 1.01 +0.0% -0.2% | BP 0.99 1.00 -3.4% -3.1% | AM 0.95 0.95 -5.0% -5.5%
+  best third of the draw here by earlier finishes                 99,225  62,882  BW 1.00 0.99 -4.1% -4.7% | LW 1.00 0.99 -0.1% +0.0% | BP 1.00 1.01 +0.2% -0.9% | AM 1.01 0.98 +0.5% -1.8%
+  worst third of the draw here by earlier finishes                92,667  60,156  BW 1.00 1.01 -4.2% -1.8% | LW 1.00 1.01 -0.1% -0.2% | BP 1.00 0.99 -2.7% -4.3% | AM 0.91 0.93 -8.8% -7.6%
+  badly drawn last time, well drawn today                         23,330  15,417  BW 1.02 0.96 -1.6% -5.5% | LW 1.02 0.96 -0.5% +0.4% | BP 1.01 1.01 +1.2% -1.8% | AM 1.03 1.01 +2.8% +0.3%
+  badly drawn last time, beaten 3 lengths or less                 17,781  13,019  BW 1.01 0.98 +0.3% -4.6% | LW 1.01 0.98 -0.6% +0.2% | BP 1.01 0.99 +0.4% -1.8% | AM 0.98 0.98 -1.8% -2.3%
+  the lowest stall in a field of 12+                              10,607   5,730  BW 0.90 1.08 -6.5% -2.7% | LW 0.90 1.08 +0.8% -0.9% | BP 0.96 1.02 -5.0% -4.4% | AM 0.97 0.91 -2.9% -9.0%
+  the highest stall in a field of 12+                             10,608   5,730  BW 1.12 0.97 +7.6% -2.4% | LW 1.12 0.97 -1.0% +0.1% | BP 1.02 0.96 +2.3% -10.7% | AM 0.92 0.96 -8.5% -4.2%
+  Chester to 7.6f, low third                                         592     473  BW 1.04 0.94 -2.0% -20.0% | LW 1.04 0.94 -1.0% +0.1% | BP 0.96 0.91 -8.0% -7.0% | AM 1.07 1.00 +6.7% +0.1%
+  Chester to 7.6f, high third                                        494     381  BW 1.15 1.30 -9.4% +14.0% | LW 1.15 1.30 -1.2% -2.7% | BP 0.96 1.10 -4.2% +10.1% | AM 0.84 0.96 -16.2% -4.0%
+  Beverley 5f, low third                                             649     398  BW 0.93 0.99 -14.9% -14.0% | LW 0.93 0.99 +1.3% -0.5% | BP 0.99 1.02 +5.4% -2.8% | AM 1.09 0.99 +8.5% -1.5%
+  Goodwood 7f to 1m, low third                                       481     293  BW 0.97 0.96 -14.7% -3.4% | LW 0.97 0.96 +0.5% +0.1% | BP 0.99 0.89 -8.2% -13.9% | AM 1.08 1.03 +7.5% +3.1%
+  Pontefract to 1m, low third                                        885     528  BW 0.99 0.96 -4.1% -15.2% | LW 0.99 0.96 +0.1% +0.5% | BP 1.10 1.04 +11.3% +8.9% | AM 1.17 1.08 +16.8% +7.9%
+  Kempton to 6f, low third                                         1,448     829  BW 1.06 1.04 -1.8% -6.0% | LW 1.06 1.04 -1.4% -0.8% | BP 1.01 1.05 -2.1% +4.3% | AM 1.12 1.06 +11.9% +6.0%
+  turf to 6f on soft or heavy, low third                           3,650   2,467  BW 1.04 1.16 +22.1% +7.2% | LW 1.04 1.16 -0.5% -1.9% | BP 1.02 1.08 +4.6% +8.7% | AM 1.00 0.98 -0.4% -2.5%
+  yards best at it: first run after 60+ days off                   3,400   4,271  BW 1.02 1.02 +1.3% -3.7% | LW 0.96 0.91 +0.1% +0.8% | BP 1.03 1.02 +0.6% -2.3% | AM 1.01 1.01 +0.3% +0.9%
+  yards best at it: second run after 60+ days off                  3,312   4,362  BW 0.98 0.98 -15.2% -15.8% | LW 0.96 0.92 +0.7% +1.2% | BP 0.98 1.01 -4.9% -3.7% | AM 0.95 0.97 -5.7% -3.4%
+  yards best at it: down in class                                  4,341   5,889  BW 1.01 0.99 -9.7% +2.0% | LW 1.00 1.03 -0.6% -0.5% | BP 0.98 0.98 -1.8% -2.6% | AM 0.98 1.00 -1.9% -0.5%
+  yards best at it: first run in a handicap                        1,081   1,858  BW 1.08 1.03 +6.5% +2.9% | LW 0.98 0.92 -0.0% +1.3% | BP 0.99 1.02 -6.4% -0.7% | AM 0.96 0.97 -4.6% -3.4%
+  yards best at it: first run at the course                        9,579  14,498  BW 1.00 1.00 -13.9% -7.4% | LW 1.03 1.01 -1.0% -0.3% | BP 1.00 1.01 -2.1% -1.0% | AM 0.99 0.99 -1.0% -1.6%
+  yards best at it: back within 7 days                             1,140   1,510  BW 0.99 1.03 -6.1% -18.4% | LW 0.87 0.89 +2.6% +2.2% | BP 1.03 0.99 +5.9% -5.5% | AM 1.08 1.03 +7.9% +2.5%
+[  1.6 min] placebo deal 1
+[  1.8 min] placebo deal 10
+[  2.0 min] placebo deal 20
+[  2.3 min] placebo deal 30
+[  2.5 min] placebo deal 40
+
+PLACEBO: the scan on 40 deals of the results among runners of the same code and SP band (what luck and the price band alone would give), chosen and then above zero in CONFIRM (t over 1.645)
+  at the SP: 0.0 chosen a deal (at most 1), 0.00 held (at most 0); real 0 and 0
+  at the morning average: 69.5 chosen (at most 74), 63.8 held (at most 67); real 20 and 13
+[  2.5 min] done

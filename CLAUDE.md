@@ -148,6 +148,15 @@ python -m morning.live --select
 MORNING_LIVE=yes python -m morning.live --trade --live
 python -m morning.live --settle --live
 
+# The lay book (the owner, 25 Dec 2026: "Bring all profitable strategies live"; ledger lays-attack-1225, lay-book-forward-1227):
+# horses laid 05:15-07:30 UK where the closing model expects their SP 3%+ longer than the best lay, each closed by a back
+# at the SP; GBP1,000 of liability a day, the live trader's money and horses first. Its own process on the football runner
+# (lay-book.yml), paper on the delayed key; real orders only with the repository variable LAY_BOOK_LIVE=yes, --live and the
+# live key (order reference dlb). The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
+# LAY_BOOK_LIVE at yes until every lay has its back
+python -m laybook.live --trade
+python -m laybook.live --settle --days 3
+
 # Betfair's Expert Fee on the account's own record (research/expert_fee.py: the repository's reading of the terms, both
 # readings of the open point; arithmetic, not a forecast; a fee on profit does not move the trader's bar)
 python research/queries/done/expert_fee_projection_1109.py

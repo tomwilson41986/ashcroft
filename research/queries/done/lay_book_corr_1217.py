@@ -36,6 +36,25 @@ for path, pin in json.loads(reg["design"].split("Code pinned by sha256: ")[1].sp
         print("NOT RUN: the registered code has changed")
         sys.exit(0)
 
+# 25 Dec 2026: the 17 December run lost its machine 60 minutes in. The replays' plan cache is only a speed-up and was
+# never emptied while a day was being read; it is emptied at each day here, which moves no figure, and the memory is
+# printed so that a second loss can be explained.
+import gc  # noqa: E402
+import resource  # noqa: E402
+
+from research.arms import core as _core  # noqa: E402
+
+_load = _core.load_day
+
+
+def _load_day(day, *a, **k):
+    _core._plan_cache.clear()
+    gc.collect()
+    print(f"[{day}: at most {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576:.1f} GB held so far]", flush=True)
+    return _load(day, *a, **k)
+
+
+_core.load_day = _load_day
 try:
     G = runpy.run_path(PATH, run_name="__main__")
 except SystemExit:
