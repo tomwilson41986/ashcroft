@@ -18,10 +18,10 @@ name: Live trading (the owner's book)
 # One runner serves the trading and the market record, so on a trading day this job records the markets itself
 # (betfair_recorder.py, read-only, beside the trader; the trader's own books go to their own files), and tomorrow's
 # win markets from 17:00 to 21:30 UK (books_evening, the owner's question of 4 Oct on betting the evening before);
-# the recorder's 10:10 UTC run waits for the runner and takes the evening's part (yesterday's settled books, the
-# price files). A restart never waits behind the recorder: when the owner cancels this run to restart it and the
-# recorder takes the runner meanwhile, the recorder sees the new run waiting, stops within a minute or two and queues
-# again behind it (scripts/give_way.py, from 7 Oct; that day both restarts waited behind it for 50 minutes).
+# the recorder's 21:31 UTC run, after this one's end, takes the evening's part (yesterday's settled books, the price
+# files; from 26 Dec 2026: its 10:10 run waited here all day until then). A restart never waits behind the recorder:
+# should one be recording, it sees the new run waiting, stops within a minute or two and queues again behind it
+# (scripts/give_way.py, from 7 Oct; that day both restarts waited behind it for 50 minutes).
 #
 # The owner's switches: the repository variable TRADING_LIVE must be 'yes' for any order to be placed, and
 # BETFAIR_RUNNER must name the UK runner (Betfair refuses GitHub's own runners); without it the job is skipped.
@@ -242,13 +242,26 @@ jobs:
               EVE=$!
             fi
             set +e
+            STARTED_UK=$(TZ=Europe/London date +%H:%M)
             BETFAIR_APP_KEY="$TRADER_KEY" python auto_trade.py "${ARGS[@]}" --trade-until "$TRADE_UNTIL" --until "$UNTIL"
             CODE=$?
+            NOW_UK=$(TZ=Europe/London date +%H:%M)
+            # a day with no racing has no card, so no predictions: the trader waits for them to the end of its window,
+            # then fails (24 Dec 2026, run 51516595069), and was restarted and alerted on. It is no failure only when
+            # all three hold: the session started before any race could be over, its window has ended (no bet is missed
+            # whatever the reason), and both market records, each reading Betfair for itself, found no market on the
+            # day. The run then goes on for the evening's record of tomorrow's markets. With one market it fails below
+            RACEDAY="${DAY:-$(TZ=Europe/London date +%F)}"
+            if [ "$CODE" -ne 0 ] && [[ "$STARTED_UK" < "10:30" ]] && ! [[ "$NOW_UK" < "$TRADE_UNTIL" ]] &&
+               grep -qs "Recording 0 markets on $RACEDAY until" "$RUNNER_TEMP/recorder.log" &&
+               grep -qs "Recording 0 markets on $RACEDAY until" "$RUNNER_TEMP/other_place.log"; then
+              echo "::notice::no racing in GB or IE on $RACEDAY (Betfair lists no market): nothing to trade"
+              CODE=0
+            fi
             # a trader that fails before its own end (a refused login, the 06:00 record missing, a killed process)
             # must not leave the run 'in progress' to 21:30 behind the recorders, unseen by the watchdog
             # (scripts/session_watchdog.py restarts only a run that has ended; audit OPS-1, 24 Nov 2026): the records
             # stop and the run fails now, so the watchdog restarts it (the new run takes its positions from Betfair)
-            NOW_UK=$(TZ=Europe/London date +%H:%M)
             if [ "$CODE" -ne 0 ] && [[ "$NOW_UK" < "$UNTIL" ]]; then
               echo "::error::the trader exited $CODE at $NOW_UK UK, before $UNTIL: stopping the records so the watchdog restarts the run"
               kill $REC $OTHER $TOTE $STREAM $EVE 2>/dev/null

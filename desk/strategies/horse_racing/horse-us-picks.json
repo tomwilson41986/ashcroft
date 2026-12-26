@@ -1,13 +1,13 @@
 {
   "id": "horse-us-picks",
   "sport": "horse_racing",
-  "name": "US contest picks: a GBP2 WIN back decided 2 minutes before the off (the best back, or the BSP)",
+  "name": "US contest picks, on paper from 27 Dec 2026: a GBP2 WIN back decided 2 minutes before the off (the best back, or the BSP)",
   "stage": "legacy",
-  "hypothesis": "No edge is claimed: the owner's small-stakes record of the US contest lines on Betfair (entry 1 and entry 2 of the HRN Power Picks download, lines B and D; or a hand-made picks file). The picks backtest at the BSP (ledger us-picks-bsp-1202) is descriptive only, and on the one stream day read (3 Dec 2026, ledger us-b2l-stream-1203) the settled bets were about level at the BSP and lost at the prices taken.",
+  "hypothesis": "No edge is claimed: the record of the US contest lines on Betfair, at the owner's small real stakes to 26 Dec 2026 and on paper from 27 Dec 2026 (entry 1 and entry 2 of the HRN Power Picks download, lines B and D; or a hand-made picks file). The picks backtest at the BSP (ledger us-picks-bsp-1202) is descriptive only, and on the one stream day read (3 Dec 2026, ledger us-b2l-stream-1203) the settled bets were about level at the BSP and lost at the prices taken.",
   "markets": [
     "WIN"
   ],
-  "entry_point": "python -m us.bettor --trade --live",
+  "entry_point": "python -m us.bettor --trade (paper: us-stream.yml never gives it --live from 27 Dec 2026)",
   "workflow": "us-stream.yml",
   "live_switch": "US_LIVE",
   "order_ref_prefix": "usp-",
@@ -16,16 +16,16 @@
     "us/STOP",
     "trading/STOP"
   ],
-  "kill_switch_fails": "safe",
+  "kill_switch_fails": "open",
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "GBP 2 a bet (the owner, 5 Dec 2026: \"Change stake to £2\"; GBP5 3-4 Dec), no money cap (\"no cap\"), no bet where the best back is over 30-1, one order reference a bet read back before placing, real orders only with --live and US_LIVE=yes",
-      "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE, REF_PREFIX); tests/test_us_bettor.py"
+      "claim": "GBP 2 a bet (the owner, 5 Dec 2026: \"Change stake to £2\"; GBP5 3-4 Dec), no money cap of the bettor's own (\"no cap\") but the owner's limits below on every order, no bet where the best back or Betfair's near SP is over 30-1, one order reference a bet read back before placing, real orders only with --live and US_LIVE=yes, neither of which us-stream.yml gives it from 27 Dec 2026",
+      "source": "us/bettor.py (STAKE, MAX_DAY_STAKE, MAX_EARLY_PRICE, cap_ok, REF_PREFIX); us/guard.py; .github/workflows/us-stream.yml; tests/test_us_bettor.py; tests/test_us_bettor_paper.py"
     },
     {
-      "claim": "The bet is decided at the first book inside 2 minutes of the scheduled off (the owner, 4 Dec 2026: \"Bet 2 mins before the off\"). US_ORDER_MODE unset or 'take' (the default): a LIMIT back at the best back once it holds the stake, any part unmatched at the off at the BSP, and the whole bet at the BSP with no such price by 1 minute out. US_ORDER_MODE=sp: the whole stake at the BSP (MARKET_ON_CLOSE), not verified live",
-      "source": "us/bettor.py (TAKE_MINUTES, LATE_MINUTES, Bettor.step, sp_instruction); us/config.py (ORDER_MODES, order_mode)"
+      "claim": "The bet is decided at the first book inside 2 minutes of the scheduled off (the owner, 4 Dec 2026: \"Bet 2 mins before the off\"). US_ORDER_MODE unset or 'take' (the default): a LIMIT back at the best back once it holds the stake, any part unmatched at the turn in play lapsed (at the BSP until 7 Dec 2026), and the whole bet at the BSP with no such price by 1 minute out. US_ORDER_MODE=sp: the whole stake at the BSP (MARKET_ON_CLOSE), not verified live",
+      "source": "us/bettor.py (TAKE_MINUTES, LATE_MINUTES, LIMIT_PERSISTENCE, Bettor.step, sp_instruction); us/config.py (ORDER_MODES, order_mode)"
     },
     {
       "claim": "Each ledger line records the book as the bet was decided (the owner, 4 Dec 2026: \"track liquidity and depth so we can make decisions on stake size later\"): best back and lay with sizes, three levels each side, runner and market matched money",
@@ -38,12 +38,31 @@
     {
       "claim": "P&L is settled with commission on each market's net winnings at us.config.COMMISSION_US (2%, the account's rate, confirmed 10 Dec 2026 from its settled bets; 5% unconfirmed 4-10 Dec 2026); a pass needs the deflated Sharpe at 0.95 or more on 30 or more days with every US trial counted",
       "source": "us/settle.py; us/gate.py; us/config.py; reports/research_ledger.jsonl: us-commission-1203 diagnostic (us-execution-check.yml run 48525682868); tests/test_us_settle.py; tests/test_us_gate.py"
+    },
+    {
+      "claim": "kill switch: a STOP object that S3 will not say anything about reads as not set (fails open); harmless on paper",
+      "source": "us/bettor.py stop_check"
+    },
+    {
+      "claim": "The real bets lost: 880 settled on 17 betting days, 3-23 Dec 2026, at -GBP286.51 before commission (226 at GBP5 on 3-4 Dec: -184.79; 654 at GBP2 from 5 Dec: -101.72). On the 653 of 3-16 Dec the CLV was -3.62% (95% -5.31 to -1.89). The picks lost at every price from an hour out to the BSP (163 bets, 17 and 20-22 Dec)",
+      "source": "the settle lines of us-stream.yml runs 47347662295 to 51598203745, added up on 25 Dec 2026; reports/us_racing_review_1217.md section 3; reports/us_model_tourney_review_1224.md section 6"
     }
   ],
   "approved": {
     "by": "owner",
     "on": "2026-12-02",
     "source": "the owner, 2 Dec 2026: \"place betfair bets, small stakes £2 at early price and BFSP\"; \"automated today\""
+  },
+  "on_paper": {
+    "from": "2026-12-27",
+    "by": "owner",
+    "on": "2026-12-26",
+    "source": "the owner, 26 Dec 2026: \"fix all the findings and implement recommendations\"; the recommendation was to stop its real bets",
+    "reason": "losing: 880 real bets, 3-23 Dec 2026, -GBP286.51 before commission; CLV -3.62% (95% -5.31 to -1.89) on the 653 of 3-16 Dec (the last evidence item has the sources). A GBP2 stake does not move the BSP, so the paper record gives the same information (reports/us_racing_review_1217.md section 3)",
+    "last_real_night": "2026-12-26: us-stream.yml run 51956856651, started before the change; to be settled by the run of 27 Dec 2026",
+    "how": "us-stream.yml never gives the bettor --live and sets US_LIVE to 'no', whatever the repository variable says; the recorder, the settle of the day before, the paper bets and the status check carry on",
+    "way_back": "on the owner's word only, in one change: us/bettor.py stop_check made to fail safe first (as morning/live.py stop_set), then us-stream.yml's US_LIVE from the repository variable and its --live branch as at commit 4aa9e0e7, this entry taken out, and the tests that hold it (tests/test_us_bettor_paper.py; the us.bettor line of tests/test_workflow_guards.py)",
+    "stage_note": "stage stays 'legacy', as the stopped football and greyhound traders' does: desk/registry.py's paper stage needs a gate registered before its days, and none was. programme.stage stays unset, the owner's to set: setting it starts the 30-day clock of us-picks-programme-rule"
   },
   "programme": {
     "stages": [

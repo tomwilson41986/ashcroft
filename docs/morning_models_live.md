@@ -1,6 +1,21 @@
-# The morning models, live (4 Nov 2026)
+# The morning models, live (decided 4 Nov 2026, trading from 15 Dec 2026)
 
 racing². Real orders on the owner's Betfair account, only with the repository variable `MORNING_LIVE=yes`.
+
+**Not live from 4 Nov.** That is the day the owner decided. No runner carried the trade job's label, so the 80 trade and
+settle runs from 4 Nov (41928878347) to 14 Dec (49243636332) waited until they were cancelled, with no step run (ledger
+`morning-runner-1214`). The first real bet went on at 10:00 UK on 15 Dec 2026 (run 49496484047, ledger
+`morning-live-1215`). Any live figure starts there.
+
+## The live record (15 to 22 Dec 2026, the 8 days in the ledger)
+
+| | Backs | Staked | Net at 2% | Days up |
+|---|---|---|---|---|
+| Steamer | 64 | GBP694.52 | -GBP24.54 (-3.5%) | 2 of 8 |
+| Quick return | 14 | GBP134.86 | -GBP18.57 (-13.8%) | 0 of 7 |
+
+Sums of `reports/research_ledger.jsonl` `morning-live-1215` to `morning-live-1222`: every back laid at the Betfair SP.
+Too few days to judge either model. 23, 24 and 25 Dec had no UK or Irish racing.
 
 ## The owner's decisions (4 Nov 2026)
 
@@ -14,7 +29,10 @@ racing². Real orders on the owner's Betfair account, only with the repository v
 
 This runs live before the paper gate in `docs/paper_trader_morning_edges.md` has been read. That is the owner's call,
 against the house rule (CLAUDE.md) that a new model stays on paper until it passes a pre-registered gate. The rule
-was put to the owner before building, along with the fill check below.
+was put to the owner before building, along with the fill check below. That gate also holds every bet to the result,
+where the live models lay every back at the Betfair SP. Its method was fixed on 4 Nov and it is still running, so it
+stays as it is; from 27 Dec 2026 the paper job prints the same WIN bets laid at the SP beside it (`exit_table` in
+`research/paper/morning_edges.py`), described only.
 
 ## What the evidence says, and what it does not
 
@@ -36,8 +54,9 @@ morning WAP. On 33 days its win A/E figures are not significant (chi-square p 0.
 | Selections | From the 06:00 card (`s3://$BUCKET/racecards/<day>_<hhmm>.csv`) and earlier days in the HRB database, built as the research built them | `morning/select.py`, `research/paper/morning_features.py` |
 | Steamer model | The frozen CLEAN LightGBM (fitted 2018 to 31 Oct 2026), threshold 0.0559 (training top 5%) | `s3://$BUCKET/paper/morning_edges/model/` |
 | Quick return | `days_since_lr` 1-4, flat / AW / hurdle / chase, 5+ runners | `research/paper/morning_features.py rule_qr` |
-| Selection job | 06:45 UTC, GitHub's runner, no Betfair key; writes `s3://$BUCKET/morning/selections/<day>.csv` | `.github/workflows/morning-models.yml` (select) |
-| Trade job | 08:05 UTC on the football runner (from 14 Dec 2026); waits for 10:00 UK | same (trade) |
+| Selection job | 06:45 UTC, GitHub's runner, no Betfair key; writes `s3://$BUCKET/morning/selections/<day>.csv`. Red with no card (until 26 Dec 2026 it was green: run 51529884803, 24 Dec) | `.github/workflows/morning-models.yml` (select) |
+| Trade job | 08:05 UTC on the football runner (from 14 Dec 2026); waits for 10:00 UK. Red where there is racing and no selections by 10:10 | same (trade) |
+| No racing | The selection job writes `no racing: <why>` in place of the selections: 24 and 25 Dec, or no card and the live trader's summary says 0 markets. The trade job asks Betfair first and, with no UK or Irish win market that day, ends at once, green. If the two disagree, or not one selection is on Betfair (another day's card), it is red at once | `morning/live.py no_racing`, `trader_found_none`, `trade` |
 | Order | One limit back a selection, FILL_OR_KILL, at the Betfair tick at or above 95% of the best back, so it takes the best price and walks the ladder down to 95% of it; anything not matched at once is cancelled | `morning/live.py` |
 | Stake | GBP50 / (price - 1), at most GBP100; under GBP1 not placed (`below_min`) | |
 | Day limit | GBP2,000 matched a day per model (`day_limit`) | |
@@ -49,11 +68,11 @@ morning WAP. On 33 days its win A/E figures are not significant (chi-square p 0.
 | Exit (16 Nov 2026) | Steamer: each back laid at the Betfair SP for a liability equal to its winnings (a market-on-close lay, as the live trader trades out), so a winner nets 0 and a loser nets stake x (price - BSP) / (BSP - 1); winnings under GBP10 (Betfair's smallest lay at SP) are held; a lay Betfair refuses is sent again each minute to 10:15, one whose outcome is unknown never is; the lay goes in even with STOP set. Quick return: the same (the owner, 16 Nov 2026: "quick returners too") | `morning/live.py EXIT`; research `reports/research_ledger.jsonl` morning-exit-bsp-1116 |
 | Settle | 22:50 UTC: Betfair's settled bets under our references, the back and its lay summed (live), or the closed books with the lay at the SP (paper); the result and the BSP from the closed books. P&L at 2% and 5% commission | `morning/live.py settle` |
 | Ledgers | `s3://$BUCKET/morning/<live\|paper>/<day>/ledger.csv` (written after every order) and `summary.json` | |
-| Stop | S3 object `morning/STOP` or `trading/STOP`: no new orders within a minute. Cancel the run to stop at once | |
+| Stop | S3 object `morning/STOP` or `trading/STOP`: no new orders within a minute. Cancel the run to stop at once. It fails safe from 26 Dec 2026: only S3's "no such object" on both keys lets a new order go. While S3 will not say, or will not give the live trader's ledger, nothing new is placed; it is asked again each minute to 10:15 UK, and a run it never answers ends red. The lays at the SP for backs already matched, and the settling, go on | `morning/live.py s3_read`, `stop_set` |
 
 What it does not touch: `live-trade.yml`, `auto_trade.py`, `trading/` (imported, unchanged), `betfair_recorder.py`,
-`model/`. It runs on its own runner, never the live horse trader's, the paper models' or football's
-(`tests/test_workflow_guards.py`).
+`model/`. It runs on the football runner (from 14 Dec 2026, idle since `football-trade.yml` was disabled on 4 Dec),
+beside the lay book's jobs, never on the live horse trader's or the paper models' (`tests/test_workflow_guards.py`).
 
 ## The exit: hold or trade out at the BSP (16 Nov 2026)
 

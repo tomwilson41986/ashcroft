@@ -16,7 +16,7 @@
     "morning/STOP",
     "trading/STOP"
   ],
-  "kill_switch_fails": "open",
+  "kill_switch_fails": "safe",
   "dashboard_ids": [
     "horse-morning-steamer",
     "horse-morning-steamer-paper"
@@ -28,15 +28,19 @@
     },
     {
       "claim": "GBP50 to win, GBP100 a bet, GBP2,000 a day a model",
-      "source": "morning/live.py:60-63"
-    },
-    {
-      "claim": "kill switch: a failed S3 read reads as not stopped (fails open)",
-      "source": "morning/live.py:84-88,326-330"
+      "source": "morning/live.py:67-70"
     },
     {
       "claim": "exit: each back laid at the Betfair SP for a liability equal to its winnings (the owner, 16 Nov 2026); 2022-26 at GBP50 to win, trade out GBP16,385 vs hold GBP19,779, daily sd 10.5 vs 64.5, deflated Sharpe 1.0",
       "source": "research/strat/results_2026-11-16/morning_exit_bsp_1116.txt"
+    },
+    {
+      "claim": "kill switch: only S3's 'no such object' on both keys lets a new order go (26 Dec 2026); unread, nothing new is placed and it is asked again each minute to 10:15 UK; lays for matched backs go on",
+      "source": "morning/live.py s3_read, stop_set, MorningSession.step"
+    },
+    {
+      "claim": "real bets since 15 Dec 2026, none before (no runner had the job's label): 15 to 22 Dec, 64 backs, GBP694.52 staked, each laid at the SP, -GBP24.54 at 2% (-3.5%), 2 of 8 days up; too few to judge",
+      "source": "reports/research_ledger.jsonl morning-runner-1214, morning-live-1215 to morning-live-1222 (first live run 49496484047)"
     }
   ],
   "approved": {

@@ -158,6 +158,194 @@ def test_stop_places_nothing_and_a_race_about_to_go_is_not_bet():
     assert s.x.orders == [] and s.ledger[0]["event"] == "too_late"
 
 
+class S3:
+    """An S3 client on ``store``; a key not there answers as S3 does (NoSuchKey), and ``down`` raises for every key."""
+
+    def __init__(self, store=None, down=None):
+        self.store, self.down = store if store is not None else {}, down
+
+    def get_object(self, Bucket, Key):
+        import io
+        if self.down is not None:
+            raise self.down
+        if Key not in self.store:
+            raise _s3_error("NoSuchKey")
+        return {"Body": io.BytesIO(self.store[Key])}
+
+    def put_object(self, Bucket, Key, Body):
+        self.store[Key] = Body
+
+
+def _s3_error(code):
+    from botocore.exceptions import ClientError
+    return ClientError({"Error": {"Code": code, "Message": code}}, "GetObject")
+
+
+def _use(monkeypatch, s3):
+    monkeypatch.setattr(ML, "_s3", lambda **kw: s3)
+    return s3
+
+
+def test_only_s3s_own_no_such_key_reads_as_a_stop_object_not_there(monkeypatch):
+    s3 = _use(monkeypatch, S3())
+    assert ML.stop_set() is False and ML.s3_read("morning/STOP") is None         # a healthy S3 and no STOP object
+    for key in ("morning/STOP", "trading/STOP"):
+        s3.store = {key: b"by hand"}
+        assert ML.stop_set() is True
+    s3.store = {}
+    for exc in (_s3_error("AccessDenied"), _s3_error("403"), _s3_error("SlowDown"), _s3_error("NoSuchBucket"),
+                ConnectionError("no route")):
+        s3.down = exc
+        with pytest.raises(type(exc)):
+            ML.stop_set()
+
+
+def test_a_healthy_s3_with_no_stop_object_trades(monkeypatch):
+    _use(monkeypatch, S3())
+    s = _session([("steamer", A)], stopped=ML.stop_set)
+    s.live_ledger = lambda: ML.s3_read("trading/live/2026-11-05/ledger.csv")      # the live trader has not bet yet
+    s.step(ML.uk_at(DAY, ML.ENTRY_UK))
+    assert [r["event"] for r in s.ledger] == ["back", "trade_out"] and s.unread == ""
+
+
+@pytest.mark.parametrize("unread", ["the STOP objects", "the live trader's ledger"])
+def test_no_new_order_while_s3_will_not_say_and_the_lays_go_on(monkeypatch, unread):
+    """Until 26 Dec 2026 a STOP that could not be read counted as not set, and a ledger of the live trader's that could
+    not be read as no horse backed."""
+    s3 = _use(monkeypatch, S3())
+    x = Stand(lay_status=("FAILURE", "PENDING"))
+    stopped = ML.stop_set if unread == "the STOP objects" else (lambda: False)
+    s = _session([("steamer", A), ("steamer", B)], x=x, stopped=stopped)
+    if unread != "the STOP objects":
+        s.live_ledger = lambda: ML.s3_read("trading/live/2026-11-05/ledger.csv")
+    t = ML.uk_at(DAY, ML.ENTRY_UK)
+    x.backs.pop(B)                                                  # B has no book yet at 10:00
+    s.step(t)
+    assert [r["event"] for r in s.ledger] == ["back", "trade_out_failed"]
+    x.backs[B], s3.down = [(2.0, 500.0)], _s3_error("AccessDenied")
+    s.step(t + timedelta(minutes=1))                                # A's lay is sent again; B is not backed
+    assert [r["event"] for r in s.ledger] == ["back", "trade_out_failed", "trade_out"]
+    assert [o["sid"] for o in x.orders] == [A] and "AccessDenied" in s.unread
+    s3.down = None
+    s.step(t + timedelta(minutes=2))                                # read again, neither there: B is backed
+    assert [o["sid"] for o in x.orders] == [A, B] and s.unread == ""
+
+
+def _trade(monkeypatch, start, markets=True, s3=None, x=None):
+    """ML.trade on ``DAY`` from ``start`` with a stand-in Betfair, S3 and clock: (its rows or exit code, x, minutes)."""
+    import trading.exchange as TX
+    at = {"now": start}
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at["now"]
+
+    x = x or Stand()
+    x.login = lambda: None
+    x.markets = lambda *a: [Market(MID, "Kempton", "GB", OFF, runners={A: "HA", B: "HB", C: "HC"})] if markets else []
+    _use(monkeypatch, s3 or S3())
+    monkeypatch.setattr(TX, "BetfairData", lambda: None)
+    monkeypatch.setattr(TX, "LiveExchange", lambda data: x)
+    monkeypatch.setattr(ML, "datetime", Clock)
+    sleep, run = (lambda s: at.update(now=at["now"] + timedelta(seconds=s))), ML.run
+    monkeypatch.setattr(ML._time, "sleep", sleep)
+    monkeypatch.setattr(ML, "run", lambda s: run(s, now=lambda: at["now"], sleep=sleep))
+    try:
+        got = ML.trade(DAY, live=True)
+    except SystemExit as exc:
+        got = exc.code
+    return got, x, (at["now"] - start).total_seconds() / 60
+
+
+SEL = f"morning/selections/{DAY}.csv"
+CARD = (b"model,race_date,race_time,track,horse_name,pred\n"
+        b"steamer,2026-11-05,1:30,Kempton,HA,0.1\nsteamer,2026-11-05,1:30,Kempton,HB,0.1\n")
+EIGHT = datetime(2026, 11, 5, 8, 15, tzinfo=timezone.utc)
+
+
+def test_a_days_selections_are_traded_as_before(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    s3 = S3({SEL: CARD})
+    rows, x, mins = _trade(monkeypatch, EIGHT, s3=s3)
+    assert [r["event"] for r in rows] == ["back", "trade_out"] * 2 and mins == pytest.approx(105, abs=1)
+    assert b"trade_out" in s3.store[f"morning/live/{DAY}/ledger.csv"]
+
+
+@pytest.mark.parametrize("body", [None, CARD, b"no racing: never any on 24 December\n"])
+def test_a_day_with_no_racing_ends_at_once_and_green(monkeypatch, tmp_path, body):
+    """24 Dec 2026: no file, 70 minutes of waiting (run 51543621376); 23 and 25 Dec: another day's card."""
+    monkeypatch.chdir(tmp_path)
+    s3 = S3({SEL: body} if body else {})
+    got, x, mins = _trade(monkeypatch, EIGHT, markets=False, s3=s3)
+    assert got == [] and mins == 0 and x.orders == [] and set(s3.store) <= {SEL}
+
+
+def test_racing_and_no_selections_is_red(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    got, x, mins = _trade(monkeypatch, EIGHT)                       # late is waited for, to 10:10 UK
+    assert got == 1 and x.orders == [] and mins == pytest.approx(115, abs=2)
+    assert "::error::Nothing traded: Betfair has 1 UK and Irish win markets" in capsys.readouterr().out
+    got, x, mins = _trade(monkeypatch, EIGHT, s3=S3({SEL: b"no racing: the live trader found none\n"}))
+    assert got == 1 and x.orders == [] and mins == 0                # a wrong word is said at once: time to run it again
+    old = CARD.replace(b"HA", b"In Limbo").replace(b"HB", b"Camshaft")  # another day's card, as on 23 and 25 Dec 2026
+    got, x, mins = _trade(monkeypatch, EIGHT, s3=S3({SEL: old}))
+    assert got == 1 and x.orders == [] and mins == 0 and "none of the day's 2 selections" in capsys.readouterr().out
+
+
+def test_an_s3_that_never_answers_places_nothing_and_ends_red(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ML, "s3_get", lambda k: CARD)
+    got, x, mins = _trade(monkeypatch, EIGHT, s3=S3(down=_s3_error("SlowDown")))
+    assert got == 1 and x.orders == [] and x.lays == [] and "S3 would not say" in capsys.readouterr().out
+
+
+def test_the_selection_job_writes_an_empty_day_and_a_missing_card_is_red(monkeypatch, capsys):
+    s3 = _use(monkeypatch, S3())
+    s3.list_objects_v2 = lambda **kw: {}
+    monkeypatch.setattr(ML, "select_day", lambda day: pytest.fail("no selections are made on a day with no racing"))
+    assert ML.main(["--select", "--date", "2026-12-24"]) == 0
+    assert s3.store == {"morning/selections/2026-12-24.csv": b"no racing: never any on 24 December\n"}
+    s3.store.clear()                                                # 23 Dec 2026: the live trader, 05:19 UTC, 0 markets
+    none = {"trading/live/2026-12-23/summary.json": b'{"day": "2026-12-23", "markets": 0}'}
+    s3.store.update(none)
+    picks = pd.DataFrame({"model": ["steamer"], "track": ["Ayr"], "race_time": ["1:00"], "horse_name": ["HA"]})
+    monkeypatch.setattr(ML, "select_day", lambda day: picks)        # there is a card: the selections are made all the same,
+    assert ML.main(["--select", "--date", "2026-12-23"]) == 0       # the trader may have started before Betfair had its markets
+    assert s3.store["morning/selections/2026-12-23.csv"].startswith(b"model,")
+    for body in (b'{"day": "2026-11-05", "markets": 31}', b"{}", b"not json"):
+        s3.store["trading/live/2026-11-05/summary.json"] = body
+        assert ML.trader_found_none(DAY) == ""
+    s3.down = ConnectionError("no route")
+    assert ML.trader_found_none(DAY) == ""
+
+
+def test_a_ledger_of_the_live_traders_that_cannot_be_read_holds_new_orders():
+    assert ML.live_trader_backed(None) == set()                     # no ledger: no horse backed
+    for body in (b"", b"<html>503</html>", b"event,market_id\nback,1.1\n"):
+        with pytest.raises(Exception):
+            ML.live_trader_backed(body)
+
+
+def test_a_missing_card_turns_the_selection_job_red(monkeypatch, capsys):
+    """24 Dec 2026, run 51529884803: the job said there was no card and was green, tee's exit code standing for its."""
+    import json
+    import sys
+    import types
+    import yaml
+    s3 = _use(monkeypatch, S3({"paper/morning_edges/model/booster.txt": b"x",
+                               "paper/morning_edges/model/meta.json": json.dumps({"threshold": 0.05}).encode()}))
+    s3.list_objects_v2 = lambda **kw: {}
+    monkeypatch.setitem(sys.modules, "lightgbm", types.SimpleNamespace(Booster=lambda model_str: None))
+    with pytest.raises(SystemExit) as e:
+        ML.main(["--select", "--date", str(DAY)])
+    assert e.value.code == 1 and SEL not in s3.store
+    assert "::error::No selections: no 06:00 card" in capsys.readouterr().out
+    wf = yaml.safe_load((Path(ML.__file__).parents[1] / ".github/workflows/morning-models.yml").read_text())
+    run = next(st["run"] for st in wf["jobs"]["select"]["steps"] if "morning.live --select" in st.get("run", ""))
+    assert run.index("set -o pipefail") < run.index("| tee")
+
+
 def test_nothing_after_quarter_past_ten():
     s = _session([("steamer", A)])
     s.step(ML.uk_at(DAY, ML.RETRY_UNTIL_UK) + timedelta(minutes=1))

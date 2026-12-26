@@ -41,6 +41,8 @@ MAX_HEDGE_TRIES = 5
 #: session holds new bets this long, reads the account's funds, and trades again once they are back (owner, 1 Oct)
 FUNDS_HOLD_MINUTES = 5
 HELD = "held: the account's funds are short"
+#: the kill switch cannot be read: new bets wait until it can (auto_trade.KillSwitch.unread, 26 Dec 2026)
+UNREAD = "held: the kill switch cannot be read"
 #: the reason on a live settlement taken from Betfair's record of the bets (listClearedOrders)
 SETTLED_BY_BETFAIR = "Betfair's record of the settled bets"
 
@@ -137,6 +139,8 @@ class Session:
         self.hold_until: datetime | None = None              # short of funds: no new bets until then
         self.available: float | None = None                  # the account's funds as last read while short
         self.holds = 0
+        self.funds_seen: list[dict] = []                     # each read of the funds, for S3 alone: the log is public
+        self.blind = False                                   # the kill switch unread: no new bets until it reads
         p = predictions.dropna(subset=["market_id", "selection_id"]).copy()
         p["market_id"] = p["market_id"].astype(str)
         p["selection_id"] = p["selection_id"].astype("int64")
@@ -157,10 +161,7 @@ class Session:
 
     def step(self, now: datetime | None = None) -> None:
         now = now or self.clock()
-        if not self.state.stopped and self.kill():
-            self.state.stopped = "kill switch"
-            log.warning("Kill switch: no more bets today; cancelling anything unmatched")
-            self.x.cancel_all()
+        self._switch()
         uk = _uk(now)
         mins = uk.hour * 60 + uk.minute
         in_window = _hhmm(self.cfg.trade_from) <= mins <= _hhmm(self.cfg.trade_until)
@@ -189,9 +190,26 @@ class Session:
         planned = [(m, books.get(m.market_id), d) for m in to_trade for d in self.plan(m, books.get(m.market_id))]
         planned.sort(key=lambda t: -(t[2].edge if np.isfinite(t[2].edge) else -1e9))
         for m, book, d in planned:
+            self._switch()                                   # set while the minute's orders go on, it stops the rest
             self.execute(m, book, d, now)
         if to_settle:
             self._settle(to_settle, now)
+
+    def _switch(self) -> None:
+        """The kill switch as it stands (auto_trade.KillSwitch asks S3 at most once a minute). Set: no more bets today.
+        Not read for some minutes, or not once yet: no new backs or top-ups until it is; the books, the lays at SP that
+        hedge the matched backs and the settlement go on."""
+        if self.state.stopped:
+            return
+        if self.kill():
+            self.state.stopped = "kill switch"
+            log.warning("Kill switch: no more bets today; cancelling anything unmatched")
+            self.x.cancel_all()
+            return
+        why = self.kill.unread() if hasattr(self.kill, "unread") else ""
+        if why and not self.blind:
+            log.warning("New backs and top-ups held: %s; the lays at SP and the settlement go on", why)
+        self.blind = bool(why)
 
     def run(self, until: datetime) -> dict:
         self.load_markets()
@@ -286,7 +304,9 @@ class Session:
         stake, why = allowed_stake(want, d.price, m.market_id, book.total_matched, offered,
                                    self.state, self.cfg.limits)
         capped = False
-        if stake > 0 and self.hold_until is not None:
+        if stake > 0 and self.blind:
+            stake, why = 0.0, UNREAD
+        elif stake > 0 and self.hold_until is not None:
             stake, why = 0.0, HELD
         elif stake > 0 and self.available is not None and stake > self.available:
             stake, capped = math.floor(max(0.0, self.available) * 100) / 100, True   # since a hold: what it has
@@ -413,19 +433,21 @@ class Session:
 
     def _funds(self) -> dict | None:
         try:
-            return self.x.funds() if hasattr(self.x, "funds") else None
+            f = self.x.funds() if hasattr(self.x, "funds") else None
         except Exception as exc:                           # the funds are for the hold; never a failed step
             log.warning("account funds not read (%s)", str(exc)[:200])
             return None
+        if f:
+            self.funds_seen.append({"at": f"{self.clock():%Y-%m-%dT%H:%M:%SZ}", **f})
+        return f
 
     def _hold(self, now: datetime, why) -> None:
         """Short of funds: no new bets for FUNDS_HOLD_MINUTES, then the funds are read again (the lays at SP that
         hedge the backs already matched still go)."""
         if self.hold_until is None:
             self.holds += 1
-            f = self._funds() or {}
-            log.warning("Short of funds (%s): GBP%s available, exposure GBP%s; holding new bets for %d minutes",
-                        why, f.get("available"), f.get("exposure"), FUNDS_HOLD_MINUTES)
+            self._funds()                                    # for the record (S3): no amount in the log, it is public
+            log.warning("Short of funds (%s): holding new bets for %d minutes", why, FUNDS_HOLD_MINUTES)
         self.hold_until = now + timedelta(minutes=FUNDS_HOLD_MINUTES)
 
     def _funds_back(self, now: datetime) -> None:
@@ -439,7 +461,8 @@ class Session:
         if avail is not None and avail < self.cfg.limits.min_stake:
             self.hold_until = now + timedelta(minutes=FUNDS_HOLD_MINUTES)
             return
-        log.info("Trading again: GBP%s available to bet", "unknown" if avail is None else f"{avail:,.2f}")
+        log.info("Trading again: %s", "the funds could not be read, so Betfair's answer decides" if avail is None
+                 else "the account has the funds for a bet")
         self.hold_until, self.available = None, avail
 
     @staticmethod

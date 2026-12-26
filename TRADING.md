@@ -336,7 +336,7 @@ permission mode was changed by the owner to allow the work. `auto_trade.py --liv
   GBP87 a day), against +5.3% for the morning's entries. The summary and email score the bets entered by 11:00 UK
   apart from the later ones (`clv_entered_by_11_uk`, `clv_entered_after_11_uk`), so the live record answers it. One
   runner serves both, so on a trading day the trading job runs the market recorder beside the trader (read-only; the
-  trader's own books go to `books_trader.csv`), and the recorder's own 10:10 UTC run takes the evening's part.
+  trader's own books go to `books_trader.csv`), and the recorder's own run after the last race takes the evening's part.
 - **Every back can be laid**: Betfair takes no lay at SP under GBP10 of liability, so no back is sent whose winnings,
   with what the horse has unhedged already, would be smaller, and every fill is at least that (minFillSize); on
   1 Oct two such fills, GBP15.37 of winnings between them, were left without a lay (one was laid with the afternoon's
@@ -2578,8 +2578,8 @@ trader ever bets the evening before.
 `betfair_live_marks` keeps, for each runner, the book nearest to 08:00-12:00 UK and to 120, 60, 30, 15, 10, 5, 3
 and 1 minutes before the off, the last book before the off, and the settled one. The full-resolution books stay in
 S3. One runner serves both jobs, so the recorder gives way to the trader: its 06:55 UTC run records the whole day
-only when the trader is not live, and its 10:10 UTC run waits behind the trader and takes the evening's part after
-it. Whenever the recorder holds the runner while a Live trading run waits for it (a restart), it stops its records
+only when the trader is not live, and with the trader live its 21:31 UTC run (27 Dec 2026; the 10:10 UTC one until
+then) takes the evening's part. Whenever the recorder holds the runner while a Live trading run waits for it (a restart), it stops its records
 within a minute or two, ends and queues again behind the trader (`scripts/give_way.py`; the trader's job records the
 same files on the same server, so nothing is lost).
 daily-results.yml, the one job that writes the database, does the loading; a failed load never costs the night's

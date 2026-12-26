@@ -443,7 +443,7 @@ def test_a_transient_s3_error_is_tried_again_and_never_read_as_not_traded(monkey
 def test_the_ledger_copy_and_publish_of_an_unrestored_session_never_overwrite_the_days(monkeypatch, tmp_path):
     import auto_trade
     s3 = _S3()
-    monkeypatch.setattr(auto_trade, "_s3", lambda: s3)
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: s3)
     f = tmp_path / "l.csv"
     f.write_text("ts\n")
     auto_trade.ledger_copier(date(2026, 11, 24), "live")(f, 0)
@@ -462,7 +462,7 @@ def test_a_live_restart_that_cannot_read_the_ledger_bets_nothing_new_and_writes_
         monkeypatch.setenv(k, "x")
     monkeypatch.setenv("TRADING_LIVE", "yes")
     s3 = _S3(get=[_client_error("SlowDown")] * 5)
-    monkeypatch.setattr(auto_trade, "_s3", lambda: s3)
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: s3)
     monkeypatch.setattr(auto_trade, "read_ledger",
                         lambda *a, **k: (_ for _ in ()).throw(auto_trade.LedgerUnreadable("toy")))
 
@@ -520,27 +520,72 @@ def test_a_live_restart_that_cannot_read_the_ledger_bets_nothing_new_and_writes_
     assert allowed_stake(50.0, 3.0, "1.1", None, 500.0, seen["s"].state, tc.Limits())[0] == 0.0
 
 
-def test_the_kill_switch_fails_safe_when_s3_cannot_be_read(monkeypatch):
-    """EX-04: only S3's 404 clears the switch; one unreadable check keeps the last state, three in a row stop."""
+def test_the_kill_switch_fails_safe_when_s3_cannot_be_read(monkeypatch, caplog):
+    """EX-04, 26 Dec 2026: only S3's 404 clears the switch; no answer keeps the last one, and three minutes without one
+    say "unread" (new bets wait) until S3 answers again. An access denied (403) is no answer either."""
     import auto_trade
     t = {"now": datetime(2026, 11, 24, 6, 0, tzinfo=UTC)}
 
-    def tick():
-        t["now"] += timedelta(seconds=61)                     # past the switch's one-minute cache
-        return t["now"]
-    s3 = _S3(head=[_client_error("404"), _client_error("ExpiredToken"), _client_error("ExpiredToken"),
-                   _client_error("ExpiredToken"), _client_error("NoSuchKey")])
-    monkeypatch.setattr(auto_trade, "_s3", lambda: s3)
-    check = auto_trade.kill_switch(None, clock=tick)
-    assert check() is False                                   # 404: off
-    assert check() is False and check() is False              # one and two unreadable: the last state kept
-    assert check() is True                                    # three in a row: no new bets
-    assert check() is False                                   # a 404 clears it (the session holds its stop)
+    def check():                                              # a check a minute, past the switch's cache
+        t["now"] += timedelta(seconds=61)
+        return switch(), bool(switch.unread())
+    s3 = _S3(head=[_client_error("404"), _client_error("ExpiredToken"), _client_error("403"),
+                   _client_error("AccessDenied"), _client_error("SlowDown"), _client_error("NoSuchKey")])
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: s3)
+    switch = auto_trade.kill_switch(None, clock=lambda: t["now"])
+    assert switch.unread()                                    # never read: new bets wait
+    assert check() == (False, False)                          # 404: off
+    assert check() == (False, False) and check() == (False, False)   # one and two minutes without an answer: a blip
+    assert check() == (False, True) and check() == (False, True)     # three and on: unread, but not "set"
+    assert check() == (False, False)                          # a 404: read again
+    assert [caplog.text.count(x) for x in ("could not be read", "is read again: not set")] == [1, 1]
+    s3.head = [_client_error("403")]
+    assert check() == (False, False)                          # the three minutes start again after an answer
+    assert check() == (True, False)                           # STOP present (head answers): on
     s3.head = [_client_error("ExpiredToken")]
-    assert check() is False                                   # the count starts again after an answer
-    assert check() is True                                    # STOP present (head answers): on
-    s3.head = [_client_error("ExpiredToken")]
-    assert check() is True                                    # unreadable: the last state (on) kept
+    assert check() == (True, False)                           # unreadable: the last state (on) kept
+
+
+def test_an_unanswered_switch_is_asked_again_sooner_and_never_waits_a_minute_on_s3(monkeypatch):
+    import auto_trade
+    now, asked = {"t": datetime(2026, 12, 27, 5, 15, tzinfo=UTC)}, []
+
+    def s3(**k):
+        asked.append(k)
+        return _S3(head=_client_error("SlowDown"))
+    monkeypatch.setattr(auto_trade, "_s3", s3)
+    switch = auto_trade.kill_switch(None, clock=lambda: now["t"])
+    for seconds in (0, 5, 5, 6):
+        now["t"] += timedelta(seconds=seconds)
+        switch()
+    assert len(asked) == 2                                    # at 0 s and at 16 s, not at 5 and 10
+    assert all(k["connect_timeout"] <= 5 and k["read_timeout"] <= 10 and k["retries"]["total_max_attempts"] <= 2 for k in asked)
+
+
+def test_an_s3_that_hangs_holds_up_a_poll_of_many_horses_once_not_once_a_horse(monkeypatch):
+    """26 Dec 2026: the switch is asked between orders, and an S3 that hangs takes 20 s to say so. The wait before it is
+    asked again runs from the end of the try, or a poll of 40 horses would stand still for a quarter of an hour."""
+    import auto_trade
+    now, asked = {"t": datetime(2026, 12, 27, 8, 2, tzinfo=UTC)}, []
+
+    class Hangs:
+        def head_object(self, **k):
+            asked.append(now["t"])
+            now["t"] += timedelta(seconds=20)
+            raise _client_error("RequestTimeout")
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: Hangs())
+    switch = auto_trade.kill_switch(None, clock=lambda: now["t"])
+    for _ in range(40):                                       # one poll: the horses it goes through take 0.1 s each
+        switch()
+        now["t"] += timedelta(seconds=0.1)
+    assert len(asked) == 1 and now["t"] - asked[0] < timedelta(seconds=25)
+
+
+def test_the_s3_client_takes_the_switchs_own_settings(monkeypatch):
+    import auto_trade
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-2")
+    c = auto_trade._s3(**auto_trade.S3_QUICK).meta.config
+    assert (c.connect_timeout, c.read_timeout, c.retries["mode"]) == (3, 10, "standard")
 
 
 def test_the_kill_switch_keeps_its_one_minute_cache(monkeypatch):
@@ -551,7 +596,7 @@ def test_the_kill_switch_keeps_its_one_minute_cache(monkeypatch):
         def head_object(self, Bucket, Key):
             calls["n"] += 1
             raise _client_error("404")
-    monkeypatch.setattr(auto_trade, "_s3", lambda: S3())
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: S3())
     now = datetime(2026, 11, 24, 6, 0, tzinfo=UTC)
     check = auto_trade.kill_switch(None, clock=lambda: now)
     assert check() is False and check() is False and calls["n"] == 1

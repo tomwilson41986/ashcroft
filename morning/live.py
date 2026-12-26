@@ -24,7 +24,13 @@ the ladder to 95% of it, and whatever is not matched at once is cancelled (nothi
 with no book at 10:00 is tried each minute to 10:15, then dropped. A race off within 2 minutes is not bet.
 
 Real orders only with --live AND the repository variable MORNING_LIVE=yes; otherwise the same session runs on paper
-against the live books (PaperExchange). The S3 object morning/STOP (or trading/STOP) stops new orders within a minute.
+against the live books (PaperExchange). The S3 object morning/STOP (or trading/STOP) stops new orders within a minute;
+while S3 will not say whether one is there, or which horses the live trader has backed, no new order goes in (26 Dec
+2026): it is asked again each minute to 10:15 UK. The lays that close matched backs, and the settling, go on either way.
+
+A day with no racing: the selection job writes "no racing" and why in place of the selections; the trade job asks
+Betfair first, and with no UK or Irish win market that day ends at once, green. Racing and no selections is an error
+in both jobs (24 Dec 2026: the selection job had failed green, and the trade job waited 70 minutes for its file).
 
     python -m morning.live --select                  # the day's selections, from the 06:00 card (GitHub's runner)
     MORNING_LIVE=yes python -m morning.live --trade --live     # 10:00 UK (the morning runner, the live key)
@@ -76,6 +82,14 @@ EXIT = {"steamer": "trade", "quick_return": "trade"}
 MIN_BSP_LIABILITY = 10.0         # the smallest lay at SP sent (trading/config.py min_bsp_liability): under it, held
 PREFIX = "morning"
 LIVE_TRADER_PREFIX = "ash"
+STOP_KEYS = (f"{PREFIX}/STOP", "trading/STOP")
+NO_RACING = b"no racing"         # what the day's selections file starts with on a day with no UK or Irish racing
+CLOSED_DAYS = {(12, 24), (12, 25)}   # no racing in Britain or Ireland, any year (scripts/db_coverage.py NO_RACING)
+#: S3's answers that mean "no such object"; any other error is not an answer (as auto_trade.py MISSING_CODES)
+MISSING_CODES = {"404", "NoSuchKey", "NotFound"}
+#: what is read between orders gives up within a minute: the library's own waits are a minute a try, and a refused lay
+#: may be waiting to be sent again
+S3_QUICK = {"connect_timeout": 3, "read_timeout": 10, "retries": {"mode": "standard", "total_max_attempts": 2}}
 LEDGER_COLS = ["ts", "mode", "model", "event", "market_id", "venue", "off", "selection_id", "runner", "pred",
                "best_back", "limit", "asked", "matched", "avg_price", "bet_id", "status", "error", "result", "pnl",
                "bsp", "clv"]                   # bsp, clv: written at settle (clv = average price / BSP - 1)
@@ -85,12 +99,39 @@ def bucket() -> str:
     return os.environ.get("ULTRA_BETTING_S3_BUCKET") or os.environ.get("PRED_BUCKET") or "ashcroft"
 
 
-def _s3():
+def _s3(**config):
     import boto3
-    return boto3.client("s3")
+    if not config:
+        return boto3.client("s3")
+    from botocore.config import Config
+    return boto3.client("s3", config=Config(**config))
+
+
+def _err(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {str(exc)[:160]}"
+
+
+def s3_read(key: str) -> bytes | None:
+    """The object, or None only where S3 says there is none; any other error is raised: it says nothing about the key
+    (until 26 Dec 2026 a STOP that could not be read counted as not set). A key not there is a 404 to these credentials,
+    not the 403 S3 gives a caller that may not list the bucket: lay-book.yml run 51913043916 (26 Dec, the same runner)
+    laid only once S3 had said so of its three STOP keys, and live-trade.yml run 51516595069 (24 Dec) logs NoSuchKey."""
+    try:
+        return _s3(**S3_QUICK).get_object(Bucket=bucket(), Key=key)["Body"].read()
+    except Exception as exc:
+        code = ((getattr(exc, "response", None) or {}).get("Error") or {}).get("Code")
+        if str(code) in MISSING_CODES:
+            return None
+        raise
+
+
+def stop_set() -> bool:
+    """Whether new orders are stopped: morning/STOP or trading/STOP is there. Raises where S3 will not say."""
+    return any(s3_read(k) is not None for k in STOP_KEYS)
 
 
 def s3_get(key: str) -> bytes | None:
+    """The object, or None whatever the reason: only where nothing there and nothing read come to the same."""
     try:
         return _s3().get_object(Bucket=bucket(), Key=key)["Body"].read()
     except Exception:
@@ -99,6 +140,12 @@ def s3_get(key: str) -> bytes | None:
 
 def s3_put(key: str, body: bytes) -> None:
     _s3().put_object(Bucket=bucket(), Key=key, Body=body)
+
+
+def _fail(why: str) -> None:
+    """The run ends red, and says why on its own page."""
+    print(f"::error::{why}", flush=True)
+    raise SystemExit(1)
 
 
 def uk_at(day: date, t: dtime) -> datetime:
@@ -135,15 +182,13 @@ def limit_price(best: float) -> float:
 
 
 def live_trader_backed(raw: bytes | None) -> set:
-    """(market_id, selection_id) the live trader has matched a back on today, from its ledger."""
-    if not raw:
+    """(market_id, selection_id) the live trader has matched a back on today, from its ledger; none where there is no
+    ledger (raw is None). One that came and cannot be read raises: it does not say that no horse is backed."""
+    if raw is None:
         return set()
-    try:
-        led = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str}, low_memory=False)
-    except Exception:
-        return set()
-    if not {"event", "market_id", "selection_id", "matched"} <= set(led.columns):
-        return set()
+    led = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str}, low_memory=False)
+    if missing := {"event", "market_id", "selection_id", "matched"} - set(led.columns):
+        raise ValueError(f"the live trader's ledger came without {sorted(missing)}")
     b = led[(led["event"] == "back") & (pd.to_numeric(led["matched"], errors="coerce") > 0)]
     return {(str(m), int(s)) for m, s in zip(b["market_id"], b["selection_id"]) if pd.notna(s)}
 
@@ -151,7 +196,8 @@ def live_trader_backed(raw: bytes | None) -> set:
 class MorningSession:
     """One morning: the day's selections, one order each at 10:00 UK, the ledger. ``x`` is an exchange
     (trading.exchange.LiveExchange or PaperExchange, or a stand-in); ``live_ledger`` returns the live trader's ledger
-    bytes; ``stopped`` says whether the STOP object is there; ``on_order`` writes the ledger after every order."""
+    bytes; ``stopped`` says whether a STOP object is there; either raises where S3 will not say, and no new order goes
+    in that minute; ``on_order`` writes the ledger after every order."""
 
     def __init__(self, x, day: date, selections: pd.DataFrame, markets: list, mode: str,
                  live_ledger=lambda: None, stopped=lambda: False, on_order=lambda rows: None):
@@ -164,6 +210,7 @@ class MorningSession:
         self.done: set = set()
         self.staked = {m: 0.0 for m in MODELS}
         self.hedge_due: list[tuple] = []                # (row, market_id, selection_id, liability): a lay to send again
+        self.unread = ""                                # why the last round placed nothing new: S3 would not say
 
     def _row(self, t, r, event, **kw) -> dict:
         m = self.markets.get(str(r.market_id))
@@ -199,13 +246,21 @@ class MorningSession:
                 not in self.done]
         if not todo:
             return
-        if self.stopped():
+        try:
+            stop = self.stopped()
+            live = set() if stop else live_trader_backed(self.live_ledger())
+        except Exception as exc:                          # not an answer: no new order until there is one (26 Dec 2026)
+            self.unread = _err(exc)
+            log.error("No new order this minute: S3 would not say whether a STOP object is there, or which horses the "
+                      "live trader has backed (%s); asked again each minute to 10:15 UK", self.unread)
+            return
+        self.unread = ""
+        if stop:
             for r in todo:
                 self.done.add((r.model, str(r.market_id), int(r.selection_id)))
                 self.ledger.append(self._row(t, r, "stopped"))
             self.on_order(self.ledger)
             return
-        live = live_trader_backed(self.live_ledger())
         books = self.x.books(sorted({str(r.market_id) for r in todo}))
         todo.sort(key=lambda r: ORDER.index(r.model))
         for r in todo:
@@ -270,6 +325,27 @@ def run(session: MorningSession, now=lambda: datetime.now(timezone.utc), sleep=_
 
 # ------------------------------------------------------------------------------------------------- selection job
 
+class NoRacing(Exception):
+    """The day has no UK or Irish racing; the message says how that is known."""
+
+
+def no_racing(day: date) -> str:
+    """Why the day has no UK or Irish racing, or "" where nothing says so: 24 and 25 December never have any, though HRB
+    still shows another day's card (25 Dec 2026: Boxing Day's, 33 selections)."""
+    return f"never any on {day:%-d %B}" if (day.month, day.day) in CLOSED_DAYS else ""
+
+
+def trader_found_none(day: date) -> str:
+    """The live trader's word, asked only where there is no card: it reads Betfair's markets from 05:15 UK and, with none,
+    has written its summary by now. With a card the selections are made whatever it says: the trade job asks Betfair."""
+    try:
+        s = json.loads(s3_get(f"trading/live/{day:%Y-%m-%d}/summary.json") or b"{}")
+        return "the live trader found no UK or Irish market on Betfair" if s.get("markets") == 0 else ""
+    except Exception as exc:  # noqa: BLE001 - not known: the day is taken as a racing day
+        log.warning("The live trader's summary was not read (%s)", _err(exc))
+        return ""
+
+
 def select_day(day: date) -> pd.DataFrame:
     """The day's selections from the 06:00 card and the HRB database (horse_racing.db in the working directory)."""
     import lightgbm as lgb
@@ -288,7 +364,11 @@ def select_day(day: date) -> pd.DataFrame:
             return [o["Key"] for o in _s3().list_objects_v2(Bucket=bucket(), Prefix=p).get("Contents", [])]
     card = S.read_card(Getter(), day.isoformat())
     if card is None:
-        raise SystemExit(f"no 06:00 card for {day} in S3 (racecards/{day}_*.csv)")
+        if why := trader_found_none(day):
+            raise NoRacing(why)
+        _fail(f"No selections: no 06:00 card for {day} in S3 (racecards/{day}_*.csv). If there is racing today the "
+              "predictions job kept none: once it has, run the select step again before 10:00 UK. If there is none, "
+              "nothing is needed: the trade job asks Betfair.")
     sel = S.select(S.history_with_card(MF.L.load(), card, day.isoformat()), day.isoformat(), booster, thr)
     log.info("%s: %d selections (%s), threshold %.4f", day, len(sel), sel.groupby("model").size().to_dict(), thr)
     return sel
@@ -320,25 +400,34 @@ def trade(day: date, live: bool, wait_for_selections: bool = True) -> list[dict]
     if now < uk_at(day, EARLIEST_START_UK):
         log.warning("Started before 07:30 UK: not this firing")
         return []
-    raw = s3_get(f"{PREFIX}/selections/{day:%Y-%m-%d}.csv")
-    while raw is None and wait_for_selections and datetime.now(timezone.utc) < uk_at(day, dtime(10, 10)):
-        log.warning("The day's selections are not in S3 yet; waiting")
-        _time.sleep(120)
-        raw = s3_get(f"{PREFIX}/selections/{day:%Y-%m-%d}.csv")
-    if raw is None:
-        log.error("No selections for %s: nothing traded", day)
-        return []
-    sel = pd.read_csv(io.BytesIO(raw), dtype={"race_time": str})
     data = BetfairData()
     x = LiveExchange(data) if live else PaperExchange(data, bank=2 * DAY_LIMIT)
     x.login()
     start = datetime.combine(day, dtime(0, 0), tzinfo=UK).astimezone(timezone.utc)
     markets = x.markets(start, start + timedelta(days=1))
+    if not markets:                                        # Betfair's own word, before any wait for the selections
+        log.info("No racing: Betfair has no UK or Irish win market on %s. Nothing to do", day)
+        return []
+    key = f"{PREFIX}/selections/{day:%Y-%m-%d}.csv"
+    raw = s3_get(key)
+    while raw is None and wait_for_selections and datetime.now(timezone.utc) < uk_at(day, dtime(10, 10)):
+        log.warning("The day's selections are not in S3 yet; waiting")
+        _time.sleep(120)
+        raw = s3_get(key)
+    if raw is None or raw.startswith(NO_RACING):
+        why = "the day's selections never came (the select step)" if raw is None else \
+            f"the selection job wrote '{raw.decode().strip()}'"
+        _fail(f"Nothing traded: Betfair has {len(markets)} UK and Irish win markets on {day} and {why}. Before 10:00 UK, "
+              "run select again, then trade")
+    sel = pd.read_csv(io.BytesIO(raw), dtype={"race_time": str})
     sel = attach_ids(sel, markets)
     unmatched = sel[sel["market_id"].isna()]
     if len(unmatched):
         log.warning("%d selections not found on Betfair: %s", len(unmatched),
                     unmatched[["model", "track", "race_time", "horse_name"]].to_dict("records")[:10])
+        if len(unmatched) == len(sel):
+            _fail(f"Nothing traded: none of the day's {len(sel)} selections is on Betfair's {len(markets)} UK and Irish "
+                  "win markets, as when the card is another day's. Before 10:00 UK, run select again, then trade")
     sel = sel[sel["market_id"].notna()].copy()
     sel["selection_id"] = sel["selection_id"].astype("int64")
     log.info("%s %s: %d selections on Betfair (%s); to win GBP%.0f, at most GBP%.0f a bet, GBP%.0f a day a model",
@@ -354,16 +443,8 @@ def trade(day: date, live: bool, wait_for_selections: bool = True) -> list[dict]
         except Exception as exc:                          # the local copy stands; the next order tries again
             log.warning("ledger copy to S3 failed: %s", exc)
 
-    stop = {"at": None, "on": False}
-
-    def stopped() -> bool:
-        t = datetime.now(timezone.utc)
-        if stop["at"] is None or (t - stop["at"]).total_seconds() >= 60:
-            stop["at"] = t
-            stop["on"] = any(s3_get(k) is not None for k in (f"{PREFIX}/STOP", "trading/STOP"))
-        return stop["on"]
-    s = MorningSession(x, day, sel, markets, mode, live_ledger=lambda: s3_get(f"trading/live/{day:%Y-%m-%d}/ledger.csv"),
-                       stopped=stopped, on_order=write)
+    s = MorningSession(x, day, sel, markets, mode, on_order=write, stopped=stop_set,
+                       live_ledger=lambda: s3_read(f"trading/live/{day:%Y-%m-%d}/ledger.csv"))
     rows = run(s)
     write(rows)
     ev = pd.DataFrame(rows)
@@ -372,6 +453,9 @@ def trade(day: date, live: bool, wait_for_selections: bool = True) -> list[dict]
         b = ev[ev["event"] == "back"]
         log.info("Matched GBP%.2f on %d bets (%s)", b["matched"].sum(), len(b),
                  b.groupby("model")["matched"].sum().round(2).to_dict())
+    if s.unread:
+        _fail("The last selections were not traded: S3 would not say whether a STOP object is there, or which horses "
+              f"the live trader has backed, to 10:15 UK ({s.unread})")
     return rows
 
 
@@ -477,10 +561,18 @@ def main(argv=None) -> int:
         log.warning("--live without MORNING_LIVE=yes: paper")
         live = False
     if a.select:
-        sel = select_day(day)
+        key, why = f"{PREFIX}/selections/{day:%Y-%m-%d}.csv", no_racing(day)
+        try:
+            sel = None if why else select_day(day)
+        except NoRacing as exc:
+            why = str(exc)
+        if why:
+            s3_put(key, NO_RACING + f": {why}\n".encode())
+            print(f"No racing on {day} ({why}): no selections")
+            return 0
         buf = io.StringIO()
         sel.to_csv(buf, index=False)
-        s3_put(f"{PREFIX}/selections/{day:%Y-%m-%d}.csv", buf.getvalue().encode())
+        s3_put(key, buf.getvalue().encode())
         print(sel.to_string())
     elif a.trade:
         trade(day, live)

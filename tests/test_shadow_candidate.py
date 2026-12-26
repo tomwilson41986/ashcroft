@@ -239,3 +239,81 @@ def test_it_can_touch_nothing_else():
     code, flow = (root / "research/shadow/candidate.py").read_text(), (root / ".github/workflows/shadow-candidate.yml").read_text()
     assert code.count("put_object(") == 1 and 'Key=f"{HOME}/{key}"' in code and sc.HOME == "shadow/candidate_v2"
     assert "runs-on: ubuntu-latest" in flow and not any(w in flow + code for w in ("BETFAIR", "HRB_", "SMTP", "TRADING_LIVE", "predictions/"))
+
+
+def _steps():
+    import yaml
+    flow = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/shadow-candidate.yml").read_text())
+    job = flow["jobs"]["price"]
+    return job, {s.get("name"): s for s in job["steps"]}
+
+
+def _shell(tmp_path, code, stubs, **env):
+    """A step's own shell, run as GitHub runs it, with the named commands stood in for."""
+    import os
+    import subprocess
+    at = tmp_path / "bin"
+    at.mkdir(exist_ok=True)
+    for name, text in stubs.items():
+        (at / name).write_text("#!/bin/bash\n" + text + "\n")
+        (at / name).chmod(0o755)
+    (tmp_path / "step.sh").write_text(code)
+    return subprocess.run(["bash", "-e", str(tmp_path / "step.sh")], cwd=tmp_path, capture_output=True, text=True, timeout=60,
+                          env={"PATH": f"{at}:{os.environ['PATH']}", "HOME": str(tmp_path), "PYTHONPATH": str(tmp_path / "lib"), **env})
+
+
+@pytest.mark.parametrize("sudo, capped", [('exec "$@"', True), ("exit 1", False)])
+def test_the_pricing_swaps_inside_a_limit_of_its_own_and_keeps_its_keys(tmp_path, sudo, capped):
+    """26 Dec 2026: the 03:25 run lost its machine to memory (run 51890510388). The step's shell goes into a group of its own, 3 GB under what the machine has,
+    with the environment it was given; where the group is refused the pricing runs as it did."""
+    _, step = _steps()
+    group = tmp_path / "cgroup/shadow-pricing"
+    (tmp_path / "cgroup").mkdir()
+    out = _shell(tmp_path, step["Price"]["run"], {"sudo": sudo, "git": "echo c0ffee", "sleep": "exec /bin/sleep 0.2",
+                                                  "python": 'echo "$*|$SHADOW_COMMIT|${AWS_ACCESS_KEY_ID:+key held}|$(cat "$CGROUPS/shadow-pricing/cgroup.procs" 2>/dev/null)|$PPID"; exit 0'},
+                 CGROUPS=str(tmp_path / "cgroup"), DAYS="2026-12-27", AGAIN="", AWS_ACCESS_KEY_ID="secret-value")
+    assert out.returncode == 0, out.stderr
+    ran = [x for x in out.stdout.splitlines() if "research.shadow.candidate" in x]
+    assert len(ran) == 1 and "--day 2026-12-27 --wait 75|c0ffee|key held|" in ran[0] and "secret-value" not in out.stdout + out.stderr
+    if capped:
+        have = 1024 * int(next(x.split()[1] for x in Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemTotal")))
+        assert int((group / "memory.max").read_text()) == have - 3 * 1024 ** 3 and (group / "cgroup.procs").read_text().strip().isdigit()
+        assert "swap past it" in out.stdout and "::warning::" not in out.stdout
+    else:
+        assert not group.exists() and "::warning::no limit" in out.stdout
+
+
+def test_the_second_machine_prices_without_the_limit(tmp_path):
+    """The limit is new: a fault in it must not take both machines of a morning."""
+    job, step = _steps()
+    assert step["Price"]["env"]["MACHINE"] == "${{ matrix.machine }}"
+    (tmp_path / "cgroup").mkdir()
+    out = _shell(tmp_path, step["Price"]["run"], {"sudo": 'exec "$@"', "git": "echo c", "sleep": "exec /bin/sleep 0.2", "python": 'echo "priced $*"'}, CGROUPS=str(tmp_path / "cgroup"), DAYS="2026-12-27", AGAIN="", MACHINE="2")
+    assert out.returncode == 0 and "priced" in out.stdout and "::warning::" not in out.stdout and not (tmp_path / "cgroup/shadow-pricing/memory.max").exists()
+
+
+def test_a_price_that_fails_is_a_red_run_still(tmp_path):
+    _, step = _steps()
+    (tmp_path / "cgroup").mkdir()
+    out = _shell(tmp_path, step["Price"]["run"], {"sudo": 'exec "$@"', "git": "echo c", "sleep": "exec /bin/sleep 0.2", "python": "exit 137"}, CGROUPS=str(tmp_path / "cgroup"), DAYS="2026-12-27", AGAIN="")
+    assert out.returncode == 1
+
+
+def test_two_machines_price_a_morning_and_the_fallback_ends_at_once_when_it_is_priced(tmp_path):
+    job, step = _steps()
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"machine": "${{ fromJSON(github.event_name == 'schedule' && '[1, 2]' || '[1]') }}"}}
+    code = (Path(__file__).resolve().parents[1] / "research/shadow/candidate.py").read_text()
+    assert '"IfNoneMatch": "*"' in code                                   # so the second to end writes nothing
+    (tmp_path / "lib").mkdir()
+    lib, day = tmp_path / "lib/boto3.py", str(pd.Timestamp.now(tz="Europe/London").date())
+    for keys, want in (([f"shadow/candidate_v2/{day}.csv", f"shadow/candidate_v2/{day}.json"], ""), ([f"shadow/candidate_v2/late/{day}.csv"], ""),
+                       ([f"shadow/candidate_v2/{day}.json"], day), ([], day), (None, day)):
+        lib.write_text(f"KEYS = {keys!r}\nclass client:\n    def __init__(self, *a, **k): pass\n    def list_objects_v2(self, Bucket, Prefix):\n"
+                       "        return {'Contents': [{'Key': k} for k in KEYS if k.startswith(Prefix)]}\n")
+        out = tmp_path / "out"
+        out.write_text("")
+        r = _shell(tmp_path, step["What to do"]["run"], {}, GITHUB_OUTPUT=str(out), GITHUB_EVENT_NAME="schedule", PRED_BUCKET="b", PRED_REGION="r", DAY="", SETUP="")
+        assert r.returncode == 0, r.stderr
+        assert f"days={want}\n" in out.read_text(), keys                  # a listing that fails prices, as it did
+    r = _shell(tmp_path, step["What to do"]["run"], {}, GITHUB_OUTPUT=str(out), GITHUB_EVENT_NAME="workflow_dispatch", PRED_BUCKET="b", PRED_REGION="r", DAY="2026-12-21", SETUP="false")
+    assert r.returncode == 0 and "days=2026-12-21\n" in out.read_text()

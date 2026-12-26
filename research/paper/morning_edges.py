@@ -674,6 +674,49 @@ def gate(f: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+#: the smallest lay at SP the live models send, a back's winnings under it being held (morning/live.py MIN_BSP_LIABILITY)
+MIN_BSP_LIABILITY = 10.0
+
+
+def win_backs() -> pd.DataFrame:
+    """The forward days' matched WIN backs of the two morning strategies, as settled (bets/<day>.csv)."""
+    out = []
+    for k in _keys(f"{PREFIX}/bets/"):
+        day = k.rsplit("/", 1)[-1][:10]
+        raw = core.get(k) if day >= FORWARD_FROM.isoformat() else None
+        b = pd.read_csv(io.BytesIO(raw), dtype={"market_id": str}) if raw else pd.DataFrame()
+        if "strategy" in b:
+            out.append(b[b["strategy"].isin(STRATS) & (b["market"] == "win") & (b["event"] == "back")
+                         & (pd.to_numeric(b["matched"], errors="coerce") > 0)].assign(day=day))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
+def traded_out(b: pd.DataFrame) -> pd.Series:
+    """Each settled WIN back's P&L before commission with the back laid at the Betfair SP for a liability equal to its
+    winnings, as the live models have closed theirs from their first bet (morning/live.py EXIT, the owner, 16 Nov 2026):
+    the lay loses its liability if the horse wins and makes liability / (BSP - 1) if it loses."""
+    liab = np.floor(b["matched"] * (b["price"] - 1.0) * 100 + 1e-9) / 100
+    lay = np.where(b["result"].eq("WINNER"), -liab, liab / (b["bsp"] - 1.0))
+    return b["pnl"] + np.where(liab >= MIN_BSP_LIABILITY, lay, 0.0)
+
+
+def exit_table(b: pd.DataFrame) -> pd.DataFrame:
+    """The gate's WIN bets both ways: held to the result, which is what the gate reads, and laid at the BSP, which is
+    what the live models do. The same bets at the same stakes."""
+    rows = []
+    for s, g in b.assign(out=traded_out(b)).groupby("strategy"):
+        clv = pd.to_numeric(g["price_reduced"], errors="coerce") / g["bsp"] - 1
+        row = {"strategy": s, "days": int(g["day"].nunique()), "win_bets": len(g), "staked": round(g["matched"].sum(), 2),
+               "mean_clv": round(float(clv.mean()), 4)}
+        for name, col in (("held", "pnl"), ("laid_at_bsp", "out")):
+            m = g.groupby(["day", "market_id"])[col].sum()
+            row |= {f"{name}_{int(r * 100)}pc": round(commission(m, r), 2) for r in (0.02, 0.05)}
+            day = (m - 0.05 * m.clip(lower=0)).groupby("day").sum().to_numpy()
+            row[f"{name}_ci90"] = "{:+.0f} to {:+.0f}".format(*_boot(day)) if len(day) > 1 else ""
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def report(f: pd.DataFrame) -> None:
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
@@ -766,6 +809,12 @@ def main(argv=None) -> int:
             except Exception:
                 print(f"  {d}: failed\n{traceback.format_exc()}")
     report(ledger())
+    b = win_backs()
+    if len(b):
+        print("\n== the gate's WIN bets as the live models trade them, each back laid at the BSP for its winnings, beside "
+              "the same bets held\n   (from 27 Dec 2026; described only: the gate above reads the bets held, as fixed on "
+              "4 Nov 2026; 90% range of the total at 5%)")
+        print(exit_table(b).to_string(index=False))
     return 0
 
 

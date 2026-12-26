@@ -22,12 +22,12 @@
   "dashboard_ids": [],
   "evidence": [
     {
-      "claim": "the lay arm: +GBP827 over 21 days on GBP75,509 of liability (0.44%), 15 of 21 days up; at 10 or under +GBP772",
-      "source": "TRADING.md:1787-1790"
+      "claim": "the lay arm in replay, 12 Oct to 1 Nov 2026, up to GBP4,000 of liability a day: +GBP827 over 21 days on GBP75,509 of liability, after the non-runners' cuts and 2% (GBP39 a day), 15 of 21 days up; at 10 or under +GBP772. The +GBP194.52 'locked at the SP' of 4 Nov is a sum over 22 days before those cuts, which understates lays: not a second reading of its worth",
+      "source": "TRADING.md 'Lays (2)' under the arms of 3 Nov; reports/research_ledger.jsonl arms-full-1103, paper-agents-rescore-1104b; research/arms/quotes.py fill_pnl against research/arms/core.py score_side"
     },
     {
       "claim": "the rule's parameters: 3% bar, lays at 20 or under, GBP400 at risk a horse, GBP4,000 a day, closed by a back at the BSP",
-      "source": "research/arms/sessions.py LaySession; TRADING.md:1787-1788"
+      "source": "research/arms/sessions.py LaySession; TRADING.md 'Lays (2)' under the arms of 3 Nov"
     },
     {
       "claim": "30 unseen forward days, 13 Nov to 12 Dec 2026, the price served then, GBP4,000 of liability a day: +GBP50.30 a day (90% 32.93 to 66.43), 26 of 30 days up, worst -123.34; missed its gate, deflated Sharpe 0.858 of 0.95",
@@ -38,8 +38,12 @@
       "source": "reports/research_ledger.jsonl lays-attack-1225 result; outputs/strategies_1225/lays_attack_1225.txt"
     },
     {
-      "claim": "GBP1,000 of liability a day on the live key: +GBP33.29 a day (26.76 to 39.39) on the retrained price, 19.43 (5.89 to 37.04) closed as the order Betfair takes; not measured at that size on the served price, which made 62% as much at GBP4,000 (52.94 against 84.71)",
-      "source": "outputs/strategies_1225/lays_attack_1225.txt part 2 (live1000, live3, liveserved3)"
+      "claim": "GBP1,000 of liability a day on the live key: +GBP33.29 a day (26.76 to 39.39) on the retrained price, 19.43 (5.89 to 37.04) closed as the order Betfair takes",
+      "source": "outputs/strategies_1225/lays_attack_1225.txt part 2 (live1000)"
+    },
+    {
+      "claim": "what to expect at the size it bets, on the price served each morning, 39 days, 12 Nov to 21 Dec 2026, the live key's ladder: GBP1,000 of liability a day +GBP25.40 a day (18.69 to 31.75), 20.33 (4.79 to 37.47) closed as the order Betfair takes; GBP300 a day 7.25, GBP500 11.26, GBP750 17.29. A replay: real fills are not measured yet",
+      "source": "reports/research_ledger.jsonl lays-small-1226 result; outputs/strategies_1225/lays_small_1226.txt"
     },
     {
       "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; GBP7.50 a priced runner (at most the live trader's day limit) and GBP150 kept back from the account's funds and exposure limit; real orders from 27 Dec 2026 (LAY_BOOK_LIVE yes, --live and the live key together), paper with the repository variable LAY_BOOK_LIVE=no",

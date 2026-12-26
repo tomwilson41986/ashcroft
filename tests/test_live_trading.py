@@ -1105,6 +1105,186 @@ def test_the_live_summary_carries_the_accounts_funds_at_the_start_and_the_end(mo
     assert out["funds_end"] == out["funds_start"] and data.reads == 2
 
 
+def _public_run(monkeypatch, tmp_path, *argv, **funds):
+    """A live run of auto_trade.main on a toy account and a toy S3: (the summary, what went to S3, the summary e-mailed)."""
+    import auto_trade
+    for k in ("BETFAIR_USERNAME", "BETFAIR_PASSWORD", "BETFAIR_APP_KEY"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("TRADING_LIVE", "yes")
+    data, puts, sent = _Funded(_Client(), funds=funds.get("available", 1520.37)), {}, []
+    data.recorder = None
+
+    class S3:
+        def put_object(self, Bucket, Key, Body):
+            puts[Key] = Body.decode()
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: S3())
+    monkeypatch.setattr(auto_trade, "BetfairData", lambda recorder=None: data)
+    monkeypatch.setattr(auto_trade, "read_ledger", lambda *a, **k: [])
+    monkeypatch.setattr(auto_trade, "load_predictions", lambda *a, **k: pd.DataFrame(
+        {"market_id": ["1.1"], "selection_id": [1], "predicted_bfsp": [3.0]}))
+    monkeypatch.setattr(auto_trade.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(auto_trade, "running_totals", lambda mode: None)
+    monkeypatch.setattr(auto_trade, "email", lambda summary, races=None, totals=None: sent.append(summary))
+    out = auto_trade.main(["--live", "--date", "2026-10-01", "--out", str(tmp_path), *argv])
+    return out, puts, sent[0]
+
+
+@pytest.mark.parametrize("argv", [["--until", "05:00"], ["--settle"]])
+def test_the_accounts_amounts_go_to_s3_and_the_email_and_never_to_the_public_log_or_artifact(
+        monkeypatch, tmp_path, caplog, capfd, argv):
+    """26 Dec 2026: the repository's runs are public, their logs and out/trading/ (live-trade.yml's artifact) with them."""
+    caplog.set_level("INFO")
+    out, puts, mailed = _public_run(monkeypatch, tmp_path, *argv)
+    shown = caplog.text + "".join(capfd.readouterr()) + "".join(f.read_text() for f in tmp_path.rglob("*") if f.is_file())
+    assert "Summary:" in shown and list(tmp_path.glob("summary_live_*.json"))
+    assert not [x for x in ("1520", "1,520", "1490", "1,490", "funds_start", "funds_end") if x in shown]
+    if "--settle" not in argv:
+        assert "Account funds: under the day's limit" in shown      # how it stands, in words
+    job = "settle" if "--settle" in argv else "trade"
+    private = [k for k in puts if k.startswith(f"trading/private/live/2026-10-01/funds_{job}_")]
+    assert len(private) == 1 and "1520.37" in puts[private[0]] and "-1490.84" in puts[private[0]]
+    day = {k: v for k, v in puts.items() if k.startswith("trading/live/")}      # the evening queries print these files
+    assert "trading/live/2026-10-01/summary.json" in day and not [k for k, v in day.items() if "1520" in v or "1490" in v]
+    assert mailed["funds_start"]["available"] == mailed["funds_end"]["available"] == out["funds_end"]["available"] == 1520.37
+
+
+def test_how_the_account_stands_is_said_in_words():
+    import auto_trade
+    said = [auto_trade.funds_words(f, LIVE.limits) for f in ({"available": 4000.0}, {"available": 3999.99}, {}, None)]
+    assert said[0] == "enough for the day" and "some horses may wait" in said[1] and said[2] == said[3] == "not read"
+    assert not any(ch.isdigit() for ch in "".join(said))
+
+
+def test_a_hold_for_funds_prints_no_amount_and_keeps_what_it_read(caplog):
+    caplog.set_level("INFO")
+    off = datetime(2026, 10, 1, 13, 30, tzinfo=UTC)
+    c = _Short()
+    market, book, preds = _race("1.7", off, [7.0, 2.3, 3.6, 6.0], [4.0, 2.6, 4.2, 8.0], [500, 900, 800, 300])
+    data = _Funded(c, [market], {"1.7": book}, funds=1.37)
+    clock = _Clock(datetime(2026, 10, 1, 8, 0, tzinfo=UTC))
+    s = Session(LiveExchange(data), preds, _live_cfg(), DAY, clock=clock, sleep=lambda _: None)
+    s.load_markets()
+    s.step(clock())                                             # refused: held
+    c.short, data.available = False, 31.73
+    clock.t += timedelta(minutes=5)
+    s.step(clock())                                             # the money is back
+    assert "Short of funds (INSUFFICIENT_FUNDS" in caplog.text and "Trading again: the account has the funds" in caplog.text
+    assert not [x for x in ("1.37", "31.73", "1490") if x in caplog.text]
+    assert [f["available"] for f in s.funds_seen][:2] == [1.37, 31.73] and s.funds_seen[0]["at"] == "2026-10-01T08:00:00Z"
+
+
+# ---------------------------------------------------------------- the kill switch, with real orders (26 Dec 2026)
+
+class _Stop:
+    """S3 as the kill switch reads it: "404" (no STOP), "there", or an error code that is no answer."""
+
+    def __init__(self, says="404"):
+        self.says = says
+
+    def head_object(self, Bucket, Key):
+        from botocore.exceptions import ClientError
+        assert Key == "trading/STOP"
+        if self.says != "there":
+            raise ClientError({"Error": {"Code": self.says, "Message": "toy"}}, "HeadObject")
+
+
+def _switched(monkeypatch, c, races, says="404"):
+    import auto_trade
+    s3 = _Stop(says)
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: s3)
+    clock = _Clock(datetime(2026, 10, 1, 8, 0, tzinfo=UTC))
+    markets, books, preds = zip(*races)
+    data = _Data(c, markets, {b.market_id: b for b in books})
+    s = Session(LiveExchange(data), pd.concat(preds, ignore_index=True), _live_cfg(), DAY, clock=clock,
+                sleep=lambda _: None, kill=auto_trade.kill_switch(None, clock=clock))
+    s.load_markets()
+    return s, clock, s3
+
+
+def _value(mid):
+    return _race(mid, datetime(2026, 10, 1, 13, 30, tzinfo=UTC), [7.0, 2.3, 3.6, 6.0], [4.0, 2.6, 4.2, 8.0],
+                 [500, 900, 800, 300])
+
+
+def _sent(c):
+    return [(p["marketId"], p["instructions"][0]["side"]) for m, p in c.calls if m == "placeOrders"]
+
+
+def test_no_bet_goes_on_until_the_kill_switch_has_been_read_once(monkeypatch):
+    c = _Client()
+    s, clock, _ = _switched(monkeypatch, c, [_value("1.7")])            # S3 as on any day: no STOP there
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")]                # the first minute's bets, as ever
+    c = _Client()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7")], says="403")
+    s.step(clock())
+    assert _sent(c) == [] and [r["error"] for r in s.ledger] == ["held: the kill switch cannot be read"]
+    s3.says = "404"
+    clock.t += timedelta(minutes=1)
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")] and not s.state.stopped
+
+
+def test_a_switch_unread_for_three_minutes_holds_new_bets_only_and_the_day_goes_on(monkeypatch, caplog):
+    class Lays(_Client):
+        refuse = True
+
+        def _api_call(self, method, params):
+            if method == "placeOrders" and self.refuse and params["instructions"][0]["side"] == "LAY":
+                self.calls.append((method, params))
+                return {"status": "FAILURE", "errorCode": "MARKET_SUSPENDED", "instructionReports": [{"status": "FAILURE"}]}
+            return super()._api_call(method, params)
+    c = Lays()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7"), _value("1.8"), _value("1.9")])
+    books = s.x.data._books
+    books["1.8"].status = books["1.9"].status = "SUSPENDED"
+
+    def minute():
+        n = len(_sent(c))
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+        return _sent(c)[n:]
+    assert minute() == [("1.7", "BACK"), ("1.7", "LAY")]                # 08:00: backed, its lay at SP refused
+    s3.says, books["1.8"].status = "SlowDown", "OPEN"
+    assert minute() == [("1.7", "LAY"), ("1.8", "BACK"), ("1.8", "LAY")]   # 08:01: a blip stops nothing
+    minute()                                                            # 08:02
+    books["1.9"].status, c.refuse = "OPEN", False
+    assert minute() == [("1.7", "LAY"), ("1.8", "LAY")]                 # 08:03: no new back; the open lays at SP still go
+    assert all(p.hedged for p in s.positions.values()) and minute() == []
+    assert not s.state.stopped
+    s3.says = "404"
+    assert minute() == [("1.9", "BACK"), ("1.9", "LAY")]                # read again: the day goes on
+    assert [caplog.text.count(x) for x in ("could not be read", "New backs and top-ups held", "is read again")] == [1, 1, 1]
+
+
+def test_the_races_run_are_settled_while_the_switch_cannot_be_read(monkeypatch):
+    c = _Client()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7")])
+    s.step(clock())
+    s3.says = "403"
+    clock.t = datetime(2026, 10, 1, 13, 40, tzinfo=UTC)
+    s.x.data._cleared = [_settled("1.7", 1, "BACK", -41.66, 7.0, 41.66), _settled("1.7", 1, "LAY", 62.49, 5.0, 62.49)]
+    s.step(clock())
+    assert s.blind and [r["pnl"] for r in s.ledger if r["event"] == "settle"] == [20.83]
+
+
+def test_a_stop_set_while_the_minutes_orders_go_on_stops_the_rest_of_them(monkeypatch):
+    class Slow(_Client):                                                # the owner's STOP lands during the first order
+        def _api_call(self, method, params):
+            if method == "placeOrders":
+                clock.t += timedelta(seconds=40)
+                s3.says = "there"
+            return super()._api_call(method, params)
+    c = Slow()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7"), _value("1.8")])
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")] and s.state.stopped == "kill switch"
+    s3.says = "404"                                                     # taken away again: the session's stop stands
+    clock.t += timedelta(minutes=2)
+    s.step(clock())
+    assert len(_sent(c)) == 2
+
+
 def test_the_summary_scores_the_bets_entered_by_11_apart_from_the_later_ones():
     s = Session(LiveExchange(_Data(_Client())), pd.DataFrame(columns=["market_id", "selection_id", "predicted_bfsp"]),
                 _live_cfg(), DAY)

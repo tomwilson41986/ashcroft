@@ -2215,3 +2215,20 @@ greyhound-blend-newest-1225,2026-12-25T22:30Z,result,greyhounds,,,greyhound-api-
 desk-lay-book-paper-1112,2026-12-26T17:31Z,note,horse_racing,,,,,,2058
 lay-book-forward-1227,2026-12-26T17:32Z,amendment,horse_racing,,,,,,2059
 clv-forward-live,2026-12-26T19:35Z,amendment,horse_racing,,,,,,2060
+us-picks-paper-1227,2026-12-26T19:37Z,decision,horse_racing,,,,,,2061
+us-sp-vs-take-1205,2026-12-26T19:37Z,note,horse_racing,,,,,,2062
+us-sp-vs-take-1205,2026-12-26T19:37Z,note,horse_racing,,,,,,2063
+morning-paper-exit-1226,2026-12-26T19:37Z,note,horse_racing,,,,,,2064
+morning-failsafe-1226,2026-12-26T19:37Z,note,horse_racing,,,,,,2065
+serve-retrained-0116,2026-12-26T19:37Z,decision,horse_racing,,,,,"the retrained price (candidate v2, price_layer of s3 shadow/candidate_v2/<day>.csv) is the price served from race day 16 January 2027",2066
+candidate-forward-1225,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2067
+lay-book-forward-1227,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2068
+seq-layer-forward-1225,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2069
+residual-shadow-forward-1224,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2070
+spread-close-forward-1222,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2071
+early-money-forward-1224,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2072
+second-stage-facts-forward-1224,2026-12-26T19:37Z,amendment,horse_racing,,,,,,2073
+account-day-1214,2026-12-26T19:37Z,note,horse_racing,,,,,,2074
+paper-agents-rescore-1104b,2026-12-26T19:37Z,note,horse_racing,,,,,,2075
+review-fixes-1226,2026-12-26T19:37Z,note,horse_racing,,,,,,2076
+clv-forward-live,2026-12-26T19:38Z,result,horse_racing,,,research-query.yml 51997943499,"{""bets"": 1539, ""days"": 30, ""halves"": [""+3.69% on 851 to 16 Oct"", ""+1.67% on 688 after""], ""net CLV"": ""+2.78% (90% by race +0.88 to +4.69)"", ""races"": 819, ""window"": ""2026-10-01 to 2026-10-31""}","PASS as registered: the interval is above zero and both date halves are positive, with 25 to 30 Sep not opened. Read once. Beside it, deciding nothing: 90% by day +0.62 to +4.82; deflated Sharpe 0.094 with 2,315 rules counted, so it is no basis for a new rule; at the best back recorded near 08:00 UK the same rule's bets lose 6.90% (-11.75 to -2.23; 950 bets, 19 days): the morning average price it is read at could not be had at 08:00. The registered comparison with the backtest's forecast for the same days stays open.",2077

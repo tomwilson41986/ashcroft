@@ -7,8 +7,20 @@ name: US night (markets on the Exchange Stream; the US picks bettor)
 # (label 'us', or the repository variable US_RUNNER; scripts/setup_runner.sh us), never the live trader's or another job's.
 # Beside it, the US picks bettor (us/bettor.py; the owner, 2 Dec 2026: "place betfair bets, small stakes £2 at early
 # price and BFSP"; "automated today"): GBP2 at the early price and GBP2 at the BSP on each pick in
-# us/picks/live/<day>.csv, real orders only with the repository variable US_LIVE=yes, else on paper; it first settles
-# the day before. Registered as desk/strategies/horse_racing/horse-us-picks.json.
+# us/picks/live/<day>.csv, on paper (next paragraph); it first settles the day before. Registered as
+# desk/strategies/horse_racing/horse-us-picks.json.
+# ON PAPER from 27 Dec 2026, whatever the repository variable US_LIVE says (it is no longer read here). The owner, 26
+# Dec 2026: "fix all the findings and implement recommendations"; the recommendation was to stop its real bets. Why: 880
+# real bets settled 3-23 Dec at -GBP286.51 before commission (the settle lines of this workflow's runs 47347662295 to
+# 51598203745), and the 653 of 3-16 Dec had a CLV of -3.62% (95% -5.31 to -1.89; reports/us_racing_review_1217.md
+# section 3, action 1: "Move the picks to paper at the BSP, or keep GBP2 with limits set"). Two locks: the bettor is
+# never given --live, and US_LIVE is 'no' in its environment (us/bettor.py needs both for a real order). All else carries on: the recorder, the settle of the day
+# before (it reads Betfair's record of our real bets and needs neither lock open, so the run of 27 Dec settles the
+# last real night, 26 Dec), the paper bets (us/bets/<day>_paper.jsonl, never the live <day>.jsonl) and the status
+# check. The way back, on the owner's word only and in one change: US_LIVE: ${{ vars.US_LIVE }} in the step's env, the
+# bettor's --live branch as it was at commit 4aa9e0e7, "on_paper" taken out of horse-us-picks.json, and the two tests
+# that hold this (tests/test_us_bettor_paper.py; the us.bettor line of tests/test_workflow_guards.py).
+# Do not re-run a night from before 27 Dec 2026: GitHub runs that commit's own file, which reads US_LIVE and bets.
 # The review of 4 Dec 2026, item 10: the recorder's, bettor's and picks' tests run before anything starts, and the job
 # fails at its end if the recorder exited before its stop time or its status file is missing or stale (before, the
 # recorder's exit status was thrown away and a night with no tape finished green). The bettor's calls are unchanged.
@@ -71,7 +83,7 @@ jobs:
           CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           UNTIL: ${{ inputs.until || '04:45' }}
-          US_LIVE: ${{ vars.US_LIVE }}
+          US_LIVE: 'no'            # not the repository variable: the picks bettor is on paper from 27 Dec 2026 (header)
         run: |
           if [ -z "$BETFAIR_LIVE_APP_KEY" ]; then echo "no live key: the stream needs it"; exit 1; fi
           if ! [[ "$UNTIL" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then echo "until must be HH:MM"; exit 1; fi
@@ -80,12 +92,12 @@ jobs:
           STREAM=$!
           YDAY=$(date -u -d yesterday +%F)
           BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$YDAY" || echo "::warning::yesterday's US bets not settled"
+          # and the day before again, for a night whose one try failed (26 Dec 2026, the last with real bets, among them)
+          BEFORE=$(date -u -d '2 days ago' +%F)
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 10m python -m us.bettor --settle --date "$BEFORE" || echo "::warning::the US bets of $BEFORE not settled"
           # the picks: us/picks/live/<day>.csv if made by hand, else the Power Picks download in S3 (us-power-picks.yml)
-          if [ "$US_LIVE" = yes ]; then
-            BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --live --until "$UNTIL" || echo "::warning::the US bettor stopped"
-          else
-            BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"
-          fi
+          # on paper from 27 Dec 2026 whatever the repository variable US_LIVE says: the header has why and the way back
+          BETFAIR_APP_KEY="$BETFAIR_LIVE_APP_KEY" timeout 15h python -m us.bettor --trade --until "$UNTIL" || echo "::warning::the US bettor (paper) stopped"
           RC=0
           wait "$STREAM" || RC=$?
           tail -20 "$RUNNER_TEMP/stream.log"

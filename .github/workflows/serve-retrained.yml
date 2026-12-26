@@ -1,0 +1,85 @@
+name: Retrained price served
+# The retrained price (s3 shadow/candidate_v2/<day>.csv, shadow-candidate.yml) put into s3 predictions/<day>.csv, the one file every reader of our price reads, from
+# race day 16 January 2027 (data/models/retrained_price.json: on, from; the owner, 26 Dec 2026: "implement recommendations"; ledger serve-retrained-0116). What is
+# swapped, how, and what leaves a day on the price before it: pipeline/retrained.py. Until that day every morning is a rehearsal: both files read, the checks counted,
+# nothing written. No Betfair key and no order here. The trader's rule does not change.
+# It waits for both files to 05:10 London (the lay book reads the price at 05:14, the trader from 05:15) and then stops: a day has one price. In summer time 05:10
+# London is 04:10 UTC, before the retrained price has ever been ready: move this job, predict.yml and shadow-candidate.yml an hour earlier before 28 March 2027.
+on:
+  schedule:
+    - cron: '50 3 * * *'     # the predictions are there by about 03:52 UTC, the retrained price from about 04:15
+    - cron: '35 4 * * *'     # a second machine, for a morning whose first was lost; a day done already ends at once
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: Look and count, write nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  serve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    outputs:
+      tell: ${{ steps.serve.outputs.tell }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - run: pip install -q -r requirements.txt
+      - name: Wait for both files, then serve
+        id: serve
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          ARGS=()
+          if [ "$REHEARSE" = true ]; then ARGS+=(--rehearse); fi
+          python -W ignore -m pipeline.retrained "${ARGS[@]}"
+      - name: Sync dashboard
+        # the dashboard keeps its own copy of the day's prices, made by predict.yml before the swap
+        if: steps.serve.outputs.state == 'now'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+        run: pip install -q -e ".[pipeline]" && python -m pipeline.sync_dashboard
+
+  alert:
+    # a day left on the price before it is told on the day's "Live trading: <day>" issue, once (as predict.yml's alert). Not by the first machine: the second,
+    # which ends last, sees whether the day was done. The job's own token, no secrets
+    needs: serve
+    if: always() && github.event.schedule == '35 4 * * *' && (needs.serve.outputs.tell != '' || needs.serve.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            data/models/retrained_price.json
+          sparse-checkout-cone-mode: false
+      - name: Tell the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WHY: ${{ needs.serve.outputs.tell }}
+        run: |
+          DAY=$(TZ=Europe/London date +%F)
+          FROM=$(python3 -c "import json; print(json.load(open('data/models/retrained_price.json'))['from'])")
+          if [[ "$DAY" < "$FROM" ]]; then echo "a rehearsal: nothing to tell"; exit 0; fi
+          python3 scripts/session_watchdog.py --key "retrained:$DAY" --tell "the retrained price is not known to be in today's predictions \
+          (${WHY:-the job that puts it in ended without an answer}): the file stands as it was written, on the price before it, and trading goes on with it"

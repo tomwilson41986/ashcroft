@@ -266,7 +266,8 @@ LIVE_FROM = "2026-10-01"
 #: the share of the past days with a result whose predictions may be missing before the memory is not applied
 UNREAD = 0.10
 #: the price before this layer, newest name first: what the misses are measured against
-PRICE_COLS = ("predicted_bfsp_pre_memory", "predicted_bfsp_pre_aw", "predicted_bfsp")
+PRICE_COLS = ("predicted_bfsp_pre_memory", "predicted_bfsp_pre_aw", "predicted_bfsp_before_retrained", "predicted_bfsp")
+# (_before_retrained: from 16 Jan 2027 predicted_bfsp is the retrained price, pipeline/retrained.py, which this layer was never fitted on)
 _CODE_TYPE = {"chase": "Chase", "hurdle": "Hurdle", "nhflat": "NH Flat"}
 
 

@@ -19,6 +19,39 @@ The guard tests fail if anything but horse racing runs on the live runner, or a 
 | `paper-models` | `paper-models.yml`, `greyhound-prices.yml` | greyhounds. By day (05:45 UTC to 21:30 UK): the paper trader, book recorders, early lay and the racing census. By night (22:35 to 05:15 UTC): Betfair's greyhound price files | live for the greyhound trader and book recorder; delayed for the rest |
 | `data` | `other-data.yml` | 22:30 UTC nightly, about 75 minutes: every sport's market census, tennis odds, Betfair Historic Data | delayed |
 | `streams` (its own machine) | `sports-stream.yml` | by hand for now (a schedule once Betfair confirms the key's limits): every sport's main market (MATCH_ODDS, WIN, MONEY_LINE) on the Exchange Stream, two hours before the start to the close | live, read-only (no delayed key opens the stream) |
+| `us` (`vultr-us`, a US machine) | `us-stream.yml` | from 13:47 UTC through the US night: the US markets on the Exchange Stream, read-only, and the US bettor (on paper from 27 Dec 2026) | live |
+| `us-paper` (`vultr-us-paper`, a US machine) | `us-tom-paper.yml`'s watch, 14:06 to 14:26 UTC (once its forecast has run) to 04:45 UK at the latest; `hold-us-paper.yml` the rest of the day | the US paper trader's watch; a job that only keeps the machine busy (below) | live, read-only (the watch); none (the hold) |
+
+## Two machines answer to `self-hosted`
+
+`vars.BETFAIR_RUNNER` is the generic label `self-hosted`. The UK server (`ashcroft`) has it, and so has
+`vultr-us-paper`, which was registered with the default labels beside `us-paper`. A waiting job goes to whichever is
+free first. Three things keep the UK server's jobs off the US machine:
+
+- **The guard.** Every job on `vars.BETFAIR_RUNNER` stops at its first step unless the runner is the UK server by name.
+- **The retry.** `live-trade.yml`, `live-record.yml` and `betfair-prices.yml` then ask for the same run again, a minute
+  later, at most 8, 8 and 5 times.
+- **The hold** (`hold-us-paper.yml`, `scripts/hold_runner.py`, 26 Dec 2026). A job on `us-paper` that does nothing but
+  keep the machine busy. It lets go within about a minute when the watch waits for the machine, always at 13:45 UTC
+  (nothing is held to 14:25; the watch is scheduled at 13:53), and queues behind the watch again. By hand: **Actions >
+  Hold the US paper machine > Run workflow**; to free the machine, cancel the run.
+
+A job must not be left waiting for `self-hosted` through the day: when the hold lets go for the watch, the US machine
+takes the longest waiting job it can. So `live-record.yml` runs at 21:31 UTC, after the trader, not from 10:10 behind it.
+A new job on `us-paper` needs its workflow added to `scripts/hold_runner.py` (`tests/test_hold_runner.py` says so).
+
+**The cure** (the owner, on that machine as the user its runner runs as, between 05:00 and 13:30 UTC, the hold's run
+cancelled first): register it again with its own label alone. The removal and registration tokens are on **Settings > Actions > Runners** (the runner's **Remove**, and
+**New self-hosted runner**).
+
+```bash
+cd ~/actions-runner-us-paper && sudo ./svc.sh stop && sudo ./svc.sh uninstall && ./config.sh remove --token <removal token>
+./config.sh --unattended --url https://github.com/tomwilson41986/ashcroft --token <registration token> \
+  --name vultr-us-paper --labels us-paper --no-default-labels --work _work
+sudo ./svc.sh install "$(id -un)" && sudo ./svc.sh start
+```
+
+Then disable `hold-us-paper.yml` (**Actions > Hold the US paper machine > ... > Disable workflow**).
 
 ## Set up the three new runners (on the server, as the live runner's user)
 
