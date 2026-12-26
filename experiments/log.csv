@@ -2201,3 +2201,6 @@ MONEY, NOT PROVED: the interval is above zero and the deflated Sharpe is under 0
 UNRESOLVED: the mean is above zero and the interval is not. It stays on paper, and further days need a new registration.
 
 KILLED: the mean is at or below zero. The paper job stops, LAY_BOOK_LIVE is to be set to no if it was yes (once no lay stands without its back), and the strategy goes back to research.",2046
+lay-book-live-1226,2026-12-26T07:05Z,decision,horse_racing,,,,,,2047
+lay-book-live-1226,2026-12-26T07:05Z,note,horse_racing,,,,,,2048
+lay-book-forward-1227,2026-12-26T07:05Z,amendment,horse_racing,,,,,,2049
