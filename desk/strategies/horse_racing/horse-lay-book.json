@@ -8,12 +8,13 @@
   "markets": [
     "GB/IE WIN"
   ],
-  "entry_point": "desk.algos.lay_book.LayBook (desk/session.py DeskSession, paper: forward replay)",
-  "workflow": "research-query.yml, dispatched on the branch: research/queries/done/desk_lay_book_paper_1112.py replays each forward day from the live trader's recorded books; no order, no Betfair call; read once",
-  "live_switch": null,
+  "entry_point": "python -m laybook.live --trade [--live] (laybook/live.py: desk/algos/lay_book.py LayBook unchanged, through desk/risk.py; the replays: desk/session.py DeskSession)",
+  "workflow": "lay-book.yml",
+  "live_switch": "LAY_BOOK_LIVE",
   "order_ref_prefix": "dlb",
-  "bucket": "capture",
+  "bucket": "pred",
   "stop_keys": [
+    "laybook/STOP",
     "desk/STOP",
     "trading/STOP"
   ],
@@ -27,6 +28,22 @@
     {
       "claim": "the rule's parameters: 3% bar, lays at 20 or under, GBP400 at risk a horse, GBP4,000 a day, closed by a back at the BSP",
       "source": "research/arms/sessions.py LaySession; TRADING.md:1787-1788"
+    },
+    {
+      "claim": "30 unseen forward days, 13 Nov to 12 Dec 2026, the price served then, GBP4,000 of liability a day: +GBP50.30 a day (90% 32.93 to 66.43), 26 of 30 days up, worst -123.34; missed its gate, deflated Sharpe 0.858 of 0.95",
+      "source": "reports/research_ledger.jsonl desk-lay-book-paper-1112 result; outputs/strategies_1225/lay_book_forward_1112.txt"
+    },
+    {
+      "claim": "it stands on the live key's real ladder, 39 days from 12 Nov 2026: at the best lay 5 seconds on +GBP48.41 a day (40.36 to 56.80); 98.4% of the lays had our price or better there; laying with no view loses",
+      "source": "reports/research_ledger.jsonl lays-attack-1225 result; outputs/strategies_1225/lays_attack_1225.txt"
+    },
+    {
+      "claim": "GBP1,000 of liability a day on the live key: +GBP33.29 a day (26.76 to 39.39) on the retrained price, 19.43 (5.89 to 37.04) closed as the order Betfair takes; not measured at that size on the served price, which made 62% as much at GBP4,000 (52.94 against 84.71)",
+      "source": "outputs/strategies_1225/lays_attack_1225.txt part 2 (live1000, live3, liveserved3)"
+    },
+    {
+      "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; the live trader's day limit kept back from the account's funds and exposure limit; paper unless LAY_BOOK_LIVE=yes, --live and the live key",
+      "source": "laybook/config.json; laybook/live.py; tests/test_laybook.py"
     }
   ],
   "params": {
