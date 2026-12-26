@@ -2,7 +2,7 @@
   "id": "horse-lay-book",
   "sport": "horse_racing",
   "name": "Lays the closing model expects to drift, closed at the SP",
-  "stage": "paper",
+  "stage": "pilot",
   "hypothesis": "Where the closing model's expected BSP is longer than the best lay by at least 3% and the model's own price is no shorter than the lay, a lay closed by a back at the SP returns the drift.",
   "mechanism": "The mirror of the live rule: the morning book overrates horses the model and the closing model both expect to drift; the SP back closes the position at the market's own close.",
   "markets": [
@@ -42,7 +42,7 @@
       "source": "outputs/strategies_1225/lays_attack_1225.txt part 2 (live1000, live3, liveserved3)"
     },
     {
-      "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; the live trader's day limit kept back from the account's funds and exposure limit; paper unless LAY_BOOK_LIVE=yes, --live and the live key",
+      "claim": "the trader's own settings: the params below but GBP1,000 of liability a day for the registered 4,000, GBP500 a race, GBP1,000 of day loss on the worst case, a book at most 60 seconds old, 05:15 to 07:30 UK; the live trader's day limit kept back from the account's funds and exposure limit; real orders from 27 Dec 2026 (LAY_BOOK_LIVE yes, --live and the live key together), paper with the repository variable LAY_BOOK_LIVE=no",
       "source": "laybook/config.json; laybook/live.py; tests/test_laybook.py"
     }
   ],
@@ -79,8 +79,8 @@
   "gate_sha256": "cb38dbb77780e241677c15ee700ccaf5a2667639bfd8f79bf7c7aca441dceb68",
   "approved": {
     "by": "the owner",
-    "on": "2026-11-12",
-    "stage": "paper",
-    "source": "the owner in the session, 12 Nov 2026: \"start the 30-day forward paper test of the lay book, with no money at risk\"; ledger desk-lay-book-paper-1112"
+    "on": "2026-12-26",
+    "stage": "pilot",
+    "source": "the owner in the session, 26 Dec 2026, asked whether to bet the lay book for real at GBP1,000 of liability a day, told that it missed its gate (deflated Sharpe 0.858 of 0.95) and what the bank needs: \"Go live with lay book\" (typed \"Go love\"); ledger lay-book-live-1226. Before it, 12 Nov 2026, paper: \"start the 30-day forward paper test of the lay book, with no money at risk\""
   }
 }
