@@ -1,0 +1,188 @@
+name: Horse lay book (lays closed at the SP; paper unless LAY_BOOK_LIVE=yes, every limit set and the stage pilot)
+
+# The owner, 25 Dec 2026: "Go live with; Horse lay book". The stakes are the owner's to set, so this ships OFF: on
+# paper it reads the live books on the delayed key, logs what it would lay and sends nothing. desk/live_lay_book.py;
+# docs/agent_desk.md ("The lay book's trader").
+#
+# Real orders need all of: LAY_BOOK_LIVE=yes; LAY_BOOK_LIABILITY, LAY_BOOK_DAY_LIABILITY, LAY_BOOK_DAILY_LOSS and
+# LAY_BOOK_FUNDS_RESERVE (repository variables, no defaults); the desk's DESK_* envelope (CLAUDE.md: unset means paper
+# only; the tighter of the two figures holds); and "stage": "pilot", approved as such, in the registry entry.
+#
+#   trade   04:00 UTC: the window is 05:15-10:00 UK, 15 minutes before each off at the latest
+#   close   10:25 UTC: sends again a closing back the morning left refused; ends at once when there is none
+#   settle  23:20 UTC: Betfair's cleared orders (live), the closed books (paper)
+#   stop / resume (by hand, GitHub's runner): the S3 object lay_book/STOP. It stops new lays, never a closing back
+#
+# The runner: vars.LAY_BOOK_RUNNER, else 'football', the UK runner the morning models use from 08:05 UTC. While it is
+# shared the lays stop at 07:35 UTC, the session at 07:45, and a hard stop follows at 07:52, so the morning models are
+# never kept waiting. On a runner of its own (scripts/setup_runner.sh lay-book) the window is the whole one.
+
+on:
+  schedule:
+    - cron: '0 4 * * *'      # trade
+    - cron: '25 10 * * *'    # close
+    - cron: '20 23 * * *'    # settle
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'trade, close, settle, stop (no new lays) or resume'
+        required: true
+        default: settle
+        type: choice
+        options: [trade, close, settle, stop, resume]
+      date:
+        description: 'settle only: UK racing day YYYY-MM-DD (default the last one)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# trade and close share one group: never two sessions sending orders. A running one is never cancelled
+concurrency:
+  group: horse-lay-book-${{ (github.event.schedule == '20 23 * * *' || inputs.step == 'settle') && 'settle' || (inputs.step == 'stop' || inputs.step == 'resume') && 'switch' || 'orders' }}
+  cancel-in-progress: false
+
+jobs:
+  switch:
+    if: ${{ inputs.step == 'stop' || inputs.step == 'resume' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set lay_book/STOP
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          STEP: ${{ inputs.step }}
+        run: |
+          if [ "$STEP" = stop ]; then
+            echo "stopped from GitHub Actions run $GITHUB_RUN_ID" | aws s3 cp - "s3://$BUCKET/lay_book/STOP"
+            echo "lay_book/STOP written: no new lays; what is matched is still closed at the SP"
+          else
+            aws s3 rm "s3://$BUCKET/lay_book/STOP"
+            echo "lay_book/STOP removed (desk/STOP and trading/STOP, if set, still stop it)"
+          fi
+
+  trade:
+    if: ${{ inputs.step != 'stop' && inputs.step != 'resume' }}
+    runs-on: ${{ vars.LAY_BOOK_RUNNER || 'football' }}
+    # shared: over by 07:52 UTC whatever happens (the hard stop below), this is the second belt
+    timeout-minutes: ${{ vars.LAY_BOOK_RUNNER && 1100 || 720 }}
+    steps:
+      - name: Not on another job's runner
+        env:
+          LAY_BOOK_RUNNER_LABEL: ${{ vars.LAY_BOOK_RUNNER || 'football' }}
+          LIVE_RUNNER_LABEL: ${{ vars.BETFAIR_RUNNER }}
+          PAPER_RUNNER_LABEL: ${{ vars.PAPER_MODELS_RUNNER || 'paper-models' }}
+          MORNING_RUNNER_LABEL: ${{ vars.MORNING_RUNNER || 'football' }}
+          STEP: ${{ github.event.schedule == '20 23 * * *' && 'settle' || github.event.schedule == '25 10 * * *' && 'close' || inputs.step || 'trade' }}
+        run: |
+          for other in "$LIVE_RUNNER_LABEL" self-hosted "$PAPER_RUNNER_LABEL" us us-paper; do
+            if [ -n "$other" ] && [ "$LAY_BOOK_RUNNER_LABEL" = "$other" ]; then
+              echo "LAY_BOOK_RUNNER is $other, another job's runner: the lay book does not run there"
+              exit 1
+            fi
+          done
+          if [ "$LAY_BOOK_RUNNER_LABEL" = "$MORNING_RUNNER_LABEL" ] || [ "$LAY_BOOK_RUNNER_LABEL" = football ]; then
+            echo "SHARED=yes" >> "$GITHUB_ENV"
+            echo "shared with the morning models: given up by 07:45 UTC"
+            # a schedule that started hours late: nothing is installed or run while the runner is theirs
+            HM=$(date -u +%H%M)
+            if [ "$STEP" != settle ] && [ "$HM" -ge 0725 ] && [ "$HM" -lt 1020 ]; then
+              echo "::warning::the runner is the morning models' until 10:20 UTC: the lay book does not run now"
+              echo "SKIP=yes" >> "$GITHUB_ENV"
+            fi
+          else
+            echo "SHARED=no" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: ${{ env.SKIP != 'yes' }}
+      - name: Python (its own environment)
+        if: ${{ env.SKIP != 'yes' }}
+        timeout-minutes: 5
+        run: |
+          VENV="$HOME/.venvs/ashcroft-lay-book"
+          if ! "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+            UV="$HOME/.venvs/uv-lay-book"
+            [ -x "$UV/bin/uv" ] || { python3 -m venv "$UV" && "$UV/bin/pip" install -q uv==0.8.17; }
+            rm -rf "$VENV"
+            "$UV/bin/uv" venv --seed --python 3.12 "$VENV"
+          fi
+          echo "$VENV/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        if: ${{ env.SKIP != 'yes' }}
+        timeout-minutes: 15
+        run: pip install -q -e ".[pipeline]" && pip install -q -r requirements.txt
+      - name: Write the Betfair certificate (its own folder)
+        if: ${{ env.SKIP != 'yes' }}
+        env:
+          BETFAIR_CERT: ${{ secrets.BETFAIR_CERT }}
+          BETFAIR_KEY: ${{ secrets.BETFAIR_KEY }}
+        run: |
+          if [ -n "$BETFAIR_CERT" ] && [ -n "$BETFAIR_KEY" ]; then
+            D="$HOME/.betfair/certs-lay-book"
+            mkdir -p "$D"
+            printf '%s\n' "$BETFAIR_CERT" > "$D/betfair.crt"
+            printf '%s\n' "$BETFAIR_KEY" > "$D/betfair.key"
+            chmod 600 "$D/betfair.key"
+            echo "BETFAIR_CERT_FILE=$D/betfair.crt" >> "$GITHUB_ENV"
+            echo "BETFAIR_KEY_FILE=$D/betfair.key" >> "$GITHUB_ENV"
+          fi
+      - name: Trade, close or settle (real orders only with every switch set)
+        if: ${{ env.SKIP != 'yes' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_BUCKET: ${{ vars.CAPTURE_BUCKET || vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          BETFAIR_USERNAME: ${{ secrets.BETFAIR_USERNAME }}
+          BETFAIR_PASSWORD: ${{ secrets.BETFAIR_PASSWORD }}
+          BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
+          BETFAIR_LIVE_APP_KEY: ${{ secrets.BETFAIR_LIVE_APP_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          LAY_BOOK_LIVE: ${{ vars.LAY_BOOK_LIVE || 'no' }}
+          # no defaults: an unset one means paper
+          LAY_BOOK_LIABILITY: ${{ vars.LAY_BOOK_LIABILITY }}
+          LAY_BOOK_DAY_LIABILITY: ${{ vars.LAY_BOOK_DAY_LIABILITY }}
+          LAY_BOOK_DAILY_LOSS: ${{ vars.LAY_BOOK_DAILY_LOSS }}
+          LAY_BOOK_FUNDS_RESERVE: ${{ vars.LAY_BOOK_FUNDS_RESERVE }}
+          # the desk's envelope: every one of them, or paper
+          DESK_BANKROLL: ${{ vars.DESK_BANKROLL }}
+          DESK_DAILY_LOSS: ${{ vars.DESK_DAILY_LOSS }}
+          DESK_SPORT_SHARE: ${{ vars.DESK_SPORT_SHARE }}
+          DESK_RESERVE: ${{ vars.DESK_RESERVE }}
+          DESK_PILOT_BUDGET: ${{ vars.DESK_PILOT_BUDGET }}
+          DESK_MAX_MARKET_EXPOSURE: ${{ vars.DESK_MAX_MARKET_EXPOSURE }}
+          STEP: ${{ github.event.schedule == '20 23 * * *' && 'settle' || github.event.schedule == '25 10 * * *' && 'close' || inputs.step || 'trade' }}
+          DAY: ${{ inputs.date }}
+        run: |
+          if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
+          if [ "$STEP" = settle ]; then
+            # eight hours back, so a settle that starts after midnight still settles the day it is for
+            [ -n "$DAY" ] || DAY=$(TZ=Europe/London date -d "@$(( $(date +%s) - 8*3600 ))" +%F)
+            python -m desk.live_lay_book --settle --date "$DAY"
+            exit $?
+          fi
+          LBKEY="$BETFAIR_APP_KEY"
+          LIVEFLAG=""
+          if [ "$LAY_BOOK_LIVE" = yes ] && [ -n "$BETFAIR_LIVE_APP_KEY" ] && python -m desk.live_lay_book --check-switches; then LBKEY="$BETFAIR_LIVE_APP_KEY"; LIVEFLAG="--live"; fi
+          if [ -n "$LIVEFLAG" ]; then echo "lay book: real orders on"; else echo "lay book: paper"; fi
+          LIMIT=64000
+          RELEASE=""
+          if [ "$SHARED" = yes ]; then
+            NOW=$(date -u +%s)
+            HARD=$(date -u -d "$(date -u +%F) 07:52" +%s)
+            FREE=$(date -u -d "$(date -u +%F) 10:20" +%s)
+            if [ "$NOW" -lt "$HARD" ]; then
+              RELEASE="07:45"; LIMIT=$(( HARD - NOW ))
+            elif [ "$STEP" = trade ] || [ "$NOW" -lt "$FREE" ]; then
+              echo "the runner is the morning models' from 08:05 UTC: nothing is sent from here now"; exit 0
+            fi
+          fi
+          BETFAIR_APP_KEY="$LBKEY" timeout --signal=TERM --kill-after=30 "$LIMIT" python -m desk.live_lay_book --"$STEP" ${RELEASE:+--release-utc "$RELEASE"} $LIVEFLAG

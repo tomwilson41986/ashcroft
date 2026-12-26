@@ -7,6 +7,7 @@
 /desk/risk.py               @tomwilson41986
 /desk/account.py            @tomwilson41986
 /desk/warden.py             @tomwilson41986
+/desk/live_lay_book.py      @tomwilson41986
 /desk/registry.py           @tomwilson41986
 /desk/trials.py             @tomwilson41986
 /research/overfit.py        @tomwilson41986

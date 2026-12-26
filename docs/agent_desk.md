@@ -197,6 +197,38 @@ Stages, each gated on the last:
     horse-racing trial counted.
   - A pass makes it a candidate for pilot, the owner's decision after the lock-down and the envelope.
   - Check-ins: a count-only run on 27 Nov; the reading from 14 Dec.
+- **The lay book's trader, built 25 Dec, OFF** (the owner, 25 Dec: "Go live with; Horse lay book"; the stakes are still
+  the owner's to set). `desk/live_lay_book.py`, `horse-lay-book.yml`.
+  - Each fill is closed at once by a back at the Betfair SP for the matched stake. A refused close is sent again each
+    minute to the off, with an alarm, and no new lay goes on meanwhile.
+  - **It does not make the figure the registered test scores.** The gate's `result_reduced` pays every lay
+    stake x (1 - lay price / BSP), win or lose. The trader backs the matched stake at the SP: stake x (BSP - lay price)
+    if the horse wins, nothing if it loses. The means agree only if a horse wins 1 / BSP of the time; the daily swings,
+    the interval, the deflated Sharpe and the share of days up do not carry over. The settlement writes both each day
+    (`net`, `registered_result_reduced`). Still to do before pilot: the trader's own payoff on the 30 forward days,
+    with its interval and deflated Sharpe, as a separately registered descriptive read.
+  - Real orders need all of: `LAY_BOOK_LIVE=yes`, the four limits below, the `DESK_*` envelope (all six), and stage
+    `pilot` in the registry entry with an approval of that stage. Anything missing means paper on the live books. The
+    0a lock-down above is not checked by any code: it is the owner's.
+  - **The one file to change after the owner's yes: `desk/strategies/horse_racing/horse-lay-book.json`**: `"stage"`
+    from `"paper"` to `"pilot"`, and `approved` with that stage, who, when and in what words (an approval that still
+    says `paper` sends no money).
+  - The limits are repository variables with no defaults: `LAY_BOOK_LIABILITY` (a horse), `LAY_BOOK_DAY_LIABILITY`,
+    `LAY_BOOK_DAILY_LOSS` and `LAY_BOOK_FUNDS_RESERVE`. The kernel runs with `paper=False` under the
+    tighter of them and horse racing's share of the `DESK_*` envelope. The trader counts every open lay at its full
+    liability against the daily loss, several in one race included (the kernel takes a race's worst horse), so the
+    smaller of the day's liability and the daily loss binds.
+  - Every lay goes through the kernel. The closing back does not, by design: it only takes risk off, so no limit, stop
+    or order rate may hold it back.
+  - A close of unknown state is sent again once Betfair's record, read each minute, has not shown it for five minutes:
+    do not close it by hand meanwhile. A cancelled run finishes the lay and close in hand and names what it leaves open.
+  - Under GBP400 a horse the stake floor and cap scale by liability / 400. The GBP15 floor unscaled would risk GBP285 at
+    20.0. Betfair's GBP2 is never rounded up to: the horse is dropped.
+  - To stop new lays: **Actions > Horse lay book > stop** (`lay_book/STOP`), or `trading/STOP`, or `desk/STOP`. One
+    that cannot be read counts as set. None stops a closing back.
+  - Not verified against Betfair: a back at the SP has never been sent by this repository, so its minimum stake (GBP2
+    assumed) and its reply are checked by the first real close. Nor is it known whether a lay and its unmatched SP back
+    are netted in the funds: both are kept back.
 - **Next move, Stage 1** (`micro-next-move-1111`, research-query 43050471729). Data: 6 greyhound days, 685 markets,
   4.29m book rows, 4 test days walk-forward. Every pair beat the baseline on every test day:
 
