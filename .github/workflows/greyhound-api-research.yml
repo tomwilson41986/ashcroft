@@ -943,6 +943,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COLUMNS: ${{ fromJSON(inputs.lab).columns }}
           HOLDOUT: ${{ fromJSON(inputs.lab).holdout == 'yes' && '--holdout' || '' }}
+          SNAPSHOT: ${{ fromJSON(inputs.lab).snapshot }}
         run: |
           # columns: the artifact ids of made blocks (columns_<block>.parquet), space-separated
           case "$COLUMNS" in *[!0-9\ ]*) echo "columns: artifact ids, space-separated"; exit 1 ;; esac
@@ -951,6 +952,10 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "c_$id.zip"
             mkdir -p "made/$id" && unzip -o -q "c_$id.zip" -d "made/$id"
           done
+          if [ -n "$SNAPSHOT" ]; then   # pit_confirm's frozen rows in place of the cache (blend_newest.py)
+            python -m research.greyhound.blend_newest --snapshot "$SNAPSHOT" --arms "$ARMS" --fold "$FOLD" --seeds "$SEEDS" --out out/arms $HOLDOUT
+            exit 0
+          fi
           python -m research.greyhound.residual_lab --arms "$ARMS" --fold "$FOLD" --seeds "$SEEDS" --columns made --out out/arms $HOLDOUT
       - uses: actions/upload-artifact@v4
         if: always()

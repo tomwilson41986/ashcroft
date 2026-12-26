@@ -122,7 +122,7 @@ class Account:
         raise AssertionError(method)
 
     def ours(self, side):
-        return [o for o in self.orders if o["side"] == side and o["customerOrderRef"].startswith("dlb")]
+        return [o for o in self.orders if o["side"] == side and (o.get("customerOrderRef") or "").startswith("dlb")]
 
 
 def _markets(off=OPEN + timedelta(hours=8)):
@@ -1301,3 +1301,115 @@ def test_the_live_trader_knows_nothing_of_the_lay_book():
     for p in paths:
         assert not re.search(r"laybook", p.read_text()), p
     assert json.loads((ROOT / "laybook" / "config.json").read_text()) == CFG
+
+
+# ---------------------------------------------------------------------------------- the review of 26 Dec 2026
+def _at_risk(acct, sid):
+    return sum(o["risk"] for o in acct.ours("LAY") if o["selectionId"] == sid)
+
+
+def test_a_horse_never_passes_its_own_liability_when_its_price_shortens_or_down_the_ladder():
+    acct = Account()
+    acct.books = {M1: {A: [(5.0, 500.0)], B: [(900.0, 1.0)]}, M2: {C: [(5.0, 2.0), (5.1, 3.0), (5.2, 500.0)], D: [(900.0, 1.0)]}}
+    s = _session(acct)
+    _step(s)
+    assert _at_risk(acct, A) > 399 and _at_risk(acct, C) > 380
+    acct.books[M1][A] = [(3.0, 500.0)]                     # the rule by stake would now want GBP100 more at 3.0
+    _step(s)
+    assert _at_risk(acct, A) <= 400.0 + 1e-6 and _at_risk(acct, C) <= 400.0 + 1e-6 and _held_by_backs(acct)
+
+
+def test_a_missing_lay_is_taken_up_at_its_own_price_not_the_horses_average():
+    acct = Account()
+    s = _session(acct)
+    s._took((M1, A), 55.0, 2.0)
+    s.held[(M1, A)].closed = 55.0
+    for stake, price in ((55.0, 2.0), (45.0, 5.0)):
+        acct.orders.append({"betId": f"x{price}", "marketId": M1, "selectionId": A, "side": "LAY", "orderType": "LIMIT",
+                            "customerOrderRef": LB.ref(DAY, A), "sizeMatched": stake, "averagePriceMatched": price,
+                            "risk": stake * (price - 1), "status": "EXECUTION_COMPLETE"})
+    assert s.sync() and s.held[(M1, A)].liability == pytest.approx(235.0)
+    assert s.algo.day_liability_used == pytest.approx(235.0)
+
+
+@pytest.mark.parametrize("kind", ["MARKET_ON_CLOSE", "LIMIT"])
+def test_a_back_placed_by_hand_closes_the_lay_and_is_never_doubled(kind):
+    acct = Account(trouble={2: "refuse"})
+    s = _session(acct, day_liability=400.0)
+    _step(s)
+    (key,), owed = s.unclosed(), s.held[s.unclosed()[0]].owed
+    hand = {"betId": "hand", "marketId": key[0], "selectionId": key[1], "side": "BACK", "orderType": kind, "risk": 0.0}
+    acct.orders.append({**hand, "status": "EXECUTABLE", "bspLiability": owed, "sizeMatched": 0.0} if kind != "LIMIT" else
+                       {**hand, "status": "EXECUTION_COMPLETE", "sizeMatched": owed + 30.0, "averagePriceMatched": 5.0})
+    _step(s)
+    again = _session(acct, now=s.at["t"], day_liability=400.0)          # and the next run, from Betfair's record alone
+    again.restore(_ledger_rows(s))
+    _step(again)
+    assert acct.ours("BACK") == [] and not s.unclosed() and not again.unclosed() and not s.over() and not s.halt
+    assert LB.unclosed_code(again) == 0
+
+
+def test_a_hand_back_still_waiting_for_a_price_closes_nothing():
+    acct = Account(trouble={2: "refuse"})
+    s = _session(acct, day_liability=400.0)
+    _step(s)
+    key = s.unclosed()[0]
+    acct.orders.append({"betId": "hand", "marketId": key[0], "selectionId": key[1], "side": "BACK", "orderType": "LIMIT",
+                        "risk": 0.0, "status": "EXECUTABLE", "sizeMatched": 0.0, "priceSize": {"price": 20.0, "size": 50.0}})
+    _step(s)
+    assert len(acct.ours("BACK")) == 1 and _held_by_backs(acct)
+
+
+def test_a_hand_back_cashed_out_closes_nothing():
+    acct = Account(trouble={2: "refuse"})
+    s = _session(acct, day_liability=400.0)
+    _step(s)
+    key = s.unclosed()[0]
+    for side in ("BACK", "LAY"):
+        acct.orders.append({"betId": f"hand{side}", "marketId": key[0], "selectionId": key[1], "side": side, "risk": 0.0,
+                            "orderType": "LIMIT", "status": "EXECUTION_COMPLETE", "sizeMatched": 50.0, "averagePriceMatched": 9.0})
+    _step(s)
+    assert len(acct.ours("BACK")) == 1 and _held_by_backs(acct) and not s.unclosed()
+
+
+def test_a_run_whose_last_read_failed_is_red_while_a_race_is_ahead(monkeypatch, capsys):
+    slept, acct = [], Account()
+    monkeypatch.setattr(LB._time, "sleep", slept.append)
+    s = _session(acct)
+    acct.blind = True
+    assert LB.unclosed_code(s) == 1 and "was not read at the end" in capsys.readouterr().out
+    s.at["t"] += timedelta(hours=9)                        # every race is off
+    assert LB.unclosed_code(s) == 0
+
+
+def test_a_lay_that_ran_without_its_back_is_said_by_the_settle(monkeypatch, capsys):
+    acct = Account()
+    acct.closed = {A: {"status": "WINNER", "sp": {"actualSP": 6.0}}}
+    acct.cleared = [{"marketId": M1, "selectionId": A, "sizeSettled": 100.0, "side": "LAY",
+                     "customerOrderRef": f"dlb1227{A}", "priceMatched": 5.0, "profit": -400.0}]
+    out, *_ = _settle(monkeypatch, "live", _rows((M1, A, "Alpha", 100.0, 5.0, 0.0)), acct)
+    assert out["not_closed"] == 1 and out["pnl"] == -400.0
+    assert "::error::RAN NOT CLOSED: GBP100.00 laid on Alpha" in capsys.readouterr().out
+    # backed by hand after the last run: Betfair's record says so, the ledger cannot
+    acct.cleared.append({"marketId": M1, "selectionId": A, "sizeSettled": 100.0, "side": "BACK", "priceMatched": 6.0, "profit": 500.0})
+    out, *_ = _settle(monkeypatch, "live", _rows((M1, A, "Alpha", 100.0, 5.0, 0.0)), acct)
+    assert out["not_closed"] == 0 and "RAN NOT CLOSED" not in capsys.readouterr().out
+
+
+def test_a_lay_that_ran_open_turns_only_its_first_settle_red(monkeypatch, capsys):
+    done = {"day": "2026-12-27", "mode": "live", "horses": 1, "staked": 100.0, "liability": 400.0, "settled": {
+        "horses": 1, "winners": 1, "void": 0, "unsettled": 0, "not_closed": 1, "locked_after_commission": 16.3,
+        "pnl_after_commission": -400.0}}
+    store = {"laybook/live/2026-12-27/summary.json": json.dumps(done).encode(),
+             "laybook/live/2026-12-27/ledger.csv": LB.ledger_bytes(_rows((M1, A, "Alpha", 100.0, 5.0, 0.0)))}
+    monkeypatch.setattr(LB, "s3_read", lambda key, **k: store.get(key))
+    assert LB.settle(DAY, "live", None, CFG)["again"] and "its first settle run" in "".join(LB.words({**done, "again": True}))
+
+
+@pytest.mark.parametrize("backed, red", [(0.0, True), (100.0, False)])
+def test_a_paper_run_says_a_real_lay_was_left_open(monkeypatch, capsys, backed, red):
+    raw = LB.ledger_bytes(_rows((M1, A, "Alpha", 100.0, 5.0, backed)))
+    monkeypatch.setattr(LB, "s3_read", lambda key, **k: raw if key == "laybook/live/2026-12-27/ledger.csv" else None)
+    assert LB.live_left(DAY) is red and ("NOT CLOSED: 1 real lay" in capsys.readouterr().out) is red
+    monkeypatch.setattr(LB, "s3_read", lambda key, **k: (_ for _ in ()).throw(ConnectionError("no route")))
+    assert LB.live_left(DAY)
