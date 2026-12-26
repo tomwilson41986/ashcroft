@@ -1360,8 +1360,21 @@ def test_a_hand_back_still_waiting_for_a_price_closes_nothing():
     assert len(acct.ours("BACK")) == 1 and _held_by_backs(acct)
 
 
-def test_a_run_whose_last_read_failed_is_red_while_a_race_is_ahead(capsys):
-    acct = Account()
+def test_a_hand_back_cashed_out_closes_nothing():
+    acct = Account(trouble={2: "refuse"})
+    s = _session(acct, day_liability=400.0)
+    _step(s)
+    key = s.unclosed()[0]
+    for side in ("BACK", "LAY"):
+        acct.orders.append({"betId": f"hand{side}", "marketId": key[0], "selectionId": key[1], "side": side, "risk": 0.0,
+                            "orderType": "LIMIT", "status": "EXECUTION_COMPLETE", "sizeMatched": 50.0, "averagePriceMatched": 9.0})
+    _step(s)
+    assert len(acct.ours("BACK")) == 1 and _held_by_backs(acct) and not s.unclosed()
+
+
+def test_a_run_whose_last_read_failed_is_red_while_a_race_is_ahead(monkeypatch, capsys):
+    slept, acct = [], Account()
+    monkeypatch.setattr(LB._time, "sleep", slept.append)
     s = _session(acct)
     acct.blind = True
     assert LB.unclosed_code(s) == 1 and "was not read at the end" in capsys.readouterr().out
@@ -1377,6 +1390,20 @@ def test_a_lay_that_ran_without_its_back_is_said_by_the_settle(monkeypatch, caps
     out, *_ = _settle(monkeypatch, "live", _rows((M1, A, "Alpha", 100.0, 5.0, 0.0)), acct)
     assert out["not_closed"] == 1 and out["pnl"] == -400.0
     assert "::error::RAN NOT CLOSED: GBP100.00 laid on Alpha" in capsys.readouterr().out
+    # backed by hand after the last run: Betfair's record says so, the ledger cannot
+    acct.cleared.append({"marketId": M1, "selectionId": A, "sizeSettled": 100.0, "side": "BACK", "priceMatched": 6.0, "profit": 500.0})
+    out, *_ = _settle(monkeypatch, "live", _rows((M1, A, "Alpha", 100.0, 5.0, 0.0)), acct)
+    assert out["not_closed"] == 0 and "RAN NOT CLOSED" not in capsys.readouterr().out
+
+
+def test_a_lay_that_ran_open_turns_only_its_first_settle_red(monkeypatch, capsys):
+    done = {"day": "2026-12-27", "mode": "live", "horses": 1, "staked": 100.0, "liability": 400.0, "settled": {
+        "horses": 1, "winners": 1, "void": 0, "unsettled": 0, "not_closed": 1, "locked_after_commission": 16.3,
+        "pnl_after_commission": -400.0}}
+    store = {"laybook/live/2026-12-27/summary.json": json.dumps(done).encode(),
+             "laybook/live/2026-12-27/ledger.csv": LB.ledger_bytes(_rows((M1, A, "Alpha", 100.0, 5.0, 0.0)))}
+    monkeypatch.setattr(LB, "s3_read", lambda key, **k: store.get(key))
+    assert LB.settle(DAY, "live", None, CFG)["again"] and "its first settle run" in "".join(LB.words({**done, "again": True}))
 
 
 @pytest.mark.parametrize("backed, red", [(0.0, True), (100.0, False)])
