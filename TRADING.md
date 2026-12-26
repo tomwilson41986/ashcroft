@@ -2391,6 +2391,21 @@ the fifteenth and last with the first all-weather correction, the eighth with th
 **23 Dec: no racing** (ledger `no-racing-1223`). The card page still showed 22 Dec's card, so the morning's prices were
 for races already run; Betfair had no markets and nothing was bet. The new price model's first racing day is still to come.
 
+**24 and 25 Dec: no racing.**
+
+**The eighty-fourth full day** (26 Dec, Boxing Day, a Saturday; ledger `live-day-1226`), the first priced by gate_fxhm with
+the miss memory in the price, the ninth with the morning models live.
+- **+GBP277.05 after commission** on 317 fills, GBP3,607.21 matched on 123 horses, 64 races (all settled), CLV +10.54% at
+  the settled price; first backs +14.4%, top-ups +6.2%. 3 backs refused. One day, so no reading of the new price.
+- **Short of funds.** GBP3,000 was on by 05:38 and the funds ran out at 06:06: 109 horses the rule wanted were never backed.
+- **The all-weather correction refitted on the memory's price, its first day** (ledger `aw-served-1226`): 122 of 723 runners
+  corrected (Lingfield median 1.088, Wolverhampton 1.038); all-weather backs CLV +2.12% on GBP638.02.
+- **The morning models' ninth day** (ledger `morning-live-1226`): 20 orders, none matched, the funds being out; no bet.
+- **The account** (changes only from 26 Dec 2026: this file is public; ledger `account-day-1226`). +GBP269.11 since 25 Dec's
+  settle: the horse trader +GBP277.05, the greyhound lay at the SP -GBP67.70, +GBP59.76 the US picks bettor's evening so
+  far, settled tomorrow. 23 to 25 Dec: +GBP453.40, of which the greyhound lay +GBP475.73.
+- **The record (the horse trader):** 75 days, +GBP10,246.42, 60 up.
+
 **22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
 "Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
 ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched
