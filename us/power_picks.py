@@ -48,7 +48,7 @@ BASE = "https://production-picks-uploads.s3.amazonaws.com/uploads"
 UA = "racing2-power-picks/0.1 (daily download; 1 request a second)"
 #: track codes HRN may post (a code with no file that day is skipped)
 TRACKS = ["AQU", "BEL", "BTP", "CD", "CNL", "CT", "DED", "DEL", "DMR", "ELP", "EVD", "EVA", "FG", "FL", "FON", "GG",
-          "GP", "HAW", "HOU", "IND", "KD", "KEE", "LA", "LAD", "LRL", "LS", "MNR", "MTH", "MVR", "OP", "PEN", "PID",
+          "GP", "HAW", "HOU", "IND", "KD", "KEE", "LA", "LAD", "LRC", "LRL", "LS", "MNR", "MTH", "MVR", "OP", "PEN", "PID",
           "PRX", "RP", "SA", "SAR", "SUN", "TAM", "TDN", "TP", "TUP", "WO", "ZIA", "CBY", "EMD", "AP", "ALB", "RUI"]
 REPORTS = ["Horses-to-Single", "Pace", "First-Time-Power-Ratings", "Post-Position-Bias"]
 RAW_PREFIX = "us/power_picks/raw"
