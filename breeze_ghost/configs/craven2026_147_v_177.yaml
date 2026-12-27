@@ -19,4 +19,19 @@ ghost:
   name: Libertango
   label: Lot 177 - No Nay Never
   clip: lib.mp4
-  sync: {point: line, frame: 538.66}
+  # parallax_frames (18 Dec 2026): Libertango runs ~5 m nearer the camera than Senorita Bonita (gpu_lines lateral,
+  # p50 4.99 m), so it crossed the camera's line of sight to the post ~3.1 m before the post (camera 117 m from the
+  # line of running, closest at official 335 m, post at 408.3 m: 5.0 x 73.3 / 117 = 3.1 m, ~0.165 s). Measured on the
+  # side-on pan with the rail (breeze_ghost.sideon_gap, frames 398-494): footage minus official ahead p50 -0.157 s
+  # = 3.925 frames. Applied as a later sync for the ghost; Senorita Bonita is the reference.
+  sync: {point: line, frame: 538.66, parallax_frames: 3.925}
+# Strides on screen (22 Dec 2026, Tom: "Calculate stride data and show on screen"). Marks: one hand-placed mark per
+# stride in each horse's own clip (lot 147: thread "Build Craven breeze track homography", 76 marks; lot 177: thread
+# "Count strides in breeze videos", 77 marks, validated against the stride counter, -0.6%). Stride length = official
+# section distance x dist_scale / strides counted in the section. dist_scale 0.960 is PROVISIONAL (Tom approved 21 Dec
+# 2026): derived from rail posts at the Duralock 3 m post-centre spec, not a course measurement.
+strides:
+  base_marks: ../data/strides/lot147_manual_marks.csv
+  ghost_marks: ../data/strides/lot177_manual_marks.csv
+  dist_scale: 0.960
+  rate_strides: 3
