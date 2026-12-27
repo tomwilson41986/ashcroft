@@ -116,7 +116,7 @@ Review is deterministic CI, not a second agent's approval: one bot identity cann
 ## 0a Lock-down: the owner's checklist before anything autonomous bets
 
 Found in review, 10 Nov 2026; every item gone through again on 26 Dec 2026 against the workflow files and what GitHub's
-API answers. **No agent may bet yet: seven of the nine are open, and none of the seven can be closed from the code.** The
+API answers. **No agent may bet yet: six of the nine are open, and none of the six can be closed from the code.** The
 lay book bets from 27 Dec 2026 on the owner's own word (ledger `lay-book-live-1226`), not on this list.
 
 Done, 26 Dec 2026 change (the owner: "fix all the findings and implement recommendations"):
@@ -160,8 +160,9 @@ Open, the owner's alone (GitHub's settings, AWS):
 - [ ] **The warden's runner.** `desk-warden.yml` has never run: 1,463 of its 1,463 starts to 26 Dec 2026 were skipped, for
       want of `DESK_RUNNER`, so nothing watches the account as a whole. *Owner:* that repository variable, an existing UK
       label that is up, never the horse racing runner (the job refuses that one). It only alerts.
-- [ ] **The repository is public:** every strategy, gate and ledger line is readable by anyone, and so are its runs'
-      logs. *Owner:* private, or accepted as it is. The code keeps the account's balance out of the live trader's log and
+- [x] **The repository is public:** every strategy, gate and ledger line is readable by anyone, and so are its runs'
+      logs. Accepted as it is (the owner, 27 Dec 2026: "Leave it public"); the old logs that showed the account's balance
+      were deleted that day (ledger `public-logs-1227`), and new text carries changes in the account, never the balance. The code keeps the account's balance out of the live trader's log and
       artifact from the 26 Dec 2026 change (`auto_trade.public`, `tests/test_live_trading.py
       test_the_accounts_amounts_go_to_s3_and_the_email_and_never_to_the_public_log_or_artifact`); what older logs and
       this repository's history already show stays there. While it is public, Settings > Actions > General should ask for
