@@ -25,11 +25,20 @@ from trading.exchange import BetfairData, Fill, LiveExchange, PaperExchange, _fl
 log = logging.getLogger(__name__)
 
 
+def sp_gone(o: dict) -> bool:
+    """Whether an order at the SP is over with nothing matched: Betfair says so by what lapsed, was cancelled or void."""
+    return not float(o.get("sizeMatched") or 0.0) and any(float(o.get(k) or 0.0) > 0 for k in (
+        "sizeLapsed", "sizeCancelled", "sizeVoided"))
+
+
 def sp_stake(o: dict) -> float:
-    """The stake of a back at the SP as listCurrentOrders holds it: while it waits (EXECUTABLE), its bspLiability or its
-    size (us/bettor.py order_size); once nothing of it waits, only what was matched: one that lapsed closes nothing."""
-    if o.get("status") == "EXECUTION_COMPLETE":
-        return float(o.get("sizeMatched") or 0.0)
+    """The stake of a back at the SP as listCurrentOrders holds it: what was matched; while it waits, its bspLiability or
+    its size (us/bettor.py order_size); one that lapsed closes nothing. Its status does not say that it waits: Betfair
+    marks an order at the SP EXECUTION_COMPLETE from the moment it is placed (no part of it is on offer): all 82 of the
+    live trader's waiting lays on 15 Dec 2026 (horse-hedge-check.yml 49509910465), and the first two backs of the lay
+    book on 27 Dec, which were read here as closing nothing."""
+    if sp_gone(o):
+        return 0.0
     out = 0.0
     for v in (o.get("bspLiability"), (o.get("priceSize") or {}).get("size"), o.get("sizeMatched")):
         try:
@@ -37,6 +46,17 @@ def sp_stake(o: dict) -> float:
         except (TypeError, ValueError):
             pass
     return out
+
+
+def listed(client) -> list[dict]:
+    """The account's current orders as Betfair lists them (listCurrentOrders), with a client alone: nothing here can send one."""
+    out: list[dict] = []
+    while True:
+        reply = client._api_call("listCurrentOrders", {"orderProjection": "ALL", "fromRecord": len(out), "recordCount": 1000}) or {}
+        got = reply.get("currentOrders") or []
+        out += got
+        if not reply.get("moreAvailable") or not got:
+            return out
 
 
 class LiveLays(LiveExchange):

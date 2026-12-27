@@ -33,11 +33,11 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: 'trade (05:15 to 07:30 UK only) or settle'
+        description: 'trade (05:15 to 07:30 UK only), settle, or look (the day''s orders as Betfair lists them, read only)'
         required: true
         default: settle
         type: choice
-        options: [trade, settle]
+        options: [trade, settle, look]
       date:
         description: 'UK racing day YYYY-MM-DD (default today)'
         required: false
@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lay-book-${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || 'trade' }}
+  group: lay-book-${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || inputs.step == 'look' && 'look' || 'trade' }}
   cancel-in-progress: false
 
 jobs:
@@ -112,13 +112,14 @@ jobs:
           # the owner, 26 Dec 2026, on being asked for real money at GBP1,000 of liability a day: "Go live with lay book".
           # The repository variable LAY_BOOK_LIVE set to 'no' puts it back on paper
           LAY_BOOK_LIVE: ${{ vars.LAY_BOOK_LIVE || 'yes' }}
-          STEP: ${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || 'trade' }}
+          STEP: ${{ (github.event.schedule == '5 23 * * *' || inputs.step == 'settle') && 'settle' || inputs.step == 'look' && 'look' || 'trade' }}
           EVENT: ${{ github.event_name }}
           DAY: ${{ inputs.date }}
         run: |
           if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
           # the night's settle is past UK midnight in summer: the UK date 8 hours ago is the day just raced (live-trade.yml)
           if [ "$STEP" = settle ] && [ "$EVENT" = schedule ]; then DAY=$(TZ=Europe/London date -d "@$(( $(date +%s) - 8 * 3600 ))" +%F); fi
+          if [ "$STEP" = look ]; then LAY_BOOK_LIVE=no; fi      # the delayed key and no --live: it only reads
           LAYKEY="$BETFAIR_APP_KEY"
           LIVEFLAG=""
           if [ "$LAY_BOOK_LIVE" = yes ] && [ -n "$BETFAIR_LIVE_APP_KEY" ]; then LAYKEY="$BETFAIR_LIVE_APP_KEY"; LIVEFLAG="--live"; fi

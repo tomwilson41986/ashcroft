@@ -16,7 +16,7 @@ import pytest
 
 from desk import registry
 from laybook import live as LB
-from laybook.exchange import LiveLays, PaperLays
+from laybook.exchange import LiveLays, PaperLays, sp_stake
 from trading.config import load_config
 from trading.exchange import BetfairData, Market
 from trading.strategy import RunnerView
@@ -73,7 +73,7 @@ class Account:
             "selectionId", "side", "orderType", "customerOrderRef")}, "sizeMatched": 0.0, "risk": 0.0,
              "status": "EXECUTION_COMPLETE"}
         if ins["orderType"] == "MARKET_ON_CLOSE":
-            o["status"] = "EXECUTABLE"                     # it waits for the off
+            # it waits for the off, and Betfair marks it EXECUTION_COMPLETE all the same (27 Dec 2026)
             o["bspLiability"] = ins["marketOnCloseOrder"]["liability"]
         else:
             lo, left, cost = ins["limitOrder"], ins["limitOrder"]["size"], 0.0
@@ -620,7 +620,7 @@ def test_a_back_refused_by_betfair_is_sent_again_though_its_record_cannot_be_rea
 def test_a_back_that_lapsed_closes_nothing_and_one_without_its_size_is_never_doubled():
     acct = Account()
     _step(_session(acct, day_liability=400.0))
-    acct.ours("BACK")[0].update(status="EXECUTION_COMPLETE")                    # lapsed: nothing of it waits, nothing matched
+    acct.ours("BACK")[0].update(sizeLapsed=1.0)                                 # lapsed: nothing of it waits, nothing matched
     again = _session(acct, day_liability=400.0, now=OPEN + timedelta(minutes=5))
     again.sync()
     assert again.unclosed()
@@ -630,6 +630,25 @@ def test_a_back_that_lapsed_closes_nothing_and_one_without_its_size_is_never_dou
     again = _session(acct, now=OPEN + timedelta(minutes=5))
     _step(again)
     assert len(acct.ours("BACK")) == 1 and "without its size" in again.halt and len(acct.ours("LAY")) == 1
+
+
+def test_a_back_that_waits_is_read_as_closing_its_lay_whatever_its_status(capsys):
+    """27 Dec 2026, the first live morning: Betfair lists an order at the SP as EXECUTION_COMPLETE from the moment it is
+    placed; read as closing nothing, both runs were red and a back whose reply was lost would have been sent twice."""
+    waits = {"side": "BACK", "orderType": "MARKET_ON_CLOSE", "priceSize": {"price": 0.0, "size": 0.0}, "bspLiability": 19.72,
+             "sizeMatched": 0.0, "sizeRemaining": 0.0, "sizeLapsed": 0.0, "sizeCancelled": 0.0, "sizeVoided": 0.0}
+    for status in ("EXECUTION_COMPLETE", "EXECUTABLE"):
+        assert sp_stake({**waits, "status": status}) == 19.72
+        assert sp_stake({**waits, "status": status, "sizeMatched": 19.72}) == 19.72
+        assert all(sp_stake({**waits, "status": status, k: 19.72}) == 0.0 for k in ("sizeLapsed", "sizeCancelled", "sizeVoided"))
+    acct = Account()
+    s = _session(acct, day_liability=400.0)
+    _step(s)
+    assert {o["status"] for o in acct.ours("BACK")} == {"EXECUTION_COMPLETE"} and LB.unclosed_code(s) == 0
+    assert LB.look(DAY, acct.orders) == 0 and "without its back: none" in capsys.readouterr().out
+    n = len(acct.sent)
+    acct.orders = [o for o in acct.orders if o["side"] == "LAY"]
+    assert LB.look(DAY, acct.orders) == 1 and len(acct.sent) == n   # it says so, and sends nothing
 
 
 def test_a_horse_withdrawn_before_its_back_owes_nothing():
@@ -1264,6 +1283,7 @@ echo "RAN key=$BETFAIR_APP_KEY $*"
     ("2026-12-27T07:50", "settle", {"EVENT": "workflow_dispatch", "DAY": "2026-12-26"}, "600 --settle --date 2026-12-26"),
     ("2026-12-27T03:44", "trade", {"LAY_BOOK_LIVE": "yes"}, "14340 --trade --live"),
     ("2026-12-27T03:44", "trade", {"LAY_BOOK_LIVE": "yes", "BETFAIR_LIVE_APP_KEY": ""}, "14340 --trade"),
+    ("2026-12-27T07:50", "look", {"EVENT": "workflow_dispatch", "LAY_BOOK_LIVE": "yes"}, "600 --look"),   # the delayed key, never --live
     ("2026-12-27T03:44", "trade", {"DAY": "27/12/2026; id"}, None)])
 def test_the_jobs_shell_gives_the_trader_its_day_its_time_and_its_key(tmp_path, now, step, kw, want):
     import subprocess

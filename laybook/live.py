@@ -73,7 +73,7 @@ from desk.account import Position  # noqa: E402
 from desk.algos.lay_book import LayBook  # noqa: E402
 from desk.risk import Intent, RiskKernel  # noqa: E402
 from desk.strategy import MarketView  # noqa: E402
-from laybook.exchange import LiveLays, PaperLays, sp_stake  # noqa: E402
+from laybook.exchange import LiveLays, PaperLays, listed, sp_gone, sp_stake  # noqa: E402
 from model import race_book as rb  # noqa: E402
 from trading.config import load_config  # noqa: E402
 from trading.exchange import BetfairData, Market, uk_day_window  # noqa: E402
@@ -402,7 +402,7 @@ class LaySession:
             elif o.get("side") == "BACK":
                 got = sp_stake(o)
                 closed[key] = closed.get(key, 0.0) + got
-                if got <= 0 and o.get("status") != "EXECUTION_COMPLETE":
+                if got <= 0 and not sp_gone(o):
                     unsized.add(key)
         for key, by_hand in hand.items():            # it closes a lay as ours would, up to what is owed: never backed again
             owed = laid.get(key, (0.0, 0.0))[0] - closed.get(key, 0.0)
@@ -1153,11 +1153,37 @@ def settle_days(day: date, days: int, live: bool) -> int:
     return code
 
 
+def look(day: date, orders=None) -> int:
+    """Read only: each order of the day under our references as Betfair lists it, and whether each lay has its back at the
+    SP. 1 when one has not. Nothing is placed, written or taken up."""
+    if orders is None:
+        data = BetfairData()
+        data.login()
+        orders = listed(data.client)
+    laid, closed = {}, {}
+    for o in orders:
+        if not str(o.get("customerOrderRef") or "").startswith(f"{REF}{day:%m%d}"):
+            continue
+        key = (str(o["marketId"]), int(o["selectionId"]))
+        print({k: o.get(k) for k in ("marketId", "selectionId", "side", "orderType", "status", "persistenceType", "priceSize",
+                                     "bspLiability", "averagePriceMatched", "sizeMatched", "sizeRemaining", "sizeLapsed",
+                                     "sizeCancelled", "sizeVoided", "placedDate")})
+        if o.get("side") == "LAY":
+            laid[key] = laid.get(key, 0.0) + float(o.get("sizeMatched") or 0.0)
+        else:
+            closed[key] = closed.get(key, 0.0) + sp_stake(o)
+    owed = {k: round(v - closed.get(k, 0.0), 2) for k, v in laid.items()}
+    print(f"{_n(len(laid), 'horse')} laid for GBP{sum(laid.values()):,.2f}, backed at the SP for GBP{sum(closed.values()):,.2f}; "
+          f"without its back: {({k: v for k, v in owed.items() if v >= DUST}) or 'none'}")
+    return int(any(v >= DUST for v in owed.values()))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--trade", action="store_true", help="the morning's lays, 05:15 to 07:30 UK")
     g.add_argument("--settle", action="store_true", help="the results of the day and the days before it")
+    g.add_argument("--look", action="store_true", help="the day's orders under our references as Betfair lists them (read only)")
     ap.add_argument("--live", action="store_true", help="real orders (only with LAY_BOOK_LIVE=yes and the live key)")
     ap.add_argument("--date", default=None, help="UK racing day, YYYY-MM-DD (default today)")
     ap.add_argument("--days", type=int, default=3, help="--settle: this day and the ones before it")
@@ -1172,6 +1198,8 @@ def main(argv=None) -> int:
         log.error("Paper on the live key: it is for real orders only. Nothing is read")
         return 1
     try:
+        if a.look:
+            return look(day)
         return trade(day, live) if a.trade else settle_days(day, a.days, live)
     except Exception as exc:
         log.exception("not finished")
