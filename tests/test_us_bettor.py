@@ -41,6 +41,18 @@ class FakeEx:
         return [o for o in self.record if o["customerOrderRef"] in refs]
 
 
+def test_sam_houston_zia_park_and_los_alamitos_are_matched():
+    """The owner, 27 Dec 2026: "yes, add them to Betfair Bettor". The venue names are Betfair's (reports/us_breed)."""
+    from us.power_picks import TRACKS
+    for code, venue in (("HOU", "Sam Houston Race Park"), ("HOU", "Sam (Us) Houston Race Park"), ("ZIA", "Zia Park"),
+                        ("LRC", "Los Alamitos")):
+        cat = [dict(m, event=dict(m["event"], venue=venue, name=f"{venue} (US) 2nd Dec")) for m in CAT]
+        found, missed = b.match_picks(picks().query("track == 'PRX'").assign(track=code), cat)
+        assert [f["market_id"] for f in found] == ["1.10"] and not missed
+        assert code in TRACKS                                    # the nightly download asks HRN for it
+        assert not b.match_picks(picks().query("track == 'PRX'").assign(track=code), CAT)[0]     # and not at Parx
+
+
 def test_picks_find_their_runner_and_say_why_not():
     found, missed = b.match_picks(picks(), CAT)
     assert [(f["market_id"], f["place_market_id"], f["selection_id"]) for f in found] == [("1.10", "1.11", 7)]

@@ -84,7 +84,9 @@ TAKE_MINUTES = 2.0                # the price is taken 2 minutes before the sche
 TRACK_WORD = {"BEL": "belmont", "KEE": "keeneland", "SAR": "saratoga", "PRX": "philadelphia", "TAM": "tampa", "MNR": "mountaineer", "CT": "charles town", "PEN": "penn",
               "GP": "gulfstream", "AQU": "aqueduct", "TUP": "turf paradise", "DED": "delta", "LRL": "laurel",
               "CD": "churchill", "FG": "fair grounds", "SA": "santa anita", "DMR": "del mar", "WO": "woodbine",
-              "OP": "oaklawn", "TP": "turfway", "EVD": "evangeline", "RP": "remington", "FL": "finger lakes"}
+              "OP": "oaklawn", "TP": "turfway", "EVD": "evangeline", "RP": "remington", "FL": "finger lakes",
+              # the owner, 27 Dec 2026: "yes, add them to Betfair Bettor" (LRC is HRN's code for Los Alamitos' day meeting)
+              "HOU": "houston", "ZIA": "zia park", "LRC": "alamitos"}
 RACE_RE = re.compile(r"^\s*R(\d+)\b")
 
 
