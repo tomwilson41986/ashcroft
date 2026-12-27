@@ -146,10 +146,12 @@ jobs:
       # day before, the three registered lays read on greyhound/book_record.py's polls and settled at the BSP; its
       # ledger in s3 sources/greyhound/close_confirm/, read once at 60 days. Paper only: it reads S3 and writes S3. Its
       # own step, after the others and never able to fail the job; dispatched for one date it leaves it alone.
+      # It reads nothing the steps above write, so it runs when they fail (they do, 12 Nov to 26 Dec 2026).
       - name: Close-lab lays on the live books (paper)
         if: >-
-          (github.event_name == 'schedule' && github.event.schedule == '41 11 * * *')
-          || (github.event_name == 'workflow_dispatch' && !inputs.intraday && inputs.date == '')
+          !cancelled()
+          && ((github.event_name == 'schedule' && github.event.schedule == '41 11 * * *')
+          || (github.event_name == 'workflow_dispatch' && !inputs.intraday && inputs.date == ''))
         continue-on-error: true
         timeout-minutes: 60
         env:
