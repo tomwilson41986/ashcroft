@@ -5,6 +5,10 @@
 `antepost_phase0.json`, `historic_markets.parquet`, `historic_runners.parquet`, `recorded_books.parquet`), made by
 `python -m antepost.phase0`, unless a line names another source. Read-only: no order call, nothing written to S3.
 
+**Read with `reports/antepost_review_1228.md` (28 Dec 2026).** The review found faults behind several figures here: the
+size of the expected-value loss, the price model's PASS, the spread cost and the turn-up calibration FAIL. No trading
+verdict changes.
+
 ## Status
 
 | Question | Answer | Settled? |

@@ -76,7 +76,10 @@ only the recording.
 ## 5. The look-back, corrected
 
 The exit is now the last look before the market closes (the snapshot 3 to 2 days out). If the horse can't be laid
-there, the position is held to the SP. Corrected figures are in `reports/antepost_weekly.md`.
+there, the position is held to the SP. On the 9 settled picks (4 races) trading out returned -GBP0.22 (-2.4%, -42% to
++30%), not the -GBP1.14 (-12.6%) reported each week since 4 Dec. Holding is unchanged at +GBP0.37 (+4.1%, -39% to
++39%). Source: [run 52266194901](https://github.com/tomwilson41986/ashcroft/actions/runs/52266194901),
+`antepost_recent.json`. Nine picks are too few to say anything about the rule.
 
 ## 6. Not checked
 
