@@ -1,4 +1,7 @@
-"""The ante-post resting-order paper test (ledger antepost-paper-1123). Paper only: no order call, nothing to Betfair.
+"""The ante-post resting-order paper test, NOT REGISTERED: no ledger line holds it (antepost-paper-1123 was never
+written) and no job runs it; antepost/recent.py uses its replay for the weekly look-back. The 28 Dec 2026 review
+(reports/antepost_review_1228.md) found it can't reach a verdict: 100 trades are out of reach on one snapshot a day.
+Paper only: no order call, nothing to Betfair.
 
 The owner, 23 Nov 2026: "set up the paper test of resting orders". Every rule that crossed the spread lost
 (reports/antepost_data.md s.4.8: the trade-out -22.5%, its round trip about 14-21% of the price). This test rests the
@@ -47,7 +50,7 @@ from antepost import turnup as tu
 
 log = logging.getLogger(__name__)
 FORWARD_START = "2026-11-24"     # snapshot days from here count; before it, development
-READ_ON = "2027-07-01"           # the registered reading: once, on or after this day (antepost-paper-1123)
+READ_ON = "2027-07-01"           # the reading, if it is ever registered: once, on or after this day
 READ_AGAIN = "2027-12-31"        # once more, only if fewer than MIN_TRADES had closed by READ_ON
 P_MIN, X = 0.6, 0.30             # the turn-up bar and the exit target: the 2025 choice in antepost-tradeout-1123
 ENTRY_MAX, ENTRY_MIN, EXIT_AT = 60.0, 14.0, 3.0      # days out
@@ -287,7 +290,7 @@ def summarise(t: pd.DataFrame) -> dict:
 
 
 def reading(fwd: pd.DataFrame, today: str) -> dict:
-    """The registered reading (ledger antepost-paper-1123): once on or after READ_ON, again only on or after
+    """The reading, if it is ever registered: once on or after READ_ON, again only on or after
     READ_AGAIN if fewer than MIN_TRADES had settled by READ_ON."""
     if today < READ_ON:
         return {"verdict": "NOT YET", "read_on": READ_ON}

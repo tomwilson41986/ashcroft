@@ -7,6 +7,11 @@ name: Ante-post research
 
 on:
   workflow_dispatch:
+    inputs:
+      registered:
+        description: 'also rerun the registered tests (price, EV, trade-out), each read once on 23 Nov 2026: audit only'
+        type: boolean
+        default: false
   push:
     branches: ['claude/great-curie-*']
     paths:
@@ -59,14 +64,17 @@ jobs:
           --markets out/antepost_phase0/historic_markets.parquet --db horse_racing.db --out out/antepost_turnup
       # Calibration and the price stage, registered before their run (ledger antepost-price-1119)
       - name: Calibration and price
+        if: ${{ inputs.registered == true }}      # read once: not rescored by the weekly look-back
         run: python -m antepost.price --panel out/antepost_turnup/turnup_panel.parquet --out out/antepost_price
       # The EV and the entry rule, registered before their run (ledger antepost-ev-1119)
       - name: EV and entry rule
+        if: ${{ inputs.registered == true }}      # read once: not rescored by the weekly look-back
         run: >-
           python -m antepost.ev --panel out/antepost_turnup/turnup_panel.parquet
           --books out/antepost_phase0/recorded_books.parquet --out out/antepost_ev
       # The trade-out rule, registered before its run (ledger antepost-tradeout-1119)
       - name: Trade-out rule
+        if: ${{ inputs.registered == true }}      # read once: not rescored by the weekly look-back
         run: >-
           python -m antepost.tradeout --panel out/antepost_turnup/turnup_panel.parquet
           --books out/antepost_phase0/recorded_books.parquet --out out/antepost_tradeout

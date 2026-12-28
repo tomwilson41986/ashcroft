@@ -1,0 +1,1560 @@
+{
+ "reviews": [
+  {
+   "k": "data",
+   "summary": "The data and labels are mostly sound, and correcting the defects I found does not make any rule profitable.\n\nWhat holds:\n- build_panel reproduces the stored panel on every column compared (113,035 of 113,035 rows). The EV rule (130 bets, -63.8%) and trade-out rule (327 trades, -22.9%) in the current JSON also reproduce.\n- The ran/lost label looks right. In the 445 markets used, all 452 winners are found running. The BSPs of horses labelled ran imply 446.0 wins against 442 observed. No BSP is null or at/below 1.01. The 23 never-marked-out losers last traded under 8.0 look like genuine non-runners, not failed matches.\n- REMOVED looks like a genuine void. None of the 1,181 REMOVED horses in the used markets ran in the race. All but one were removed at or after the ante-post close (median 3.4 h later), clustered in ballot races.\n- The 1.0 price is now explained. In the recorded books it appears only on runners with status HIDDEN, never on an ACTIVE one.\n\nWhat is wrong:\n1. The spread charge is heavier than the recorded touch. At the median touch the EV rule goes from -63.8% to -42.0%, and the chosen trade-out from -22.9% to -15.6%. Both still fail.\n2. The turn-up calibration failure is largely a training artefact. Betfair settles far more balloted horses as REMOVED in 2025-26 than in 2024. That stops the 3-class model at 44 trees and compresses P(ran). A two-part model, tested inside 2025, brings the calibration error to 0.012-0.018.\n3. Place, \"without X\" and match-bet markets, plus two abandoned races, are scored as normal win markets.\n4. Scratched horses that never traded are not flagged.\n\nAfter removing the bad markets, or at touch costs, no trade-out rule made money: -8.6% to -20.6% on 2026 at the recorded touch. In 2025 development with all fixes in, EV thresholds 0 to 0.2 returned between -0.6% and -12.8%. The only positive cell was +16% on 13 bets, with an interval from -41% to +161%. That is no evidence of an edge.\n\nAll scripts are in review/data/qa_data/ (common.py, a1.py to a18.py). Run them from that folder with python3 -W ignore; a2.py onward need a1.py's U.pkl.",
+   "findings": [
+    {
+     "id": "data-1",
+     "title": "The spread charge is heavier than the recorded touch, overstating the losses of both trading rules",
+     "severity": "major",
+     "where": "antepost/ev.py:45-64 (spread_by_band, fill_price); antepost/tradeout.py half_spread and trades()",
+     "evidence": "a16.py, a10.py, a17.py. The code takes the median spread by band of best back, then charges LTP/(1+s/2) to back and LTP*(1+s/2) to lay, indexed by band of LTP. In the recorded books (OPEN, ACTIVE, two-sided, LTP>1), the median back1/LTP by LTP band (1-3, 3-5, 5-10, 10-20, 20-50, 50+) is 0.991, 0.979, 0.977, 0.970, 0.952, 0.800. The code uses 0.871, 0.921, 0.912, 0.842, 0.687, 0.519. The median lay1/LTP is 1.120, 1.082, 1.128, 1.257, 1.591, 2.000; the code uses 1.149, 1.085, 1.096, 1.188, 1.456, 1.929. The LTP sits near the back side, so backs are overcharged a lot and lays are slightly undercharged above 5.0.",
+     "effect": "Changing only the cost: the EV rule at threshold 0 on 2026 goes from 130 bets at -63.8% to 429 bets at -42.0% (90% interval -54.9% to -22.6%). The chosen trade-out (p 0.6, 30% target), same 327 trades, goes from -22.9% to -15.6% (-19.6% to -11.2%). All 12 trade-out rules still lose at the touch (-8.6% to -20.6%). Both FAIL verdicts stand.",
+     "fix": "Charge the median back1/LTP on entry and lay1/LTP on exit, by LTP band (and by days out once there is enough data). Register the change before any rerun."
+    },
+    {
+     "id": "data-2",
+     "title": "A change in how ballots are settled stops the turn-up model far too early, which drives its calibration failure",
+     "severity": "major",
+     "where": "antepost/turnup.py: outcome(), fit_gbm early stopping, evaluate(); reused by price.py, ev.py and tradeout.py",
+     "evidence": "a6.py, a13.py, a15.py. REMOVED share of runners: 2.2% in 2024, 3.3% in 2025, 10.7% in 2026. For the same race with a similar entry, Ayr Gold Cup has 0, 94 and 175 REMOVED; Stewards Cup 0, 0 and 35; Royal Hunt Cup 21, 0 and 44. Ayr 2024 has 164 untraded, unmarked LOSERs against 29 in 2026. Void is 1.9% of train rows, 4.5% of the stopping set and 8.0% of the test; the model's mean P(void) on the test is 2.5%. On the stopping set the void loss rises with every extra tree (4.57 at 44 trees, 5.65 at 200) while the ran loss falls (1.028 to 0.966), so training stops at 44 rounds. A ran v not-ran model on the same split stops at 478.",
+     "effect": "P(ran) is compressed: the published 2026 top decile predicts 0.627 and observes 0.766, with calibration error 0.047. Void rows are 8% of the test and 36% of the model's log loss. Inside 2025 (fit on 2024, stop on Jul-Dec, test on Jan-Jun), the 3-class model stops at 38 trees with calibration error 0.059; a two-part model has 0.012 and Brier 0.1221 v 0.1297. With the halves swapped the two are level (0.0185 v 0.0182). The compression also decides which horses reach the trade-out's 0.5/0.6/0.7 bars. The two-part model was not scored on 2026.",
+     "fix": "Model P(void) separately and P(ran | not void) with its own early stopping, then combine them. Confirm how Betfair settled balloted horses in 2024-25 before training a void model on those years."
+    },
+    {
+     "id": "data-3",
+     "title": "Place, 'without X' and match-bet markets are treated as win markets and compared with the full-race win BSP",
+     "severity": "major",
+     "where": "antepost/turnup.py usable_markets() has no market filter; the 'bsp' column in antepost/phase0.py race_day_join",
+     "evidence": "a2.py, a12.py. 8 of the 445 used markets: 1.227273707, 1.241388308, 1.255800609 (Grand National To Be Placed, 4 winners each); 1.224829511, 1.224829779, 1.224830156, 1.239497456 (Champion Chase, Gold Cup and Champion Hurdle 'w/o' a named horse); 1.260841276 (Southwell Match Bet 1, no panel rows). They hold 483 panel rows, 392 of them priced. In these markets the ante-post price and the win BSP price different events. In 'Gold Cup w/o Galopin Des Champs' 2024 the settled winner, Gerri Colombe, lost the actual race.",
+     "effect": "Dropping them on the 2026 test: price MAE 0.540 to 0.535; turn-up log loss 0.605 to 0.601; EV rule -63.8% (130 bets) to -55.6% (189 bets, 90% interval -75.8% to -21.3%); trade-out -22.9% to -24.3%. No verdict changes.",
+     "fix": "Keep only full-field win markets: drop names matching 'w/o', 'without', 'To Be Placed' or 'Match Bet', and any market with more than one WINNER that is not a dead heat."
+    },
+    {
+     "id": "data-4",
+     "title": "Trade-out exits assume a lay offer always exists, but many priced horses have none",
+     "severity": "major",
+     "where": "antepost/tradeout.py trades(), 'last' and 'target' exits",
+     "evidence": "a18.py. Share of recorded OPEN, ACTIVE, priced runner snapshots with a real lay (under 1000), by LTP band 1-3, 3-5, 5-10, 10-20, 20-50, 50+: 82%, 77%, 80%, 59%, 37%, 12%. The rule exits at every mark with a last traded price, however old that price is. a16.py: 3.1% of recorded snapshots are SUSPENDED, a state the listed_k flag ignores.",
+     "effect": "Runs against data-1: real exits would fail part of the time and leave the back open to settlement. The size on returns is not measurable with BASIC data (no book). It affects the 'last' exits, 223 of the 327 chosen trades in the registered run (reports/antepost_data.md 4.8).",
+     "fix": "Discount exits by the recorded chance of a lay being available by band and days out, and treat a missing lay as stuck. Test only forward on recorded books."
+    },
+    {
+     "id": "data-5",
+     "title": "Two abandoned races are scored as run, with horses labelled as runners from other races",
+     "severity": "minor",
+     "where": "antepost/turnup.py usable_markets() and outcome(); antepost/phase0.py race_day_join (race chosen by most matched runners when there is no winner)",
+     "evidence": "a2.py, a5.py. 1.213087736 (Cross Country Chase, 13 Mar 2024) and 1.235922914 (Becher Chase, 7 Dec 2024) have no WINNER. The join put the first on the Ultima (the 12 Mar event), so 2 horses count as ran at the Ultima's BSP; it put the second on a race the day before, 1 horse. That the meetings were abandoned is my reading of the missing winner and the late void of the 12 remaining horses in each. The Becher's other 28 runners are HIDDEN, and 27 of those are labelled lost with their settlement unknown. 340 training rows in all.",
+     "effect": "Training only. Dropping them on top of data-3, on the 2026 test: turn-up log loss 0.601 to 0.612, calibration error 0.045 to 0.054, EV rule -71.5% (187 bets), trade-out -18.8% (250 trades). P(ran) no longer reaches 0.7 on any entry row. Removing 0.3% of the rows moves the EV return by 16 points, so these results are fragile. Verdicts are unchanged.",
+     "fix": "Require exactly one settled WINNER for a market to be used, and never pick the race by majority when there is none."
+    },
+    {
+     "id": "data-6",
+     "title": "Scratched horses that never traded are not flagged: 1.0 is only a proxy for Betfair's HIDDEN status",
+     "severity": "minor",
+     "where": "antepost/phase0.py APMarket.read (runner status transitions ignored) and runner_rows (out_k taken from LTP<1.01 only)",
+     "evidence": "a8.py, a18.py. In the recorded books every 1.0 LTP is on a HIDDEN runner (3,260 of 3,260 snapshots) and no ACTIVE runner has one. HIDDEN runners never show a back or a lay, and none returned to ACTIVE. 360 of 912 HIDDEN horses never traded, so carry no 1.0. In the 11 markets held in both sources, 198 of 435 HIDDEN horses have no marked_out_at. In the panel, 39.2% of rows are unpriced and unmarked, and an unknown share of them were already scratched.",
+     "effect": "No direct effect on trades, because unpriced horses are never backed. It inflates n_listed, blurs the turn-up model's unpriced rows, and puts known non-runners in the 'not marked out' log loss (0.723). The size is not measurable without re-reading the stream.",
+     "fix": "Record the time of each runner's HIDDEN status in the stream parser, define marked_out from it, and count only ACTIVE runners in n_listed. Whether the historic stream carries HIDDEN during a market's life is unverified; two markets show it as a final status."
+    },
+    {
+     "id": "data-7",
+     "title": "The handicap and jumps flags are often wrong and the festival flag is always zero",
+     "severity": "minor",
+     "where": "antepost/turnup.py:51-54 (HANDICAP, JUMPS) and the festival line in build_panel",
+     "evidence": "a1.py, a13.py, a14.py. Against the race type held in betfair_prices, handicap is wrong for 112 of 445 markets: 86 false (Gold Cup, Champion Chase, King George, July Cup) and 26 missed (Ebor, Britannia, Golden Mile, County Hurdle). Jumps is wrong for 26: 12 false (Ayr Gold Cup, Juddmonte International, because 'national' matches 'International') and 14 missed (Galway Plate, Coral Cup). Festival is 0 on all 444 markets with rows, because the final event name always carries a date.",
+     "effect": "Small. With correct flags and clean markets, walk-forward log loss in 2025 changes by -0.0022 (90% interval -0.0056 to +0.0021), so no resolved gain. The flags matter most for ballot risk (data-2), where the handicaps are.",
+     "fix": "Use the race type from the race record for training and a hand-checked list of race names for live use. Drop or redefine festival."
+    },
+    {
+     "id": "data-8",
+     "title": "Marks are counted back from the final off time, a small look-ahead where the date later moved",
+     "severity": "minor",
+     "where": "antepost/phase0.py runner_rows (t = off - delta, off from the last definition); event_name is also the last one",
+     "evidence": "a2.py, a18.py. 89 of the 445 used markets changed marketTime. In 43 the first and final times differ by more than 1 h, and in 23 by more than 12 h (median 2 days; extremes 38, 30 and 16 days: Golden Mile 2024, Futurity 2024, Cesarewitch 2026). Those 23 are mostly long-listed Cheltenham and Grand National markets and hold 12,248 of 113,035 panel rows (10.8%).",
+     "effect": "Dropping all 23 on top of the other clean-ups: AUC 0.851 to 0.844, price MAE 0.5345 to 0.5287, EV rule -71.9% to -70.5%, trade-out at p 0.6 / 30% target -18.1% to -17.5%. No verdict changes. This removes the rows rather than re-dating them, so it is only a rough bound.",
+     "fix": "Keep the full marketTime history in the market file and set t from the race date as known at the mark."
+    },
+    {
+     "id": "data-9",
+     "title": "The same horse is listed twice under two selection IDs in 27 cases",
+     "severity": "minor",
+     "where": "antepost/phase0.py race_day_join and turnup.build_panel (the duplicate check is on selection_id only)",
+     "evidence": "a4.py. 27 name pairs inside one market, for example two Iroko entries in the Turners 2024 (one matched by ID, one by name, both labelled ran at BSP 9.25), Ghostwriter, Quilixios and Kai Lung. The report's 'duplicates 0' is by selection ID.",
+     "effect": "Negligible on forecasts: log loss 0.6120 to 0.6121, price MAE 0.5343 to 0.5345. The chosen trade-out rule flips from p 0.6 / 30% to p 0.5 / 20% (-18.8% to -27.4%), which shows how unstable the choice made on 2025 is.",
+     "fix": "De-duplicate on market and normalised name, keeping the ID with trades, and report duplicates by name."
+    },
+    {
+     "id": "data-10",
+     "title": "The 2026 test is missing some major meetings; the dropped markets are otherwise explained",
+     "severity": "minor",
+     "where": "Historic Data bundle (truncated tar) via phase0.stream_bundle; turnup.usable_markets",
+     "evidence": "a3.py, a11.py, a18.py. GB/IE reconciliation: 469 markets, 467 joined, less 6 on two meetings missing from betfair_prices and 16 wholly removed, leaves 445, of which 444 have rows. For 2026 the bundle holds no market from York 20-22 Aug (Nunthorpe, Yorkshire Oaks and Ebor held in 2024 and 2025), the Haydock Sprint Cup or Irish Champion Stakes. After 24 Oct 2026 it has none of the 6 markets the recorder saw to 21 Nov. The tar ends early ('unexpected end of data after 904,002 files'). The wholly removed markets would add only 70 rows, all void.",
+     "effect": "The 2026 test is 142 races, not a full year. The direction of any bias cannot be measured with the data held.",
+     "fix": "Obtain a complete bundle for Aug-Dec 2026 and backfill Haydock 22 Nov 2025 and Leopardstown 31 Jan 2026 in betfair_prices."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "data-i1",
+     "title": "Replace the 3-class turn-up model with P(void) times P(ran | not void)",
+     "evidence": "a15.py, inside 2025 only: calibration error of P(ran) 0.012 v 0.059 on one half-year and 0.018 v 0.019 on the other; Brier 0.1221 v 0.1297 and 0.1361 v 0.1365.",
+     "expected_effect": "Likely clears the calibration bar the current model fails. It is a better forecast, not a profit: in the 2025 development read the EV rule gave -0.6% to -12.8% at thresholds 0 to 0.2, and all 12 trade-out rules lost 17% to 26%.",
+     "needs": "Code and a new ledger registration, then one read on races after the registration date."
+    },
+    {
+     "id": "data-i2",
+     "title": "Rebuild the panel under strict market rules",
+     "evidence": "a12.py. One settled WINNER, full-field win markets only, no duplicate names: 435 markets and 112,068 rows. The chosen rule and its return swing between variants, but every variant loses.",
+     "expected_effect": "Price MAE about 0.535 instead of 0.540 on the already-read 2026 races. No expected change to the sign of any return.",
+     "needs": "Code only."
+    },
+    {
+     "id": "data-i3",
+     "title": "Re-read the stream once for runner status, market status times and marketTime history",
+     "evidence": "Data-6 and data-8: 198 of 435 scratched horses in the overlap are unflagged, and 23 markets had their date moved by more than 12 h.",
+     "expected_effect": "Not measurable with the data held. It should sharpen the unpriced 39% of rows and remove the look-ahead.",
+     "needs": "Extract from the S3 bundle: per market, every (time, marketTime), (time, status) and (time, selection, runner status) change, plus runners dropped from the definition before the last message."
+    },
+    {
+     "id": "data-i4",
+     "title": "Model ballot risk from the declared field and the safety limit",
+     "evidence": "a5.py, a6.py. Voids fall almost entirely in oversubscribed handicaps: 175 of 247 in Ayr 2026, 35 to 45 in the Chester Cup, Wokingham, Royal Hunt Cup and Stewards Cup. A void returns the stake, so it is a free exit for a backer.",
+     "expected_effect": "Void rows are 36% of the model's 2026 log loss, so there is room in the forecast. The value for returns is not measurable yet: only 2026 follows the current settlement practice.",
+     "needs": "Official ratings or weights order, entries by stage and safety limits per race. None of these is in the data held."
+    },
+    {
+     "id": "data-i5",
+     "title": "Judge any future back-to-lay rule on recorded books only, with fills and missing lays counted",
+     "evidence": "a10.py, a18.py. At 5-10 the median touch round trip is 0.977/1.128, a cost of about 13%, and only 80% of priced horses show a lay; at 20-50 it is about 40% and 37%. Even at the touch all 12 trade-out rules lose.",
+     "expected_effect": "Crossing the spread is not profitable on any rule read here. Whether resting inside the spread is profitable is not measurable with the data held.",
+     "needs": "More recorded days, several snapshots a day around each entry stage, and the paper replay in antepost/paper.py run forward."
+    }
+   ],
+   "variants_tried": 214,
+   "not_checked": "Not possible with the data held:\n- Runners that disappeared from a market's final definition: the parser reads only the last one. The recorded books show 0 of 2,499 horses vanishing.\n- Which copy was kept when a market appears in more than one file (907 files, 585 markets, keep='last').\n- When each marketTime change happened, and how often a mark falls inside a suspension in the historic data.\n- Whether balloted horses settled LOSER in 2024-25 were refunded some other way.\n- The recent-runs features (days_since_run, runs_365, ran_14): name clashes, foreign namesakes and gaps in betfair_prices need the database.\n- The Derby 2026 BSPs imply 134% in total (Irish Grand National 2026: 112%). I could not check them against Betfair's own file.\n\nExtracts needed: the stream changes listed in idea data-i3, and from betfair_prices the race_date, event_id, event_name, track_bf, selection_id, horse_norm, bsp and win_lose for the joined race days.\n\nI did not verify outside the repo that the Cross Country Chase (13 Mar 2024) and Becher Chase (7 Dec 2024) were abandoned.\n\nvariants_tried (214) breaks down as: 5 panel versions x 17 rules read on 2026 (85) and on Jul-Dec 2025 (85); touch-cost reruns, 17 on 2026 and 5 on Jul-Dec 2025; and 22 development rules on Jul-Dec 2025. The 2026 reads were audits of the registered rules under corrected data or costs. No new rule was chosen or scored on 2026."
+  },
+  {
+   "k": "leakage",
+   "summary": "Both models reproduce: refitting on the saved panel gives turn-up predictions within 3e-16 and price predictions within 1e-14 of CI. All scripts are in review/leakage/ (run with python from that folder; lib.py is shared).\n\nIS THE SKILL REAL?\n(1) Turn-up: yes, but modest and overstated by its headline.\n- On priced horses 60-3 days out, P(ran) beats the price and days-out logistic (B2) in each walk-forward half: binary log loss -0.022 (2024H2), -0.023 (2025H1), -0.038 (2025H2), every 90% interval below zero. On 2026 it is -0.020.\n- Within-race AUC there is 0.743 v 0.719 on 2026.\n- It survives purging marks taken before the training cutoff, resampling whole meetings or weeks, and dropping month or n_listed.\n- The published multiclass gain (-0.097 v B1) is 63% void rows and 39% one race, the 2026 Ayr Gold Cup.\n(2) Price: not established.\n- 45% of the published gain over P2 comes from one invalid market, 'Grand National To Be Placed', where a place price is scored against the WIN SP.\n- With such markets removed everywhere, 2026 still passes (-0.013, interval -0.024 to -0.001). Walk-forward on 2024-25 shows no gain over P2 (+0.0008, interval -0.005 to +0.006).\n\nWHY CALIBRATION FAILS: underfitting, not overfitting. Early stopping reads a multiclass log loss that the drifting, rare void class dominates. It stops at 44 rounds, while P(ran) needs roughly 150-250. A separate binary P(ran) model fixes most of this on 2024-25: pooled calibration error 0.032 to 0.014, slope 1.16 to 1.03.\n\nIS IT PROFITABLE? No. The better-calibrated model still loses under the EV rule on 2024-25: -16% to -27% in four versions. It loses -4.4% (interval -13% to +5%) even filled at the last traded price with no spread. That is a loss with no resolved edge before costs.\n\nALSO: the published EV figure of about -64% is not a fair test, because 99 of its 130 bets were at a last traded price of 1000 with an assumed fill near 518. It is still a loss.\n\nLEAKAGE: I found no feature leak large enough to explain the turn-up skill. Clean or negligible:\n- No mark falls on or after race day.\n- The scheduled date disagrees with the race day used in 2 of 444 markets.\n- 108 of 34,719 test rows at 60-3 days fall before 2026, so they saw a model trained partly on later races.\n- No REMOVED horse is labelled as having run.",
+   "findings": [
+    {
+     "id": "leakage-1",
+     "title": "Turn-up calibration fails because the model is underfitted: early stopping reads a multiclass loss dominated by the void class",
+     "severity": "major",
+     "where": "antepost/turnup.py:259-268 (fit_gbm) and evaluate(); same pattern in antepost/paper.py train_frozen",
+     "evidence": "g_calib.py. Fitted to Jun 2025 and scored on Jul-Dec 2025: early stop is 44 rounds at learning rate 0.03. From 44 to 250 rounds, void-row log loss rises 4.57 to 5.90 while non-void falls 0.461 to 0.439 and binary P(ran) log loss falls 0.4396 to 0.4233. Calibration slope goes 1.47 to 1.02 and ECE 0.042 to 0.019. The published 2026 predictions show the same under-dispersion: slope 1.575 (B2 1.07), 1.41 on priced rows, d3 predicted 0.551 v observed 0.672. At P(ran) >= 0.6 on 2026 the model says 0.671 and 0.831 ran (2,228 rows, k_misc.py).",
+     "effect": "This is the cause of the registered FAIL (ECE 0.047 v bar 0.029). Every p threshold and EV is read off compressed probabilities: too low for likely runners, too high for no-hopers (bottom decile predicts 0.045, observed 0.000). Walk-forward on 2024-25, a separate binary model improves binary log loss by -0.0077 (interval -0.0107 to -0.0049) and ECE 0.032 to 0.014 (j_fix.py).",
+     "fix": "Fit P(ran) as its own binary model, early-stopped on its own loss, and handle void separately. Register it before scoring on forward races, not on 2026 again."
+    },
+    {
+     "id": "leakage-2",
+     "title": "Place and 'without favourite' markets are treated as WIN markets; one of them supplies 45% of the published price-model gain",
+     "severity": "major",
+     "where": "antepost/turnup.py usable_markets/build_panel (no market_name filter); antepost/price.py price_rows; ev.py and tradeout.py settle at the WIN BSP",
+     "evidence": "f_side.py and c_void.py. Seven of 444 panel markets are side markets: three 'Grand National To Be Placed' (def_numberOfWinners 4, 1/LTP sums of 4.99 and 5.26 at d3 v a median 1.08 elsewhere) and four 'w/o X'. The target is the WIN race BSP: median log(BSP/LTP) is +1.66 in the place markets v -0.15 overall. In 2026 one place market is 67 of 6,508 price rows with a mean difference of -0.854. It supplies 44.6% of the total gain v P2 and 31.6% v P1.",
+     "effect": "Published price gain v P2 falls from -0.0197 to -0.0110 on the same predictions without those 67 rows (interval -0.0196 to -0.0029). Refit with all side markets removed: MAE 0.5348 v 0.5478, difference -0.0131 (-0.0238 to -0.0011). The registered PASS stands but only just. Trade-out is unaffected: 1 of 327 trades, -22.86% to -22.87%.",
+     "fix": "Keep only def_numberOfWinners == 1 and drop names matching 'To Be Placed' or 'w/o'. Add a data check that 1/LTP near the close sums to about 1."
+    },
+    {
+     "id": "leakage-3",
+     "title": "The price model's skill does not hold up in walk-forward on 2024-25",
+     "severity": "major",
+     "where": "antepost/price.py price(); reports/antepost_data.md 4.8 'The price model still beats simple shifts of the price'",
+     "evidence": "e2_price_noside.py (side markets removed, folds 2024H2 / 2025H1 / 2025H2, meeting bootstrap). Full LightGBM minus P2 in MAE: -0.0038 (-0.0156 to +0.0116), +0.0076 (-0.0003 to +0.0146), -0.0077 (-0.0143 to -0.0007). Pooled +0.0008 (-0.0051 to +0.0064). A linear model on price, days out, share and number priced (P4) gets -0.0019 (-0.0035 to -0.0004). With side markets left in (e_price.py), pooled is -0.0046 (-0.0142 to +0.0033). Concordance is no better than the raw price in any clean fold (for example 0.693 v 0.694 in 2025H2). The 2026 window was also read twice, by the 1119 and 1123 registrations.",
+     "effect": "The published 0.540 v 0.560 improvement should be read as unproven. At best it is about 2% of MAE from 2025H2 onward and nil before. It does not rank horses better than the ante-post price.",
+     "fix": "Use P2 or P4 as the production price stage unless the LightGBM beats P4 on forward races. Report the walk-forward folds beside any single-window result."
+    },
+    {
+     "id": "leakage-4",
+     "title": "The headline turn-up gain is mostly the void class and one race; void is a drifting Betfair settlement label",
+     "severity": "major",
+     "where": "antepost/turnup.py outcome(), evaluate(); reports/antepost_data.md 4.8 (log loss 0.605 v 0.702)",
+     "evidence": "g_calib.py, k_misc.py, c_void.py. Void rows (8% of test) are 62.7% of the gain v B1. The 2026 Ayr Gold Cup alone (175 of 247 void) is 39.2%. Without it the gain is -0.061 (-0.090 to -0.036); on non-void rows it is -0.039. Void share of rows: 1.9% train, 4.5% valid, 8.0% test. The same races flip: Ayr Gold Cup 0 of 224 void in 2024, 94 of 253 in 2025, 175 of 247 in 2026; Royal Hunt Cup 21, 0, 44; Stewards Cup 0, 0, 35. On backable rows (priced, 60-3 days) the binary P(ran) gain v B2 is -0.0196 (-0.0268 to -0.0122), and v B1 -0.0161.",
+     "effect": "The skill relevant to a back is about 3% of log loss (0.5805 v 0.6001), not the 14-15% the multiclass figures suggest. The calibrator FAIL is also void: calibrating improves binary P(ran) log loss by -0.0132 (-0.0161 to -0.0102), but swings from -0.049 (Ayr) to +0.011 (Northumberland Plate) per race on the multiclass mean.",
+     "fix": "Report binary P(ran) on priced, not-marked-out rows as the primary score, with within-race AUC. Check from the raw stream files and Betfair settlement whether balloted horses in 2024-25 markets with no void were really settled as losers. I could not check this."
+    },
+    {
+     "id": "leakage-5",
+     "title": "The EV rule's published result is a test of last traded prices of 1000, not of tradable prices",
+     "severity": "major",
+     "where": "antepost/ev.py fill_price() and score(); band b5 = 50 to 1001",
+     "evidence": "n_ev1000.py and l_1000.py. 99 of the 130 bets on 2026 are at LTP >= 990 (12 races, 95 lost, ROI -61.6%) with an assumed median fill of 518.5. 1,386 priced panel rows carry LTP 1000 (5.6% ran). In the recorded books, active horses with LTP 1000 have a median best back of 100 (10th percentile 20). The other 31 bets return -70.8%, 21 of them also at long prices (LTP about 340 to 960). Only 10 bets are at an LTP under 50.",
+     "effect": "The published -64% to -66% is a real loss but says almost nothing about the EV idea at normal prices. It comes from leakage-1's probability floor (mean P(ran) 0.112 on these 99 bets, 4 ran) multiplied by a fictional fill. The few winners in that band, such as two Gold Cup bets worth +18.1, are fictional too.",
+     "fix": "Exclude LTP >= 990, and in any forward test require a real recorded best back rather than an LTP-derived fill."
+    },
+    {
+     "id": "leakage-6",
+     "title": "The frozen model used by the paper replay and weekly look-back is a different, much weaker model than the one tested",
+     "severity": "major",
+     "where": "antepost/paper.py:68-69 SNAP_FEATURES, train_frozen(); used by antepost/recent.py",
+     "evidence": "j_fix.py, races to 31 Dec 2025, priced rows, side markets out. Gain v B2 in binary log loss: tested feature set -0.0289, SNAP_FEATURES -0.0115. The difference is +0.0174 (0.0138 to 0.0210). SNAP drops age, trades so far, suspensions, price changes and days listed. The served model has 195 rounds v 44 in the test (i_frozen.py; antepost_recent.json), so P_MIN 0.6, chosen on the 44-round model, does not mean the same thing.",
+     "effect": "About 60% of the turn-up edge over the price is lost in the only forward evidence being collected. The weekly picks and the registered paper test (reading 1 Jul 2027) do not test the model that passed the comparisons.",
+     "fix": "Derive age, days_listed and the last price change from the daily snapshots. SNAP plus those three, as a binary model, recovers to -0.0351 v B2. Register it as a new forward test rather than changing the running one."
+    },
+    {
+     "id": "leakage-7",
+     "title": "The weekly CI job rescores every 'read once' test, and the EV and trade-out numbers drift",
+     "severity": "minor",
+     "where": ".github/workflows/antepost-research.yml (Turn-up, Calibration, EV and Trade-out steps run on every dispatch or push); antepost/ev.py spread_by_band(books)",
+     "evidence": "h_rules_dsr.py, truncating the recorded books at four dates. EV: 163 bets -63.2% (books to 17 Nov), 144 / -66.0% (22 Nov, equal to the registered run), 131 / -63.3% (14 Dec), 130 / -63.8% (27 Dec). Trade-out: -23.8%, -22.5%, -22.8%, -22.9%. The chosen rule never changes. The b5 spread moved 1.53 to 1.86 and b0 0.36 to 0.23 to 0.30. Turn-up and price scores do not move.",
+     "effect": "No verdict flips, but the registered numbers can no longer be reproduced from the current artifact, and 2026 is re-read weekly. The same 2026 window has already been read under two registrations.",
+     "fix": "Pin the spread table and artifact hash used at registration. Run the registered steps only on an explicit input, and leave only phase0 and recent in the weekly job."
+    },
+    {
+     "id": "leakage-8",
+     "title": "Race flags are wrong: 'festival' is always 0 and 'handicap' misses real handicaps and flags Grade 1 races",
+     "severity": "minor",
+     "where": "antepost/turnup.py:50-52 (HANDICAP, JUMPS regexes) and the festival line in build_panel",
+     "evidence": "c_void.py: festival is 0 in all 444 markets, because every event name carries a day. Flagged handicap=1: Champion Chase, Gold Cup, July Cup, Juddmonte International, King George VI Chase, Coronation Cup. Flagged 0: Skybet Ebor, Britannia, Golden Mile, Galway Hurdle, Betfair Hurdle, Duke Of Edinburgh, Johnny Henderson Grand Annual. In 2026H1, 191 void horses sit in 16 races flagged non-handicap. Jumps=0 includes Coral Cup and Irish Arkle.",
+     "effect": "The one flag that should tell the model where ballots happen is noisy, and one registered feature is dead. The effect on P(ran) is small: dropping all race flags and month moves priced log loss by +0.013, -0.002 and +0.005 across the three halves.",
+     "fix": "Take handicap, code and class from race_results for the race joined, or from a hand-checked race-name table."
+    },
+    {
+     "id": "leakage-9",
+     "title": "'Month' and 'n_listed' are unstable features that add nothing reliable out of sample",
+     "severity": "minor",
+     "where": "antepost/turnup.py FEATURES",
+     "evidence": "d_wf.py, races to 31 Dec 2025, effect of dropping the feature on priced binary log loss (positive = worse). Month: +0.0117 (2024H2), -0.0085 (2025H1), +0.0042 (2025H2). n_listed and n_priced: -0.0039, -0.0006, -0.0053 (better in all three). As a binary model with and without month, the pooled gain v B2 is -0.0368 v -0.0366 (j_fix.py). By contrast, dropping age, trades so far and suspensions costs +0.010 to +0.013 in every half.",
+     "effect": "Not leakage, and the turn-up skill does not depend on them. They rank 4th and 6th in gain and can act as a race identifier (Ayr Gold Cup: 224, 253, 247 listed).",
+     "fix": "Drop month, n_listed and n_priced from the P(ran) model in the next registration."
+    },
+    {
+     "id": "leakage-10",
+     "title": "The deflated Sharpe bar is set too low by using the spread of a few near-identical rules, and one window is reused for five choices",
+     "severity": "minor",
+     "where": "research/overfit.py dsr_check as called from antepost/tradeout.py and ev.py; Jul-Dec 2025 split in turnup.py, price.py, ev.py, tradeout.py",
+     "evidence": "h_rules_dsr.py: for the trade-out, sr_variance comes from 12 heavily overlapping rules = 0.0084, below the no-edge sampling variance 1/(n-1) = 0.0120. The bar is 0.274 instead of 0.328 for 408 trials. The EV rule has 15 races, under MIN_OBS 30, so its DSR could never be computed, and its threshold came from a fallback on 8 validation bets. Jul-Dec 2025 (68 races) sets turn-up rounds, price rounds, price error mean and sd, the calibrator, and the rule choice.",
+     "effect": "No verdict changes, since both rules lose heavily (trade-out per-race Sharpe -0.72). It would favour a false pass for a marginal rule. I see no optimism from window reuse: the chosen trade-out made -22.3% on validation v -22.9% on 2026.",
+     "fix": "Use max(observed variance, 1/(n-1)). Choose rounds by grouped cross-validation inside training so Jul-Dec 2025 is used only for rule choice. Require a minimum number of validation races before registering a rule."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "leakage-i1",
+     "title": "Replace the multiclass turn-up model with a binary P(ran) model on clean WIN markets, without month",
+     "evidence": "j_fix.py, walk-forward 2024H2 to 2025H2, 19,097 priced rows at 60-3 days, meeting bootstrap: gain v B2 -0.0368 (-0.0463 to -0.0289) against -0.0289 for the model as run.",
+     "expected_effect": "Binary log loss -0.0079 v the current model (-0.0109 to -0.0051); ECE 0.032 to 0.016; slope 1.16 to 1.05. Forecast quality only, no profit implied.",
+     "needs": "Code, plus a new registration scored on races after 24 Oct 2026. Do not rescore on 2026 H1/H2."
+    },
+    {
+     "id": "leakage-i2",
+     "title": "Be plain with the owner: fixing the model does not make the EV back-then-lay-at-SP rule profitable",
+     "evidence": "m_ev_dev.py, walk-forward 1 Jul 2024 to 31 Dec 2025, purged marks, 9 variants read. Current models: -20.0% to -40.9%. Binary P(ran): -16.1% (246 bets, 100 races, -23.0% to -8.8%) with LTP capped at 50 and threshold 0; -20.4% at threshold 0.10; -19.6% and -27.0% with no cap. The same 246 bets filled at the LTP with no spread: -4.4% (-13.0% to +4.9%).",
+     "expected_effect": "Loss shrinks from about -20% to about -16% at the same cap and threshold (intervals overlap; the difference was not tested). It stays negative. Even at zero spread no edge is resolved.",
+     "needs": "Owner decision on whether to keep funding rule search here. My reading is that the forecast edge is smaller than the round-trip cost."
+    },
+    {
+     "id": "leakage-i3",
+     "title": "Rebuild the snapshot model with price age, days listed and last price change from the daily books",
+     "evidence": "j_fix.py: SNAP multiclass -0.0115 v B2; SNAP plus age, days_listed and chg_prev as a binary model -0.0351 (-0.0443 to -0.0274), ECE 0.011.",
+     "expected_effect": "Roughly triples the served model's log-loss edge over the price on 2024-25. The effect on resting-order returns is not measurable with data held (3 filled trades).",
+     "needs": "Code to derive the features from the recorded books. Age is censored at 7 Oct 2026, when recording began. New registration beside the running paper test."
+    },
+    {
+     "id": "leakage-i4",
+     "title": "Use a simple linear price stage (price, days out, share, number priced) instead of LightGBM",
+     "evidence": "e2_price_noside.py: pooled walk-forward v P2 is -0.0019 (-0.0035 to -0.0004) for the linear model and +0.0008 (-0.0051 to +0.0064) for LightGBM.",
+     "expected_effect": "MAE about 0.002 better than P2 and no worse than LightGBM on 2024-25, with far fewer ways to overfit.",
+     "needs": "Code; compare on forward races against LightGBM."
+    },
+    {
+     "id": "leakage-i5",
+     "title": "Settle what 'void' means before modelling it",
+     "evidence": "c_void.py: big ballot handicaps show 0 REMOVED horses in some years and 20-70% in others (Ayr Gold Cup 0/224, 94/253, 175/247; Royal Hunt Cup 21/88, 0/109, 44/104).",
+     "expected_effect": "Not measurable with data held. If balloted horses in the zero-void markets were really void, 'lost' is overstated and those backs were scored -1 instead of 0.",
+     "needs": "An extract of the raw Historic Data stream for about 10 of these markets (full marketDefinition history, runner status and removalDate), plus declared and balloted lists for the same races."
+    },
+    {
+     "id": "leakage-i6",
+     "title": "Validate by rolling half-seasons with meeting-level resampling, and reserve races after 24 Oct 2026 as the only untouched test",
+     "evidence": "2026 has been read by the 1119 and 1123 registrations and re-read weekly. Walk-forward folds exposed the price-model weakness that the single 2026 window hid. Meeting and week clustering gave similar intervals to race clustering for turn-up, so the race bootstrap is adequate there (b_repro.py).",
+     "expected_effect": "No change to skill; prevents another pass that rests on one market or one race.",
+     "needs": "Code, and a leave-one-race-out influence line in every report (largest single-race share of the gain)."
+    }
+   ],
+   "variants_tried": 9,
+   "not_checked": "- The 9 variants counted are new rules on 2024-25 (m_ev_dev.py). I also re-read, without counting as new rules: the already registered 5 EV thresholds and 12 trade-out rules at four spread-table dates, and subsets of the published 2026 EV and trade-out results (LTP >= 990, the place market).\n- The database is not available here, so I could not verify the race-day join, days_since_run / runs_365 name matching, or whether horses were matched to the wrong namesake. For a check I would need the betfair_prices WIN rows (race_date, event_id, selection_id, horse_norm, bsp, win_lose) for the panel's horse names from Dec 2022 onward.\n- Raw stream files are not available. I could not check whether horses dropped from a market's final definition are missing from the panel (possible survivorship, since runner_rows iterates only the final definition), nor when each market_time change was published. 23 of 444 markets moved by half a day or more over their life, and marks are placed from the final time.\n- The served look-back model could be refitted with the same rounds and rows, but not matched by hash, because I set num_threads=1, which is written into the model text. Its p_ran on snapshots was compared only with the horses' own-run features blank, because those need the database.\n- Train and serve definitions of n_listed differ (HIDDEN horses are excluded when serving); this changed only 535 v 528 eligible horse-days at P(ran) >= 0.6, so I did not raise it as a finding.\n- I did not score any new model on 2026. The 2026 refits in f_side.py are the published models with the invalid markets removed.\n- Fill realism, spreads and the resting-order replay were not reviewed beyond the LTP 1000 check."
+  },
+  {
+   "k": "sim",
+   "summary": "No. On the simulation evidence this model cannot be made profitable by fixing the simulator or by changing how trades are filled or closed.\n\n**Arithmetic.** My separate implementation of ev.py and tradeout.py matches the published results. All 24 trade-out cells (12 rules on Jul-Dec 2025 and on 2026) agree trade by trade to 1e-15. All 10 EV cells agree on bets, ROI and interval. My replay of the resting orders gives the same 12 cancelled, 3 crossed, 1 stuck, -32.6%. Equal green A/L-1, one 2% commission on the net, void = 0 and lost = -1 are all correct.\n\n**Defects.** The faults are in fill prices, hindsight in the weekly look-back and test design.\n- Published trade-out on 2026: -22.9%. Corrected range: -17.8% to -23.6%.\n- EV rule on 2026: -63.8% published, -52.2% with fills measured from the recorded books.\n- Look-back 'trade out' on the 9 settled picks: -12.6% published, -2.4% with the hindsight exit removed (90% -43% to +57%, 4 races, so no information).\n- The 28 Dec run's own total of -0.90 on 14 picks leaves out two picks Betfair had marked out. At -1 each it is -2.90 on 16.\n\n**Why it loses.** With no spread charged at all, the trade-out makes about nothing: +1.1% on 2026 (90% -3.0% to +5.5%) and +0.2% walk-forward on Jul 2024-Dec 2025. One real round trip costs about 20-25%. Holding the turn-up picks to the SP is the least bad exit, but still loses 7-16% walk-forward at measured back prices, and 5-13% even if every back filled at the last traded price. Resting orders fill mainly when the price is moving against the back.\n\n**What could change the answer.** Either a turn-up or price signal about 5-10 points better per GBP1 at a price actually on offer, or resting fills proven on intraday books. Neither is in the data held.",
+   "findings": [
+    {
+     "id": "sim-1",
+     "title": "The fill model puts the last traded price at mid-spread; in the recorded books it sits next to the best back",
+     "severity": "major",
+     "where": "antepost/ev.py:69-74 fill_price; antepost/tradeout.py:59-61, 97, 119 half_spread",
+     "evidence": "review/sim/fillcheck.py, cost.py, realfill.py on recorded_books.parquet, GB/IE, 2.3-60 days out. Median back1/LTP by band 1-3, 3-5, 5-10, 10-20, 20-50, 50+: 0.993, 0.978, 0.976, 0.944, 0.889, 0.700. The code charges 0.871, 0.921, 0.912, 0.842, 0.687, 0.519. Median lay1/LTP: 1.29, 1.09, 1.19, 1.30, 1.55, 2.23. For horses at P(ran) >= 0.6 (approximate snapshot model without run history), per-horse mean: entry back1/LTP 0.997 against 0.891 charged; exit LTP/lay1 0.805 against 0.889 charged.",
+     "effect": "The entry is overcharged by about 10 points and the exit undercharged by about 8. They roughly cancel in the trade-out: 2026 -22.9% published, -23.6% (90% -26.8% to -20.0%) with measured fills. They do not cancel in the EV rule, which pays only the entry: at theta 0 on 2026, 130 bets at -63.8% become 264 bets in 29 races at -52.2% (-69.3% to -20.9%); Jul-Dec 2025, 8 bets at -50.9% become 49 at -37.2%. Still a clear loss.",
+     "fix": "Charge each leg from its own measured ratio by price band: back1/LTP for entries, LTP/lay1 for exits, on snapshots at the matching days out, each horse counted once. Register the tables before use."
+    },
+    {
+     "id": "sim-2",
+     "title": "The trade-out has no edge before costs, so the spread is not the only thing killing it",
+     "severity": "major",
+     "where": "reports/antepost_data.md s.4.8 ('The round trip is what kills it'); antepost/tradeout.py",
+     "evidence": "review/sim/fixes.py: published rule (0.6, 30%) with both legs at the last traded price, 2% commission kept: 2026 +1.1% (90% -3.0% to +5.5%), 327 trades; Jul-Dec 2025 -1.8% (-8.9% to +5.7%). ROI on 2026 at 0, 25, 50, 75, 100% of the charged half-spread: +1.1%, -6.2%, -12.4%, -18.0%, -22.9%. review/sim/extra.py, walk-forward Jul 2024-Dec 2025, no spread: p 0.6 +0.2% (-3.5% to +4.1%), 836 trades in 177 races; p 0.7 +4.6% (-0.05% to +8.9%), 375 trades in 116 races.",
+     "effect": "The ceiling is about 0 to +5% per GBP1 with free, certain fills. The rule already loses 6% when only a quarter of the half-spread is paid. No spread correction makes the published result positive.",
+     "fix": "State the gross and break-even cost beside every net result. Test no further exit rule on this signal unless the gross return clears a stated cost with its interval."
+    },
+    {
+     "id": "sim-3",
+     "title": "The simulator assumes a lay is always there at the exit; for these horses 37% of late snapshots have none",
+     "severity": "major",
+     "where": "antepost/tradeout.py:103-120 (any last traded price at a later mark is an exit)",
+     "evidence": "review/sim/cost.py: horses once at P(ran) >= 0.6 (approximate snapshot model), days out 2.3-3.8: 89 active priced horse-days, 52 horses, 15 races, 62.9% with a real best lay (under 1000); 52% at 2.3-7.5 days. Where there is a lay, 22% are over 1.5 times the last traded price and the median best size is GBP14.79 (review/sim/exits.py).",
+     "effect": "With measured fills and 37% of exits unavailable and held to the SP, the published rule returns -17.8% on 2026 (90% -20.9% to -14.7%) and -21.2% on Jul-Dec 2025, against -22.9% and -22.3%. It improves because holding to the SP is cheaper than crossing (sim-idea-1), not because the exit works. The missing lays are assumed random; if they fall on likely non-runners the result is worse.",
+     "fix": "Model exit availability by band and days out, hold to the SP when no lay is there, and report the share of exits that rest on a lay being present."
+    },
+    {
+     "id": "sim-4",
+     "title": "The weekly look-back's trade-out chooses its exit day with hindsight",
+     "severity": "major",
+     "where": "antepost/recent.py:67-74 last_exit, 82-99 score",
+     "evidence": "last_exit keeps the last snapshot with a lay, known only afterwards. review/sim/recent_own.py and extra.py: Blueking D'oroux is exited on 8 Nov at 8.4, but his market was open to 11 Nov with no lay (1000) on that day. Salver is exited on 17 Nov at 21, with the market open on 18 Nov and no lay. My rule: first open snapshot at 3.0 days out or less, held to the SP if there is no lay.",
+     "effect": "The 9 settled picks move from -GBP1.14 (-12.6%) to -GBP0.22 (-2.4%; 90% race interval -43% to +57%, 4 races). Two trades change: Blueking D'oroux +0.117 to +0.934, Salver -0.600 to -0.495. The direction is luck; the interval says there is no information either way.",
+     "fix": "Fix the exit by the clock (first open snapshot at or inside 3 days), send no-lay cases to hold, and correct every row of reports/antepost_weekly.md."
+    },
+    {
+     "id": "sim-5",
+     "title": "Marked-out picks drop out of the look-back total, and exits 12 days early are scored as normal",
+     "severity": "major",
+     "where": "antepost/recent.py:87-98 (stuck takes ret_hold, NaN when the race is unjoined), 104 (table drops NaN)",
+     "evidence": "antepost_recent.json picks.cross = -GBP0.90 on 14. Final Demand and Shuffle The Deck are 'stuck' with NaN and left out; the 25 Dec books show both HIDDEN with last traded 1.0 (review/sim/recent_own.py). The five Christmas picks that were scored all exit on 14 Dec, 11.7-12.7 days before the off, because there are no snapshots from 15 to 24 Dec.",
+     "effect": "The run total counts only survivors. With the two marked-out picks at -1 it is -GBP2.90 on 16 (-18.1%), not -GBP0.90 on 14 (-6.5%). The weekly report already sets the Christmas exits aside by hand, but the JSON and the code do not, and field.cross (-GBP3.33 on 22) has the same fault.",
+     "fix": "Score a trade-out only when a snapshot exists at 3.0 days out or less, else label it 'no exit data'. Settle hold and trade-out on the same set of picks, and count a horse at LTP 1.0/HIDDEN as provisionally lost."
+    },
+    {
+     "id": "sim-6",
+     "title": "The recording gap turns open paper positions into 'stuck' in the registered forward test",
+     "severity": "major",
+     "where": "antepost/paper.py:209-227 replay (stuck when the next snapshot is not active/open), 199-207 (fill read before the 7-day expiry)",
+     "evidence": "review/sim/extra.py replays the recorded books with an approximate frozen model (run history needs the database, so counts are indicative): 16 forward orders from 24 Nov, 12 cancelled and 4 filled; all 4 filled positions close as 'stuck' on 25 or 26 Dec, the first snapshots after the gap. The same order on Final Demand is the 'stuck' one in antepost_recent.json. Separately, a fill seen on the first snapshot after a gap would be accepted even if the order had passed its 7 days; I found no such case in the data.",
+     "effect": "All 4 forward fills so far in my approximate replay would settle by the hold route, not by the registered exit at 3 days. The first forward returns will measure the outage, not the rule. Size unknown until the races are joined.",
+     "fix": "Add a status 'no data' for a position whose 3-day exit falls in a gap of over 1 day, report it apart, and check expiry before fill. This is a change to a registered test, so it needs a ledger note before any forward return is read."
+    },
+    {
+     "id": "sim-7",
+     "title": "The EV threshold falls back to the lowest value on 8 development bets, and the '100 bets' bar is met by a few races",
+     "severity": "major",
+     "where": "antepost/ev.py:178-179 (theta fallback), 211 (bets >= 100)",
+     "evidence": "antepost_ev.json: Jul-Dec 2025 has 8 bets in 5 races at theta 0, all thresholds lose, so theta defaults to 0. On 2026 (review/sim/extra.py): 88 of 130 bets sit in 4 races and 101 in 5 (Cheltenham championship races); equal weight by race gives +8.0%, equal weight by bet -63.8%. review/sim/fixes.py: mean P(ran) 0.154 against 0.077 realised, mean predicted A/BSP 10.7 against 4.8 for those that ran.",
+     "effect": "The -64% is mostly five Cheltenham races 45-60 days out. The verdict FAIL is right, but the size of the loss is poorly measured (15 races) and should not be quoted as the rule's return. The predicted +24.0% EV is selection of both models' errors at long prices.",
+     "fix": "No bet when no threshold is positive on development data. Set the bar in races (say 100), not bets, and cap exposure per race."
+    },
+    {
+     "id": "sim-8",
+     "title": "The spread table is re-estimated from new books each run, so a 'read once' result keeps moving",
+     "severity": "minor",
+     "where": "antepost/ev.py:53-66 spread_by_band; workflow steps that rerun EV and trade-out",
+     "evidence": "review/sim/extra.py: books cut at 17 Nov, 22 Nov and 27 Dec 2026 give 163, 144 and 130 EV bets with ROI -63.2%, -66.0% and -63.8%, and trade-out -23.8%, -22.5% and -22.9%. The 22 Nov cut reproduces the ledger's 23 Nov reading (144 bets in 16 races, -66.0%; -22.5%) exactly. Medians pool daily rows: per-horse equal weighting gives 0.31 for 5-10 against 0.19 used, and 1.50 for 3-5 against 0.17.",
+     "effect": "Bets differ by 14 and ROI by up to 2.2 points between runs of the same registered rule. The table comes from Oct-Dec 2026, after every race it is applied to.",
+     "fix": "Freeze the spread table with a hash in the registration. Weight each horse once and publish the horse count per band."
+    },
+    {
+     "id": "sim-9",
+     "title": "A 'last mark' exit uses knowledge that the market will be shut by the next mark",
+     "severity": "minor",
+     "where": "antepost/tradeout.py:112-113 (i == len(later) - 1)",
+     "evidence": "review/sim/stale.py and fixes.py: 20 of 327 trades on 2026 and 11 of 135 on Jul-Dec 2025 are laid at the 7-day mark because no 3-day mark is listed; in the cases printed the markets closed 77-103 hours out. 5.1% of GB/IE markets closed over 72 hours before the off (review/sim/paper_own.py).",
+     "effect": "Held to the SP instead, 2026 goes from -22.9% to -22.1% and Jul-Dec 2025 from -22.3% to -21.9%. Negligible here.",
+     "fix": "Exit at the 7-day mark by rule, or treat a missing 3-day mark as no exit."
+    },
+    {
+     "id": "sim-10",
+     "title": "Paper fill inference is safe but incomplete, and the fills it does find are adversely selected",
+     "severity": "minor",
+     "where": "antepost/paper.py:160-172 traded_since, 199-203",
+     "evidence": "A new last trade above the resting back price does imply a fill by price priority. But one snapshot a day misses trades through the order that came back: on 58% of 909 two-sided horse-days the price changed and ended at or under the order (review/sim/exits.py). Rule fill rate per day: 7.8% on all books, 16.8% at spreads up to 20% (review/sim/paper_own.py). After a fill the book mid is +0.23 log higher next day, against -0.03 with no fill. On the 16 look-back picks, the 4 filled average -53.7% crossed out and the 12 unfilled -6.3% (marked-out picks at -1). The fills cover only 38 horses in 6 races.",
+     "effect": "The replay undercounts fills and catches mostly the bad ones, so its -32.6% on 3 trades is biased low by an amount that cannot be measured from daily books. The adverse selection itself is real: the back is filled about 10% under the next day's mid.",
+     "fix": "Record the ante-post books several times a day before any reading, and report the replay as a lower bound with an upper bound that fills whenever the price changed."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "sim-idea-1",
+     "title": "Close at the race-day SP rather than crossing the ante-post ask",
+     "evidence": "review/sim/exits.py, walk-forward Jul 2024-Dec 2025, same entries, measured back1 and lay1 ratios: p 0.6 (836 bets, 177 races) cross -26.2%, hold to the SP -10.0%; p 0.7 (375 bets, 116 races) -24.1% against -7.2%. Crossing only matches holding if the lay is within about 5-6% of the last traded price (LTP/lay1 of 0.945-0.951); it is about 0.78 for these horses.",
+     "expected_effect": "+16.2 points per GBP1 at p 0.6 (90% +13.4 to +19.1) and +16.9 at p 0.7 (+14.0 to +19.7) over crossing. Still a loss: -10.0% (-14.2% to -5.7%) and -7.2% (-11.7% to -2.9%).",
+     "needs": "Code: cross only when lay1 is within about 5% of the last traded price, else hold. A new registration. It keeps back first, then lay. The owner should know that a non-runner costs the whole stake."
+    },
+    {
+     "id": "sim-idea-2",
+     "title": "Treat turn-up picks held to the SP as a benchmark, not a strategy",
+     "evidence": "review/sim/realfill.py, walk-forward Jul 2024-Dec 2025 at measured back prices: P(ran) at least 0.5, 0.6, 0.7, 0.8 returns -16.2%, -10.0%, -7.2%, -13.5% on 1,473, 836, 375 and 66 bets. At the last traded price: -12.1%, -6.7%, -4.9%, -12.9%.",
+     "expected_effect": "None positive: every interval at measured prices is wholly below zero. The look-back's +4.1% on 9 picks is not evidence against this.",
+     "needs": "Nothing further on this data. Any new model must beat these four numbers on the same walk-forward folds first."
+    },
+    {
+     "id": "sim-idea-3",
+     "title": "Record the ante-post books several times a day, with a gap alarm",
+     "evidence": "One snapshot a day on all 72 days held; none 15-24 Dec. The last traded price changed between consecutive daily snapshots on 66% of two-sided horse-days (77% at spreads up to 20%), so the path inside the day decides whether a resting order filled (review/sim/paper_own.py).",
+     "expected_effect": "Not measurable with data held. It is the only way to test resting entries and exits, where the no-spread ceiling is about 0 to +5%.",
+     "needs": "Owner decision and recorder change (betfair_recorder.py is the live horse recorder, so a separate job is safer); the UK server; a check that alerts when a day is missing."
+    },
+    {
+     "id": "sim-idea-4",
+     "title": "Rest the exit lay near the last traded price, with the SP as the fallback",
+     "evidence": "review/sim/exits.py: if every exit filled at the last traded price, the walk-forward return is -5.0% (90% -8.2% to -1.4%) at p 0.6 and -2.5% (-6.5% to +1.5%) at p 0.7, against -10.0% and -7.2% held to the SP.",
+     "expected_effect": "At most +5 points over holding, assuming certain fills. Real fills are partial and adverse, so less. Not enough for a profit.",
+     "needs": "Intraday books (sim-idea-3) and a preregistration."
+    },
+    {
+     "id": "sim-idea-5",
+     "title": "One measured-cost simulator shared by ev, tradeout, paper and recent",
+     "evidence": "The four files price fills in three different ways (half-median spread, best back/lay, one tick inside), and only two handle a missing lay. Findings sim-1, 3, 4, 5, 6 and 9 all come from that.",
+     "expected_effect": "No profit effect. It moves published numbers by 0 to 12 points (trade-out -22.9% to between -17.8% and -23.6%; EV rule -63.8% to -52.2%) and removes hindsight from the weekly report.",
+     "needs": "Code and tests: a clock-based exit, a no-lay branch, a no-data branch, frozen cost tables, and gross and net printed side by side."
+    },
+    {
+     "id": "sim-idea-6",
+     "title": "A go/no-go gate on gross return before any further rule search",
+     "evidence": "The gross ceiling of the trade-out is +0.2% (90% -3.5% to +4.1%) at p 0.6 and +4.6% (-0.05% to +8.9%) at p 0.7, walk-forward with free fills, against a measured round trip of about 20-25% (LTP/lay1 about 0.78, back1/LTP about 0.92-1.0).",
+     "expected_effect": "Saves trials; no return. A crossing rule would need a gross edge several times what has been seen.",
+     "needs": "Owner decision: stop crossing rules now, and keep only the paper test and better recording open."
+    }
+   ],
+   "variants_tried": 61,
+   "not_checked": "Every script and output is in review/sim/. Run repro.py first, then sims.py, fillcheck.py, stale.py, cost.py, fixes.py, realfill.py, recent_own.py, paper_own.py, extra.py, exits.py.\n\n**What the 61 variants are.** 17 published rules reproduced. 9 cost or exit re-scorings of the published trade-out. 5 EV re-scorings. 4 spread-date cuts. 12 hold-to-SP readings (4 thresholds at 3 fill prices). 4 walk-forward trade-out readings. 4 look-back readings. 5 exit-choice and commission readings. 1 resting-fill mark. Only the hold, exit-choice and walk-forward trade-out readings are new rules, all on races to 31 Dec 2025. Readings on 2026 re-score the published rules only.\n\n**Could not check.**\n- Outcomes and SPs of the 8 Christmas races, and p_ran exactly as frozen for the paper test. Both need the database: an extract of betfair_prices WIN rows (horse_norm, race_date, bsp, win_lose) from Oct 2025 for the recorded horses.\n- The real forward ledger of paper.py. My forward replay uses a model without run history.\n- Whether a market was suspended at a historic mark: the parquet has no status times.\n- Real queue position, intraday fills and historic spreads: no book data before 7 Oct 2026.\n- Whether Oct-Dec 2026 fill ratios hold for 2024-26. The measured entry and exit tables rest on few horses in the shortest and longest bands (3-10 horses in some cells).\n- The race-day market's own commission and netting on the account's statements. The rules text was relied on; 5% commission in place of 2% moves the 2026 trade-out only to -23.1%.\n- An SP lay cannot be sized for an exact equal green in advance. Settling the EV bets on actual winners with a lay for the winnings gave -63.0% against -63.8%, so the mean is unaffected."
+  },
+  {
+   "k": "edge",
+   "summary": "Short answer: no. No back-to-lay rule tested here is profitable on races to 31 Dec 2025. There is a real signal, but it only recovers the market's own disadvantage. It does not clear it.\n\nDecomposition (296 races to 31 Dec 2025, live priced horses, 3-60 days out, laid at the SP, no costs):\n- Backing every listed horse returns -27.3% per GBP1 (90% interval -31.0% to -23.2%).\n- That is -54.1 points from horses that do not run, plus 26.8 points from price drift against the SP.\n- 2% commission costs a further 0.7 points. The repo's spread charge costs a further 21.9 points.\n\nSignal (six walk-forward quarterly folds, 212 races, 2024Q3-2025Q4):\n- EV-selected bets at prices up to 20 lift the return from -22.5% (every horse, same prices and costs) to about -4%.\n- The five-seed average model returns -4.0% (-10.0% to +2.0%) at the measured best back. It returns -0.7% (-7.0% to +5.4%) at the last traded price with no spread.\n- The single repo seed shows +0.3%, but it is the luckiest of five: +0.3, -5.8, -4.5, -2.3 and -0.7%. Do not quote it.\n- So there is roughly zero edge before costs. Execution does not hide a profit; it turns zero into a small loss.\n\nWhat it would take:\n- Break-even at the measured best back needs AUC for who runs of about 0.785 (now 0.76), or a mean absolute log SP error of roughly 0.48 (now 0.519).\n- A 5% edge needs about AUC 0.84 or an error of about 0.44.\n- Alternatively, filling about 5% above the last traded price with no adverse selection gives +4.2% (-2.4% to +10.6%).\n- With perfect knowledge of who runs, prices up to 20 return +20.7% at the measured best back.\n\nScale and proof:\n- There are about 200-225 such bets a year, and the median best back holds GBP21. A 5% edge is worth roughly GBP200-250 a year at top of book.\n- Detecting a 5% edge takes about 4 years on a single registered test, or about 20 years under the 408-trial deflated Sharpe.\n\nThe published -64% EV result is not evidence on the strategy. 93% of its 130 bets were at last traded prices of 100 or more, median 1000 (Betfair's maximum price). The FAIL stands, but the size of the loss says nothing about the models.",
+   "findings": [
+    {
+     "id": "edge-1",
+     "title": "The 2026 EV test (-63.8%) is a test of horses last traded at 1000, not of the strategy",
+     "severity": "critical",
+     "where": "antepost/ev.py:117-134 (score, bets), no price cap; published in reports/antepost_data.md 4.8 and antepost_ev.json",
+     "evidence": "a7_audit26.py reproduces the published test exactly: 130 bets, -63.83%. Bet prices have quartiles 1000/1000/1000 and mean 858; 93% are at 100 or more. 121 of the 130 are in the 50+ band, and most come from a few Cheltenham March 2026 races (Arkle 31 bets, Brown Advisory 29, Stayers 14, Supreme 14, Champion Hurdle 13). The model gives them P(ran) of about 0.12 and an expected A/SP of 9-13. The assumed fill at 1000 is about 518. a8_more.py: 794 live priced rows to 31 Dec 2025 stand at 1000, in 54 races; only 4.4% ran.",
+     "effect": "The FAIL verdict is not reversed, but the size (-64% to -66%) says nothing about horses at normal prices, where only 9 of the 130 bets were priced under 50. Weighting the same 130 bets by 1/price gives -12.7% instead of -63.8% (audit figure only, not a rule). On development data the same model at prices up to 20 returns about -4%.",
+     "fix": "Restate section 4.8: the EV test was dominated by last traded prices of 1000. Any new registration should cap the price (for example at 20) or stake to win a fixed amount, and report the median price and the number of races beside the return."
+    },
+    {
+     "id": "edge-2",
+     "title": "There is signal, but its level is about zero before costs; no selection earns a clearly positive return at the last traded price with no spread",
+     "severity": "critical",
+     "where": "antepost/turnup.py and antepost/price.py models, walk-forward to 31 Dec 2025",
+     "evidence": "a3_oof.py, a4_signal.py, a9_seeds.py, a11_ens.py. Zero spread, 2% commission, 212 races, 19,097 rows. Top 10% by P(ran): -4.0% (-6.2 to -1.8). Top 10% by EV: -1.6% (-13.1 to +11.1). Top 10% by price against fair SP: -45.9%. All listed horses: -30.2%. One bet a horse, price up to 20, EV>0 at the measured best back: five-seed average -4.0% (-10.0 to +2.0), 309 bets in 125 races. The same bets at the last traded price: -0.7% (-7.0 to +5.4). Single seeds at the measured best back: +0.3, -5.8, -4.5, -2.3, -0.7%.",
+     "effect": "The models are worth about 18 points against backing every horse at prices up to 20 (-22.5%), but that only brings the return to about zero. A better execution engine alone would not make this profitable unless it fills several percent above the last traded price.",
+     "fix": "Tell the owner no on the present models. Do not quote the +0.3% single-seed result; report the average over seeds with its interval."
+    },
+    {
+     "id": "edge-3",
+     "title": "The EV rule over-charges the entry: a back is charged half the full spread below the last trade, but the last trade sits close to the best back",
+     "severity": "major",
+     "where": "antepost/ev.py:51-70 (spread_by_band, fill_price), also used for entries in antepost/tradeout.py",
+     "evidence": "a2_book.py on recorded_books.parquet, active runners in open markets, 2-75 days out. Median best back / last traded price by band: 0.995 (1-3), 0.987 (3-5), 0.976 (5-10), 0.952 (10-20), 0.944 (20-50), 0.714 (50+). The repo's assumed fills are 0.871, 0.921, 0.912, 0.842, 0.687, 0.519. a7_audit26.py, taking one median per horse, gives 0.997, 0.981, 0.977, 0.968, 0.952, 0.646. The spread is also banded by the best back but applied to the band of the last traded price, and it uses only runners with a real lay.",
+     "effect": "The entry cost is overstated by about 5 to 26 points of price, so few normal-priced horses reach EV>0: the Jul-Dec 2025 validation had 8 bets. On development data at prices up to 20, all listed horses return -28.5% at the repo charge against -20.9% at the measured one (a5_ceiling.py). It does not turn any rule profitable.",
+     "fix": "Charge entries at the measured best back / last trade ratio by band of the last trade, or at the recorded best back itself. Keep the wide charge for lays placed in the ante-post market."
+    },
+    {
+     "id": "edge-4",
+     "title": "Closing inside the ante-post market is the expensive exit; laying at the SP is cheaper for the same bets",
+     "severity": "major",
+     "where": "antepost/tradeout.py:66-114 (trades)",
+     "evidence": "a8_more.py, the same 338 single-seed bets (price up to 20, to 31 Dec 2025, backed at the measured best back). Laid at the SP: +0.3% (-5.2 to +6.1). Closed at the last ante-post mark at the last traded price: +0.5% (-4.1 to +5.6). Closed there at the measured best lay: -10.3% (-14.7 to -5.3). Median lay / last trade is 1.09 at 3-5, 1.17 at 5-10, 1.30 at 10-20 (a2_book.py), and only 26-53% of runners in those bands had a real lay.",
+     "effect": "Taking the ante-post lay costs about 10 points a bet, which accounts for a large part of the published -13% to -29%. Trading out early saves nothing on average, because the stake saved on non-runners is already in the price.",
+     "fix": "Treat the SP lay (or a race-day WIN market lay) as the default exit. Use the ante-post lay only as a resting order, never by crossing the spread."
+    },
+    {
+     "id": "edge-5",
+     "title": "The top of the EV ranking is winner's curse; the lognormal uplift and calibration are not the main cause",
+     "severity": "major",
+     "where": "antepost/ev.py:124-126 (e_ratio, ev)",
+     "evidence": "a4_signal.py. Realised return by decile of predicted EV tracks the prediction in deciles 1-9 (for example -0.711 against -0.676, -0.189 against -0.179) and breaks only in the top decile: predicted +16.4%, realised -1.6%. The lognormal uplift is close to the empirical mean on held-out rows (1.175 v 1.158, 1.263 v 1.260, 1.167 v 1.160, a3_oof.py). Replacing it with the empirical mean of A/SP by band makes selection worse: EV>0 gives -18.5% (-25.0 to -12.3) against -2.9% (-13.7 to +8.5). Regressing realised return on the empirical-mean EV over earlier folds gives slopes of 0.18 to 0.39. A logistic recalibration of P(ran) on earlier folds has slopes of 0.93 to 1.16, so P(ran) needs little correction inside 2024-25.",
+     "effect": "Predicted EV of the selected bets is overstated by about 18 points in the top decile. The simple robust versions (empirical mean, recalibration, shrinkage) did not produce a positive return. The price cap was the only change that removed the large losses.",
+     "fix": "Cap prices, average several seeds, and shrink EV using earlier folds before any threshold is applied. Do not replace the lognormal with a band mean."
+    },
+    {
+     "id": "edge-6",
+     "title": "The registered gate cannot detect a plausible edge in a useful time",
+     "severity": "major",
+     "where": "antepost/ev.py:41-43 (PRIOR_TRIALS), 153-156; research/overfit.py dsr_check",
+     "evidence": "a6_rule_power.py and a10_power.py, on the development bets at prices up to 20: 225 bets and 97 races a year, 2.3 bets a race, per-race sd 0.94. For 80% power on a single registered test at one-sided 5%: 397 races, 4.1 years for a 5% edge; 100 races, 1.0 year for a 10% edge; 11.4 years for 3%. With the deflated Sharpe over 408 trials and the null variance: 1,928 races, about 20 years for 5%; 487 races, 5.0 years for 10%. The 2026 EV test covered 15 races, too few for the check to compute at all.",
+     "effect": "A FAIL on one season cannot separate a 5% edge from none, and a PASS is almost impossible for one. The losses reported so far are large enough to stand without this.",
+     "fix": "Fix one rule and pre-register a forward-only test with its sample size stated in advance. Judge it first on lower-variance evidence (price against SP for runners, and P(ran) log loss) rather than on return."
+    },
+    {
+     "id": "edge-7",
+     "title": "The panel contains markets whose price cannot be hedged at the WIN SP: 'Grand National To Be Placed' and 'w/o favourite' markets",
+     "severity": "major",
+     "where": "antepost/turnup.py:73-91 (usable_markets), with no filter on market name; bsp column in turnup_panel.parquet",
+     "evidence": "a2_book.py and a7_audit26.py: 7 such markets, 483 panel rows (three Grand National To Be Placed 2024-26, two Gold Cup w/o Galopin Des Champs, Champion Hurdle w/o Constitution Hill, Champion Chase W/O El Fabiolo). Example, Grand National 2026 place market at 14 days: Banbridge 11.5 against a win SP of 62.1, Gerri Colombe 10.5 against 64.4. a12_fix.py and a13.py: 67 price-test rows come from that one market, with a baseline error of 1.77 there.",
+     "effect": "Nearly half of the price model's published margin over the linear baseline comes from this one mislabelled market: -0.0197 falls to -0.0110 (-0.0196 to -0.0029) without it. Against the band shift, -0.0298 falls to -0.0206 (-0.0307 to -0.0107). Model error 0.540 becomes 0.537. The PASS survives with a smaller margin.",
+     "fix": "Drop markets whose name matches 'w/o', 'without' or 'to be placed' before building the panel, and add a test."
+    },
+    {
+     "id": "edge-8",
+     "title": "The festival feature is always 0 and the handicap flag is wrong on 107 of 437 markets",
+     "severity": "minor",
+     "where": "antepost/turnup.py:51-52 and 135-139; repeated in antepost/paper.py:140",
+     "evidence": "a2_book.py: the festival mean is 0.0 in 2024, 2025 and 2026, because Cheltenham and Royal Ascot events carry a day in their names ('Cheltenham 14th Mar', 'Royal Ascot 18th Jun'). a7_audit26.py, against a hand-made list by race name: 85 conditions markets are flagged as handicaps (Gold Cup, King George, July Cup, Champion Chase) and 22 handicaps are missed (County Hurdle, Betfair Hurdle, Galway Hurdle, Britannia).",
+     "effect": "No measurable gain from fixing it: with corrected flags the walk-forward log loss changes by 0.0000 (-0.0013 to +0.0014), a12_fix.py. It does make any published split by race type unreliable.",
+     "fix": "Use an explicit race table (class, handicap, festival) instead of regular expressions on the market name. My hand list is racing knowledge and has not been checked against an official source."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "edge-i1",
+     "title": "State the skill target and stop unless a new data source can reach it",
+     "evidence": "a11_ens.py adds controlled extra information to the five-seed model (prices up to 20, 2% commission, laid at the SP). Today: AUC 0.761, SP error 0.519, -4.0% at the measured best back. AUC 0.786 (log loss about 0.555 against 0.579): +0.4%. AUC 0.842: +5.7%. SP error 0.456: +3.6%. AUC 0.786 with error 0.455: +6.7%. At half the repo's spread: break-even near AUC 0.79-0.81. At the repo's full charge: about 0.81.",
+     "expected_effect": "Break-even at the measured cost needs about +0.025 AUC, or about 0.03-0.04 off the SP error. A 5% edge needs about +0.08 AUC, or both improvements together. These are simulated information levels, not a forecast that they are reachable.",
+     "needs": "Owner decision: adopt these as go/no-go targets for any further model work."
+    },
+    {
+     "id": "edge-i2",
+     "title": "Buy or build the entry-stage data (entries, forfeits, confirmations, alternative engagements, stable plans)",
+     "evidence": "Perfect knowledge of who runs, prices up to 20, returns +25.1% (+22.2 to +28.2) at the last trade, +20.7% at the measured best back and +9.1% at the repo's full charge (a5_ceiling.py). Non-runners cost 54 points on the average horse (a1_decomp.py). This is the largest single lever, and the current model holds no entry information at all.",
+     "expected_effect": "Not measurable with data held. The ceiling is +20.7% at the measured best back; the realistic part is unknown.",
+     "needs": "Data with timestamps: BHA/Weatherbys and HRI entries, forfeits and confirmations by race from 2024. Report section 4.8 'What's next' says no source is held."
+    },
+    {
+     "id": "edge-i3",
+     "title": "Rest the back above the last traded price instead of taking the best back, on paper",
+     "evidence": "a11_ens.py, the same 309 five-seed bets: measured best back -4.0% (-10.0 to +2.0); at the last trade -0.7% (-7.0 to +5.4); 5% above it +4.2% (-2.4 to +10.6); 10% above it +9.1% (+2.2 to +15.8). Every figure assumes all orders fill.",
+     "expected_effect": "Upper bound only. The gain is about 5 points of return per 5% of price before adverse selection; the size of the adverse selection is not measurable with one book a day.",
+     "needs": "Several book snapshots a day, or the stream, with traded volume per runner, so fills and what happens after them can be measured on paper."
+    },
+    {
+     "id": "edge-i4",
+     "title": "If a rule is registered again: price up to 20, five-seed average, measured best-back cost, SP exit",
+     "evidence": "a9_seeds.py and a11_ens.py: this form removes the long-price losses (all prices at the measured best back -8.2%, -20.2 to +6.0; prices up to 20, five-seed average, -4.0%). Replacing the price model with the simple band shift gives -9.0% (-13.7 to -4.4), so the price model adds value here.",
+     "expected_effect": "Expected return about -4% (-10.0 to +2.0) on development data, so it should not be traded. Its use is as a fair baseline for judging new data.",
+     "needs": "Code change and a new ledger registration. The development choices were made on the same 2024Q3-2025Q4 races, so a forward test is required."
+    },
+    {
+     "id": "edge-i5",
+     "title": "Tell the owner the capacity before spending more on this market",
+     "evidence": "a8_more.py, recorded books from 7 Oct to 27 Dec 2026, runners last traded at up to 20: median best back GBP21, GBP37 within 5% of the best, GBP115 over the top three levels. The rule makes about 206 bets a year (a11_ens.py). Largest matched total seen per recorded market: median GBP10,533 over 60 markets.",
+     "expected_effect": "Arithmetic: 206 bets x GBP21 is about GBP4,400 staked a year, so a 5% edge is about GBP220 a year at top of book, or about GBP1,200 if all three levels filled at the best price, which they would not. Repeated fills over several days could raise this; not measurable with one snapshot a day.",
+     "needs": "Owner decision on whether that scale is worth the work."
+    },
+    {
+     "id": "edge-i6",
+     "title": "Cross-market features (the same horse in other ante-post races) help the forecast but not the trade",
+     "evidence": "a8_more.py: 34.8% of live rows have another live market within 21 days, read only from marks already past. AUC 0.760 to 0.769; paired log loss -0.0045 (-0.0082 to -0.0011). On prices up to 20 there is no gain: +0.0043 (-0.0039 to +0.0119). The rule with these features returned -4.2% (-10.1 to +2.0) on one seed.",
+     "expected_effect": "About +0.01 AUC overall and nothing measurable at tradeable prices.",
+     "needs": "Code only. Worth keeping as a feature if the model is rebuilt with entry data, not as a route to profit alone."
+    }
+   ],
+   "variants_tried": 67,
+   "not_checked": "- Variant count: 67 is my hand tally of model-based selections or cost/exit versions whose return I read (33 in a4, 7 in a6, 5 in a8, 6 in a9, 3 entry prices in a11, 12 zero-skill baselines in a5 and a11, and 1 audit re-weighting of the 2026 bets in a7). I also read about 90 descriptive cells of the 'back every listed horse' return in a1, by days, price, race type and field. The oracle and skill-dial rows are ceilings, not rules, and are not counted.\n- Reading order: the price cap of 20 came from the task, and rule C was formed after seeing the a4 table, so its interval is optimistic. That is one more reason to read it as no edge.\n- 2026: used only to reproduce the published EV test, describe its bets and recompute the price-test margin without the mislabelled market. The 1/price re-weighting of those bets is a 2026 return I did look at.\n- Entry costs were measured on Oct-Dec 2026 recorded books and applied to 2024-25 last traded prices. No book exists for 2024-25, so this is an assumption.\n- The perfect-SP and skill-dial results need an SP for horses that did not run. I drew it from runners in the same price band and assumed it is independent of running.\n- Development returns cover 1.5 years and 212 races, so per-year figures are scaled from that.\n- Grade 1 and festival splits were not produced: the festival flag is dead and no class field is held. Handicap against conditions uses my own name list.\n- Fill rates and adverse selection for resting orders, the race-day WIN market opening time, and exits at race-day prices other than the SP: no data found in the artifact. An extract of betfair_prices for these races (pre-off prices by time) would be needed.\n- The skill dial and power figures come from one bootstrap or simulation seed each; expect small movements on a rerun. The five-seed predictions are in seeds.pkl, made by a9b_save.py.\n- All scripts and outputs are in review/edge/ (run order: a3, a4, then the rest; a9b before a11)."
+  },
+  {
+   "k": "micro",
+   "summary": "Execution, liquidity and capacity review. Scripts are in review/micro/ (common.py plus a_book, b_flow, c_rest, d_rest_read, e_audit, f_ev, g_replay, h_drift, i_power, j_cap, k_misc, l_exit). Run them from that folder in that order: e_audit writes costs.json and the trades files, c_rest writes rest.parquet.\n\nAnswer from this angle: no. Better execution cuts the loss but does not turn it into a profit, and the market is small.\n\n1. The back-test charges trading costs wrongly. The last traded price (LTP) sits at or near the best BACK price, not mid-spread, so entry is over-charged and exit under-charged. With costs measured on the recorded books, the chosen trade-out rule on 2026 goes from -22.9% to -18.4%. If it can lay only where a real lay existed, and otherwise goes to race day, it is -11.3% (90% interval -15.1% to -7.6%). The EV rule goes from -63.8% to -44.3%. All still lose.\n\n2. With no costs at all (both legs at the LTP) the chosen rule returns +1.1% on 2026 (-3.2% to +5.4%) and -1.8% on Jul-Dec 2025. The selection has no measurable return of its own for cheaper execution to uncover.\n\n3. Resting backs inside the spread do fill: 29% to 59% within 7 days on a strict trade-through reading, for best backs up to 20. But they are adversely selected. Filled horses' LTP rises 9% to 21% over the week (mean log change +0.09 to +0.19) while unfilled horses' LTP falls. Seven days after placement the LTP is level with or 1% to 15% above the fill price.\n\n4. The planned paper test cannot reach a verdict. It gives about 6 fills in 82 days against a bar of 100 settled trades and a deflated Sharpe over 409 trials.\n\n5. Capacity: about GBP5.2m a year is matched across GB/IE ante-post markets (GBP3.5m to GBP7.0m). Only about GBP0.2m to GBP0.5m of that is matched 60 to 14 days out, where the rule trades. At 10% of that flow and a hypothetical 5% net edge, that is about GBP0.5k to GBP1.3k a year.\n\nThe most useful improvement found is to stop crossing the spread to exit. On Jul-Dec 2025 exits at the last mark, holding to the SP beat crossing by 13.6 points per GBP1 (7.4 to 20.0). The rule as a whole still lost 10.5%.",
+   "findings": [
+    {
+     "id": "micro-1",
+     "title": "Back-test cost model is wrong: the last traded price sits at the back price, but the code treats it as the mid",
+     "severity": "major",
+     "where": "antepost/ev.py fill_price() and spread_by_band(); antepost/tradeout.py half_spread() and trades()",
+     "evidence": "a_book.py: on two-sided priced books the LTP is at or below the best back 35-44% of the time for LTP up to 50, and at or above the best lay only 5-8%. Its median position in the spread is 0.09-0.21 of the way from back to lay. e_audit.py, entry window 14-60 days out, median back1/LTP by LTP band 1-3, 3-5, 5-10, 10-20, 20-50, 50+: 0.995, 1.000, 0.973, 0.950, 0.955, 0.803. The code uses 0.871, 0.921, 0.912, 0.842, 0.687, 0.519. Exit window 2.2-14 days out, median lay1/LTP where a real lay exists: 1.098, 1.138, 1.170, 1.333, 1.485, 1.833. The code uses 1.148, 1.085, 1.096, 1.188, 1.456, 1.929.",
+     "effect": "Published losses are overstated on entry and understated on most exits. Chosen trade-out rule (P 0.6, target 30%): 2026 -22.9% becomes -18.4% (90% -22.2% to -14.5%); Jul-Dec 2025 -22.3% becomes -18.9%. EV rule with only the entry price corrected (f_ev.py): 2026 -63.8% on 130 bets in 15 races becomes -44.3% on 419 bets in 41 races (-56.4% to -25.7%). Verdicts do not change: all still fail. The cost ratios come from Oct-Dec 2026 books applied to earlier years.",
+     "fix": "Replace the symmetric half-spread with measured back1/LTP for entries and lay1/LTP for exits, by price band and days out, from the recorded books in the same window as the trade. Rerun under a new registration line and correct section 4.8 of reports/antepost_data.md."
+    },
+    {
+     "id": "micro-2",
+     "title": "Even at zero cost the trade-out rule earns nothing, so cheaper execution has no edge to uncover",
+     "severity": "major",
+     "where": "reports/antepost_data.md s.4.8 ('The round trip is what kills it'); antepost/tradeout.py",
+     "evidence": "e_audit.py and k_misc.py: the chosen rule's own trades with both legs at the raw LTP return +1.1% on 2026 (327 trades, 84 races, 90% -3.2% to +5.4%) and -1.8% on Jul-Dec 2025 (135 trades, 48 races, -8.8% to +5.3%).",
+     "effect": "The report's explanation is half right. Costs are most of the -22.9%, but the selection itself has no return distinguishable from zero. Filling both legs at the LTP, which is already optimistic for a round trip, only gets to about break-even.",
+     "fix": "State the zero-cost return beside every cost-loaded result. Do not fund execution work for this selection until a selection shows a clearly positive zero-cost return on 2025 walk-forward."
+    },
+    {
+     "id": "micro-3",
+     "title": "Resting backs inside the spread are adversely selected",
+     "severity": "major",
+     "where": "antepost/paper.py replay() (entry rule); recorded_books.parquet",
+     "evidence": "c_rest.py simulates a resting back on every eligible two-sided runner-day (not a chosen rule). h_drift.py, best back up to 20, strict fill = later LTP above the order price with market matched money up, 7-day life. One tick inside the lay: fills 38.5% (14-60 days out) and 28.8% (over 60 days). At the geometric mid: 59.1% and 52.2%. Mean 7-day log LTP change, filled v unfilled: 14-60 days inside +0.191 v -0.066, mid +0.118 v -0.091; over 60 days inside +0.143 v -0.027, mid +0.088 v -0.051. LTP 7 days after placement over fill price, geometric mean: 1.010 (0.975-1.092), 1.153 (1.029-1.201), 1.033 (1.010-1.058), 1.092 (1.070-1.119) in the same order. k_misc.py, 7 days after the fill, first fill per horse, over 60 days, inside: LTP 0.962 of the fill price (0.930-0.996, 143 horses, 21 markets) but the median best lay is 1.089 times it.",
+     "effect": "The spread apparently saved by resting is given back. The best cell shows about 4% in hand at the LTP a week after the fill, and that is gone if the exit crosses to the lay, about 9% above the fill price. In the paper test's own window (14-60 days) no cell shows a gain, on only 34-39 distinct horses in 8-10 markets. Part of the filled v unfilled gap is mechanical, because a fill is detected by the LTP rising; the LTP against the fill price is the number to use.",
+     "fix": "Score resting orders first on post-fill markouts (LTP and best lay against the fill price at 1, 3 and 7 days), by days out and spread, before any round-trip return is read."
+    },
+    {
+     "id": "micro-4",
+     "title": "The resting-order paper test cannot reach a verdict",
+     "severity": "major",
+     "where": "antepost/paper.py READ_ON, READ_AGAIN, MIN_TRADES=100, N_TRIALS=409, reading()",
+     "evidence": "g_replay.py: replaying the rule with P(ran) forced to 1 for every horse gives a ceiling of 86 orders and 20 fills in 7 markets over 7 Oct-27 Dec. i_power.py with the frozen model (recent-run features missing because the database is not here): 32 orders, 6 fills; since FORWARD_START 14 orders, 3 fills. With the 20% spread filter: 16 orders, 5 fills (CI's own run: 16 orders, 4 filled). At 6 fills in 82 days, 31 Dec 2027 is reached with roughly 30-40 fills. Historic trade return sd is 0.436 and the race design effect 0.97, so 40 trades detect only a 17-point edge (80% power, one-sided 5%) and 100 trades an 11-point one. With 409 trials the deflated Sharpe needs a per-race Sharpe of 0.87 at 30 races, 0.67 at 50 and 0.39 at 150.",
+     "effect": "The test would return NOT YET until 1 Jul 2027, then NOT ENOUGH TRADES, then FAIL by default on 31 Dec 2027, whatever the truth. The fill projection is a straight-line extrapolation; the spring festivals would lift it somewhat.",
+     "fix": "Do not register it as written. Replace it with the markout test in micro-idea-2, whose unit is the order rather than the settled trade."
+    },
+    {
+     "id": "micro-5",
+     "title": "Exit assumes a lay is always there; in the exit window it usually is not",
+     "severity": "major",
+     "where": "antepost/tradeout.py trades() (L_fill on every priced later mark); antepost/paper.py exit at 3 days",
+     "evidence": "e_audit.py: 2.2 to 14 days out, active priced horses with LTP up to 20 had a real best lay (under 1000) on 35.3% of runner-days (90% 27.8-41.6%). By LTP band: 56%, 43%, 51%, 26%, 11%, 11%. At each market's last open snapshot within 3.3 days (29 markets, 194 horses) 60.3% had a lay, 30.9% had one within 20% of the LTP, and the median lay size was GBP13.72. Weighted to the rule's exits, availability was 39.6% on 2026.",
+     "effect": "If the exit is taken only where a lay existed and the rest go to race day (laid at the SP if they run, stake lost if not), the chosen rule is -11.3% on 2026 (-15.1% to -7.6%) and -16.1% on Jul-Dec 2025 (-22.2% to -9.9%). That is better than -18.4% and -18.9% with every exit crossed, because race day is cheaper than the displayed lay. Availability is applied as a band average, not horse by horse.",
+     "fix": "Model exit availability explicitly and default to the race-day SP rather than an assumed lay. Report both legs' fill assumptions with every return."
+    },
+    {
+     "id": "micro-6",
+     "title": "Capacity is very small, and most money is outside the window the rules trade",
+     "severity": "major",
+     "where": "recorded_books.parquet market_total_matched; antepost/paper.py ENTRY_MIN/ENTRY_MAX",
+     "evidence": "j_cap.py: matched money across the 64 recorded markets grew GBP1,148,935 from 7 Oct to 27 Dec, about GBP5.2m a year (market bootstrap 90% GBP3.5m-7.0m); five markets are 44% of it. Within 60-14 days out: GBP118,060, about GBP0.53m a year (GBP0.13m-1.15m), or GBP0.20m without the King George. b_flow.py: median matched per market-day is GBP117 at 14-30 days, GBP223 at 7-14 and GBP938 at 3-7. Median size within 10% of the best price: GBP22-105 to back and GBP12-26 to lay for prices up to 20. 2025 historic files: 20 of 168 GB/IE markets hold 67.5% of the price updates.",
+     "effect": "At 10% of flow in the 60-14 day window, two legs and a hypothetical 5% net edge, the income is about GBP0.5k-1.3k a year. Over every market and day it is about GBP13k. No such edge has been shown. Whether Betfair's total counts both sides of each bet was not verified; if it does, halve these figures.",
+     "fix": "Put this ceiling at the top of the report, and require any future rule to state its expected GBP a year at 10% of measured flow before more build work."
+    },
+    {
+     "id": "micro-7",
+     "title": "Paper replay places orders no one would match, then never quotes that horse again",
+     "severity": "major",
+     "where": "antepost/paper.py replay(): price = tick_down(lay1); busy includes done; max_spread is None in run() but 0.20 in antepost/recent.py",
+     "evidence": "k_misc.py and g_replay.py, P(ran) forced to 1: 38% of the 86 orders rest at more than 1.5 times the LTP (maximum 9.6 times) and none filled, against 37.7% filled for the rest. Of 66 cancelled horses, 29 were eligible again later, over 456 runner-days, but are barred because a finished order keeps the horse in 'busy'.",
+     "effect": "Fill rate and sample size are understated, and paper.py's own run (no spread filter) would not match the weekly look-back (20% filter). This is part of why there are only 9-16 orders in two months.",
+     "fix": "Cap the order price relative to the LTP (or require a maximum spread), requote daily while eligible, allow a fresh order after a cancel, and use the same filter in paper.py and recent.py."
+    },
+    {
+     "id": "micro-8",
+     "title": "One snapshot a day on the delayed key misses most price changes and gives a single look at the exit",
+     "severity": "major",
+     "where": "betfair_recorder.py antepost() and read_books(); .github/workflows/live-record.yml last step",
+     "evidence": "k_misc.py: all 25 markets with an open snapshot inside 3 days had exactly one. b_flow.py: 9 of 38 closed markets had none (some fell in the 15-24 Dec gap or were first recorded late). a_book.py: 13,665 runner-days changed LTP over about 70 day pairs, roughly 195 a day, against 696 price updates a day in the 2025 historic files, so daily snapshots see at best about a quarter to a third of updates (different periods, indicative only). runner_total_matched never moves. No ante-post snapshots exist for 15-24 Dec.",
+     "effect": "Fill times, queue position, trade direction, traded size and the last day's book cannot be measured. Every fill rate in this review and in paper.py is a proxy, and the final day before the close, when lays are most available, is seen once.",
+     "fix": "See micro-idea-3. At the least, take snapshots several times a day, hourly in the last four days, and alert when a day has none."
+    },
+    {
+     "id": "micro-9",
+     "title": "A temporary suspension at snapshot time kills orders and positions; the test also names a ledger line that does not exist",
+     "severity": "minor",
+     "where": "antepost/paper.py snapshot_rows() active = ACTIVE and OPEN; replay() cancel and stuck branches; docstring 'ledger antepost-paper-1123'",
+     "evidence": "g_replay.py: the Cheltenham Gold Cup was SUSPENDED at the 9 Nov 22:16 snapshot, 129.6 days out, and reopened later. The replay treats any non-open snapshot as final. This happened on 1 of 71 suspended market-days, but 86% of historic markets were suspended and reopened at least once (reports/antepost_data.md s.2). grep for antepost-paper-1123 in reports/research_ledger.jsonl returns 0 lines.",
+     "effect": "No effect on the published numbers: that snapshot was outside the 60-14 day window. In a longer run a held position would be sent to race day wrongly. The docstring and the reading() text say 'registered' when nothing is.",
+     "fix": "Treat SUSPENDED as 'no information' until the market closes for good, noting that Betfair may cancel unmatched bets on a suspension. Remove the word registered until a ledger line exists."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "micro-idea-1",
+     "title": "Never cross the spread to exit: rest a lay from about 14 days out, then hold what is unfilled to the race-day SP",
+     "evidence": "l_exit.py, Jul-Dec 2025 only: on the chosen rule's 83 trades that exited at the last mark, crossing returned -21.0% and holding to the SP -7.5%, using measured costs. A resting lay at the LTP, first eligible day 5-14 days out, LTP up to 20, filled before the close on 71.1% of 204 horses in 24 recorded markets (strict trade-through, 90% 65.9-75.9%); one tick above the best back 59.3%. Up to 31 Dec 2025, backing at the 3-day LTP and holding to the SP returned -8.0%, -10.7% and -9.9% in bands 1-3, 3-5 and 5-10, so holding is not free either.",
+     "expected_effect": "Holding instead of crossing: +13.6 points per GBP1 on those exits (90% +7.4 to +20.0). The whole rule on Jul-Dec 2025 improves from -18.9% to -10.5% (-17.4% to -3.5%): a smaller loss, not a profit. The resting-lay part's return was not measured, and its unfilled horses will tend to be the drifters.",
+     "needs": "A new registration (it adds to the trial count), a small change to antepost/tradeout.py and forward data."
+    },
+    {
+     "id": "micro-idea-2",
+     "title": "Replace the paper test with an order-level markout test",
+     "evidence": "Every two-sided horse in every market is a unit, not only P(ran) at least 0.6. The recorded books already give 143 distinct filled horses in 21 markets over 60 days out (inside order, best back up to 20), with a 90% interval of about plus or minus 3.3% on the 7-day LTP over the fill price (k_misc.py). Suggested reading: resting backs capped at the LTP or the mid, requoted daily; primary outcome is LTP over fill price 7 days after the fill, with the best lay as the executable check and unfilled orders as controls. Pass only if the upper end of the interval is below 1 less the measured exit cost, separately at 14-60 and over 60 days. The turn-up score enters as one interaction, not a filter.",
+     "expected_effect": "A readable answer in about 3 months instead of none by the end of 2027. On current data the likely answer is no: 0.962 (0.930-0.996) over 60 days and 1.108 (0.976-1.385) at 14-60 days, before any exit cost.",
+     "needs": "New replay code, a ledger registration before the run, and forward snapshots. Better with micro-idea-3."
+    },
+    {
+     "id": "micro-idea-3",
+     "title": "Record the ante-post books more often, and with traded volume",
+     "evidence": "Daily snapshots give one look inside the last 3 days, and the delayed key gives no runner volume (0 on every recorded row; a search summary of Betfair's listMarketBook documentation says the same). About 30-37 markets are open at a time, and read_books takes 25 markets a call, so a poll of best prices is 2 calls.",
+     "expected_effect": "Not measurable with data held. It would replace the LTP proxy with real trade times, sizes and sides, so fill probability and adverse selection could be measured directly.",
+     "needs": "Cheap step: more polls a day on the delayed key, from a job separate from the live trader's. Full step: the live key (traded ladder, or the stream) for these markets, read-only, which is the owner's decision because CLAUDE.md notes Betfair permits no read-only use of live data."
+    },
+    {
+     "id": "micro-idea-4",
+     "title": "Measure whether the race-day WIN market allows a hedge earlier than the SP",
+     "evidence": "The ante-post market closes a median 55.6 hours before the off. No WIN-market data is in this artifact, so when the WIN market opens for these races and how it prices then: no data found. The recorder does snapshot tomorrow's WIN markets the evening before (live-record.yml, tag evening), and betfair_prices holds MORNINGWAP, PPWAP and BSP.",
+     "expected_effect": "Not measurable with data held.",
+     "needs": "An extract for the 467 joined races: from the Historic Data bundle, each race's WIN market first message, first trade, and LTP at 48, 24, 12, 6 and 1 hours; from betfair_prices, morningwap, ppwap and bsp for those runners; and the evening-tag books since 7 Oct 2026."
+    },
+    {
+     "id": "micro-idea-5",
+     "title": "Put measured costs and exit availability into one shared module",
+     "evidence": "costs.json (from e_audit.py) holds back1/LTP, lay1/LTP and lay availability by band with intervals. ev.py, tradeout.py, paper.py and recent.py each assume something different today.",
+     "expected_effect": "Corrects published returns by +4.5 points (trade-out, every exit executable) to +19.5 points (EV rule) on 2026. No verdict changes.",
+     "needs": "Code and tests; refresh the table as the recorded books grow."
+    },
+    {
+     "id": "micro-idea-6",
+     "title": "If anything continues, limit it to the few markets with real flow",
+     "evidence": "The top 5 recorded markets hold 44% of matched growth, and 20 markets a year hold 67-75% of historic price updates (j_cap.py). Lays are present on 80-95% of priced runner-days at 60-120 days out for LTP 3-20, against 20-58% at 7-14 days for LTP 3-20 taken with the 3-7 day column (a_book.py). Median spreads at 60-120 days are 9.7% for back 3-5 and 16.2% for 5-10.",
+     "expected_effect": "Lower cost per trade but fewer races; no return was measured. Capacity stays about GBP13k a year at a hypothetical 5% net edge and 10% of all flow.",
+     "needs": "Owner decision on whether that ceiling is worth the work. A long-range rule also needs a turn-up model that works beyond 60 days, where the current one does not beat its baselines."
+    }
+   ],
+   "variants_tried": 15,
+   "not_checked": "Variants counted (15): the chosen trade-out rule under three new cost assumptions (measured costs, measured costs with lay availability, zero cost), read on Jul-Dec 2025 and 2026; one hold-to-SP exit on Jul-Dec 2025; five EV thresholds on Jul-Dec 2025 with the corrected entry price, the chosen one also read on 2026; and six price-band cells of holding from 3 days out to the SP on races to 31 Dec 2025. Reproductions of the published rules are not counted. The 2026 reads are audits of cost assumptions, not proposals.\n\nNot checked:\n- The SQLite database and S3 were unavailable, so days_since_run, runs_365 and ran_14 were missing when I scored the recorded books. My P(ran) at least 0.6 counts (32 and 16 orders) are therefore approximate; CI's filtered run also gave 16 orders.\n- Race-day WIN market timing, prices and overlap: no data found in the artifact.\n- Whether market_total_matched counts both sides of a bet: not confirmed. My attempt to read Betfair's documentation pages returned nothing.\n- True queue position, traded size and trade direction: not in the data. All fills are inferred from daily LTP moves plus a rise in market matched money, which misses trades that reversed within a day and cannot see partial fills.\n- The quote pattern is only suggestive of automated quoting: day to day the best back price is unchanged on 71% of runner-days, and price and size together on 31%; for the lay, 77% and 56%. Who is quoting cannot be identified.\n- Cost ratios come from Oct-Dec 2026 books, mostly jumps, and were applied to 2025 and 2026 races of both codes. The recorded sample has no spring festival period, so annual figures are straight-line extrapolations.\n- 60-14 day results rest on few races (8-14 markets), so those intervals are fragile.\n- I ran no repository tests and changed nothing in ."
+  },
+  {
+   "k": "model",
+   "summary": "Yes, the turn-up model can be materially improved with data already held. No, that does not make the trade profitable.\n\nSet-up: walk-forward on the four quarters of 2025, races to 31 Dec 2025 only. I read H1 as the selection half and H2 as the check half. Scoring is on horses not marked out and with a price, 156 races and 16,510 rows.\n\nTurn-up model:\n- The best arm averages a small GBM and a multinomial logistic, adds the horse's other ante-post markets as known at time t, and has a cross-fitted Dirichlet calibrator.\n- Ran-or-not log loss falls from 0.5543 to 0.5241: -0.0302, 90% race-bootstrap -0.0357 to -0.0249. It is -0.0325 in H1 and -0.0254 in H2, both past a max-t correction over 16 arms.\n- AUC goes from 0.783 to 0.807. Calibration error goes from 0.033 to 0.011 and the calibration slope from 1.20 to 1.03. Three-class log loss goes from 0.622 to 0.581.\n- About half of the gain is the alternative-target signal and a third is fixing early stopping. Within-race features, field-size constraints, separate models, monotone constraints and dropping month added nothing measurable.\n\nPrice model:\n- The current one does not beat the two-line linear baseline on walk-forward 2025: MAE 0.5400 against 0.5392.\n- The best variants gain about 0.010 to 0.013 (2%), and that is not confirmed on H2 alone.\n\nTrading check:\n- With the better P(ran), the registered trade-out rule still returns -26.2% on 2025, against -24.0% with the current model.\n- A model trained directly on the trade's return has a top decile of -21.2% after the recorded spreads. With no spread at all it is +1.4% (90% -4.9% to +8.6%).\n- The blocker is the spread and the small size of the price moves, not the forecasts.\n\nArms tried: 29 turn-up arms besides the baselines, and 14 price arms. variants_tried counts only trading-return reads: 4 on 2025, plus 4 audit reads on 2026.",
+   "findings": [
+    {
+     "id": "model-1",
+     "title": "Early stopping on three-class log loss is set by three ballot races, so the turn-up model is badly underfitted; this explains much of the calibration failure",
+     "severity": "major",
+     "where": "antepost/turnup.py fit_gbm / evaluate (rounds=44); reused by antepost/price.py calibration, antepost/ev.py models and antepost/tradeout.py run",
+     "evidence": "Script: review/model/audit_es.py (fit to 30 Jun 2025, scored on Jul-Dec 2025). Three-class log loss is lowest near round 44 (0.6450) and worsens to 0.7033 by round 400. Leaving out the 3 races with more than 20% void (1,923 of 15,060 rows), it keeps improving to 0.4520 at round 400. Ran-or-not log loss improves from 0.4396 at 44 rounds to 0.4232 at 300. At 44 rounds the bottom decile of P(ran) averages 0.051 and the top 0.633; at 200 rounds they average 0.007 and 0.761. CI's 2026 deciles show the same squeeze for the July-stopped model: 0.0445 predicted against 0.000 observed at the bottom, 0.624 against 0.767 at the top (antepost_price.json).",
+     "effect": "P(ran) is pulled toward the middle. On walk-forward 2025 the calibration slope is 1.195 (1.0 is right) and the calibration error 0.033. Fitting on live priced rows with rounds from race-day-grouped CV alone cuts ran-or-not log loss by 0.0093 (90% -0.0116 to -0.0071). Any rule cutting on P(ran) at 0.5, 0.6 or 0.7 is choosing on squeezed numbers. The direction for trading results is not favourable: see model-2.",
+     "fix": "Fit P(ran) and P(void) apart, or stop on ran-or-not log loss for live rows. Choose the rounds by race-day-grouped CV over all training races, not one half-year. Add a cross-fitted calibrator. Register it as a new model version."
+    },
+    {
+     "id": "model-2",
+     "title": "A better forecast does not rescue the trade: the spread exceeds the predictable price move",
+     "severity": "critical",
+     "where": "antepost/tradeout.py (the strategy, not a code bug)",
+     "evidence": "Script: review/model/t4.py, walk-forward 2025. Registered rule P(ran) 0.6 with a 30% target: current model -24.0% on 586 trades (90% -27.4% to -20.7%); improved model -26.2% on 771 trades (-29.7% to -22.4%). A GBM trained directly on the return of back now, lay at the last listed mark: top decile of 858 rows in 125 races returns -21.2% (-25.2% to -16.9%) after half the recorded spread on each leg. With zero spread the same rows return +1.4% (-4.9% to +8.6%). Every other decile is negative even with zero spread, from -1.7% down to -68.7%. Fills are last traded prices, and spreads are the medians from the 2026 recorded books.",
+     "effect": "Confirms the published negative trade-out results and says why. With these features, the best tenth of horses has no resolvable edge even at mid prices, so improving the models cannot by itself turn -13% to -29% positive.",
+     "fix": "Do not register another crossing-the-spread rule on the strength of a better P(ran). The only route left with data held is resting orders tested forward on the recorded books. If the spread can't be avoided, stop."
+    },
+    {
+     "id": "model-3",
+     "title": "The price model's 2026 PASS does not hold up on walk-forward 2025: it ties the simple linear baseline",
+     "severity": "major",
+     "where": "antepost/price.py price(); reports/antepost_data.md 4.8 'Price stage PASS'",
+     "evidence": "Scripts: review/model/p1.py, p1rep.py and t5.py. Walk-forward 2025, 6,942 rows in 156 races: MAE is 0.5400 for the current model, 0.5392 for P2 (linear on price and days out) and 0.5413 for P1. Current less P2 is +0.0008 (90% -0.0057 to +0.0077). Current less P1 is -0.0013 (-0.0086 to +0.0067). It beats P2 in H2 (P2 is worse by 0.0112, 90% 0.0043 to 0.0187) but not in H1 (P2 is better by 0.0073, -0.0173 to +0.0018). These folds train on less data than the 2026 test did.",
+     "effect": "The published gain on 2026 of -0.020 against P2 should be read as one favourable year, not an established edge. Signed error by quarter also swings between about -0.10 and +0.10 in log terms, which alone moves E[price/SP] by about 10%.",
+     "fix": "Quote the walk-forward result beside the 2026 one. Model the move (log SP less log price) with an absolute-error objective: see model-i3."
+    },
+    {
+     "id": "model-4",
+     "title": "'To Be Placed' and 'without the favourite' markets are treated as the WIN race, so a place or w/o price is scored against the WIN SP",
+     "severity": "major",
+     "where": "antepost/turnup.py usable_markets (no filter on the market name); markets 1.227273707, 1.241388308 and 1.255800609 (Grand National To Be Placed 2024/25/26), 1.224829779, 1.239497456, 1.224830156 and 1.224829511 (w/o)",
+     "evidence": "Script: review/model/audit26.py. The three place markets show 4 winners each in historic_runners.parquet. On 2026, 67 of the 6,508 price-test rows are the place market: P2's MAE there is 1.709 and the model's 0.855, with a signed error of -0.84.",
+     "effect": "2026 price MAE for the same predictions without the place market is 0.5366, not 0.5399 (P2 0.5477, not 0.5596). Refitted and scored on clean markets only, the model's gain over P2 shrinks by about a third, from -0.0197 to -0.0135 (90% -0.0234 to -0.0028); it still passes. One place-market trade sat in the published trade-out sample and no EV bet did.",
+     "fix": "Drop any market whose name matches 'w/o', 'without' or 'to be placed', or whose numberOfWinners is not 1, in usable_markets, and add a test."
+    },
+    {
+     "id": "model-5",
+     "title": "Two abandoned races are labelled as if every other horse was a losing non-runner",
+     "severity": "minor",
+     "where": "antepost/turnup.py usable_markets / outcome; markets 1.213087736 (Cross Country Chase, 13 Mar 2024) and 1.235922914 (Becher Chase, 7 Dec 2024)",
+     "evidence": "Counted from historic_runners.parquet over the 445 used markets: these are the only two with no WINNER. The Becher market has 28 HIDDEN and 12 REMOVED of 40 runners and 1 labelled ran. The Cross Country market has 12 REMOVED of 30 and 2 labelled ran. That they were abandoned is my inference from this pattern; I did not look it up. The 'race found' check passes if any single runner matches.",
+     "effect": "Training labels only: with the seven markets in model-4 it is 584 panel rows in 2024, 129 in 2025 and 110 in 2026. No abandoned race is in the 2026 test. Refitting without all nine markets moves the stopping round from 44 to 38, the trade-out from 327 to 250 trades (-22.9% to -18.8%) and the EV rule from 130 to 187 bets (-63.8% to -71.5%). Both stay heavily negative.",
+     "fix": "Require exactly one WINNER in the ante-post market that is also found running; otherwise drop the race or label it void."
+    },
+    {
+     "id": "model-6",
+     "title": "The handicap flag is wrong on 75 of 302 races and the jumps flag on 18",
+     "severity": "minor",
+     "where": "antepost/turnup.py HANDICAP and JUMPS regexes",
+     "evidence": "Scripts: review/model/feats.py and t5.py (races to 31 Dec 2025, against a hand-built name list, itself unverified against race conditions). There are 64 false handicaps, because 'chase$', '\\bcup\\b' and 'national' catch the Cheltenham Gold Cup, King George, Ryanair, July Cup and Goodwood Cup. There are 11 missed ones, such as the County Hurdle, Galway Hurdle, Ebor, Golden Mile and Ascot Stakes. JUMPS matches the 'national' in 'International' (Juddmonte) and the 'gold cup' in the Ascot and Ayr Gold Cups.",
+     "effect": "Small on the forecast: correct flags, clean markets and no month together cut ran-or-not log loss by 0.0027 (90% -0.0040 to -0.0015). It matters more for the void class, since ballots happen in handicaps.",
+     "fix": "Take the handicap flag and race code from race_results for past editions, or a reviewed lookup by race. Add tests on the names above."
+    },
+    {
+     "id": "model-7",
+     "title": "The entry rules swing widely with small training changes",
+     "severity": "minor",
+     "where": "antepost/ev.py bets, antepost/tradeout.py entries",
+     "evidence": "Script: review/model/audit26.py. Changing only LightGBM's thread count to 1 gives 130 EV bets at -63.8%, against the published 144 at -66.0%. The trade-out at the same rule gives -22.9% against -22.5%, both on 327 trades. Dropping nine bad markets moves the EV rule to 187 bets.",
+     "effect": "The sign never changes, but bet counts move by 10% to 45%. The published interval covers race sampling only, not this model instability.",
+     "fix": "Set deterministic=true, force_row_wise and a fixed num_threads. Average several seeds before thresholding, and quote the spread over seeds."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "model-i1",
+     "title": "Add the alternative-target signal: the horse's other ante-post markets at the same moment",
+     "evidence": "Scripts: review/model/feats.py, t1.py, t3.py and t5.py. Descriptive, live priced rows to Dec 2025: when a race within 10 days gives the horse a far bigger share of its market, it ran 8.4% of the time (2,072 rows, 109 races). When this race is far preferred it ran 52.4% (1,287 rows, 117 races), and 45.8% with no priced alternative. Added to the corrected base model, ran-or-not log loss falls by 0.0156 (90% by race -0.0197 to -0.0117, by calendar week -0.0202 to -0.0073), in both halves (-0.0179 and -0.0106). It also cuts the price model's MAE by 0.0077 (-0.0118 to -0.0035).",
+     "expected_effect": "-0.0156 ran-or-not log loss (90% -0.0197 to -0.0117). It is the largest single gain found. No trading gain expected: see finding model-2.",
+     "needs": "Code only; all from historic_runners.parquet. Use prices at marks whose clock time is at or before t, and skip w/o and place markets. Register it, then score forward on races after registration."
+    },
+    {
+     "id": "model-i2",
+     "title": "Replace the turn-up model with a calibrated average of a small GBM and a logistic, trained on live priced rows",
+     "evidence": "Scripts: review/model/t2.py, output t2rep.log, and t3.py. Arm 'ens_dirichlet' against the current model on 2025: AUC 0.8066 against 0.7827, calibration error 0.0114 against 0.0334, three-class log loss 0.5808 against 0.6216, better in 77% of races and at every mark from d180 to d3. A GBM arm trained only on races at least 60 days before each quarter gives the same gain as the unpurged one (-0.0271 against -0.0272).",
+     "expected_effect": "Ran-or-not log loss -0.0302 (90% by race -0.0357 to -0.0249; 95% by week -0.0371 to -0.0171). H1 -0.0325, H2 -0.0254. It is the best of 29 arms, so expect slightly less forward; the plain GBM arm gives -0.0272.",
+     "needs": "Code plus registration. Rounds were fixed at 300 after seeing CV rounds inside the training folds."
+    },
+    {
+     "id": "model-i3",
+     "title": "Price stage: model the move from the ante-post price to the SP with an absolute-error objective, plus the cross-market features",
+     "evidence": "Scripts: review/model/p1.py, p1rep.py and t5.py. Arm 'all_small_l1' has MAE 0.5265, against 0.5400 for the current model and 0.5392 for P2. A structural fair price from P(ran) and the book sum did not help.",
+     "expected_effect": "-0.0134 against the current model over 2025 (90% -0.0197 to -0.0077) and -0.0127 against P2 (-0.0204 to -0.0056). Not confirmed on H2 alone: -0.0026 (-0.0105 to +0.0046). About 2% of the error at most.",
+     "needs": "Code only. Low priority: it can't cover the spread."
+    },
+    {
+     "id": "model-i4",
+     "title": "Better field-size and ballot information is the largest remaining ceiling on P(ran)",
+     "evidence": "Script: review/model/t2.py. Shifting each race so that P(ran) sums to the true number of runners (an oracle, not usable) takes ran-or-not log loss from 0.5249 to 0.4919. The versions possible with data held add nothing: a regression for field size gives 0.5252 to 0.5257, and last year's edition gives 0.5249 (worse in H1, better in H2).",
+     "expected_effect": "Upper bound of a further -0.033; the achievable part is not measurable with data held.",
+     "needs": "Entry counts at each stage, safety limits, and weights with ballot order for the big handicaps. BHA and HRI entries by stage: no data found in the repository."
+    },
+    {
+     "id": "model-i5",
+     "title": "Entries, forfeits and confirmations by stage, ranked first of the outside features",
+     "evidence": "reports/antepost_data.md says entries by stage are 'no data found'. antepost/phase0.py keeps only the final suspendTime (line 155), though section 0 of the report suggests its successive values are stage dates (unverified there). About 47% of live listed rows have no price at all (t5.py), so a stage flag would inform those too.",
+     "expected_effect": "Not measurable with data held.",
+     "needs": "(a) A parser change: rerun phase0 on the Historic Data bundle already in S3 to keep suspendTime as it stood at each mark, giving days to the next stage and the stages passed. (b) A dated capture from now of entries and confirmations per race: horse, trainer, stage, timestamp, in or out. Past states need a paid archive."
+    },
+    {
+     "id": "model-i6",
+     "title": "Trainer patterns and the horse's own campaign from race_results",
+     "evidence": "The scraper.py schema holds trainer, jockey_name, official_rating, race_class, dist_furlongs, going_description, race_type, horse_age, placing_numerical, prize_money and career_runs. The turn-up model uses only last-run date and run counts from betfair_prices. A horse's past ante-post turn-up rate, the nearest thing testable here, added only -0.0017 log loss (90% -0.0037 to +0.0003).",
+     "expected_effect": "Not measurable with data held. The weak past-target result says to expect a small gain from the horse's own history. The trainer's turn-up rate, and which of a yard's several entries runs, are the better hopes.",
+     "needs": "A read-only extract for every name_norm in historic_runners.parquet, runs from 1 Jan 2021: race_date, track, race_name, race_type, race_class, dist_furlongs, going_description, trainer, jockey_name, official_rating, pounds, horse_age, horse_sex, placing_numerical, number_of_runners, total_dst_bt, bfsp. Rows in and out, duplicates and unmatched names reported. Use only runs dated before the mark's day."
+    },
+    {
+     "id": "model-i7",
+     "title": "Official rating against the likely weights cut-off for the big handicaps, for the void class",
+     "evidence": "Three Jul-Dec 2025 races with more than 20% void hold 1,923 of 15,060 rows and dominate the three-class score (audit_es.py). The race-type and field-size features here predict which races ballot, but not which horses are balloted out.",
+     "expected_effect": "Not measurable with data held. It would improve the void class, and a void bet costs nothing, so the value to a back-to-lay trade is small.",
+     "needs": "The rating before the mark from race_results (same extract as model-i6), plus published weights, long-handicap position and safety limit per race: no data found."
+    },
+    {
+     "id": "model-i8",
+     "title": "Ground preference and trainer quotes, last in order",
+     "evidence": "Neither is in the extracts. Going at these races is unknown until days before the off, and the ante-post market shuts a median 55.6 hours out (reports/antepost_data.md section 2), so going could only help at the d7 and d3 marks.",
+     "expected_effect": "Not measurable with data held.",
+     "needs": "The going history per horse from race_results (model-i6 extract) with a dated going or rainfall forecast. A timestamped news or quote feed, which is paid for and can't be backfilled reliably: the owner's decision."
+    }
+   ],
+   "variants_tried": 8,
+   "not_checked": "- **2026 forecasts:** I did not score any improved model on 2026 races, by rule. The gains are walk-forward 2025 only and need a registered forward test.\n- **Selection:** I read the H1 and H2 2025 halves in the same runs, so H2 is a consistency check and not an untouched holdout. The t2 arms were also designed after the t1 walk-forward results had started to come in. The max-t correction covers the arms within each script, not across scripts.\n- **Trading returns read (8):** four on 2025 (rule 0.6/30% under two models; the direct return model with and without spread, shown as a decile table) and four audit reads on 2026 (the published trade-out and EV rules, as published and on clean markets).\n- **Fills:** historic data has last traded prices only. Returns use half the median recorded spread of late 2026 applied to 2025, and take no account of size.\n- **Cross-market features:** they use each market's final scheduled time, which changed on 30.8% of markets, and could include a replaced duplicate of the same race. I did not measure either effect.\n- **Race flags:** my handicap and jumps flags come from race names by hand, not from race conditions. That the two no-winner races were abandoned is an inference from the settlement data.\n- **Not available:** the database and S3, so nothing on trainers, jockeys, ratings, going or entries by stage was tested. Horses with no price (about 47% of live rows) were left out of all scoring."
+  },
+  {
+   "k": "external",
+   "summary": "Verdict: as built (back all-in on Betfair, lay later) I found no external route that makes the ante-post model profitable. Only one structure has a mechanism that could pay: back at a bookmaker offering Non Runner No Bet (NRNB), then lay on Betfair. The evidence I could collect for it is consistent with zero.\n\nWhat I measured on races to 31 Dec 2025 (scripts in review/external/). Betfair last traded price (LTP) is a last trade, not a bookmaker price and not a fill.\n\n(a) Break-even NRNB price. If non-runners cost nothing, a back laid at the BSP at 2% commission breaks even at this multiple of LTP, for LTP 3-20, all races: 0.56 at 60 days, 0.58 at 45, 0.68 at 30, 0.79 at 14, 0.86 at 7, 0.99 at 3. So the room is weeks out and is gone by the final days.\n\n(b) Real NRNB prices. I found 39 published quotes (32 distinct horse-races, 12 races, Cheltenham 2024 and 2025). Median price was 0.55 x LTP: 0.83 where LTP was 10 or under, 0.62 at 10-20, 0.20 above 20. Back NRNB and lay at BSP returned +3.7% (90% interval -8.8% to +10.1%). Back NRNB and lay at once in the Betfair ante-post market at a spread-adjusted price returned +5.0% (-17.0% to +19.0%).\n\n(c) Bookmaker all-in prices are no better than Betfair. On 247 quotes from single named firms (terms mostly not stated) the median was 0.76 x LTP, and only 3.2% beat the estimated Betfair lay price.\n\n(d) The turn-up model lacks the entry-stage calendar, which is public. For six big races in autumn 2025, 99 of 119 Betfair mark-outs fell on a published entry, scratch or confirmation day or the day after.\n\nExternal facts:\n- VERIFIED (page fetched): NRNB dates and terms for several firms; the Expert Fee as reported by the Racing Post; the Gambling Commission's account restriction figures; the BHA stage calendar; The Racing API FAQ.\n- SEARCH SUMMARY ONLY (page not opened): Betdaq's closure on 21 Oct 2026 and the 2% commission at Matchbook and Smarkets.\n- UNVERIFIED: which exchanges list ante-post racing now, oddschecker's terms, and prices or licences for entries data.\n- No published study of ante-post racing efficiency or overround was found.\n\nNRNB pays only if the owner holds unrestricted bookmaker accounts. In the Racing Post's report of the 2024 data, almost 60% of stake-restricted accounts were held to 10% or less of the desired stake. Capacity on Betfair is also small.\n\nVariants looked at: 262. That is 100 quote-based returns (six bet structures by terms, price band and date, plus follow-up subsets) and 162 break-even cells (81 cells by two routes). No rule was selected and nothing was scored on 2026 returns.",
+   "findings": [
+    {
+     "id": "external-F1",
+     "title": "Every back is placed on the one venue that charges in full for non-runners; NRNB backs were never considered",
+     "severity": "major",
+     "where": "docs/antepost_plan.md sections 1 and 6; antepost/ev.py score() (non-runner = -1); no mention of NRNB or bookmakers in antepost/*.py, docs/antepost_plan.md, reports/antepost_data.md or reports/antepost_weekly.md (grep, no hits)",
+     "evidence": "Script external/nrnb_breakeven.py, output nrnb_breakeven.csv: 32,465 priced horse-marks, 302 races, 27 Jan 2024 to 29 Dec 2025, 2,000 race resamples. Value per GBP1 on horses that ran, back at LTP and equal-green at BSP with 2% commission on the lay, LTP 3-20: 1.79 at 60 days, 1.71 at 45, 1.47 at 30, 1.27 at 14, 1.16 at 7, 1.01 at 3. Share that ran (void excluded): 0.531, 0.518, 0.534, 0.621, 0.661, 0.829. NRNB terms, all pages fetched: William Hill refunded non-runners on all 28 Cheltenham races from 1 Jan 2024 (racingpost.com/...aOSh48m237xa); Sky Bet on all races from 17 Jan 2025 (sportinglife.com/...223390); bet365 on 3 Feb 2026 and Betfred on 4 Feb 2026 (olbg.com/bookmakers/articles/best-bookies-ante-post-betting-nrnb); William Hill refunds the Grand National in cash and refunds balloted-out horses (racingpost.com/grand-national/grand-national-guide/grand-national-non-runner-no-bet).",
+     "effect": "Explains why every published rule loses. Horses that run gain on the SP, but the lost stakes outweigh it. For LTP 3-20 an all-in back would have to be matched at 1.05 x LTP at 60 days (0.98-1.14), 1.13 at 45, 1.27 at 30 and 1.30 at 7 to break even at the SP, before any spread. The model is asked to beat a cost that a different venue removes.",
+     "fix": "Record in the plan that the entry venue is part of the trade. Test the NRNB route (external-I1) before any more Betfair-only back rules. Do not reopen the 12 trade-out rules."
+    },
+    {
+     "id": "external-F2",
+     "title": "Entry, scratch and confirmation stages are public and drive the non-runner mark-outs, but the model has no stage feature",
+     "severity": "major",
+     "where": "antepost/turnup.py FEATURES (no stage field); reports/antepost_data.md status table, 'Entries by stage: No data found, Open', and section 0, where the suspendTime meaning is 'unverified'",
+     "evidence": "BHA Jump Pattern and Listed book 2025/26, a public PDF: https://media.britishhorseracing.com/bha/Publications/Pattern_Listed_Books/British_Jump_Pattern_Listed_2526.pdf. pdftotext and external/stage_calendar.py give 194 races with a closing date: 194 'Enter by', 47 'Confirm by', 17 'Scratch', 28 'Weights published', 33 'Supplementary Entry'. Example, Gold Cup 2026: enter 6 Jan, scratch 3 Feb, confirm 7 Mar, declare 11 Mar. external/stage_effect.py on six races of Nov-Dec 2025 (King George, Welsh National, Coral Gold Cup, Betfair Chase, Paddy Power Gold Cup, Tingle Creek): 99 of 119 mark-outs (83%) fell on a stage day or the day after. Welsh National: 20 of 30 on confirmation day, 22 Dec. King George: 10 of 24 on entry day, 25 Nov. The recorded 2026 suspendTime dates fit the same calendar (Coral Gold Cup 23 Nov 2026 against a confirmation on Monday 24 Nov 2025; Betfair Chase 19 Nov 2026, the Thursday declaration day).",
+     "effect": "Non-runner risk arrives in steps on known days, while the model sees only fixed marks (days_out). Two races at the same mark can sit either side of a confirmation stage. This is a likely contributor to the calibration failure, but the size of the gain is not measured. It cannot rescue the all-in trade by itself.",
+     "fix": "Parse the BHA books (jump, and the flat equivalent) into a race-stage table. Add stages passed, days to the next stage and days since the last stage. For recorded markets use suspendTime as a check. The book is copyright, 'All rights reserved': use the dates internally and do not republish the text."
+    },
+    {
+     "id": "external-F3",
+     "title": "Taking a bookmaker's all-in price instead of Betfair's is not a route to profit",
+     "severity": "major",
+     "where": "alternative entry venue for docs/antepost_plan.md section 6",
+     "evidence": "external/bookmaker_vs_betfair.py, output bookmaker_vs_betfair.csv: 247 published prices from single named firms for Cheltenham 2024 and 2025 with an LTP under 14 days old. Sources are Racing Post market-mover articles of 20 Nov 2023, 11 Dec 2023, 14 Jan 2024, 29 Jan 2024, 12 Feb 2024 and 16 Jan 2025, plus 3 best all-in quotes of 2 Jan 2025. 317 quotes were typed in, 313 matched, 286 kept (39 NRNB, 247 other). Median price / LTP 0.759 (interquartile 0.589-0.901). 8.1% were above LTP; 3.2% were above LTP plus half the recorded median spread for the band.",
+     "effect": "Backing these and laying the BSP all-in returned -34.8% (-44.3% to -25.1%). Backing and laying at once in the ante-post market, which settles both legs the same way run or not, returned -27.7% at LTP and -40.4% at the estimated lay price.",
+     "fix": "Close this route unless best odds across many firms are shown to differ. These are single-firm prices and most articles do not state the terms, so some may be NRNB and therefore shorter. The 2 Jan 2025 article shows best odds can be far longer: Kargese 13.0 all-in against 9.0 NRNB, Il Est Francais 21.0 against 9.0, El Fabiolo 9.0 against 6.0."
+    },
+    {
+     "id": "external-F4",
+     "title": "Bookmakers charge a large discount for NRNB, so the visible edge is mostly priced in",
+     "severity": "major",
+     "where": "NRNB route; external/bookmaker_vs_betfair.csv rows with terms = N",
+     "evidence": "39 NRNB quotes, 12 races, 16 ran. Price / LTP median 0.547; by LTP band 0.833 (10 or under, n=15), 0.621 (10-20, n=11), 0.200 (over 20, n=13). Side by side in one article (racingpost.com/...aqIeY2u5geTy, 2 Jan 2025): NRNB against best all-in, in decimals, was 9.0/13.0, 9.0/21.0 and 6.0/9.0, ratios 0.69, 0.43 and 0.67.",
+     "effect": "NRNB back laid at BSP: +3.7% (-8.8% to +10.1%). NRNB back laid at once in the ante-post market: +14.3% (-5.4% to +27.7%) at LTP, +5.0% (-17.0% to +19.0%) at the estimated lay price. None is distinguishable from zero. In the 3-20 band the instant-lay return is +28.3% on 16 quotes in 7 races, but only 5 of the 16 ran (31%) against 51-70% for Cheltenham horses in that band at 30 to 60 days. At those normal rates the same prices give about +9% to -10%, so that figure should not be quoted as an edge.",
+     "fix": "Do not present NRNB as proven. Collect dated NRNB and all-in prices forward with the Betfair book at the same minute (external-I1). Avoid outsiders over 20, where the discount is about 80%."
+    },
+    {
+     "id": "external-F5",
+     "title": "Any bookmaker route is limited by account restriction, small Betfair size and no ante-post stake guarantee",
+     "severity": "major",
+     "where": "feasibility of external-I1 and external-I2",
+     "evidence": "Racing Post on Gambling Commission 2024 data (racingpost.com/...a5WCz2R9nPyW, fetched): 643,779 accounts restricted, 4.31% of active accounts, and restricted customers about twice as likely to be in profit. Almost 60% of stake-restricted accounts were held to 10% or less of the desired stake. The minimum-bet guarantees found start on race morning: Betfair to lay to lose GBP500 from 10am (racingpost.com/...a1on05R4trO0, dated 2018, current terms not checked). Recorded Betfair books of 27 Dec 2026, Cheltenham 2027, best back 3-20 with a real lay (external/quotes_followup.py): 74 horses, median best lay size GBP13.95, median spread 30.9%, median lay size GBP20 where the spread is 20% or less.",
+     "effect": "An instant lay in the ante-post market is worth tens of pounds a horse. Laying the SP on race day avoids that size limit, but the account limit remains. Profit, if any, would be hobby scale and would end when accounts are restricted.",
+     "fix": "The owner should say whether unrestricted accounts exist before any build. Budget on a finite account life."
+    },
+    {
+     "id": "external-F6",
+     "title": "Betfair's commission netting across the two markets is lost when the back is at a bookmaker",
+     "severity": "minor",
+     "where": "antepost/ev.py net(), which taxes only the net green; correct for the Betfair-to-Betfair trade",
+     "evidence": "The market rules quoted in reports/antepost_data.md section 0 net the ante-post and race-day markets on Betfair only. With the back elsewhere, 2% is due on the lay winnings: equal-green value is A(1-c)/(B-c)-1 instead of (A/B-1)(1-c). Both NRNB scripts use the first form.",
+     "effect": "Costs about 2% of the lay stake every time the horse loses, already inside every NRNB figure here. Reusing net() for an NRNB trade would overstate it.",
+     "fix": "Use the cross-venue formula for any bookmaker leg."
+    },
+    {
+     "id": "external-F7",
+     "title": "The Expert Fee does not bind at this scale; other exchanges are not a proven alternative",
+     "severity": "minor",
+     "where": "cost assumptions, docs/antepost_plan.md section 6",
+     "evidence": "Racing Post, 18 Dec 2024 (racingpost.com/...a7wbg0v4GCAJ, fetched): from 6 Jan 2025, no fee under GBP25,000 gross profit in a rolling 52 weeks, 20% from GBP25,000 to 100,000, 40% above. Not confirmed on Betfair's own page. Betdaq was reported to stop operating on 21 Oct 2026 after Matchbook bought the brand (olbg.com and sbcnews.co.uk, search summaries, pages not opened). Matchbook and Smarkets at 2% standard commission: search summaries only. Whether either lists GB/IE ante-post racing: no data found.",
+     "effect": "No change to the published losses. The fee works on the whole account, so ante-post profit could add to a charge if the live trader is already above the threshold.",
+     "fix": "Check the account's rolling 52-week gross profit before adding a strategy. Look by hand at whether Matchbook and Smarkets list ante-post racing."
+    }
+   ],
+   "ideas": [
+    {
+     "id": "external-I1",
+     "title": "Paper-test NRNB back then Betfair lay on the 2027 Cheltenham Festival (16-19 March)",
+     "evidence": "The only structure with no non-runner cost. Two forms, both back first: (a) NRNB back, lay at the SP on race day; (b) NRNB back, lay at once in the Betfair ante-post market, where a non-runner refunds the back and the lay still wins. The value of (b) is NRNB price x 0.98/(lay price - 0.02) - P(ran), so it pays when the NRNB price is above about P(ran) x lay price. This is where the turn-up model's AUC of 0.852 has direct use: it picks horses the all-in market still treats as likelier to run than they are. For Cheltenham with LTP 3-20, form (a) breaks even at 0.52 x LTP at 60 days (0.46-0.59), 0.57 at 45 (0.52-0.64) and 0.70 at 30 (0.63-0.78).",
+     "expected_effect": "Consistent with zero on the 39 quotes held: (a) +3.7% (-8.8% to +10.1%), (b) +5.0% (-17.0% to +19.0%). By the race-mean spread in those quotes (standard deviation 0.17 for (a), 0.42 for (b)), detecting a 5% edge needs about 72 races for (a) and 439 for (b), so (a) takes about three festivals.",
+     "needs": "Owner decision on bookmaker accounts and on whether form (b), an immediate lay after the back, counts as back to lay. Data: dated NRNB and all-in prices by firm, taken with the Betfair book at the same minute. A ledger entry before the first reading. In past years the first firms went NRNB in January; no 2027 announcement was found."
+    },
+    {
+     "id": "external-I2",
+     "title": "Add the public stage calendar to the turn-up model",
+     "evidence": "99 of 119 mark-outs in six races fell on a published stage day or the day after (external/stage_effect.py). The calendar is known months ahead, so it does not leak.",
+     "expected_effect": "Not measured. Expected to help log loss and calibration most 45 to 7 days out. It should also show which days to act: just after a stage, once the entry list is known.",
+     "needs": "Code: a parser for the BHA jump and flat books for each season from 2024, joined to markets by race name and date. Irish races need the HRI calendar PDFs (hri-ras.ie, weekly files seen in search, contents not checked). Fit and judge on races to 31 Dec 2025, with a new forward test after that."
+    },
+    {
+     "id": "external-I3",
+     "title": "Read the entry lists on stage days instead of waiting for Betfair's mark-out",
+     "evidence": "Betfair's markets often keep horses listed after a stage; the LTP then falls to the 1.0 marker. A list of who was scratched or confirmed gives the turn-up label directly and avoids backing a horse that is already out. The Racing API FAQ (theracingapi.com/faq, fetched) says it covers all UK and Irish racing with future racecards updated daily, and prohibits use by betting operators and sportsbooks but describes betting models as an intended use. It does not mention ante-post entries or stages.",
+     "expected_effect": "Not measurable with data held. It protects against stale prices; it does not create an edge on its own.",
+     "needs": "Data: ask the vendor whether early-closing entries and stages are included. Third-party listings of its price disagree (GBP24.99 a month against free/$19/$59), so the price is unverified. No BHA or Weatherbys public data feed or licence price was found."
+    },
+    {
+     "id": "external-I4",
+     "title": "Build a dated bookmaker price history from published market-mover articles before paying for any feed",
+     "evidence": "Six Racing Post articles gave full market lines by firm and date and matched 313 of 317 quotes to the Betfair history (external/bookmaker_vs_betfair.py). For bought history: no source of historic bookmaker ante-post odds with a price was found, and oddschecker refused an automated read (403), so its terms are unverified.",
+     "expected_effect": "More quotes would narrow the NRNB interval; about 72 races are needed for form (a) at a 5% edge. No profit estimate.",
+     "needs": "A manual or licensed read only; check each site's terms first. Record for every quote whether it is NRNB, which most articles leave out. Quotes here were read through a page-summarising tool, so recheck them by eye before relying on them."
+    },
+    {
+     "id": "external-I5",
+     "title": "If the NRNB route is not available to the owner, stop the back-to-lay ante-post project and keep recording only",
+     "evidence": "Betfair-only backs need 1.05 to 1.35 x LTP to break even at the SP for LTP 3-20 between 120 and 7 days out, before spread. All 12 trade-out rules and the EV rule lost on 2026. The bookmaker all-in route lost 27.7% to 40.4%. No published evidence of an ante-post racing edge was found.",
+     "expected_effect": "Avoids a measured loss of 13% to 29% a trade on the existing rules. Costs nothing.",
+     "needs": "Owner decision. The turn-up and price models can still inform the race-day work and any later NRNB test."
+    }
+   ],
+   "variants_tried": 262,
+   "not_checked": "QUOTES\n- All bookmaker prices were read through a page-summarising fetch tool, not from raw pages, and typed into the script by hand. A verifier should reopen a few articles.\n- Most Racing Post market lines do not state NRNB or all-in. I treated William Hill as NRNB from 1 Jan 2024 on the strength of its announcement; the 7 Irish Field quotes of 14 Feb 2025 are treated as NRNB although the article states it plainly for only some.\n- Quote dates and Betfair marks differ by up to about 11 days (2 Jan 2025 against the 60-day mark). Horses in market-mover articles had often just moved, so the sample is not random.\n- The same race appears at several dates, so 39 NRNB quotes are 32 horse-races.\n- The lay price is LTP plus half the median spread of the autumn 2026 books, not a recorded book of 2024 or 2025.\n\nTERMS\n- Betfair's own Expert Fee, commission and ante-post help pages were not read. Terms come from the Racing Post and from the market rules already quoted in the repository.\n- bet365's and oddschecker's own NRNB pages returned 403. Whether bet365 refunds as cash or credit is not confirmed. Betfred's and Sky Bet's cash refunds come from search summaries only.\n- Bookmaker small print on ballots, each-way NRNB, maximum stakes and Rule 4 was not checked, apart from the Grand National guide.\n- Current minimum-bet guarantees were not checked; the page read is from 2018.\n- NRNB start dates for Royal Ascot, the Derby and other meetings: no data found, so the calculation rests on Cheltenham.\n\nDATA AND LITERATURE\n- No published study of ante-post racing efficiency, overround or favourite-longshot bias was found; the general racing papers came up only in search summaries.\n- HRI entries page, Weatherbys and BHA data licences and their prices: not established. attheraces.com's ante-post page did not load.\n- Whether Matchbook or Smarkets list ante-post racing: not established.\n- The stage check covers six races of autumn 2025 only, and the BHA flat book was not opened. The gain from stage features was not modelled.\n- betfair_prices and race_results were not available. To extend this I would need an extract of race-day WIN prices from opening to the off for the ante-post horses, to test laying the race-day market before the SP.\n\nCLEAN-UP\n- Nothing in the repository was edited by hand. My import of antepost modules set the flag against writing bytecode, and git status showed no changes."
+  }
+ ],
+ "qa": {
+  "verdicts": [
+   {
+    "id": "data-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of sim-1, edge-3 and micro-1. My v2.py (GB/IE, open, active, two-sided) gives median back1/LTP by band of 0.991/0.979/0.977/0.970/0.952/0.800, against 0.871/0.921/0.912/0.842/0.687/0.519 charged. Median lay1/LTP is 1.120/1.082/1.128/1.257/1.591/2.000. v3.py with my own simulator at those touch costs on 2026: EV 429 bets, -42.0% (-54.9 to -22.6); trade-out -15.6% (-19.6 to -11.2); 12-rule grid -20.6% to -8.6%. These match the claim exactly. All rules still fail. The all-days touch understates the lay cost in the exit window, so the size of the correction depends on the table used: see micro-1."
+   },
+   {
+    "id": "data-2",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of leakage-1 and model-1. v1.py: REMOVED share of runners 2.15% (2024), 3.32% (2025), 10.67% (2026). Ayr Gold Cup 0/94/175, Stewards 0/0/35, Royal Hunt 21/0/44. v4.py: void is 36.0% of the model's 2026 log loss; mean predicted P(void) 2.5% against 8.0% observed. On the stopping set void loss rises 4.57 to 5.65 between 44 and 200 rounds while ran-or-not loss falls. A binary P(ran) model on that split stops at 386 rounds in my run (478 claimed). Whether Betfair really changed how it settles ballots cannot be checked from this data."
+   },
+   {
+    "id": "data-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of leakage-2, edge-7 and model-4. usable_markets has no name filter. v1.py/vlib.py find 7 such markets with panel rows: 483 rows, 392 priced. The place markets have numberOfWinners 4. v3.py without them on 2026: EV 189 bets, -55.6% (-75.8 to -21.3); trade-out -24.3%. v5.py: price MAE 0.5348. No verdict changes, but the price PASS shrinks."
+   },
+   {
+    "id": "data-4",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of sim-3 and micro-5. v2.py: share of open, active, priced snapshots with a real lay is 82/77/80/59/37/12% by band. In the 2.2-14 day exit window it is 54/45/51/26/11/11%, and 35.3% for LTP up to 20. v3.py, with unavailable exits held to settlement on my cost table: 2026 -12.4% (-16.0 to -8.7), Jul-Dec 2025 -17.3%. The return improves because the SP exit is cheaper than crossing. It assumes lays are missing at random within a band."
+   },
+   {
+    "id": "data-5",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of model-5. v1.py: these are the only two used markets with no WINNER, 340 panel rows. v10.py: 1.213087736 is joined to event 225995979, the same event as the Ultima on 12 Mar 2024 (Busselton and Highland Hunter labelled ran). Its race_day_used field wrongly says 14 Mar. 1.235922914 is joined to a 6 Dec race (Passing Well). v3.py refit without these and the side markets: 38 rounds, EV 187 bets -71.5%, trade-out 250 trades -18.8%. That the meetings were abandoned remains an inference."
+   },
+   {
+    "id": "data-6",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v2.py: all 3,260 snapshots at LTP 1.0 are on HIDDEN runners. 360 of 912 HIDDEN horses never show an LTP, and no HIDDEN runner has a back or lay. 39.2% of panel rows are unpriced and unmarked. No trade is affected, because unpriced horses are never backed. The effect on the model cannot be measured without the raw stream."
+   },
+   {
+    "id": "data-7",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of leakage-8, edge-8 and model-6. festival has mean 0.0 on all rows. Against the joined race's own title (v7.py, 444 markets): handicap wrong on 111 (86 false, 25 missed), jumps wrong on 26 (12 false, 14 missed). Claimed 112 and 26. I did not refit with corrected flags; three reviewers report little or no gain."
+   },
+   {
+    "id": "data-8",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v1.py: 89 markets changed time; 43 by over 1 h, 23 by over 12 h (median 2.0 days), holding 12,248 of 113,035 rows. runner_rows does set each mark from the final marketTime. I did not rerun the refit without those 23 markets, so the claimed small effect is not independently checked."
+   },
+   {
+    "id": "data-9",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v10.py: 27 duplicate name pairs within one market in the runner file, 26 of them reaching the panel; both copies are labelled ran in 8. The effect on scores was not rerun. The claim that the chosen rule flips is plausible, given how close the 2025 grid is."
+   },
+   {
+    "id": "data-10",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v1.py: the Nunthorpe, Yorkshire Oaks, Ebor, Haydock Sprint Cup and Irish Champion Stakes markets appear for 2024 and 2025 but not 2026 (the 2026 Irish Champion hit is the 1 Feb hurdle). The last used market is 24 Oct 2026; the tar truncation is stated in reports/antepost_data.md s.1. The direction of bias is unknown."
+   },
+   {
+    "id": "leakage-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-2 and model-1. v4.py on Jul-Dec 2025: 44 rounds give three-class loss 0.6450, binary loss 0.4396, calibration error 0.042, slope 1.47. 200 rounds give 0.6729, 0.4235, 0.0175, 1.04. Published 2026 predictions: slope 1.575 against B2 1.072. At P(ran) >= 0.6 the model says 0.671 and 0.831 ran (2,228 rows). My walk-forward (clean markets, priced rows) gives a smaller gain from a separate binary model: log loss -0.0040 (-0.0056 to -0.0025), calibration error 0.0169 to 0.0141, slope 1.09 to 1.00. The severe squeeze is specific to the Jul-Dec 2025 stopping set: earlier folds stop at 86-123 rounds."
+   },
+   {
+    "id": "leakage-2",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-3, edge-7 and model-4. v5.py: 'Grand National To Be Placed' is 67 of 6,508 test rows and 44.6% of the gain over P2. The gain falls from -0.0197 to -0.0110 (-0.0196 to -0.0029). Refit on clean markets: 0.5348 against 0.5478, -0.0131 (-0.0238 to -0.0011). Median log(BSP/LTP) is +1.66 in the place markets against -0.15 overall. The sum of 1/LTP at 3 days is 4.99 and 5.26 against a median 1.08 elsewhere (v11.py)."
+   },
+   {
+    "id": "leakage-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of model-3. My own five-fold walk-forward (v5.py, side markets out), model less P2 in MAE: pooled Jul 2024-Dec 2025 -0.0014 (-0.0064 to +0.0043); 2025 only -0.0005 (-0.0066 to +0.0060). It is worse than P2 in 2025Q1 (+0.0090) and better in 2025Q3 (-0.0088) and Q4 (-0.0101). Concordance 0.710 against 0.712 for the raw price. The published PASS should be read as unproven."
+   },
+   {
+    "id": "leakage-4",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v4.py: void rows are 62.7% of the gain over B1 and Ayr Gold Cup 2026 is 39.2%. Without Ayr the gain is -0.061 (-0.090 to -0.036); on non-void rows -0.039 (-0.047 to -0.032). On priced rows 60-3 days out, binary P(ran) beats B2 by -0.0196 (-0.0268 to -0.0122) and B1 by -0.0161 (0.5805 against 0.6001 for B2). The skill is real but about 3% of log loss, not 14-15%."
+   },
+   {
+    "id": "leakage-5",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of edge-1. v3.py/v9.py: 99 of the 130 bets at LTP of 990 or more, 9 under 50; the other 31 return -70.8%. There are 1,386 panel rows at LTP >= 990 (5.6% ran). One caution: in my GB/IE sample 2.2-75 days out only 17 active snapshots stand at that price, with a median best back of 50, so the reviewer's figure of 100 rests on few or different rows. The assumed fill of about 518 is indefensible either way."
+   },
+   {
+    "id": "leakage-6",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "antepost_recent.json shows 195 rounds against 44 in the tests, and SNAP_FEATURES drops age, trades, suspensions, price changes and days listed. v9.py, walk-forward to 31 Dec 2025, live priced rows: the served three-class SNAP model gains -0.0174 over B2 against -0.0408 for a binary model on all features, so about 57% is lost; a binary SNAP model gains -0.0240. Correction: the paper test is not registered. No antepost-paper line exists in reports/research_ledger.jsonl, and the CI workflow never runs antepost.paper as a step."
+   },
+   {
+    "id": "leakage-7",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of sim-8. v9.py with books cut at 17 Nov, 22 Nov and 27 Dec: EV 163/-63.2%, 144/-66.0%, 130/-63.8%; trade-out -23.8%, -22.5%, -22.9%. The 22 Nov cut reproduces the registered numbers exactly. The workflow reruns every registered step on each push or dispatch."
+   },
+   {
+    "id": "leakage-8",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of data-7, edge-8 and model-6: same check in v7.py and v1.py. Skybet Ebor, Britannia, Golden Mile and Galway Hurdle have handicap 0; Gold Cup, July Cup and Champion Chase have handicap 1; Galway Plate has jumps 0."
+   },
+   {
+    "id": "leakage-9",
+    "verdict": "PARTLY",
+    "severity": "none",
+    "why": "v9.py, binary walk-forward, live priced rows 60-3 days: dropping month costs +0.0002 (-0.0012 to +0.0016). Dropping n_listed and n_priced costs +0.0005 (-0.0011 to +0.0021). So they add nothing, as claimed. But 'better in all three folds without n_listed' does not reproduce (-0.0012, +0.0019, -0.0006). Dropping age, trades and suspensions costs 0.006-0.008 a fold, not 0.010-0.013. This is tidying, not a defect."
+   },
+   {
+    "id": "leakage-10",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v8.py: antepost_tradeout.json carries sr_variance 0.008412 and a bar of 0.2743 at 84 races; the null variance 1/83 is 0.01205, which scales the bar to 0.328. The EV test has 15 races, under MIN_OBS 30. No verdict changes, since the per-race Sharpe is -0.72."
+   },
+   {
+    "id": "sim-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-1, edge-3 and micro-1. In the exit window my per-horse medians are lay1/LTP 1.12/1.16/1.22/1.29/1.44/1.75, against 1.15/1.09/1.10/1.19/1.46/1.93 charged. Entry is overcharged and exits at 3 to 20 are undercharged. With my window and per-horse table the 2026 trade-out is -19.9% (-23.4 to -16.1), between the claims of -18.4% and -23.6%. EV at the window entry cost is 418 bets, -44.8%, not the claimed 264 at -52.2%; that figure depends on the table. Still a clear loss."
+   },
+   {
+    "id": "sim-2",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of micro-2. v3.py with both legs at the LTP: 2026 +1.1% (-3.0 to +5.5) on 327 trades; Jul-Dec 2025 -1.8% (-8.9 to +5.7). My walk-forward with five-seed average, Jul 2024-Dec 2025 (v7.py): P 0.6 -0.4% (-3.9 to +3.4) on 903 trades; P 0.7 +1.8% (-2.3 to +6.0) on 456. My P 0.7 figure is lower than the claimed +4.6%. There is no edge before costs."
+   },
+   {
+    "id": "sim-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-4 and micro-5. v6.py: among horses once at P(ran) >= 0.6 (approximate model without run history), 66% of 71 snapshots 2.2-3.8 days out had a real lay (62.9% claimed on a slightly different window). For all horses with LTP up to 20 it is 57.8% there and 35.3% over 2.2-14 days. The corrected return depends on which availability is used: mine is -12.4% on 2026, theirs -17.8% or -11.3%. All lose."
+   },
+   {
+    "id": "sim-4",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v6.py, own scoring with the first open snapshot inside 3 days. Blueking D'oroux had no lay on 11 Nov and goes +0.117 to +0.934; Salver had no lay on 18 Nov and goes -0.600 to -0.495. Total GBP -1.14 becomes -0.22 (-2.4%; by race -43% to +57%, 4 races). last_exit keeps the last layable snapshot, which is known only afterwards. The corrected number carries no information either way."
+   },
+   {
+    "id": "sim-5",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v6.py: picks.cross of -0.90 on 14 leaves out Final Demand and Shuffle The Deck, both HIDDEN at LTP 1.0. At -1 each it is -2.90 on 16 (-18.1%), provisional until the races are joined. The five Christmas exits that were scored are at 11.7-12.7 days out. The published weekly table already sets those aside by hand, so only the JSON and the code mislead."
+   },
+   {
+    "id": "sim-6",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v6.py replay with an approximate model: 14 forward orders, 3 filled, all three 'stuck' on 25 Dec, the first snapshot after the 15-24 Dec gap (16 orders and 4 fills claimed; counts depend on the missing run history). In the code, the fill is read before the 7-day expiry. Correction: this is not a change to a registered test, because no antepost-paper registration exists in the ledger."
+   },
+   {
+    "id": "sim-7",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "antepost_ev.json: 8 development bets in 5 races, every threshold loses, and theta falls back to 0. v9.py on 2026: the top races hold 31, 29, 14, 14 and 13 bets, so 88 of 130 in 4 races and 101 in 5. Weighting races equally gives +8.0% against -63.8% by bet. Mean predicted P(ran) is 0.154 against 0.077 observed. The FAIL is right; the size is not measured."
+   },
+   {
+    "id": "sim-8",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of leakage-7; reproduced in v9.py. b5 moves 1.53, 1.73, 1.86 and b0 0.36, 0.23, 0.30 (v8.py)."
+   },
+   {
+    "id": "sim-9",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v9.py: 20 of 327 trades on 2026 and 11 of 135 on Jul-Dec 2025 exit 'last' at the 7-day mark or earlier. Held to settlement instead: -22.1% and -21.9%. 5.1% of GB/IE markets closed over 72 h before the off (v1.py). Negligible."
+   },
+   {
+    "id": "sim-10",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v11.py: 909 next-day pairs, fill rate 7.8%; on 58.4% of days the price changed and ended at or under the order. The book mid moves +0.234 in log after a fill against -0.026 without one, across 38 horses. I did not recheck the -53.7% against -6.3% split of the look-back picks. Twin of micro-3 on adverse selection."
+   },
+   {
+    "id": "edge-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of leakage-5. v9.py: 93.1% of bets at 100 or more, mean price 858, 9 under 50, -12.7% weighted by 1/price. I put it at major, not critical, because the FAIL stands. The comparison figure of 'about -4%' on development data is optimistic: see edge-2."
+   },
+   {
+    "id": "edge-2",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "The conclusion is confirmed and is worse than stated. My own walk-forward (v7.py, v7q.py, clean markets, five-seed average, EV>0, price up to 20). Quarterly folds: 477 bets, -6.8% (-12.4 to -0.9) at the measured back and -4.3% (-10.1 to +1.7) at the LTP. Half-year folds: 509 bets, -10.1% (-15.9 to -3.8) and -7.6% (-13.6 to -1.2). The claimed -4.0% and -0.7% are the favourable end. Every seed is negative at the measured back (-6.8% to -13.1%). The top EV decile at zero cost is -1.8% to -3.8%."
+   },
+   {
+    "id": "edge-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-1, sim-1 and micro-1 on the entry leg. v7.py: every live horse with a price up to 20 returns -28.5% at the repo charge and -20.2% at the measured touch, on Jul 2024-Dec 2025. With the entry corrected, Jul-Dec 2025 has 98 or 99 bets, not 8, and still loses 16% to 21%."
+   },
+   {
+    "id": "edge-4",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "v7.py, 509 development bets with a five-seed average. Laid at the SP -10.1%; closed at the last ante-post mark at the measured lay -20.1% (-24.8 to -15.3). So crossing the ante-post lay costs about 10 points more, as claimed. But closing at the last mark at the LTP gives -3.9%, about 6 points better than the SP on my bets, so 'trading out early saves nothing' does not hold here. On the P(ran) 0.6 entries, holding to the SP is -10.6% against -22.7% crossed."
+   },
+   {
+    "id": "edge-5",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "v7q.py: the top EV decile predicts +16.8% and realises -1.8%; half-year folds +18.2% and -3.8%. The winner's curse is confirmed. Decile 9 also over-predicts (-3.1% against -11.9%), so the break is not only in the top decile. I did not rerun the empirical-mean or shrinkage variants."
+   },
+   {
+    "id": "edge-6",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Consistent with my numbers: v7q.py's 90% width of 11.5 points on 149 races implies about 450 races for 80% power at a 5% edge, roughly 4.5 years at about 100 races a year. The claim is 397 races and 4.1 years. The EV test's 15 races cannot compute a deflated Sharpe (v8.py). I did not rerun the 408-trial simulation. It is a test-design limit, not a code bug."
+   },
+   {
+    "id": "edge-7",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-3, leakage-2 and model-4. v5.py on the published predictions without the place market: against P2 -0.0110 (-0.0196 to -0.0029), against P1 -0.0206 (-0.0307 to -0.0107), model error 0.5366. Exact match."
+   },
+   {
+    "id": "edge-8",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of data-7, leakage-8 and model-6. Against the joined race title I get 111 wrong of 444, not 107 of 437; the difference is the reference list."
+   },
+   {
+    "id": "micro-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-1, sim-1 and edge-3. v2.py: the LTP is at or below the best back on 35-43% of two-sided books up to 50 and at or above the lay on 5-8%; its median position is 0.09-0.21 of the way from back to lay. v3.py with window medians: 2026 -18.4% (-22.1 to -14.2), Jul-Dec 2025 -18.8%, EV 418 bets -44.8% (-56.8 to -26.1). The claim is -44.3% on 419."
+   },
+   {
+    "id": "micro-2",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of sim-2. Same numbers in v3.py: +1.1% on 2026 and -1.8% on Jul-Dec 2025 at zero cost."
+   },
+   {
+    "id": "micro-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Own simulation in v6.py: rest one tick inside the lay, best back up to 20, 7-day life. Fills 37.2% (14-60 days) and 29.0% (over 60). Mean 7-day log LTP change, filled against unfilled: +0.165 v -0.052 and +0.132 v -0.024. LTP after 7 days over the fill price: 1.00 and 1.03; the median lay is 1.05 and 1.08 times the fill price. Nothing is left once the exit crosses. The 14-60 day cell rests on 11 markets."
+   },
+   {
+    "id": "micro-4",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v6.py: with P(ran) forced to 1 there are 86 orders and 20 fills in 7 markets, matching the claim. With the approximate model, 32 orders and 6 fills, 14 and 3 of them forward. Against MIN_TRADES 100 a verdict other than a default FAIL is out of reach. The projection to end 2027 is a straight-line extrapolation. The test is also unregistered."
+   },
+   {
+    "id": "micro-5",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-4 and sim-3. v2.py: 35.3% of runner-days 2.2-14 days out with LTP up to 20 had a real lay (54/45/51/26/11/11% by band). My 2026 return with that availability is -12.4% (-16.0 to -8.7) and Jul-Dec 2025 -17.3%, against the claimed -11.3% and -16.1%."
+   },
+   {
+    "id": "micro-6",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v2.py: matched money grew GBP1,148,388 over 64 markets from 7 Oct to 27 Dec, about GBP5.17m a year; GBP118,060 of it within 14-60 days. v11.py: the five largest markets are 44.0%. The arithmetic gives GBP0.5k-1.3k a year at 10% of that flow and an unproven 5% edge. I did not rerun the bootstrap or the per-day medians. The straight-line annual figure leaves out the spring festivals."
+   },
+   {
+    "id": "micro-7",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v6.py with P(ran) forced to 1: 38.4% of 86 orders rest above 1.5 times the LTP (maximum 9.65) and none fill, against 37.7% for the rest. The code keeps finished orders in 'busy'. paper.py's run() has no spread filter while recent.py uses 20% (32 against 16 orders). It affects only a paper replay that has no published verdict."
+   },
+   {
+    "id": "micro-8",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v2.py: all 25 markets with an open snapshot inside 3 days have exactly one; no snapshots 15-24 Dec; runner_total_matched is always 0. I did not recheck the updates-per-day comparison. It is a data limit that rules out any execution test now."
+   },
+   {
+    "id": "micro-9",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "v6.py: 1 of 71 suspended market-days later reopened, the Gold Cup on 9 Nov, 129.6 days out. A search for antepost-paper in reports/research_ledger.jsonl returns 0 lines, although paper.py's docstring cites ledger line antepost-paper-1123. The missing registration matters more than the suspension handling."
+   },
+   {
+    "id": "model-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-2 and leakage-1. v4.py: three-class loss 0.6450 at 44 rounds and 0.7033 at 400. Leaving out Skybet Ebor, Ayr Gold Cup and Balmoral (1,923 rows) it falls to 0.4520. Binary loss goes 0.4396 to 0.4232. Bottom and top deciles are 0.051/0.633 at 44 rounds and 0.007/0.761 at 200."
+   },
+   {
+    "id": "model-2",
+    "verdict": "CONFIRMED",
+    "severity": "critical",
+    "why": "Checked with my own direct-return LightGBM (v7.py, walk-forward 2025, 858 rows in the top decile): +0.6% (-4.6 to +6.1) at zero cost and -21.8% (-25.6 to -18.0) at measured costs. All other deciles are negative at zero cost. A better-stopped five-seed model on the registered rule still gives -22.7% walk-forward. This is a finding about the strategy, not a bug, and it is what decides the question."
+   },
+   {
+    "id": "model-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of leakage-3. v5.py on clean 2025 walk-forward: 6,942 rows, model 0.5386, P2 0.5390, P1 0.5414. Model less P2 is -0.0005 (-0.0066 to +0.0060). It beats P2 in Q3 and Q4 and loses in Q1."
+   },
+   {
+    "id": "model-4",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Twin of data-3, leakage-2 and edge-7. v5.py: 0.5399 to 0.5366 on the same predictions, P2 0.5596 to 0.5477. My clean refit gives -0.0131 (-0.0238 to -0.0011), against the claimed -0.0135 with the two no-winner races also dropped."
+   },
+   {
+    "id": "model-5",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of data-5. v3.py without all nine markets: 38 rounds, 250 trades at -18.8%, 187 EV bets at -71.5%. Exact match."
+   },
+   {
+    "id": "model-6",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Twin of data-7, leakage-8 and edge-8. v10.py against the joined race title, races to 31 Dec 2025: handicap wrong on 74 of 302 (75 claimed). Effect on the forecast not rerun."
+   },
+   {
+    "id": "model-7",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "The thread-count evidence is wrong. v9.py gives the same 130 bets at -63.83% with 1 and 4 threads. The published 144 bets come from the spread table as of 22 Nov (leakage-7). The instability itself is real: seeds 1, 2 and 3 give 64, 11 and 16 EV bets on Jul-Dec 2025 against 8, and 258, 145 and 109 trades against 135. Trade-out returns stay between -21% and -23%."
+   },
+   {
+    "id": "external-F1",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "The arithmetic is confirmed in v7.py: for LTP 3-20, the value if the horse ran is 1.79/1.71/1.48/1.27/1.16/1.01 at 60/45/30/14/7/3 days, and the break-even all-in price is 1.05/1.13/1.27/1.27/1.31/1.19 times LTP. grep finds no mention of NRNB. It is an untested route, not a defect. It also does not explain why every rule loses: the trade-out closes before settlement and still earns about nothing at zero cost. Only the OLBG page was reopened: it confirms bet365 on 3 Feb 2026 and Betfred on 4 Feb 2026, and gives no refund type."
+   },
+   {
+    "id": "external-F2",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "I reran stage_effect.py: 99 of 119 mark-outs. v8.py shows the Welsh National with 20 on 22 Dec 2025 and the King George with 10 on 25 Nov 2025. The BHA PDF text has 194 'Enter by' lines. Six races chosen by hand, with stage dates typed in. Any gain to the model is unmeasured, so this is a feature gap rather than a major defect."
+   },
+   {
+    "id": "external-F3",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "From the saved CSV (v8.py): 247 quotes, 21 races, median 0.759 of LTP, 8.1% above LTP, 3.2% above the estimated lay, -34.8% (-44.3 to -24.9). The arithmetic reproduces. The quotes were typed from summarised articles and not rechecked at source; most state no terms. It is evidence about an alternative, not a defect in the code."
+   },
+   {
+    "id": "external-F4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "From the saved CSV: 39 NRNB quotes in 12 races, median 0.547 of LTP, back laid at the BSP +3.7% (-8.6 to +10.4). Consistent with zero. Quotes not rechecked at source, and William Hill's NRNB status is assumed for some."
+   },
+   {
+    "id": "external-F5",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "v10.py: 74 Cheltenham 2027 horses with a two-sided book at best back 3-20, median lay size GBP13.95, spread 30.9%. Confirmed. A web search of Racing Post and Gambling Commission coverage confirms 643,779 restricted accounts and 4.31%. I did not find the 'almost 60% held to 10% or less' figure, and the 2018 minimum-bet terms were not rechecked."
+   },
+   {
+    "id": "external-F6",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Checked algebraically: a lay of A/(B-c) equalises the two outcomes and leaves A(1-c)/(B-c)-1 when the lay leg pays commission alone. ev.net() is right for the Betfair-to-Betfair trade only. No published number uses it wrongly."
+   },
+   {
+    "id": "external-F7",
+    "verdict": "UNVERIFIED",
+    "severity": "none",
+    "why": "The repository's own reading in research/expert_fee.py has the same bands (20% over GBP25,000, 40% over GBP100,000), but my web search did not find the article. I did not verify the Betdaq closure, Matchbook or Smarkets commission, or their ante-post coverage. No effect on any result."
+   }
+  ],
+  "missed": [
+   "The resting-order paper test is described as registered in antepost/paper.py (docstring and reading()) and in several reviews, but reports/research_ledger.jsonl has no antepost-paper line, and antepost-research.yml has no step that runs python -m antepost.paper. Only recent.py calls its replay. So no registered forward test of this strategy is running. The owner should be told that plainly.",
+   "The trial count needs raising before any future registration. The six reviews that read trading returns report 214, 9, 61, 67, 15 and 8 variants, and the external review 262. I read 18 more development returns in v7.py (6 of them again on quarterly folds in v7q.py, and 3 extra seeds on two rules in v9.py), plus re-scorings of the registered rules on 2026 and Jul-Dec 2025 in v3.py. The code still deflates by 408 or 409.",
+   "Development results are sensitive to how the folds are cut. The same rule (EV above 0, price up to 20, five-seed average, measured back) returns -6.8% with quarterly folds and -10.1% with half-year folds in my runs, against -4.0% in the edge review. Any single walk-forward figure should carry a range of about -4% to -10%. Scripts v7.py and v7q.py.",
+   "On 2026 with the nine bad markets removed, holding the P(ran) 0.6 picks to the SP at the measured back returns -2.7% (-7.3% to +1.9%, 250 bets, v3.py). This must not be read as near break-even: the same exit returns -14.2% on Jul-Dec 2025 and -10.6% (-14.8% to -6.1%) walk-forward over Jul 2024-Dec 2025. It is one favourable window already read.",
+   "race_day_join stores a wrong race_day_used for market 1.213087736: it says 2024-03-14, while its race_event_id 225995979 is the Ultima on 2024-03-12 (v10.py). Day and event are chosen by separate majority votes in the agg over event_id and on_date, so they can disagree. The effect is small, but the pair should be chosen together."
+  ],
+  "overall": "Short answer: no. None of the confirmed defects turns a losing rule into a profitable one, and correcting them does not reveal an edge.\n\nI wrote my own checks in review/verify_qa/ (vlib.py, vsim.py, v1.py to v11.py, v7q.py). My separate trade-out simulator matches the published run (327 trades, -22.86%), and the EV rule reruns at 130 bets, -63.83%. The 41 ante-post tests pass and the repository is unchanged. No defect was refuted outright; eight are only partly right and one (external-F7) is unverified.\n\n**Duplicate groups**\n- Fill price: data-1, sim-1, edge-3, micro-1.\n- Early stopping: data-2, leakage-1, model-1.\n- Place and 'without' markets: data-3, leakage-2, edge-7, model-4.\n- Missing lays at the exit: data-4, sim-3, micro-5.\n- No edge at zero cost: sim-2, micro-2, with model-2 and edge-2 saying the same another way.\n- Price model fails walk-forward: leakage-3, model-3.\n- EV bets at 1000: leakage-5, edge-1.\n- Race flags: data-7, leakage-8, edge-8, model-6.\n- No-winner races: data-5, model-5.\n- Moving spread table: leakage-7, sim-8.\n\n**Published conclusions that change**\n1. **Price model PASS becomes doubtful.** 45% of its gain over the linear baseline comes from one place market. On clean markets the 2026 gain is -0.0131 (-0.0238 to -0.0011), a bare pass. Walk-forward over Jul 2024-Dec 2025 it is -0.0014 (-0.0064 to +0.0043), so no gain.\n2. **Turn-up calibration FAIL may be fixable.** Early stopping on a drifting void class causes most of it. A separate P(ran) model on 2024-25 has calibration error 0.014 and slope 1.00. That needs a new registration and forward races; I did not score it on 2026. The turn-up skill is real but smaller than published: about 3% of log loss on horses that can be backed (0.5805 v 0.6001), not 14-15%.\n3. **Both trading FAILs stand.** Their sizes and the stated reason are wrong. The report says the round trip kills the trade, but the trade earns nothing before costs either.\n\n**Corrected headline numbers (2026, 90% race intervals)**\n\n| Rule | Published | Corrected |\n|---|---|---|\n| Trade-out, measured costs | -22.5% / -22.9% | -18% to -20%, depending on the cost table |\n| Same, missing lays held to the SP | not reported | -12.4% (-16.0% to -8.7%) |\n| Same, no costs at all | not reported | +1.1% (-3.0% to +5.5%) |\n| EV rule, measured entry price | -66.0% / -63.8% | -44.8% (-56.8% to -26.1%) on 418 bets |\n| Same, place and 'without' markets removed | not reported | -29.6% (-47.7% to -4.1%) on 512 bets |\n| Look-back trade-out, 9 settled picks | -12.6% | -2.4% (-43% to +57%), no information |\n\nThe EV size still says little, because 99 of the 130 published bets were at last traded prices of 990 or more.\n\n**Best development evidence (races to 31 Dec 2025, prices up to 20, five-seed average):** EV-selected backs laid at the SP return -6.8% to -10.1% at the measured back price. At the last traded price with no spread they return -4.3% to -7.6%. The edge review's -4.0% and -0.7% are the favourable end.\n\n**Fix first, for correctness rather than profit:**\n- Filter out non-win markets and races with no winner.\n- Fit P(ran) separately from void.\n- Replace and freeze the cost tables.\n- Cap prices.\n- Fix the look-back's hindsight exit and its dropped marked-out picks.\n- Either register the paper test or stop calling it registered.\n\n**Not checked:** anything needing the database or raw stream files, real queue position or intraday fills, and most of the bookmaker quotes and web claims at source."
+ },
+ "edge": {
+  "verdicts": [
+   {
+    "id": "data-i1",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Reran a15.py (copy in verify_edge/cp/qa_data). Test 2025H1: calibration error 0.059 to 0.012, Brier 0.1297 to 0.1221. Test 2025H2: 0.0185 to 0.0182, Brier 0.1365 to 0.1361. So the gain is large on one half and nil on the other. My own binary P(ran) (v1.py, v2.py; six quarterly walk-forward folds 2024Q3-2025Q4, 20,947 live priced rows, 211 races) gives log loss -0.0052 against the current model (90% -0.0086 to -0.0018), calibration error 0.024 to 0.015, slope 1.12 to 1.00. On 2024H2 alone it is not resolved (-0.0042, -0.0097 to +0.0014). It is a forecast fix only: a17.py EV rows on 2025H2 are -12.8% to -0.6% at thresholds 0-0.2, and all 12 trade-out rules lose 17% to 26%."
+   },
+   {
+    "id": "data-i2",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Reran a12.py. 2026 price MAE goes from 0.5399 to 0.5345 on 435 clean markets and 112,068 rows. The baseline improves as well (P2 0.5596 to 0.5478), so the model's margin over P2 shrinks from 0.020 to 0.013. The EV rule stays between -56% and -72% in every panel version. Worth doing as hygiene; no return changes sign."
+   },
+   {
+    "id": "data-i3",
+    "verdict": "UNVERIFIED",
+    "severity": "minor",
+    "why": "Needs the raw stream in S3, which is not available. I did not recount the 198 of 435 unflagged scratched horses. The proposal is sensible, but its benefit is unmeasured, as the reviewer says."
+   },
+   {
+    "id": "data-i4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "The concentration is real (v6.py). Voids are 8.0% of 2026 rows and 36.0% of the model's three-class log loss. Ayr Gold Cup 2026 has 175 of 247 removed and is alone 7.5% of the loss. But a void returns 0, so a better void forecast mostly improves a score, not a return. The Ayr Gold Cup had 0 of 224 removed in 2024 and the Stewards Cup had none in 2024 or 2025, so what settles as void changed between years and is not yet understood."
+   },
+   {
+    "id": "data-i5",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Reran a17.py: at recorded touch costs every trade-out rule I could see still loses (2026 at p 0.6 -14.4% to -18.5%, at p 0.7 -8.6% to -9.3%; 2025H2 -17% to -26%). My own book tables (v3.py) agree: 3-60 days out, the median best lay is 1.18 x the last traded price (LTP) at 5-10 and 1.30 x at 10-20, and only 50% and 24% of priced runner-days have a lay below 1000. Historic returns at last traded prices are not executable returns."
+   },
+   {
+    "id": "leakage-i1",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Reran j_fix.py exactly: binary without month -0.0079 against the current model (-0.0109 to -0.0051), calibration error 0.032 to 0.016, slope 1.16 to 1.05. My independent binary build finds the same direction with a smaller gain, -0.0052 (-0.0086 to -0.0018). Forecast quality only."
+   },
+   {
+    "id": "leakage-i2",
+    "verdict": "CONFIRMED",
+    "severity": "critical",
+    "why": "Reran m_ev_dev.py: all nine figures reproduce (-16.1% on 246 bets, -4.4% at LTP with an interval of -13.0% to +4.9%). It uses the repo's half-spread, which overcharges the back. At the measured best back my versions return -9% to -1% with no threshold (v2.py, 2024Q3-2025Q4), still not a profit. The conclusion holds under four independent builds: edge, sim, leakage and mine."
+   },
+   {
+    "id": "leakage-i3",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Reran j_fix.py: snapshot model -0.0115 against B2; with price age, days listed and price change, -0.0351 (-0.0443 to -0.0274), calibration error 0.011. Age in recorded books is censored at 7 Oct 2026, and the features were scored on historic stream data rather than daily snapshots, so the live gain could be smaller. No return implication."
+   },
+   {
+    "id": "leakage-i4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "Reproduced: linear with share -0.0019 against P2 (-0.0035 to -0.0004), LightGBM +0.0008. My folds agree that the current price model adds nothing over P2 (+0.0002, -0.0054 to +0.0060). But linear is not the best choice: a small L1 model of the price-to-SP move with cross-market features beat P2 by 0.0079 (-0.0137 to -0.0021) pooled, though not on 2024H2 (+0.0007). The full-less-linear difference is unresolved (+0.0027, -0.0027 to +0.0077)."
+   },
+   {
+    "id": "leakage-i5",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Recounted in v6.py: Ayr Gold Cup 0/224, 94/253, 175/247; Royal Hunt Cup 21/88, 0/109, 44/104; Stewards Cup 0/112, 0/106, 35/88; Chester Cup 23/67, 0/73, 45/86 for 2024, 2025 and 2026. Zero removals in a race that always ballots suggests balloted horses were scored lost in some years. If so, back losses are overstated there. The size of the effect cannot be measured without the raw stream."
+   },
+   {
+    "id": "leakage-i6",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Sound process advice. My folds show why: the published price-model pass on 2026 does not hold on 2024Q3-2025Q4, and the NRNB result below rests on one race. Add a line to every report giving the result without its largest race."
+   },
+   {
+    "id": "sim-idea-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Reran exits.py exactly: hold -10.0%, cross -26.2%, difference +16.2 points. The micro reviewer's separate code gives +13.6 on 2025H2. My code with my own improved P(ran) gives +16.0 to +17.0 points at p 0.6 and 0.7 (v5.py), every interval well above zero. This is the most robust execution finding. It is still a loss: hold returns -12.0% (-16.3% to -8.0%) and -7.9% (-12.5% to -3.4%) with the improved model."
+   },
+   {
+    "id": "sim-idea-2",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "realfill.py reproduces -16.2, -10.0, -7.2 and -13.5% at P(ran) 0.5 to 0.8. My own build of the same registered-style model gives -11.6% and -9.8% at 0.6 and 0.7, but +4.5% (-3.1% to +12.3%) at 0.8 on 113 bets, where the reviewer had -13.5% on 66. With the improved model it is -2.4% (-7.4% to +3.0%) on 197 bets. So 'every interval wholly below zero' does not hold at 0.8: that cell flips with small modelling choices and is noise. No cell is a resolved profit."
+   },
+   {
+    "id": "sim-idea-3",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "v6.py: exactly one poll per market-day on all 1,837 market-days across 72 days, and runner matched money above zero on 0 rows. LTP changed by the next day on 40% of all two-sided horse-days in my count (the reviewer's 66% is on a narrower set). Fill and adverse selection cannot be settled on this record. It is cheap if polled on the delayed key from a job separate from the live trader."
+   },
+   {
+    "id": "sim-idea-4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "Reproduced: a guaranteed lay at the LTP gives -5.0% (p 0.6) and -2.5% (p 0.7). That is a ceiling with certain fills and is already negative. Unfilled lays are likely to be the horses that then drift or are scratched, so the real figure would be lower. Not a route to profit."
+   },
+   {
+    "id": "sim-idea-5",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "The files do price fills differently, and the published losses move by up to about 12 points in realfill.py (EV rule -63.8% to -52.2%; trade-out -22.9% to between -17.8% and -23.6%). Use per-horse means rather than medians for average return: at 10-20 the horse-mean back ratio is 0.894 against a median of 0.957 (v3.py), which moves my best-forecast rule from -4.3% to -7.6% (v4.py)."
+   },
+   {
+    "id": "sim-idea-6",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "The right gate, supported by all builds. Zero-spread returns on 2024Q3-2025Q4 with no threshold and prices up to 20 are +2.0% (current), -4.0% (improved P(ran)) and -1.6% (both improved) in v2.py, with every interval covering zero (upper ends +8.4%, +0.2%, +5.4%). The crossing round trip costs 20% or more, so stop crossing rules now."
+   },
+   {
+    "id": "edge-i1",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "The table reproduces, but it is a simulation and looks optimistic. (1) The same reviewer's single-seed version (a5_ceiling.py) shows today's model at +1.5% rather than -4.0%, so break-even moves with the seed. (2) A real test: my improved models raised AUC at 3-60 days from 0.764 to 0.780 and cut price MAE from 0.517 to 0.510, yet the return went from -1.2% to -4.3%. The dial predicts about +4 points for +0.025 AUC. The gap is within noise, but the promised gain did not appear. Use the targets as necessary conditions, not as a forecast of profit."
+   },
+   {
+    "id": "edge-i2",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "The ceiling reproduces: knowing perfectly who runs returns +25.1% at LTP and +20.7% at the measured best back for prices up to 20. It is an oracle, and nobody has the data or a measured gain from it. Entry stages reveal some non-runners, but the market reprices at the same moment, so the capturable part may be small. It is the best remaining forecasting idea, not evidence of profit."
+   },
+   {
+    "id": "edge-i3",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "Arithmetic reproduced: +4.2% at LTP+5% and +9.1% at LTP+10% if every order fills. The recorded books point against it. In k_misc.py, filled mid-price backs 14-60 days out show LTP 7 days later at 1.34 x the fill price (1.10 to 1.57); inside-the-spread fills are at 1.11 x (0.98 to 1.39). A back that fills and then drifts is adverse selection, so the +4% to +9% should not be quoted as achievable."
+   },
+   {
+    "id": "edge-i4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "-4.0% (-10.0% to +2.0%) reproduces. My independent build gives -1.2% (current models), -7.3% (improved P(ran)) and -4.3% (both improved) for the same form, so -1% to -7% is the honest range. The median fill ratio flatters it: with per-horse mean ratios the -4.3% becomes -7.6% (-13.8% to -1.1%). Fair as a baseline, not to be traded."
+   },
+   {
+    "id": "edge-i5",
+    "verdict": "CONFIRMED",
+    "severity": "critical",
+    "why": "My book read (v3.py): GB/IE, 3-60 days out, LTP up to 20, median best back GBP17.5 and GBP27 within 5% of it (reviewer GBP21 and GBP37 over all horizons). At 206 to 427 bets a year that is about GBP4k to GBP11k staked, so a hypothetical 5% edge is worth roughly GBP200 to GBP600 a year at one fill per horse."
+   },
+   {
+    "id": "edge-i6",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "The claim of no forecast gain at prices up to 20 (+0.0043) is refuted. A better-built version gives -0.0112 log loss there (-0.0159 to -0.0066) and -0.0115 overall (-0.0147 to -0.0085), 211 races, 2024Q3-2025Q4 (v2.py). The trading half stands: return with improved P(ran) at prices up to 20 is -7.3% (-11.2% to -3.2%)."
+   },
+   {
+    "id": "micro-idea-1",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "Reran l_exit.py: +13.6 points (+7.4 to +20.0) for hold over cross on 83 trades, and 71% strict fills for a lay at the LTP (204 horses, 24 markets). Hold over cross is independently confirmed by my v5.py. The rule still loses 10.5% on 2025H2. The resting-lay leg's return was not measured, and a filled lay is followed by a further shortening in the strict trade-through definition, so its value is unknown."
+   },
+   {
+    "id": "micro-idea-2",
+    "verdict": "CONFIRMED",
+    "severity": "major",
+    "why": "The current paper test cannot conclude: i_power.py replays 6 filled trades in about 82 days (model without run history), and 100 trades still leave a 90% half-width of 7 points. k_misc.py reproduces 0.962 (0.930-0.996) beyond 60 days on 143 horses in 21 markets and 1.108 (0.976-1.385) at 14-60 days on 34 horses. The 0.962 is against LTP, not an executable exit: the best lay 7 days later is 1.30 x the fill price (1.20-1.40), so on current data the likely answer is no."
+   },
+   {
+    "id": "micro-idea-3",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "Same evidence as sim-idea-3: 1 poll a market-day and 0 rows with runner volume (v6.py). More polls on the delayed key need no new permission from Betfair. The live-key version is the owner's decision."
+   },
+   {
+    "id": "micro-idea-4",
+    "verdict": "UNVERIFIED",
+    "severity": "minor",
+    "why": "No race-day WIN market data is in the artifact, so there is nothing to test. A cheap extract, but it can only improve the exit against the SP. The entry-to-SP gross return is about zero, so it is unlikely to change the answer alone."
+   },
+   {
+    "id": "micro-idea-5",
+    "verdict": "CONFIRMED",
+    "severity": "minor",
+    "why": "costs.json values agree with my independent table for the common bands (back/LTP 0.97-1.00 up to 10 and 0.95 at 10-20; lay/LTP 1.17-1.19 at 5-10). No verdict changes. Store horse means as well as medians, and the share of horses with no lay."
+   },
+   {
+    "id": "micro-idea-6",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "Concentration reproduces: top 5 of the recorded markets hold 44% of matched growth, about GBP5.2m a year annualised. My count is GBP0.53m at 60-14 days and GBP1.68m at 60-3 days, with three markets holding 42% of the latter. The GBP13k a year assumes a 5% net edge that nobody has found and 10% of all flow at all horizons, so it must not be read as an estimate. Whether market_total_matched counts both sides is unconfirmed."
+   },
+   {
+    "id": "model-i1",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "Real, and the largest forecast gain found. I rebuilt it independently, using only marks already past. Cross-market features give -0.0115 log loss (-0.0147 to -0.0085) on 2024Q3-2025Q4. But 2024H2, which the reviewer never scored, gives only -0.0051 (-0.0103 to -0.0002) against -0.0132 on 2025, so the claimed -0.0156 is likely overstated forward. The far-preferred-elsewhere group's 8.4% turn-up rate reproduces (2,072 rows). No trading gain, as the reviewer says."
+   },
+   {
+    "id": "model-i2",
+    "verdict": "PARTLY",
+    "severity": "major",
+    "why": "Skill is confirmed off the tuning sample but smaller. My comparable ensemble against the current model: 2025 -0.0183 (-0.0237 to -0.0130), 2024H2 -0.0127 (-0.0193 to -0.0062), pooled -0.0171, AUC 0.772 to 0.788, calibration error 0.024 to 0.012, slope 1.01. t3.py reproduces the reviewer's -0.0302 on 2025; expect roughly half that forward. It does not make money: with it the EV rule at prices up to 20 returns -7.3%, and the registered trade-out -26.2% against -24.0% (t4.py rerun)."
+   },
+   {
+    "id": "model-i3",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "My build of the same idea: pooled MAE -0.0081 against current (-0.0132 to -0.0028) and -0.0079 against P2. On 2025 it is -0.0116, but on untuned 2024H2 it is +0.0034 (-0.0069 to +0.0138), and the reviewer's own 2025H2 is unresolved (-0.0026). The gain comes mostly from the half the arm was chosen on. No trading value was shown."
+   },
+   {
+    "id": "model-i4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "t2rep.log shows ran-or-not log loss of 0.4919 for the true-field-size oracle against about 0.525 (0.5241 for the best arm), and no gain from the usable versions. I read that log and did not rerun t2.py. It is an oracle only, with no evidence that the usable part is worth anything in return terms."
+   },
+   {
+    "id": "model-i5",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "The parser change to keep suspendTime by mark is plausible, but it needs the S3 bundle and nothing was measured. Unpriced live rows at 47.5% reproduces (t5.py). See external-I2 for the evidence that stages matter."
+   },
+   {
+    "id": "model-i6",
+    "verdict": "UNVERIFIED",
+    "severity": "minor",
+    "why": "Needs the database. The nearest testable feature gave -0.0017 (-0.0037 to +0.0003) in the t5.py rerun, which is no resolved gain."
+   },
+   {
+    "id": "model-i7",
+    "verdict": "UNVERIFIED",
+    "severity": "none",
+    "why": "No ratings or safety limits are held. It targets the void class, which returns the stake, so its trading value would be small by construction."
+   },
+   {
+    "id": "model-i8",
+    "verdict": "UNVERIFIED",
+    "severity": "none",
+    "why": "No data found in the artifact. Correctly ranked last by the reviewer."
+   },
+   {
+    "id": "external-I1",
+    "verdict": "PARTLY",
+    "severity": "critical",
+    "why": "The formulas and break-evens reproduce, and staleness does not explain them (value if ran 1.61 for all LTP 3-20 at 30-60 days, 1.63 where the last trade is under 2 days old). The positive point estimates do not survive one check. 19 of the 39 quotes are one race, the 2024 Turners Novices' Chase. Without it form (a) is -5.9% instead of +3.7%, and form (b) is -4.9% instead of +5.0% (v3.py, 20 quotes). Pricing each quote by its ratio to LTP and the panel-wide averages gives an expected +0.1% (-4.7% to +3.8%) for LTP up to 20 and -3.0% for all. Quotes were typed from articles. My searches confirm William Hill's 1 Jan 2024 start and that the 2026 offers came around 30 Jan to 3 Feb, about 5 to 6 weeks out, which cuts the window. No 2027 offer was found. Form (b) also needs a real lay: only 24% to 50% of horses at 5-20 have one. The best structural idea, but with zero evidence of profit and exposed to account limits."
+   },
+   {
+    "id": "external-I2",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "99 of 119 mark-outs on a stage day or the day after reproduces. I added the chance rate: random days over each horse's listing would give 18.3, so the link is strong. But it is six races from one autumn with dates typed by hand, and no gain in forecast or return was measured. Mark-outs are also visible to every other trader at the same time."
+   },
+   {
+    "id": "external-I3",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "I fetched theracingapi.com/faq: it covers UK, Irish and Hong Kong racing with future racecards updated daily, allows betting models and prohibits operators and sportsbooks. It does not mention ante-post entries, stages or declarations. So the source the idea needs is still not established. Prices not checked."
+   },
+   {
+    "id": "external-I4",
+    "verdict": "PARTLY",
+    "severity": "minor",
+    "why": "313 of 317 quotes matched reproduces. It is cheap, but the sample is biased: articles feature horses that have just moved, most do not state NRNB terms, and 72 races for form (a) assumes a race-level spread of 0.17 estimated from 12 races. Collecting quotes prospectively beside the books at the same minute is better than mining articles."
+   },
+   {
+    "id": "external-I5",
+    "verdict": "CONFIRMED",
+    "severity": "critical",
+    "why": "The strongest recommendation. Every Betfair-only back-to-lay route tested loses or is indistinguishable from zero before costs, across five separate code bases including mine. Quoted all-in bookmaker prices beat the estimated Betfair lay on 3.2% of 247 quotes (rerun). Keep recording, stop rule search."
+   }
+  ],
+  "missed": [
+   "Better forecasts did not raise returns, and no reviewer tested this on the best rule form. I put improved P(ran) and improved price into the EV rule (prices up to 20, first mark, measured best back, laid at SP, 2024Q3-2025Q4). Current models: -1.2% (-7.4% to +5.0%, 309 bets). Improved P(ran) only: -7.3% (-11.2% to -3.2%, 640 bets). Both improved: -4.3% (-10.7% to +2.5%, 323 bets), and -5.8% without its best race. At LTP with no spread: +2.0%, -4.0% and -1.6%. Script: review/verify_edge/v2.py (after v1.py).",
+   "The only positive evidence for the bookmaker NRNB route comes from one race. 19 of 39 quotes are the 2024 Turners Novices' Chase. Without it both forms are negative (-5.9% and -4.9% on 20 quotes). Expected value from quote ratios and panel averages is about zero for LTP up to 20. Script: verify_edge/v3.py.",
+   "A tempting positive cell exists and must not be promoted. Current models, prices up to 20, EV threshold 0.10 returned +16.9% (+3.7% to +31.2%) on 67 bets in 43 races, one of 18 rule cells I read. The same rule with the improved forecasts gives +1.2% (207 bets) and +3.9% (117 bets), and on the edge reviewer's folds it is +0.1% to +7.7% by LightGBM seed and +2.5% (-6.8% to +11.8%) for the average, all intervals covering zero (v2.py, v4.py).",
+   "Reversing the trade does not pay either, for information only since lay-first was stopped by the owner. Laying every live horse 7-60 days out at the recorded median lay, closed at the SP, returns +2.4%, -5.6%, -8.1%, +2.6% and -1.4% for prices 1-3, 3-5, 5-10, 10-20 and 20-50. None is resolved above zero, although laying at the LTP shows +3% to +34%. The market's bias sits inside the spread (v4.py; assumes a lay exists, which it often does not).",
+   "Reviewers used median fill ratios to estimate average returns. The per-horse mean back/LTP at 10-20 is 0.894 against a median of 0.957 (v3.py). With means, the both-improved rule moves from -4.3% to -7.6% (-13.8% to -1.1%), so the 'about -4% at measured best back' headline is flattering.",
+   "Time to prove an edge is long: for my both-improved rule the standard error is 4.0 points over 1.5 years, so confirming a true 5% edge at one-sided 5% and 80% power needs about 6 years of races, before any allowance for the hundreds of rules already tried (v4.py). The edge reviewer's figure is about 4 years."
+  ],
+  "overall": "DIRECT ANSWER: No. With the data held, the ante-post model cannot be made profitable as a back-to-lay trade on Betfair. The forecasts can be improved, but that does not produce a profit.\n\nWHAT IS REAL\n- The turn-up model can be improved. My independent rebuild on six walk-forward quarters (2024Q3-2025Q4, 211 races) cut ran-or-not log loss by 0.017 (90% 0.013 to 0.022). It also held on 2024H2, which the model reviewer never scored (0.013). AUC went from 0.772 to 0.788 and calibration error from 0.024 to 0.012. Expect about half the gain the reviewer claimed.\n- The current price model does not beat a simple linear baseline inside 2024-25.\n- Closing at the race-day SP beats crossing the ante-post spread by 14 to 17 points per GBP1. Three separate implementations agree. The trade still loses about 7% to 12%.\n\nWHY IT IS NOT PROFITABLE\n- With no spread at all, the best selection rules (no threshold, prices up to 20) return about zero: -4.0% to +2.0%, every interval covering zero.\n- At the measured best back they return -1% to -7%. Crossing to exit adds a round trip of 20% or more.\n- Better forecasts did not raise the return.\n- Every positive cell I found failed under another seed or an equivalent model.\n\nBY ROUTE\n1. Betfair back, lay in the ante-post market: loses 13% to 29% as published, and still loses with costs corrected. Stop.\n2. Betfair back, lay at the SP: about -1% to -7% at best on development data. Not tradeable.\n3. Resting orders inside the spread: unproven. The recorded fills show adverse selection, and one snapshot a day cannot settle it.\n4. Bookmaker non-runner-no-bet back, then a Betfair lay: the only structure that removes the non-runner cost. Its small positive result came from one race and turns negative without it. The expected value is about zero, and it needs unrestricted bookmaker accounts.\n\nWHAT WOULD HAVE TO BE TRUE: either information on who runs that the market does not already have (dated entry and forfeit data, or stable plans), or fills about 5% above the last traded price without adverse selection. Neither is shown.\n\nMONEY: if a 5% edge existed, which nobody has found, it would be worth roughly GBP200 to GBP600 a year at one top-of-book fill per horse (206 to 427 bets, GBP17 to GBP27 each). The reviewers' larger figure of about GBP0.5k to GBP1.3k a year assumes taking 10% of all money matched 60 to 14 days out. A true 5% edge would take about 4 to 6 years to prove.\n\nBEST NEXT STEP: poll the ante-post books several times a day on the delayed key, in a job separate from the live trader with an alarm for missed days. In the same job, log dated non-runner-no-bet prices for Cheltenham 2027 once firms offer them. Register one markout test first: does the price move for or against a resting back after it fills? Read it once. Do this only if the owner accepts the small scale.\n\nSTOP: searching for new entry, exit or threshold rules on the 2024-26 history; crossing the spread to exit; quoting the -64% EV figure as a measure of the model (most of those bets were at prices near 1000); and expecting the current paper test to give a verdict. Fold the model fixes (binary P(ran), other-market features, clean markets, one shared cost table) in only if the forecasts are wanted for something else, such as race-day work.\n\nCHECKS: my scripts are v1.py to v6.py in review/verify_edge/, and reviewers' scripts were rerun from copies in its cp/ folder. I read about 48 trading-rule variants on races to 31 Dec 2025 and chose none. The reviewers' scripts I reran also re-read the published rules on 2026, for audit only. Not checked: anything needing the database, S3 or raw stream, the bookmaker quotes against their source pages, and Betfair's own help pages."
+ }
+}

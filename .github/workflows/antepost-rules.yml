@@ -5,14 +5,10 @@ name: Ante-post rules (UK runner, read-only)
 # One catalogue read on the delayed key (BETFAIR_APP_KEY), no order call, nothing written to S3; the output is this
 # run's artifact. On the UK runner because Betfair's login refuses GitHub's (403, runs 44340400618 and 44342882609;
 # the owner's go-ahead, 18 Nov 2026). It runs only outside the trading hours: the first step stops it, with no Betfair
-# call, between 04:45 and 21:45 UK.
+# call, between 04:45 and 21:45 UK. Its read was done on 18 Nov 2026; by hand only from 28 Dec 2026.
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/great-curie-*']
-    paths:
-      - '.github/workflows/antepost-rules.yml'
 
 permissions:
   contents: read
@@ -27,6 +23,18 @@ jobs:
     runs-on: ${{ vars.BETFAIR_RUNNER }}
     timeout-minutes: 10
     steps:
+      - name: On the UK server only
+        id: uk
+        # 15 Dec 2026: the live job's label is the generic 'self-hosted', and a restart ran on the US server
+        # (vultr-us-paper, registered with the default labels); the owner: "cancel. Fix". Nothing runs elsewhere.
+        env:
+          UK_RUNNER: ${{ vars.BETFAIR_RUNNER_NAME || 'ashcroft' }}
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != github-hosted ] && [ "$RUNNER_NAME" != "$UK_RUNNER" ]; then
+            echo "::error::runner $RUNNER_NAME is not the UK server ($UK_RUNNER): stopping before anything runs"
+            echo "wrong_runner=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
       - name: Only outside the trading hours
         id: window
         run: |
