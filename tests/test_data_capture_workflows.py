@@ -36,12 +36,37 @@ def _step(spec: dict, job: str, contains: str) -> dict:
 def test_the_morning_recording_gives_way_to_the_live_trader():
     spec = _spec("live-record.yml")
     crons = [c["cron"] for c in _on(spec)["schedule"]]
-    assert crons == ["55 6 * * *", "10 10 * * *"]
+    assert crons == ["55 6 * * *", "10 10 * * *", "31 21 * * *"]
     gate = _step(spec, "record", "Choose the run")["run"]
     assert "'55 6 * * *'" in gate and '"$LIVE" = yes' in gate and "GO=false" in gate
-    for s in spec["jobs"]["record"]["steps"][1:]:
+    steps = spec["jobs"]["record"]["steps"]
+    assert [s.get("name") for s in steps[:2]] == ["On the UK server only", "Choose the run"]   # the guard first (15 Dec)
+    for s in steps[2:]:
         assert "steps.run.outputs.go == 'true'" in str(s.get("if", "")), s.get("name", s.get("uses"))
     assert spec["jobs"]["record"]["runs-on"] == "${{ vars.BETFAIR_RUNNER }}"
+
+
+def _runs(event: str, schedule: str = "", live: str = "yes", runner: str = "self-hosted") -> bool:
+    """live-record.yml's job condition, worked out for one event."""
+    expr = _spec("live-record.yml")["jobs"]["record"]["if"]
+    for name, value in (("vars.BETFAIR_RUNNER", runner), ("vars.TRADING_LIVE", live),
+                        ("github.event_name", event), ("github.event.schedule", schedule)):
+        expr = expr.replace(name, repr(value))
+    return eval(expr.replace("&&", " and ").replace("||", " or "), {"__builtins__": {}})
+
+
+def test_with_the_trader_live_the_recorder_is_never_left_waiting_for_a_runner_through_the_day():
+    """26 Dec 2026: a job queued behind the UK server goes to the US paper machine, which answers to 'self-hosted' too,
+    the moment that is free (run 49923395843). So with the trader live only the 21:31 UTC run asks for the runner, after
+    the trader's 21:30 UK end in winter and summer; with it off, the two morning runs as before. By hand: always."""
+    crons = [c["cron"] for c in _on(_spec("live-record.yml"))["schedule"]]
+    assert [c for c in crons if _runs("schedule", c, live="yes")] == ["31 21 * * *"]
+    for off in ("no", ""):
+        assert [c for c in crons if _runs("schedule", c, live=off)] == ["55 6 * * *", "10 10 * * *"]
+    assert _runs("workflow_dispatch", live="yes") and _runs("workflow_dispatch", live="no")
+    assert not _runs("workflow_dispatch", runner="") and not _runs("schedule", "31 21 * * *", runner="")
+    settle = [c["cron"] for c in _on(_spec("live-trade.yml"))["schedule"]][1]
+    assert settle == "25 22 * * *"                          # 54 minutes for the evening's part (47 on 7 Dec 2026)
 
 
 def test_the_recorder_never_reaches_the_order_api():
@@ -66,6 +91,22 @@ def test_the_price_file_job_runs_only_at_night_and_never_writes_the_database():
         assert writer not in body, writer
     groups = {_spec(w)["concurrency"]["group"] for w in ("live-record.yml", "live-trade.yml")}
     assert spec["concurrency"]["group"] not in groups
+
+
+def test_no_step_of_the_price_file_job_runs_after_its_guard_said_no():
+    """24 and 25 Dec 2026: the guard stopped the job on the US machine, and the steps that go on after a failure (for
+    the probe's sake) went on there, the overnight record to 04:51 UTC. Each now asks for the guard's own success."""
+    spec = _spec("betfair-prices.yml")
+    steps = spec["jobs"]["archive"]["steps"]
+    assert steps[0]["id"] == "uk" and steps[0]["name"] == "On the UK server only"
+    going_on = [s for s in steps[1:] if any(w in str(s.get("if", "")) for w in ("cancelled()", "always()", "failure()"))]
+    assert len(going_on) == 5 and all("steps.uk.outcome == 'success'" in s["if"] for s in going_on)
+    # the night asked for again after a wrong machine is still the night: its overnight record runs too
+    for contains in ("overnight record of tomorrow", "Wait for the overnight record"):
+        assert "inputs.night == 'yes'" in _step(spec, "archive", contains)["if"]
+    retry = spec["jobs"]["retry"]["steps"][0]
+    assert retry["env"]["NIGHT"].startswith("${{ (github.event_name == 'schedule' || inputs.night == 'yes')")
+    assert 'inputs[night]=$NIGHT' in retry["run"]
 
 
 def _budget(start: str, want: str = "") -> str:
@@ -127,6 +168,56 @@ def test_on_a_trading_day_the_trade_job_records_the_markets_beside_the_trader():
     assert "exit $CODE" in run                                            # the job is the trader's verdict
 
 
+def _trade(tmp_path: Path, clock: list[str], code: int, markets: int, places: int = 0) -> tuple[int, str]:
+    """live-trade.yml's own 'Trade or settle' shell on a toy day: the trader ends with `code`, the two market records
+    say how many markets Betfair lists, the UK clock reads `clock` in turn (the trader's start, its end)."""
+    if not shutil.which("bash"):
+        pytest.skip("needs bash")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (tmp_path / "times").write_text("\n".join(clock) + "\n")
+    (bin_dir / "python").write_text(
+        "#!/bin/bash\n"
+        'case "$*" in\n'
+        "  -c*) echo 10:00 ;;\n"
+        '  *other_place*) echo "INFO Recording $PLACES markets on 2026-12-24 until 21:30 UTC" ;;\n'
+        '  *--final*) echo "INFO Recording $MARKETS markets on 2026-12-24 until 21:30 UTC" ;;\n'
+        '  auto_trade.py*) sleep 0.5; exit "$TRADER_CODE" ;;\n'
+        "esac\nexit 0\n")
+    (bin_dir / "date").write_text(
+        "#!/bin/bash\n"
+        'case "$*" in\n'
+        "  +%H:%M) head -n 1 times; sed -i 1d times ;;\n"
+        "  +%F) echo 2026-12-24 ;;\n"
+        "  *) echo 2026-12-25 ;;\n"
+        "esac\n")
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    run = _step(_spec("live-trade.yml"), "live", "Trade or settle")["run"]
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path), "MODE": "trade", "DAY": "",
+           "TRADE_UNTIL": "", "UNTIL": "", "BETFAIR_APP_KEY": "toy", "TRADER_CODE": str(code), "MARKETS": str(markets),
+           "PLACES": str(places)}
+    out = subprocess.run(["bash", "-e", "-c", run], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+    return out.returncode, out.stdout
+
+
+def test_a_day_without_racing_ends_quietly_and_a_day_with_racing_never_does(tmp_path):
+    """24 Dec 2026: no card, so no predictions; the trader waited to 10:00 and failed, the watchdog restarted it and
+    told the owner (runs 51516595069, 51562046042). It is no failure when Betfair lists no market on the day; with one
+    market, before the window's end, or in a session started once races may be over, it fails as before."""
+    code, out = _trade(tmp_path, ["05:19", "10:00"], code=1, markets=0)
+    assert code == 0 and out.count("no racing in GB or IE on 2026-12-24") == 1 and "::error::" not in out
+    assert "evening recorder exited 0" in out                           # tomorrow's markets are still recorded
+    for why, a in {"racing, predictions missing": dict(clock=["05:19", "10:00"], markets=77),
+                   "one record saw a market": dict(clock=["05:19", "10:00"], markets=0, places=1),
+                   "before the window's end": dict(clock=["05:19", "06:10"], markets=0),
+                   "started late in the day": dict(clock=["20:15", "20:16"], markets=0)}.items():
+        code, out = _trade(tmp_path, a["clock"], code=1, markets=a["markets"], places=a.get("places", 0))
+        assert code == 1 and "::error::the trader exited 1" in out and "no racing" not in out, why
+    code, out = _trade(tmp_path, ["05:19", "21:30"], code=0, markets=77)
+    assert code == 0 and "no racing" not in out
+
+
 def test_the_trade_job_records_tomorrows_win_markets_the_evening_before_beside_the_trader():
     """The owner's question of 4 Oct (betting at 7pm the evening before): read-only, to its own files, in the
     background, and never in the way of the trader or of its verdict."""
@@ -138,7 +229,12 @@ def test_the_trade_job_records_tomorrows_win_markets_the_evening_before_beside_t
     assert line.rstrip().endswith("&")                                     # in the background
     assert '|| TOMORROW=""' in flat                                       # a failed date cannot stop the trading
     trader = flat.index('python auto_trade.py "${ARGS[@]}" --trade-until')
-    assert flat.index("--tag evening") < trader < flat.index('wait "$EVE"') < flat.index("exit $CODE")
+    assert flat.index("--tag evening") < trader < flat.index('wait "$EVE"') < flat.rindex("exit $CODE")
+    # a trader that fails before its end stops the records and fails the run at once, so the watchdog restarts it
+    # (audit OPS-1, 24 Nov 2026); a trader that ends well, or after its UNTIL, waits for the records as before
+    early = flat.index('if [ "$CODE" -ne 0 ] && [[ "$NOW_UK" < "$UNTIL" ]]')
+    assert trader < early < flat.index("kill $REC $OTHER $TOTE $STREAM $EVE") < flat.index("exit $CODE") \
+        < flat.index('wait "$REC"')
 
 
 def test_tomorrows_markets_are_recorded_the_evening_before_apart_and_bounded():

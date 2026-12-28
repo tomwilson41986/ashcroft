@@ -1,0 +1,20 @@
+{
+ "tag": "lab-live-once-1224",
+ "frozen": false,
+ "members": [
+  {"name": "main", "loss": "race", "rate": 0.04, "rounds": 6000, "bins": 255, "seeds": [42], "prices": "final_long", "twin": "fxhm_stn"},
+  {"name": "rx", "loss": "ce", "kl": 1.0, "rate": 0.04, "rounds": 8000, "bins": 255, "seeds": [42],
+   "params": {"feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 5},
+   "out": ["schedule_strength", "mm_ratings", "closed_form", "class_move", "time_projection", "public_r2", "sire_season", "head_to_head_x", "composite"],
+   "prices": "fxhm_rx16_stn", "twin": "fxhm_rx16_stn"}
+ ],
+ "pool": "pos",
+ "layer": "memory",
+ "last": null,
+ "runs": [51673096434],
+ "half_years": {
+  "control": {"loss": "hub", "prices": "tree_hub"},
+  "winner": {"loss": "race", "prices": "tree_race"},
+  "ce": {"loss": "ce", "prices": "race_ce"}
+ }
+}

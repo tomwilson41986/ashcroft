@@ -219,3 +219,29 @@ def test_the_card_page_leaves_out_a_horse_whose_jockey_is_blanked(tmp_path):
     out, nr, _ = without_non_runners(pred, read_card(str(page), date(2026, 9, 29)))
     assert list(out["horse_name"]) == ["Runs Today"] and out["predicted_bfsp"].item() == pytest.approx(1.0)
     assert list(nr["why"]) == ["no jockey on the card", "no jockey on the card", "reserve, not in"]
+
+
+def test_the_prices_kept_beside_it_go_back_to_a_book_of_one_too():
+    """The miss memory's columns (24 Dec 2026): in the race that lost a runner, each at a book of one, in its own order."""
+    pred = _predictions()
+    w = np.exp(np.random.default_rng(3).normal(0, 0.2, len(pred)))
+    pred["predicted_bfsp_memory"] = pred["predicted_bfsp"] * w
+    k = pred.groupby("track")["predicted_bfsp_memory"].transform(lambda v: (1 / v).sum())
+    pred["predicted_bfsp_memory"] *= k
+    out, _, _ = without_non_runners(pred, _card(pred, drop=["Dow 0 (IRE)"]))
+    a, b = (out[out["track"] == t] for t in ("Down Royal", "Wolverhampton"))
+    assert (1 / a["predicted_bfsp_memory"]).sum() == pytest.approx(1.0)
+    was = pred.set_index("horse_name")["predicted_bfsp_memory"]
+    assert np.allclose(a["predicted_bfsp_memory"] / a["horse_name"].map(was), (a["predicted_bfsp_memory"] / a["horse_name"].map(was)).iloc[0])
+    assert np.allclose(b["predicted_bfsp_memory"], b["horse_name"].map(was))
+
+
+def test_the_booster_s_own_price_is_not_written_as_the_price_level_s():
+    """predicted_bfsp_raw is the price level's column (OUTPUT_COLS): the booster's price before the race's book, which
+    predict_prices gives the same name, must leave the frame, or the update above puts it in predicted_bfsp's place."""
+    import inspect
+
+    import predict_bfsp_today as p
+    src = inspect.getsource(p.prepare_and_predict)
+    at = src.index("predict_prices(model, target_df")
+    assert 'drop(columns=["predicted_bfsp_raw"], errors="ignore")' in src[at:at + 700]

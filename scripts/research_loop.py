@@ -52,6 +52,17 @@ renormalised:
     "ensembles": [{"name": "gate_step", "arms": ["base", "dml"],
                    "gate": {"arm": "rx", "weights": [1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0]}}]
 
+A variant (or an ensemble) with `"against": "<arm>"` is read paired against that arm or ensemble instead of the
+base, in its own line of the table: a set of members against the same members with one thing changed.
+
+A variant with `"env": {"ASHCROFT_FEATURE_FIXES": "1130"}` is fitted on a feature matrix built with that switch on
+(model/feature_fixes.py): the engine's features, the drop-in blocks and the fold's encoding as the switch makes them.
+The matrix is keyed apart (model/feature_cache.cache_key), built once by the workflow's `switched` job and restored
+by that arm's fits. Only the names in ARM_ENV are accepted, and one value of each across the config:
+
+    "variants": [{"name": "fx_stn", "blocks": "...", "args": "...", "env": {"ASHCROFT_FEATURE_FIXES": "1130"}}],
+    "ensembles": [{"name": "gate_fx", "arms": ["fx_stn", "fx_dml"], "gate": {...}, "against": "gate_stn"}]
+
 Every step reads the same config, so the YAML only wires jobs together.
 """
 
@@ -71,8 +82,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-#: The locked holdout starts here and the loop never scores it.
-EVAL_UNTIL = "2026-04-01"
+#: The locked holdout starts here and the loop never scores it. 28 March, as model/price_level.py and
+#: research/strat100/core.py have it: until 24 Dec 2026 this said 1 April and the loop scored four holdout days
+#: (1,208 runners, a last fold of its own; ledger loop-end-date-1224).
+EVAL_UNTIL = "2026-03-28"
 START_DATE = os.environ.get("START_DATE", "2021-01-01")
 FEATURE_CACHE = ".feature_cache"
 FIT_DIR = "reports/fit"
@@ -138,6 +151,11 @@ def common_args(cfg: dict) -> list[str]:
     """Arguments every arm shares: the matrix, the folds, the recipe. The folds step and score 91 days unless the
     config says `step_days` (and `val_window`, which defaults to the step): the refit-cadence test of 15 Nov."""
     anchor = ["--fold-anchor", str(cfg["fold_anchor"])] if cfg.get("fold_anchor") else []
+    if cfg.get("partial_last_fold"):
+        # the newest weeks, short of a whole window: only in a declared final read (it ends at bfsp_until)
+        if not (cfg.get("final") and cfg.get("bfsp_until")):
+            raise SystemExit("loop.json: partial_last_fold needs \"final\": true and bfsp_until")
+        anchor = anchor + ["--partial-last-fold"]
     return ["--start-date", start_date(cfg), "--feature-cache", FEATURE_CACHE,
             "--eval-from", cfg.get("bfsp_from", "2025-07-01"), "--eval-until", eval_until(cfg),
             "--step-days", str(int(cfg.get("step_days", 91))), "--val-window", str(int(cfg.get("val_window", cfg.get("step_days", 91)))),
@@ -146,12 +164,23 @@ def common_args(cfg: dict) -> list[str]:
 
 BASE_ARMS = ("base", "base_rep")
 
+#: the environment a variant may set for its fits (and its matrix's build): the feature switch alone
+ARM_ENV = ("ASHCROFT_FEATURE_FIXES",)
+
+
+def _env(v: dict, where: str) -> dict:
+    env = v.get("env") or {}
+    if not isinstance(env, dict) or any(k not in ARM_ENV or not isinstance(x, str) for k, x in env.items()):
+        raise SystemExit(f"{where}: env may set only {ARM_ENV}, as strings, not {env!r}")
+    return dict(env)
+
 
 def variants(cfg: dict) -> list[dict]:
-    """The variant arms, each {name, blocks, drop, withhold, args}."""
+    """The variant arms, each {name, blocks, drop, withhold, args, env, against}."""
     if "variants" not in cfg:
         return [{"name": "blocks", "blocks": cfg.get("blocks", ""), "drop": cfg.get("bfsp_variant_drop", ""),
-                 "withhold": cfg.get("bfsp_variant_withhold", ""), "args": cfg.get("bfsp_variant_args", "")}]
+                 "withhold": cfg.get("bfsp_variant_withhold", ""), "args": cfg.get("bfsp_variant_args", ""),
+                 "env": {}, "against": ""}]
     out, seen = [], set()
     for v in cfg["variants"]:
         name = v.get("name", "")
@@ -159,22 +188,75 @@ def variants(cfg: dict) -> list[dict]:
             raise SystemExit(f"variant name {name!r}: lower-case, unique, not {BASE_ARMS}")
         seen.add(name)
         out.append({"name": name, "blocks": v.get("blocks", ""), "drop": v.get("drop", ""),
-                    "withhold": v.get("withhold", ""), "args": v.get("args", "")})
+                    "withhold": v.get("withhold", ""), "args": v.get("args", ""),
+                    "env": _env(v, f"variant {name!r}"), "against": v.get("against", "")})
     if not out:
         raise SystemExit("variants is empty")
+    values = {}
+    for v in out:
+        for k, x in v["env"].items():
+            values.setdefault(k, set()).add(x)
+    if any(len(x) > 1 for x in values.values()):
+        raise SystemExit(f"variants: one value of each env name across the config, not {values}")
     return out
+
+
+def arm_env(cfg: dict, arm: str) -> dict:
+    """The environment an arm's fits run in (and its matrix was built in): {} for the base and most variants."""
+    if arm in BASE_ARMS:
+        return {}
+    for v in variants(cfg):
+        if v["name"] == arm:
+            return dict(v["env"])
+    raise SystemExit(f"unknown arm {arm!r}")
+
+
+def switched_env(cfg: dict) -> dict:
+    """The one switched environment any variant asks for ({} if none): the matrix the `switched` job builds."""
+    env = {}
+    for v in variants(cfg):
+        env.update(v["env"])
+    return env
+
+
+def is_figure(v: dict) -> bool:
+    """A figure member (evaluate_oos.py --figure-target): it predicts the beaten-lengths figure, not a price, so it is
+    never compared or scored as a price on its own; a blend ensemble mixes it into a price arm's."""
+    return "--figure-target" in shlex.split(v.get("args", ""))
+
+
+def figure_arms(cfg: dict) -> set:
+    return {v["name"] for v in variants(cfg) if is_figure(v)}
+
+
+BLEND_GRID = [round(0.02 * i, 2) for i in range(21)]     # the figure's weight: 0 to 0.4
 
 
 def ensembles(cfg: dict) -> list[dict]:
     """The averaged arms, each {name, arms} and a gated one's {gate}: built from fitted arms, never
-    fitted themselves. A gate is {arm, weights}: a fitted arm outside `arms` and its weight by rank."""
+    fitted themselves. A gate is {arm, weights}: a fitted arm outside `arms` and its weight by rank.
+    A blend is {base, figure}: a price arm or an earlier ensemble, and a figure member mixed into it."""
     names = {v["name"] for v in variants(cfg)}
+    figures = figure_arms(cfg)
     out, seen = [], set()
     for e in cfg.get("ensembles", []):
         name, arms, gate = e.get("name", ""), list(e.get("arms", [])), e.get("gate")
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name) or name in BASE_ARMS or name in names or name in seen:
             raise SystemExit(f"ensemble name {name!r}: lower-case, unique, not an arm's")
-        fitted = set(all_arms(cfg))
+        fitted = set(all_arms(cfg)) - figures
+        if e.get("blend"):
+            bl = e["blend"]
+            grid = [float(g) for g in bl.get("grid", BLEND_GRID)]
+            if bl.get("figure") not in figures:
+                raise SystemExit(f"ensemble {name!r}: the blend's figure must be a figure member ({sorted(figures)})")
+            if bl.get("base") not in fitted and bl.get("base") not in seen:
+                raise SystemExit(f"ensemble {name!r}: the blend's base must be a price arm or an earlier ensemble")
+            if not grid or not all(0 <= g <= 1 for g in grid):
+                raise SystemExit(f"ensemble {name!r}: the blend's grid lies between 0 and 1")
+            seen.add(name)
+            out.append({"name": name, "arms": [bl["base"], bl["figure"]],
+                        "blend": {"base": bl["base"], "figure": bl["figure"], "grid": grid}})
+            continue
         if e.get("by_code"):
             # one arm's prices on the jumps races, another's on the Flat and all-weather (two specialists as one)
             bc = e["by_code"]
@@ -196,7 +278,8 @@ def ensembles(cfg: dict) -> list[dict]:
                 raise SystemExit(f"ensemble {name!r}: the gate's weights by rank lie between 0 and 1")
             gate = {"arm": gate["arm"], "weights": [float(w) for w in weights]}
         seen.add(name)
-        out.append({"name": name, "arms": arms, **({"gate": gate} if gate else {})})
+        out.append({"name": name, "arms": arms, **({"gate": gate} if gate else {}),
+                    **({"against": e["against"]} if e.get("against") else {})})
     return out
 
 
@@ -289,9 +372,57 @@ def split_by_code(jumps_path, flat_path, out) -> None:
     res.to_csv(out, index=False)
 
 
+def blend_figure(base_path, figure_path, grid: list, out) -> dict:
+    """A price arm's forecast with a figure member's mixed in: log price = log(base price) - b x (the runner's
+    predicted figure less its race's mean), each race renormalised to a book of 1. b is chosen for each fold from
+    `grid` on the folds before it (the mean absolute log error against the BFSP); the first fold has none before
+    it and takes b = 0 (the base's own prices), so the blend keeps every row the base scores. Returns the b's."""
+    import numpy as np
+    import pandas as pd
+    key = ["race_date", "race_time", "track", "horse_name"]
+    a = pd.read_csv(base_path, dtype={"race_time": str})
+    f = pd.read_csv(figure_path, dtype={"race_time": str}).set_index(key).reindex(a.set_index(key).index)
+    if f["predicted_figure"].isna().any():
+        raise SystemExit(f"{figure_path}: lacks runners of {base_path}")
+    race = (a["race_date"].astype(str) + "|" + a["track"].astype(str) + "|" + a["race_time"].astype(str)).to_numpy()
+    fig = f["predicted_figure"].to_numpy(float)
+    z = fig - pd.Series(fig).groupby(race).transform("mean").to_numpy()
+    la = np.log(a["predicted_bfsp"].to_numpy(float))
+    bsp = pd.to_numeric(a["bfsp"], errors="coerce").to_numpy(float)
+    ok = np.isfinite(bsp) & (bsp > 1)
+    fold = a["fold_idx"].to_numpy()
+
+    def priced(b):
+        p = np.exp(-(la - b * z))
+        return 1.0 / (p / pd.Series(p).groupby(race).transform("sum").to_numpy())
+
+    errs = {b: np.abs(np.log(priced(b)) - np.log(np.where(ok, bsp, 1.0))) for b in grid}
+    chosen, price = {}, np.exp(la)
+    folds = sorted(set(fold))
+    for k in folds:
+        past = (fold < k) & ok
+        b = 0.0 if not past.any() else min(grid, key=lambda g: errs[g][past].mean())
+        chosen[int(k)] = float(b)
+        price = np.where(fold == k, priced(b), price)
+    g = a.copy()
+    g["predicted_bfsp"] = price
+    g["predicted_win_prob_norm"] = 1.0 / price
+    if "overlay_pct" in g and "bfsp" in g:
+        g["overlay_pct"] = (g["bfsp"] / g["predicted_bfsp"] - 1) * 100
+    g.to_csv(out, index=False)
+    return chosen
+
+
 def build_ensemble(e: dict, out: Path) -> None:
-    """An ensemble's forecast from its arms' files in `out`: their average, gated if it has a gate."""
+    """An ensemble's forecast from its arms' files in `out`: their average, gated if it has a gate, or a price arm
+    with a figure member blended in."""
     dest = out / f"oos_{e['name']}.csv"
+    if e.get("blend"):
+        b = blend_figure(out / f"oos_{e['blend']['base']}.csv", out / f"oos_{e['blend']['figure']}.csv",
+                         e["blend"]["grid"], dest)
+        (out / f"blend_{e['name']}.json").write_text(json.dumps({"b_by_fold": b}, indent=2))
+        print(f"{e['name']}: the figure's weight by fold {b}")
+        return
     if e.get("by_code"):
         split_by_code(out / f"oos_{e['by_code']['jumps']}.csv", out / f"oos_{e['by_code']['flat']}.csv", dest)
         return
@@ -436,8 +567,19 @@ def cmd_fit(args) -> None:
     cmd = [sys.executable, "evaluate_oos.py", "--db", args.db, *common_args(cfg),
            "--fold", str(args.fold), "--tag", f"{args.arm}_f{args.fold}", *arm_args(cfg, args.arm),
            "--output-csv", f"{FIT_DIR}/oos.csv", "--output-json", f"{FIT_DIR}/summary.json"]
-    print("+", shlex.join(cmd), flush=True)
-    raise SystemExit(subprocess.run(cmd, cwd=REPO).returncode)
+    env = arm_env(cfg, args.arm)
+    # every arm runs with exactly its own switch: set where it asks for it, cleared where it does not
+    run_env = {**{k: v for k, v in os.environ.items() if k not in ARM_ENV}, **env}
+    print("+", " ".join(f"{k}={v}" for k, v in env.items()), shlex.join(cmd), flush=True)
+    raise SystemExit(subprocess.run(cmd, cwd=REPO, env=run_env).returncode)
+
+
+def cmd_switch(args) -> None:
+    """Step outputs for the switch: with --arm, that arm's (the fit job); without, the one any variant asks for (the
+    `switched` job, which builds its matrix). `fixes` is the ASHCROFT_FEATURE_FIXES value, empty for none."""
+    cfg = load_config(args.config)
+    env = arm_env(cfg, args.arm) if args.arm else switched_env(cfg)
+    _outputs({"fixes": env.get("ASHCROFT_FEATURE_FIXES", "")})
 
 
 def _fold_files(src: str, arm: str, kind: str, ext: str) -> list[tuple[int, str]]:
@@ -506,7 +648,8 @@ def _note(cfg: dict, v: dict, base_cached: bool) -> str:
     base = f"production features{' + ' + bb if bb else ''}{' without ' + bwh if bwh else ''}"
     return (f"{cfg.get('tag', '')} / {v['name']}: {base} vs the same"
             f"{' + ' + v['blocks'] if v['blocks'] else ''}{' without ' + v['drop'] if v['drop'] else ''}"
-            f"{' without ' + v['withhold'] if v['withhold'] else ''}{' with ' + v['args'] if v['args'] else ''}; "
+            f"{' without ' + v['withhold'] if v['withhold'] else ''}{' with ' + v['args'] if v['args'] else ''}"
+            f"{''.join(f' with {k}={x}' for k, x in v.get('env', {}).items())}; "
             f"recipe {recipe(cfg)}{'; base from the cache' if base_cached else ''}")
 
 
@@ -532,17 +675,32 @@ def cmd_compare(args) -> None:
     cached = args.base_cached == "true"
     from concurrent.futures import ThreadPoolExecutor
 
+    against = {v["name"]: v["against"] for v in variants(cfg) if v.get("against")}
+    against.update({e["name"]: e["against"] for e in ensembles(cfg) if e.get("against")})
+    known = set(all_arms(cfg)) | {e["name"] for e in ensembles(cfg)}
+    for name, ref in against.items():
+        if ref not in known or ref == name:
+            raise SystemExit(f"{name}: against {ref!r}, which is not another arm or ensemble of this config")
+
     def one(arm):
         name, note = arm
         md, js = out / f"compare_{name}.md", out / f"compare_{name}.json"
-        subprocess.run([sys.executable, "scripts/compare_oos_runs.py", "--base", str(base),
+        ref = out / f"oos_{against[name]}.csv" if name in against else base
+        if name in against:
+            note = f"{note}; read against {against[name]}, not the base"
+        subprocess.run([sys.executable, "scripts/compare_oos_runs.py", "--base", str(ref),
                         "--variant", str(out / f"oos_{name}.csv"), "--out", str(md), "--json-out", str(js),
                         "--note", note], check=True, cwd=REPO, capture_output=True)
-        return name, json.loads(js.read_text()), md.read_text()
+        return (f"{name} vs {against[name]}" if name in against else name), json.loads(js.read_text()), md.read_text()
 
-    arms = [(v["name"], _note(cfg, v, cached)) for v in variants(cfg)]
+    arms = [(v["name"], _note(cfg, v, cached)) for v in variants(cfg) if not is_figure(v)]
     for e in ensembles(cfg):
         build_ensemble(e, out)
+        if e.get("blend"):
+            arms.append((e["name"], f"{cfg.get('tag', '')} / {e['name']}: {e['blend']['base']} with the figure member "
+                                    f"{e['blend']['figure']} blended in (its weight chosen on the earlier folds); "
+                                    f"recipe {recipe(cfg)}"))
+            continue
         if e.get("by_code"):
             arms.append((e["name"], f"{cfg.get('tag', '')} / {e['name']}: {e['by_code']['jumps']} on the jumps "
                                     f"races, {e['by_code']['flat']} on the Flat; recipe {recipe(cfg)}"))
@@ -595,11 +753,13 @@ def main() -> None:
     g = sub.add_parser("gather")
     g.add_argument("--src", default="fits")
     g.add_argument("--folds", default=None, help="JSON list of the planned fold indices")
+    w = sub.add_parser("switch")
+    w.add_argument("--arm", default="")
     c = sub.add_parser("compare")
     c.add_argument("--base-cached", default="false")
     args = ap.parse_args()
     {"plan": cmd_plan, "arms": cmd_arms, "fit": cmd_fit, "gather": cmd_gather,
-     "compare": cmd_compare}[args.cmd](args)
+     "compare": cmd_compare, "switch": cmd_switch}[args.cmd](args)
 
 
 if __name__ == "__main__":

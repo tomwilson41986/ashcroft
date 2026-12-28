@@ -1,0 +1,19 @@
+live facts: 29,905 runners; on the card 1.000, race facts 0.984, an earlier run 0.920, trainer known 0.999
+29,905 priced runners on 82 days; facts made at 32 min
+learned on 3 days again: largest difference GBP0.00 (repeats)
+served on 3 days again: largest difference GBP0.00 (repeats)
+82 days
+   served: GBP+135.20 a day (sd 132), GBP2,281 staked a day, 5.93 per 100
+   spread: GBP+142.05 a day (sd 123), GBP2,010 staked a day, 7.07 per 100
+   shape: GBP+120.64 a day (sd 136), GBP2,932 staked a day, 4.11 per 100
+   placebo: GBP+95.53 a day (sd 132), GBP2,643 staked a day, 3.61 per 100
+   learned: GBP+173.25 a day (sd 137), GBP2,662 staked a day, 6.51 per 100
+   learned less shape: GBP a day (52.61, 41.56, 63.68); at equal stakes (70.21, 58.18, 81.95); last 20 days (51.33, 30.5, 72.0); from 24 Oct (46.43, 33.26, 59.52); from 22 Nov (51.18, 33.2, 68.88); ahead 67 of 82; DSR 0.999987
+   placebo less shape: GBP a day (-25.11, -35.79, -14.21); at equal stakes (-14.67, -26.16, -3.09); last 20 days (-21.26, -40.39, -2.31); from 24 Oct (-23.14, -36.02, -10.2); from 22 Nov (-17.06, -31.16, -3.63); ahead 33 of 82; DSR 0.0
+   shape less served: GBP a day (-14.57, -22.5, -6.5); at equal stakes (-41.36, -49.87, -32.8); last 20 days (-9.63, -28.58, 11.27); from 24 Oct (-14.56, -24.0, -5.13); from 22 Nov (-7.63, -21.62, 7.13); ahead 29 of 82; DSR 0.0
+   learned less placebo: GBP a day (77.72, 64.43, 90.81); at equal stakes (76.52, 63.32, 89.56); last 20 days (72.59, 47.26, 98.93); from 24 Oct (69.57, 54.98, 84.02); from 22 Nov (68.24, 48.67, 88.55); ahead 73 of 82; DSR 1.0
+   learned less spread: GBP a day (31.2, 16.57, 46.3); at equal stakes (-11.2, -24.4, 2.55); last 20 days (41.19, 11.44, 73.05); from 24 Oct (24.97, 7.87, 42.61); from 22 Nov (36.57, 11.08, 63.16); ahead 48 of 82; DSR 0.563902
+   spread less served: GBP a day (6.85, -2.62, 16.34); at equal stakes (25.97, 15.79, 35.83); last 20 days (0.51, -14.72, 15.5); from 24 Oct (6.9, -4.36, 17.97); from 22 Nov (6.98, -7.75, 22.47); ahead 52 of 82; DSR 0.022472
+   learned less served: GBP a day (38.04, 26.13, 50.38); at equal stakes (13.26, 1.77, 24.97); last 20 days (41.7, 14.98, 70.51); from 24 Oct (31.87, 17.72, 46.07); from 22 Nov (43.55, 21.55, 65.97); ahead 58 of 82; DSR 0.975503
+READING: a) True, b) True, c) True: THE FACTS' MONEY STANDS
+done in 166 min

@@ -2924,3 +2924,136 @@ Tests: a cached build equals a refitted one, and the card-only build gives each 
 
 The swap is 32 GB (section 56's memory log); the first price runs are watched for memory.
 
+
+## 66. The BFSP forward tests read (25 Nov 2026)
+
+The two forward tests registered on 10 Nov 2026, before any of their days existed
+(`research/greyhound/experiments/bfsp_forward.json`, `bfsp_forward_stack.json`), read once on their registered date.
+Every recipe was fitted on the days before 11 Nov 2026 and scored only on 11-24 Nov: 9,321 runners with a BSP over 13
+days (RMSE of log(BSP)), 9,996 runners over 14 days (log-loss). z is the paired difference over its bootstrap standard
+error by day. The feature cache was rebuilt for the run (refresh). The metric tables these recipes read (figs, form,
+draw, bend) were rebuilt on the morning of 25 Nov by greyhound-pit.yml run 45563302345: that run's runner was shut
+down at the `line` table, but each table is written as it is built.
+
+**bfsp_forward.json** (greyhound-fastloop.yml run 45588067707; baseline live08, RMSE 0.4241, log-loss 0.43718):
+
+| Recipe | RMSE log(BSP) | vs live08 (90%) | z | + per-track stretch | Log-loss | vs live08 | z |
+|---|---|---|---|---|---|---|---|
+| share08 | 0.4027 | -0.0214 (-0.0236 to -0.0195) | -17.3 | 0.3975 | 0.43462 | -0.00256 | -3.4 |
+| share08_figs | 0.3756 | -0.0485 (-0.0529 to -0.0442) | -18.5 | 0.3710 | 0.43350 | -0.00368 | -4.4 |
+| share08_best | 0.3675 | -0.0566 (-0.0607 to -0.0525) | -22.5 | 0.3614 | 0.43341 | -0.00377 | -5.3 |
+
+The rule: share08_figs is adopted if its RMSE gain is 3 standard errors or more and its log-loss no worse beyond 1.
+**It passes** (z -18.5; log-loss better, z -4.4). share08_best, read beside it under the same rule, also passes,
+with the larger gain.
+
+**bfsp_forward_stack.json** (run 45603386409; the same baseline):
+
+| Recipe | RMSE log(BSP) | vs live08 (90%) | z | + per-track stretch | Log-loss | vs live08 | z |
+|---|---|---|---|---|---|---|---|
+| share08_best | 0.3679 | -0.0562 (-0.0600 to -0.0524) | -24.5 | 0.3617 | 0.43353 | -0.00365 | -4.9 |
+| stack3_all3 | 0.3568 | -0.0674 (-0.0713 to -0.0635) | -28.2 | 0.3525 | 0.43267 | -0.00451 | -6.2 |
+
+stack3_all3 against share08_best directly, from the same run's predictions with the fast loop's own pairing
+(`greyhound/fastloop.py paired_bsp_rmse`, `paired_vs_baseline`):
+- RMSE -0.0112 (-0.0132 to -0.0092), z -9.1.
+- Log-loss -0.00086 (-0.00152 to -0.00021), z -2.17.
+
+The rule: stack3_all3 is adopted if its gain over live08 is 3 standard errors or more and its log-loss no worse
+beyond 1; its gain over share08_best decides between the two if both pass. **Both pass, and stack3_all3 beats
+share08_best** on RMSE (z -9.1) with log-loss no worse (better, z -2.2): **stack3_all3 is the forward test's
+choice.**
+
+Its tree seeds stopped on the 1,650-second safety cap (`stopped_by: "time"`, result_stack3_all3.json), not on early
+stopping. It passed even so; a fit run to early stopping might score better, not worse.
+
+**Against the live price.** The live greyhound price has been the stack since 10 Nov 2026 (the owner: "move the live
+greyhound pricing to the new model"), now stack_mlsitd: stack3_all3's form with the league, speed, sequence, Irish,
+trials, draw and bend tables added (sections 54, 63, 65). This forward test confirms, on days no fit had seen, the step
+the live price already took: the stack against the old live recipe (live08) and against the best single tree model.
+It does not test stack_mlsitd itself; its own out-of-sample record is the locked holdout from 19 Nov. No change to
+`greyhound/live.py` follows from this reading; any change is the owner's decision.
+
+Both tests price these days worse than batch 18's test window (1 Jun to 5 Nov 2026: stack3_all3 0.3396). live08's
+error is biased short (-0.081) and is worst on the outsiders (BSP 15 and over: RMSE 0.729, bias -0.516).
+
+## 67. The live SP lay reviewed (30 Nov 2026)
+
+The owner, 30 Nov 2026: "all 8 items" (the SP lay review). Two studies were registered before their runs
+(`reports/research_ledger.jsonl`: greyhound-sp-lay-review-1130, 2 rules; greyhound-sp-lay-impact-1130, descriptive),
+and a read-only check of Betfair's settlement (greyhound-sp-lay-unsettled-1130). Nothing live changed.
+
+**The backtest, re-read on the 20-seed residual** (run 46388754526; cache 296fa691e4b2; folds 2024, 2025, Jan-May
+2026; 64,910 lay_bottom10 picks; 2% off a gain; deflated Sharpe at 38,051 trials):
+
+| Rule | Lays | Return on liability | 90% by day | t | Deflated Sharpe | Folds positive |
+|---|---|---|---|---|---|---|
+| lay_sp | 64,910 | +1.195% | +0.902 to +1.489 | 6.71 | 0.994 | 3 of 3 |
+| lay_place_sp | 64,799 | +2.354% | +1.837 to +2.870 | 7.50 | 0.9997 | 3 of 3 |
+| lay_sp_withdrawn (registered) | 1 | - | - | - | - | not readable |
+| lay_place_withdrawn (registered) | 1 | - | - | - | - | not readable |
+
+- **Place lay (item 1).** Positive in every field size, place SP band, win SP band, strength tier and fold. One split
+  loses: place markets paying 3 places, place lays -25.6% (184 lays, 90% -34.8 to -16.4, t -4.57). This is a
+  descriptive split read after the fact, not a registered rule.
+- **Withdrawn races (item 3).** Betfair's price files list a removed selection in 2 of 120,092 races, so the backtest
+  cannot answer whether to lay in a race with a removal: no data found. The live skip stays.
+- **Sizing by strength (item 5).** Liability 3/2/1 by tier at the same mean: win t 6.58 against flat 6.71, place 7.14
+  against 7.50, with a wider day. No gain; keep flat.
+- **Fair-price cap (item 2).** No card-time BSP forecast covers the folds (20 stores probed, the earliest from
+  1 Jun 2026): no data found, no cap rule read.
+- **A day at GBP50 a lay, every pick, no daily limit** (74 a day a market): win and place together mean GBP131.34, SD
+  GBP484.18, 5th percentile day -GBP610.79, worst day -GBP1,434.90, 38.6% of days below zero, worst 3 days
+  -GBP2,240.53. The live trader's GBP1,000 worst-case limit takes fewer lays than this.
+
+**Price impact and capacity (item 4)** (run 46389202508; 21-29 Nov live records). Books at the lay time are thin
+(31 of 592 win lays had a book within 120 s). The picks drift out after the lay (log BSP over the mid at the lay
++0.0974, 90% +0.0230 to +0.1578), almost all of it the exchange's own move before the off (+0.0910); BSP against the
+last pre-off mid +0.0058 (-0.0169 to +0.0265): no measured SP impact. The SP pool (Exchange Stream SP_TRADED, 9 days):
+win laid runners SP backs median GBP704.01, SP lays GBP97.17, our GBP50 a median 51.5% of the SP lays; place laid
+runners SP backs median GBP128.69, SP lays GBP54.27, our share 92.1%. **The place lay is capacity-bound: a stake rise
+there would be most of the place SP pool.**
+
+**Back side (item 6)** is registered in the residual forward test (back_top10, read with lay_bottom10 at its dates).
+**Refit challenger (item 7)**: greyhound-sp-offset-challenger-1130, paper only. Its first refit ran 1 Dec 2026 (run 46568782445, 04:00 to 04:43 UTC): 316,102 races, 20 seeds, 406 features, code and cache hash 296fa691e4b2, 47 touched races left out; the cutoff is 30 Nov but the last race with a BSP in the cache was 28 Nov (fit_to 2026-11-28; the 29 and 30 Nov BSPs were not yet joined). Its first serve (run 46602528819): 102 races, 572 runners, code_changed_since_freeze false; picks back_top10 49, back_top5 27, back_top2 13, lay_bottom10 53, lay_bottom5 30, lay_bottom2 7 (greyhound/sp_offset/challenger/served/2026-12-01.csv). The frozen forward model is unchanged.
+
+**The markets never found settled (item 4)** (run 46389272387, read-only). Six markets in three races (22, 23 and
+25 Nov) had every runner removed: Betfair lapsed the 22 Nov lays and voided the 23 and 25 Nov lays (profit 0.0).
+Nothing is paid or owed and no money is missing; they read as unsettled only because the reconcile asks Betfair for
+SETTLED bets alone.
+
+**A future win stake step (registered, not started)** (the owner, 1 Dec 2026: "keep GBP50", "register anything needed if we wanted to increase in future"; ledger greyhound-sp-lay-size-step-1201). The win lay stays at GBP50. A step would be GBP50 to GBP100 on the win lay only, on the owner's word, with the daily limit set by the owner. Before it: a read-only check of the spare SP back money per pick (a GBP100 lay must fit on at least 90% of picks). After 20 racing days: the SP's move against the last pre-off mid on our lays, against the GBP50 reading (+0.0058, -0.0169 to +0.0265); keep GBP100 if the rise is under +0.005 and its 90% upper bound under +0.012, else back to GBP50. GBP200 only after a pass, the same way. The place lay stays at GBP50.
+
+## 68. The favourite back's registered gate read (2 Dec 2026)
+
+The forward test registered on 10 Nov 2026 (`reports/preregistration_greyhound_fav_back.md`; section 39) read once,
+exactly as registered (`research/greyhound/fav_back_gate.py`, greyhound-api-research.yml task fav-back-gate, run
+46855214861; ledger greyhound-fav-back-gate-1202, written before the run). The live model's prices
+(`greyhound/live/predictions/<day>.csv`, the winner from the recorder's final book), the limit study's walk-forward
+forecast at the first traded book (panel 7 Oct to 1 Dec, 55 days; forecast on 48), the recorder's books re-timed.
+Test days: the first 20 from 11 Nov (11 to 30 Nov; every day had live prices).
+
+| Rule | Matched backs | Return on the money at risk | 90% (by day) | Mean CLV vs the SP | Verdict |
+|---|---|---|---|---|---|
+| Market favourite, back at the forecast SP x 1.20, strict, closed at the SP (gated) | 777 (2,474 orders) | +2.89% | +0.79 to +4.90 | -0.085% (stake-weighted +2.70%) | **FAIL** |
+
+**FAIL, as registered.** The return leg passes (above zero, interval above zero, 777 backs against the 300 needed),
+but the registered CLV leg, the matched backs' mean CLV against the SP, is -0.085%, below zero. Stake-weighted
+(stakes to win GBP100, larger on the shorter prices) the CLV is +2.70%: the short-priced favourites beat the SP and
+the longer ones did not. The registered test reads the plain mean, so it fails. The deflated Sharpe (the ledger rule,
+reported beside the verdict) cannot be computed on 20 daily periods (fewer than 30). 16 of the 20 days were positive
+(the worst -GBP117.81 on 12 Nov, the best +GBP219.02 on 13 Nov).
+
+Beside it, not gated (read as registered, decided nothing):
+
+| Variant | Trades | Return | 90% |
+|---|---|---|---|
+| The model's favourite (forecast x 1.20, strict, closed at the SP) | 622 | +8.79% | +5.94 to +11.50 |
+| The 10% margin | 1,368 | -0.91% | -2.23 to +0.36 |
+| Greened in the last book | 777 | +0.28% | -0.94 to +1.42 |
+| Held to win | 777 | -12.09% | -21.24 to -1.63 |
+
+The model's favourite is the strongest line, as it was in the study (section 39: +9.20% on the holdout), but it was
+not the gated rule; reading it now as a pass would be choosing after the fact. It can only be used through a new
+pre-registration with its own forward days. Holding to win loses; greening in the last book makes nothing. Nothing
+bets: any live back trader is the owner's decision.

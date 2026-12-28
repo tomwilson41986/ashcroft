@@ -1,0 +1,18 @@
+49 days; runners priced: middle 350, tenth to ninetieth 192 to 452
+to6  GBP middle 840, ninetieth 1,563; a priced runner: middle 2.99, 80th 3.90, 90th 4.50, most 5.27; correlation with runners 0.71
+to7  GBP middle 1,644, ninetieth 2,419; a priced runner: middle 5.10, 80th 6.17, 90th 6.68, most 9.32; correlation with runners 0.75
+to8  GBP middle 1,946, ninetieth 3,041; a priced runner: middle 6.45, 80th 7.53, 90th 7.73, most 10.26; correlation with runners 0.75
+to9  GBP middle 2,274, ninetieth 3,463; a priced runner: middle 7.28, 80th 8.63, 90th 9.25, most 11.60; correlation with runners 0.73
+all  GBP middle 2,524, ninetieth 3,845; a priced runner: middle 8.02, 80th 9.42, 90th 10.31, most 13.47; correlation with runners 0.71
+
+value over the SP after cuts, by hour, to 21 December:
+   to 06:00  GBP    854 a day +6.82% (+4.56% to +8.99%)
+   06        GBP    670 a day +3.95% (+2.64% to +5.33%)
+   07        GBP    362 a day +2.90% (+1.35% to +4.74%)
+   08        GBP    301 a day +2.11% (+0.32% to +3.99%)
+   09 on     GBP    249 a day -2.47% (-4.20% to -0.67%)
+bank 3500, keep GBP4 a runner: lays middle 1000, mean 989, none on 0 of 49 days; backs pushed out GBP334 a day, 143 of it from before 08:00 (14 days)
+bank 3500, keep GBP5 a runner: lays middle 1000, mean 979, none on 1 of 49 days; backs pushed out GBP324 a day, 133 of it from before 08:00 (13 days)
+bank 3500, keep GBP6 a runner: lays middle 1000, mean 904, none on 1 of 49 days; backs pushed out GBP262 a day, 81 of it from before 08:00 (12 days)
+bank 3500, keep GBP7 a runner: lays middle 900, mean 738, none on 2 of 49 days; backs pushed out GBP146 a day, 27 of it from before 08:00 (6 days)
+bank 3500, keep GBP8 a runner: lays middle 550, mean 550, none on 11 of 49 days; backs pushed out GBP59 a day, 4 of it from before 08:00 (1 days)

@@ -136,6 +136,18 @@ def attach_exchange_prices(predictions, target_date):
     return predictions
 
 
+def as_served(df, target_date, out_prefix):
+    """The frame to write. From the race day in data/models/retrained_price.json the day's file may already carry the
+    retrained price (pipeline/retrained.py): a second run of this job then writes the day's prices again, not the older
+    ones. Before that day, on a first run and on any failure it is `df` itself."""
+    try:
+        from pipeline.retrained import at_write
+        return at_write(df, target_date, out_prefix)
+    except Exception as e:      # never a reason not to write the predictions
+        log.warning(f"The retrained price was not looked for: {e}")
+        return df
+
+
 def _num(v):
     try:
         return float(v)
@@ -196,12 +208,12 @@ def main():
     # and the predictions are worth more, so they go out first and the file is
     # rewritten once the prices are in. A failure past this point costs eight
     # columns, not the card.
-    write_csv(out_prefix, target_date, predictions_to_dataframe(predictions))
+    write_csv(out_prefix, target_date, as_served(predictions_to_dataframe(predictions), target_date, out_prefix))
 
     # Step 5: Snapshot the prices that exist right now, for forward CLV
     predictions = attach_exchange_prices(predictions, target_date)
     if any(p.price_snapshot_at for p in predictions):
-        write_csv(out_prefix, target_date, predictions_to_dataframe(predictions))
+        write_csv(out_prefix, target_date, as_served(predictions_to_dataframe(predictions), target_date, out_prefix))
 
     log.info(f"=== PREDICT JOB COMPLETE — {len(predictions)} predictions written ===")
 

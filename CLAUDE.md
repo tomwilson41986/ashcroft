@@ -131,7 +131,7 @@ python betfair_sync.py --live --csv live_odds.csv
 # bet and top-ups to the winnings until then), never at a price under the model's predicted BFSP (min_move 0, the owner,
 # 20 Oct), each order down the three best backs while they clear the bar and the guard (ladder, the owner, 20 Oct),
 # nothing over 200 (max_price, the owner, 20 Oct),
-# at most 5 top-ups a horse (max_topups, the owner, 21 Oct),
+# at most 3 top-ups a horse (max_topups, the owner, 21 Nov; 5 from 21 Oct),
 # each back laid at the SP; from 9 Oct the closing model fitted without
 # volume on every feed (closing_volume), top-ups on and the GBP4,000 day limit back (the owner, 9 Oct). Places real
 # orders only with TRADING_LIVE=yes, and only on the UK runner (live-trade.yml); the S3 object trading/STOP stops new bets
@@ -148,6 +148,18 @@ python -m morning.live --select
 MORNING_LIVE=yes python -m morning.live --trade --live
 python -m morning.live --settle --live
 
+# The lay book (the owner, 25 Dec 2026: "Bring all profitable strategies live"; ledger lays-attack-1225, lay-book-forward-1227):
+# horses laid 05:15-07:30 UK where the closing model expects their SP 3%+ longer than the best lay, each closed by a back
+# at the SP; GBP1,000 of liability a day, the live trader's money and horses first. Its own process on the football runner
+# (lay-book.yml), LIVE from 27 Dec 2026 (the owner, 26 Dec: "Go live with lay book"; order reference dlb): real orders with
+# LAY_BOOK_LIVE=yes, --live and the live key together; the repository variable LAY_BOOK_LIVE=no puts it back on paper, on
+# the delayed key. It shares
+# the bank (the owner, 26 Dec: "Just work with the money we have"): GBP7.50 a priced runner is kept for the live trader's backs
+# (at most its GBP4,000 day) and GBP150 for the small bets, so on a big card it lays nothing. The S3 object laybook/STOP (or desk/STOP, trading/STOP) stops new lays; leave
+# LAY_BOOK_LIVE at yes until every lay has its back
+python -m laybook.live --trade
+python -m laybook.live --settle --days 3
+
 # Betfair's Expert Fee on the account's own record (research/expert_fee.py: the repository's reading of the terms, both
 # readings of the open point; arithmetic, not a forecast; a fee on profit does not move the trader's bar)
 python research/queries/done/expert_fee_projection_1109.py
@@ -155,6 +167,13 @@ python research/queries/done/expert_fee_projection_1109.py
 # read-only, beside the trader in live-trade.yml to 21:30 UK (the last race, the owner, 11 Nov) on the live key (the owner, 10 Nov 2026: no delayed key
 # opens the stream), to s3://$CAPTURE_BUCKET/betfair_stream/horse/<day>/
 BETFAIR_APP_KEY=<live key> python -m research.horse_stream_record --until 21:30
+# Every sport (the owner, 26 Nov 2026: "record prices in depth ... for all sports", "stay under betfair limits"): every
+# market of the next 24 h with its start time and the most open at once (census, delayed key, other-data.yml nightly);
+# the main market of every event (MATCH_ODDS, WIN, MONEY_LINE) on the Exchange Stream, read-only, at most 190 markets a
+# connection and STREAM_CONNECTIONS connections (default 2), on its own machine (sports-stream.yml, by hand for now;
+# docs/RUNNERS.md), to s3://$CAPTURE_BUCKET/betfair_stream/sports/<day>/
+python -m allsports.census --hours 24
+BETFAIR_APP_KEY=<live key> python -m allsports.stream --hours 23.5 --connections 2
 
 # --- Research toolkit (see RESEARCH_FRAMEWORK.md) ---
 # Model-vs-market scoring (Murphy decomposition, skill vs BSP, concordance, drift)
@@ -313,6 +332,16 @@ python train_bfsp.py --perf-features --market-features --abm-features data/abm_f
 - `model/blocks/` — drop-in feature blocks (one file each, computed on the cached matrix, no rebuild; see docs/FAST_LOOP.md). A model that reads one is served it: the live path builds it as training did (`blocks.attach_as_trained`); `train_bfsp.py --feature-cache .feature_cache --blocks form_variants,race_relative`
 - `model/blocks/quant.py` — quant metrics (owner, 30 Sep; `qm_`, not served, retired: iteration 106 found nothing beyond the served main): the yard's, rider's, sire's and horse's record against the Betfair SP as a track record (Sharpe ratio of level-stake returns, signed chi of winners against the prices, A/E) and the horse's form as a return series (volatility, downside deviation, drawdown, the market's trend); `scripts/clv_betfair.py` scores every research arm on the owner's staking (GBP250 to win on each horse whose expected CLV clears 0/3/5%, `race_book.expected_clv_walk_forward`)
 - `model/race_book.py` — the race book (owner, 30 Sep): a closing-price model (conditional logit on the BSP book from the market's price now and ours) and a whole-race book of backs and lays, sized for growth at the close or at the result under a race-level value floor (theta) and a per-position underlay limit (delta); `reports/race_book_model.md`
+- `model/aw_member.py` — the all-weather correction (served from 8 Dec 2026, the owner; ledger `serve-aw-member-1207`):
+  the price level x a fitted member on all-weather runners only, inputs built from the raw history before the engine;
+  on with `AW_MEMBER_FILE` (predict.yml, predict-evening.yml), any failure leaves the prices unchanged
+- `model/miss_memory.py` — the miss memory (served from 26 Dec 2026, the owner; ledger `serve-miss-memory-1224`): the price moved
+  by our own past misses on the horse, its rivals and the jockey, read against the price before it (`predicted_bfsp_pre_memory`);
+  on with `MISS_MEMORY_FILE` and `MISS_MEMORY_REPLACE` (predict.yml, predict-evening.yml), its own refit of the all-weather
+  correction going on with it; any failure leaves the prices unchanged
+- `pipeline/retrained.py` - the retrained price served from race day 16 Jan 2027 (the owner, 26 Dec 2026; ledger `serve-retrained-0116`):
+  `shadow/candidate_v2/<day>.csv` put into `predictions/<day>.csv` by 05:10 London (serve-retrained.yml), whole races only, the price
+  before it kept in `predicted_bfsp_before_retrained`; the switch is `data/models/retrained_price.json`; any failure leaves the file as it was
 - `train_bfsp.py` — Walk-forward training with all custom metrics
 - `predict_bfsp_today.py` — Daily BFSP predictions
 - `model/trainer.py` — Win probability model (classification)

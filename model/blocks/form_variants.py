@@ -30,6 +30,10 @@ days (d365); a window counts runs, not known values.
 
 Earlier days only: every window reads the horse's earlier racing days, and the
 trainer prior reads the trainer's earlier days.
+
+Under the 1224 switch (model/feature_fixes.py, off by default) a pulled-up run
+reads in the lengths measures as a poor run, not a missing one
+(D3, model/form_windows.fill_pulled_up).
 """
 
 from __future__ import annotations
@@ -37,7 +41,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from model.form_windows import _winning_margin
+from model import feature_fixes
+from model.form_windows import _winning_margin, fill_pulled_up
 from model.freshness_features import _Days, _col
 from model.race_shape import _codes, asof_decayed_mean, day_index, field_size, horse_decayed_prior, race_key
 from model.shrinkage import shrunk_mean
@@ -71,7 +76,7 @@ POST_RACE: set[str] = set()
 
 #: Every column build() reads (the live path copies only these).
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "trainer", "number_of_runners",
-         "placing_numerical", "LB", "total_dst_bt", "dist_furlongs"]
+         "placing_numerical", "LB", "total_dst_bt", "dist_furlongs", "comment", "race_type", "surface_type"]
 
 MEAN_WINDOWS = (3, 5, 10)
 WEIGHTED = 5
@@ -179,6 +184,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     horse = np.where(bad, -1, _codes(name))
     H = _Days(horse, day)
     m = run_measures(df)
+    if feature_fixes.review():             # D3: before the windows, so every length window reads it
+        m.update(fill_pulled_up(df, {k: m[k] for k in ("lb", *LB_MEASURES)}))
     cols: dict[str, np.ndarray] = {}
 
     def ratio(a, b):

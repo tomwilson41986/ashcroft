@@ -8,6 +8,8 @@ on:
 jobs:
   predict:
     runs-on: ubuntu-latest
+    outputs:
+      serving_flags: ${{ steps.checks.outputs.flags }}
     # The job makes live Betfair calls and the client sets no socket timeout,
     # so bound the whole thing rather than let a hung connection sit until
     # GitHub's six-hour default. The predictions CSV is written before the
@@ -83,11 +85,52 @@ jobs:
           # saddlecloth number): the owner's yes of 11 Nov 2026 on card-as-table-check-1111 (jumps -0.0118, se
           # 0.0047, six days of six). The weight after the claim stays off (Flat +0.0013): model/card_enrich.py
           CARD_AS_TABLE: stall
+          # a race's name is read whole, a grade or a going's word in it or not (the owner, 25 Dec 2026: "Switch on name fix"; ledger
+          # serve-card-names-1225, card-race-facts-1225): without it the page's date stood for the name and a graded jumps race was priced
+          # as a flat one. All the card's readers carry the same line. To take it off, remove it
+          CARD_RACE_NAMES: 'on'
           # with no card from horseracebase.com, the card from the UK server's recorded Betfair catalogue (card_betfair.py;
           # the owner, 18 Nov 2026: 'fix the card fallback'): its price check passed on 18 Nov's card (run 44310518854:
           # median 0.047 in logs from the HRB card's prices, rank correlation 0.996). With HRB's card nothing changes
           CARD_FALLBACK: 'on'
+          # the serving checks (audit MS-3, MS-4, BF-3; predict_bfsp_today.serving_checks): features not built or
+          # empty on the card, categories outside the vocabulary, NaNs the trees read as 0, the results' gap. Written
+          # here and to the job summary; they change no price and never stop the predictions
+          SERVING_CHECKS_PATH: out/serving_checks.json
+          # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction";
+          # ledger serve-aw-member-1207): all-weather runners only, the price level x the fitted member; any failure
+          # leaves every price as it was. Unset it to switch the correction off
+          AW_MEMBER_FILE: data/models/aw_member/aw_member_meta.json
+          # the miss memory (model/miss_memory.py; the owner, 24 Dec 2026: "Use it from 26 December"; ledger serve-miss-memory-1224,
+          # memory-as-served-1224): our price moved by our own past misses on the horse, its rivals and the jockey, IN the served price
+          # (predicted_bfsp; the price before it is kept in predicted_bfsp_pre_memory), with the all-weather correction refitted on it
+          # (data/models/aw_member_memory/). Any failure leaves the price as it was. To take it off, remove MISS_MEMORY_REPLACE:
+          # the price goes back and the memory's is written beside it. Both prediction jobs carry the same two lines
+          MISS_MEMORY_FILE: data/models/miss_memory.json
+          MISS_MEMORY_REPLACE: 'yes'
+          # the residual member (model/residual_member.py; ledger residual-member-1224, residual-member-parity-1224): small trees on what the
+          # price with the memory still leaves, written beside it in predicted_bfsp_residual. A SHADOW: no served price and no bet
+          # changes. RESIDUAL_MEMBER_REPLACE is the owner's decision and is not set. Any failure changes nothing
+          RESIDUAL_MEMBER_FILE: data/models/residual_member/residual_member_meta.json
         run: python -m pipeline.predict
+
+      - name: Serving checks
+        id: checks
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, os
+          try:
+              flags = json.load(open("out/serving_checks.json")).get("flags") or []
+          except Exception as e:
+              print(f"no serving checks read: {e}")
+              flags = []
+          text = " | ".join(flags)[:1500].replace("\n", " ")
+          print(text or "none flagged")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"flags={text}\n")
+          PY
 
       - name: Sync dashboard
         env:
@@ -96,3 +139,40 @@ jobs:
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
         run: python -m pipeline.sync_dashboard
+
+  alert:
+    # OPS-6 (24 Nov 2026): a failed, timed-out or cancelled predictions run leaves the live trader waiting for
+    # predictions/<day>.csv (it bets nothing without it), and nothing told the owner before the window closed. The
+    # owner is told at once on the day's "Live trading: <day>" issue (scripts/session_watchdog.py --tell, once a run).
+    # GitHub's runners, the job's own token, no secrets; the predict job itself is unchanged.
+    needs: predict
+    if: always() && (needs.predict.result == 'failure' || needs.predict.result == 'cancelled' || needs.predict.outputs.serving_flags != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Tell the owner
+        if: needs.predict.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.predict.result }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 scripts/session_watchdog.py --key "predict:$RUN_ID" --tell "the Daily Predictions run ended in $RESULT \
+          (a timeout shows as cancelled): the live trader bets nothing until predictions/<day>.csv is in S3; check \
+          whether it was written and, if not, run Daily Predictions again (Actions, Run workflow)"
+      - name: Tell the owner what the serving checks flagged
+        # once a day (the key is the day): the predictions are written as before; this says what they were made on
+        if: needs.predict.outputs.serving_flags != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLAGS: ${{ needs.predict.outputs.serving_flags }}
+        run: |
+          DAY=$(TZ=Europe/London date +%F)
+          python3 scripts/session_watchdog.py --key "serving:$DAY" --tell "the serving checks flagged today's \
+          predictions (written and served as usual; predict_bfsp_today.serving_checks): $FLAGS"

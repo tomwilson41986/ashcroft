@@ -1,0 +1,13 @@
+{
+  "mode": "const",
+  "a": 0.05979938499817461,
+  "b": 0.0,
+  "centre": 2.302585092994046,
+  "n": 141867,
+  "mae_before": 0.35346346410948193,
+  "mae_after": 0.349742890461813,
+  "median_log_ratio_before": -0.05979938499817461,
+  "source": "run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv",
+  "tag": "aw-fit-1224",
+  "written_utc": "2026-12-24T10:54:50Z"
+}

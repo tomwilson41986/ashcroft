@@ -1,0 +1,1005 @@
+{
+ "tag": "football-b2l-busy-1202",
+ "rows": 403245,
+ "n_rules": 558,
+ "cap": 10.0,
+ "thresholds_market_updates": {
+  "busy": {
+   "15": 108.0,
+   "60": 171.0,
+   "120": 153.0,
+   "360": 86.0
+  },
+  "busy_half": {
+   "15": 67.0,
+   "60": 106.0,
+   "120": 87.0,
+   "360": 49.0
+  }
+ },
+ "share_of_usable_rows": {
+  "busy": 0.3369,
+  "busy_half": 0.5136,
+  "runner_busy": 0.2182
+ },
+ "note": "development evidence: last traded prices a tick worse; activity stands in for matched money",
+ "arms": {
+  "all_rows_cap10": {
+   "360 over 0.05": {
+    "all": {
+     "bets": 1416,
+     "days": 459,
+     "return": 0.017000268097266052,
+     "lo90": 0.00895740148831707,
+     "hi90": 0.025873125809046847,
+     "won_share": 0.5148305084745762,
+     "deflated_sharpe": {
+      "n_obs": 459,
+      "n_trials": 558,
+      "sharpe": 0.143597,
+      "dsr": 0.495076,
+      "passed": false,
+      "reason": "DSR 0.495 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 1416,
+     "days": 459,
+     "return": 0.04322726597017961,
+     "lo90": 0.034698641418726334,
+     "hi90": 0.05228079553261109,
+     "won_share": 0.605225988700565
+    },
+    "odd_months": {
+     "bets": 657,
+     "days": 219,
+     "return": 0.020140228646368136,
+     "lo90": 0.009100559702831081,
+     "hi90": 0.032417385961423247,
+     "won_share": 0.5220700152207002
+    },
+    "even_months": {
+     "bets": 759,
+     "days": 240,
+     "return": 0.01428227853104725,
+     "lo90": 0.002613505921756562,
+     "hi90": 0.02593431943984335,
+     "won_share": 0.5085638998682477
+    },
+    "lead": true,
+    "pass": false
+   },
+   "360 over 0.03": {
+    "all": {
+     "bets": 4133,
+     "days": 513,
+     "return": 0.0047352639327600836,
+     "lo90": 0.0006346488223827199,
+     "hi90": 0.009313923440677224,
+     "won_share": 0.4783450278248246,
+     "deflated_sharpe": {
+      "n_obs": 513,
+      "n_trials": 558,
+      "sharpe": 0.097154,
+      "dsr": 0.174105,
+      "passed": false,
+      "reason": "DSR 0.174 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 4133,
+     "days": 513,
+     "return": 0.028421382497717296,
+     "lo90": 0.02417972673232936,
+     "hi90": 0.032974648818790815,
+     "won_share": 0.5753689813694652
+    },
+    "odd_months": {
+     "bets": 1949,
+     "days": 243,
+     "return": 0.0031073614279429,
+     "lo90": -0.0025704604295777654,
+     "hi90": 0.008424584972684885,
+     "won_share": 0.47922011287839916
+    },
+    "even_months": {
+     "bets": 2184,
+     "days": 270,
+     "return": 0.006188002935456369,
+     "lo90": 0.00035894388172936256,
+     "hi90": 0.012069216098542475,
+     "won_share": 0.4775641025641026
+    },
+    "lead": true,
+    "pass": false
+   },
+   "15 over 0.05": {
+    "all": {
+     "bets": 1753,
+     "days": 483,
+     "return": 0.011556579515183267,
+     "lo90": 0.005349893801134946,
+     "hi90": 0.018757429428678977,
+     "won_share": 0.4740444951511694,
+     "deflated_sharpe": {
+      "n_obs": 483,
+      "n_trials": 558,
+      "sharpe": 0.105381,
+      "dsr": 0.189333,
+      "passed": false,
+      "reason": "DSR 0.189 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 1753,
+     "days": 483,
+     "return": 0.04757843457209158,
+     "lo90": 0.041062045991487446,
+     "hi90": 0.054965217062366754,
+     "won_share": 0.6109526525955505
+    },
+    "odd_months": {
+     "bets": 889,
+     "days": 234,
+     "return": 0.017801979961010187,
+     "lo90": 0.008299690516988395,
+     "hi90": 0.028911586480670517,
+     "won_share": 0.47581552305961755
+    },
+    "even_months": {
+     "bets": 864,
+     "days": 249,
+     "return": 0.005130467250900706,
+     "lo90": -0.003212119405059146,
+     "hi90": 0.013446876699568285,
+     "won_share": 0.4722222222222222
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.08": {
+    "all": {
+     "bets": 466,
+     "days": 283,
+     "return": 0.06209144176358707,
+     "lo90": 0.04592358220472826,
+     "hi90": 0.07901424444050266,
+     "won_share": 0.5836909871244635,
+     "deflated_sharpe": {
+      "n_obs": 283,
+      "n_trials": 558,
+      "sharpe": 0.338612,
+      "dsr": 0.999716,
+      "passed": true,
+      "reason": ""
+     }
+    },
+    "all_at_the_price": {
+     "bets": 466,
+     "days": 283,
+     "return": 0.10384675650129437,
+     "lo90": 0.0872433663925182,
+     "hi90": 0.12134907757990872,
+     "won_share": 0.6866952789699571
+    },
+    "odd_months": {
+     "bets": 239,
+     "days": 133,
+     "return": 0.08820278373293859,
+     "lo90": 0.06262459820718846,
+     "hi90": 0.117680926339157,
+     "won_share": 0.6276150627615062
+    },
+    "even_months": {
+     "bets": 227,
+     "days": 150,
+     "return": 0.034599764535943864,
+     "lo90": 0.017374192244526934,
+     "hi90": 0.05185140509486904,
+     "won_share": 0.5374449339207048
+    },
+    "lead": true,
+    "pass": true
+   }
+  },
+  "pooled_busy": {
+   "360 over 0.05": {
+    "all": {
+     "bets": 145,
+     "days": 119,
+     "return": 0.023387180658540094,
+     "lo90": -0.0017523673775424185,
+     "hi90": 0.05105028153007013,
+     "won_share": 0.4827586206896552,
+     "deflated_sharpe": {
+      "n_obs": 119,
+      "n_trials": 558,
+      "sharpe": 0.078171,
+      "dsr": 0.01077,
+      "passed": false,
+      "reason": "DSR 0.011 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 145,
+     "days": 119,
+     "return": 0.04719900567242815,
+     "lo90": 0.020892939532591432,
+     "hi90": 0.07631500280172668,
+     "won_share": 0.593103448275862
+    },
+    "odd_months": {
+     "bets": 62,
+     "days": 55,
+     "return": -0.004232174197525853,
+     "lo90": -0.046530326460050724,
+     "hi90": 0.03576791308623226,
+     "won_share": 0.43548387096774194
+    },
+    "even_months": {
+     "bets": 83,
+     "days": 64,
+     "return": 0.044018505972709836,
+     "lo90": 0.009449388395907907,
+     "hi90": 0.0797325083930414,
+     "won_share": 0.5180722891566265
+    },
+    "lead": false,
+    "pass": false
+   },
+   "360 over 0.03": {
+    "all": {
+     "bets": 733,
+     "days": 352,
+     "return": -0.00012772920128029434,
+     "lo90": -0.006571785847736507,
+     "hi90": 0.006539788827143088,
+     "won_share": 0.41609822646657574,
+     "deflated_sharpe": {
+      "n_obs": 352,
+      "n_trials": 558,
+      "sharpe": -0.00235,
+      "dsr": 0.000904,
+      "passed": false,
+      "reason": "DSR 0.001 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 733,
+     "days": 352,
+     "return": 0.020665186315762286,
+     "lo90": 0.013941122716510643,
+     "hi90": 0.027560824834824242,
+     "won_share": 0.5607094133697135
+    },
+    "odd_months": {
+     "bets": 325,
+     "days": 166,
+     "return": -0.008055006854422748,
+     "lo90": -0.019479831024538007,
+     "hi90": 0.0025688660145502325,
+     "won_share": 0.37846153846153846
+    },
+    "even_months": {
+     "bets": 408,
+     "days": 186,
+     "return": 0.006186891478306218,
+     "lo90": -0.002327367470035507,
+     "hi90": 0.015396730955033184,
+     "won_share": 0.44607843137254904
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.05": {
+    "all": {
+     "bets": 259,
+     "days": 198,
+     "return": -0.001907376367160713,
+     "lo90": -0.013672329008644351,
+     "hi90": 0.009288127888341435,
+     "won_share": 0.41312741312741313,
+     "deflated_sharpe": {
+      "n_obs": 198,
+      "n_trials": 558,
+      "sharpe": 0.009169,
+      "dsr": 0.001469,
+      "passed": false,
+      "reason": "DSR 0.001 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 259,
+     "days": 198,
+     "return": 0.035311384417933224,
+     "lo90": 0.023436622606511994,
+     "hi90": 0.04727208455449218,
+     "won_share": 0.5868725868725869
+    },
+    "odd_months": {
+     "bets": 128,
+     "days": 96,
+     "return": -0.0010407346772799888,
+     "lo90": -0.017874124954668648,
+     "hi90": 0.01631988532048386,
+     "won_share": 0.3515625
+    },
+    "even_months": {
+     "bets": 131,
+     "days": 102,
+     "return": -0.002754171300784625,
+     "lo90": -0.01735264855837814,
+     "hi90": 0.011774892118425615,
+     "won_share": 0.4732824427480916
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.08": {
+    "all": {
+     "bets": 53,
+     "days": 47,
+     "return": 0.05763203586908183,
+     "lo90": 0.024057660532515235,
+     "hi90": 0.09334475457960055,
+     "won_share": 0.6037735849056604,
+     "deflated_sharpe": {
+      "n_obs": 47,
+      "n_trials": 558,
+      "sharpe": 0.391794,
+      "dsr": 0.307552,
+      "passed": false,
+      "reason": "DSR 0.308 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 53,
+     "days": 47,
+     "return": 0.10155708921255384,
+     "lo90": 0.0664167497813329,
+     "hi90": 0.1392804173020008,
+     "won_share": 0.6981132075471698
+    },
+    "odd_months": {
+     "bets": 24
+    },
+    "even_months": {
+     "bets": 29
+    },
+    "lead": false,
+    "pass": false
+   }
+  },
+  "busy_trained_busy": {
+   "360 over 0.05": {
+    "all": {
+     "bets": 185,
+     "days": 145,
+     "return": 0.01166677138667546,
+     "lo90": -0.00881182904707459,
+     "hi90": 0.03380098077159779,
+     "won_share": 0.4,
+     "deflated_sharpe": {
+      "n_obs": 145,
+      "n_trials": 558,
+      "sharpe": 0.087212,
+      "dsr": 0.014154,
+      "passed": false,
+      "reason": "DSR 0.014 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 185,
+     "days": 145,
+     "return": 0.031995064150446825,
+     "lo90": 0.01098473352057897,
+     "hi90": 0.05543465061771978,
+     "won_share": 0.5513513513513514
+    },
+    "odd_months": {
+     "bets": 94,
+     "days": 69,
+     "return": -0.015584024026284806,
+     "lo90": -0.04125900519833545,
+     "hi90": 0.010419318451796104,
+     "won_share": 0.32978723404255317
+    },
+    "even_months": {
+     "bets": 91,
+     "days": 76,
+     "return": 0.03981594467039265,
+     "lo90": 0.006618205899904995,
+     "hi90": 0.07591624258148495,
+     "won_share": 0.4725274725274725
+    },
+    "lead": false,
+    "pass": false
+   },
+   "360 over 0.03": {
+    "all": {
+     "bets": 982,
+     "days": 390,
+     "return": -0.003174049223170683,
+     "lo90": -0.008906554011464488,
+     "hi90": 0.0031658341444767376,
+     "won_share": 0.42057026476578413,
+     "deflated_sharpe": {
+      "n_obs": 390,
+      "n_trials": 558,
+      "sharpe": -0.019074,
+      "dsr": 0.000257,
+      "passed": false,
+      "reason": "DSR 0.000 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 982,
+     "days": 390,
+     "return": 0.016448842939664688,
+     "lo90": 0.01045865304487819,
+     "hi90": 0.02309150353000607,
+     "won_share": 0.5580448065173116
+    },
+    "odd_months": {
+     "bets": 457,
+     "days": 190,
+     "return": -0.011167905938655243,
+     "lo90": -0.021455936867447598,
+     "hi90": -0.002537667783316312,
+     "won_share": 0.37636761487964987
+    },
+    "even_months": {
+     "bets": 525,
+     "days": 200,
+     "return": 0.00378441271773683,
+     "lo90": -0.0031669484014522535,
+     "hi90": 0.011754464856685342,
+     "won_share": 0.45904761904761904
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.05": {
+    "all": {
+     "bets": 177,
+     "days": 145,
+     "return": -0.0018853361262921467,
+     "lo90": -0.013590842903968597,
+     "hi90": 0.00992628790638057,
+     "won_share": 0.384180790960452,
+     "deflated_sharpe": {
+      "n_obs": 145,
+      "n_trials": 558,
+      "sharpe": -0.017361,
+      "dsr": 0.000525,
+      "passed": false,
+      "reason": "DSR 0.001 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 177,
+     "days": 145,
+     "return": 0.028041277322590367,
+     "lo90": 0.01567918159166708,
+     "hi90": 0.040716704888183304,
+     "won_share": 0.576271186440678
+    },
+    "odd_months": {
+     "bets": 102,
+     "days": 80,
+     "return": -0.009997836639837212,
+     "lo90": -0.02328188378315414,
+     "hi90": 0.0025910132033056927,
+     "won_share": 0.3137254901960784
+    },
+    "even_months": {
+     "bets": 75,
+     "days": 65,
+     "return": 0.009147664572129146,
+     "lo90": -0.01286939284685198,
+     "hi90": 0.030979048556336913,
+     "won_share": 0.48
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.08": {
+    "all": {
+     "bets": 10
+    },
+    "all_at_the_price": {
+     "bets": 10
+    },
+    "odd_months": {
+     "bets": 5
+    },
+    "even_months": {
+     "bets": 5
+    },
+    "lead": false,
+    "pass": false
+   }
+  },
+  "pooled_busy_half": {
+   "360 over 0.05": {
+    "all": {
+     "bets": 319,
+     "days": 216,
+     "return": 0.010152865624170865,
+     "lo90": -0.006679409317945579,
+     "hi90": 0.026264853493511403,
+     "won_share": 0.4827586206896552,
+     "deflated_sharpe": {
+      "n_obs": 216,
+      "n_trials": 558,
+      "sharpe": 0.069103,
+      "dsr": 0.017434,
+      "passed": false,
+      "reason": "DSR 0.017 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 319,
+     "days": 216,
+     "return": 0.03588537709850365,
+     "lo90": 0.01827567506765848,
+     "hi90": 0.05229011766070388,
+     "won_share": 0.5924764890282131
+    },
+    "odd_months": {
+     "bets": 144,
+     "days": 107,
+     "return": -4.241775719279287e-05,
+     "lo90": -0.022410416164403694,
+     "hi90": 0.02059003497980599,
+     "won_share": 0.4513888888888889
+    },
+    "even_months": {
+     "bets": 175,
+     "days": 109,
+     "return": 0.018542127377978678,
+     "lo90": -0.0041413328234740365,
+     "hi90": 0.043359386157128435,
+     "won_share": 0.5085714285714286
+    },
+    "lead": false,
+    "pass": false
+   },
+   "360 over 0.03": {
+    "all": {
+     "bets": 1260,
+     "days": 440,
+     "return": -0.00034455768883257404,
+     "lo90": -0.0058136795768726724,
+     "hi90": 0.005271639359890134,
+     "won_share": 0.4373015873015873,
+     "deflated_sharpe": {
+      "n_obs": 440,
+      "n_trials": 558,
+      "sharpe": 0.020674,
+      "dsr": 0.003251,
+      "passed": false,
+      "reason": "DSR 0.003 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 1260,
+     "days": 440,
+     "return": 0.021406257765054046,
+     "lo90": 0.015852349372128583,
+     "hi90": 0.027201530898445618,
+     "won_share": 0.569047619047619
+    },
+    "odd_months": {
+     "bets": 573,
+     "days": 213,
+     "return": -0.002829204048394443,
+     "lo90": -0.011009708242806912,
+     "hi90": 0.005414294670039736,
+     "won_share": 0.4223385689354276
+    },
+    "even_months": {
+     "bets": 687,
+     "days": 227,
+     "return": 0.0017277892748194651,
+     "lo90": -0.004960272259788022,
+     "hi90": 0.009715037223161456,
+     "won_share": 0.4497816593886463
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.05": {
+    "all": {
+     "bets": 549,
+     "days": 314,
+     "return": -0.005037015326848185,
+     "lo90": -0.01409079762516284,
+     "hi90": 0.004856954133572693,
+     "won_share": 0.41530054644808745,
+     "deflated_sharpe": {
+      "n_obs": 314,
+      "n_trials": 558,
+      "sharpe": -0.070693,
+      "dsr": 2.6e-05,
+      "passed": false,
+      "reason": "DSR 0.000 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 549,
+     "days": 314,
+     "return": 0.031133900314698905,
+     "lo90": 0.021655999424164577,
+     "hi90": 0.04133494149142564,
+     "won_share": 0.5573770491803278
+    },
+    "odd_months": {
+     "bets": 271,
+     "days": 151,
+     "return": -0.004409807241339375,
+     "lo90": -0.016654517660576185,
+     "hi90": 0.007648065795081171,
+     "won_share": 0.3837638376383764
+    },
+    "even_months": {
+     "bets": 278,
+     "days": 163,
+     "return": -0.005648430403009649,
+     "lo90": -0.0194884458743813,
+     "hi90": 0.009194052633081404,
+     "won_share": 0.4460431654676259
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.08": {
+    "all": {
+     "bets": 121,
+     "days": 96,
+     "return": 0.03199169488901301,
+     "lo90": 0.012684102510979237,
+     "hi90": 0.053615919916778575,
+     "won_share": 0.5371900826446281,
+     "deflated_sharpe": {
+      "n_obs": 96,
+      "n_trials": 558,
+      "sharpe": 0.222186,
+      "dsr": 0.14401,
+      "passed": false,
+      "reason": "DSR 0.144 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 121,
+     "days": 96,
+     "return": 0.0730099420791824,
+     "lo90": 0.052618074860805074,
+     "hi90": 0.09552011723632656,
+     "won_share": 0.6198347107438017
+    },
+    "odd_months": {
+     "bets": 56,
+     "days": 43,
+     "return": 0.04810333246095041,
+     "lo90": 0.007671326972585417,
+     "hi90": 0.08533592703696052,
+     "won_share": 0.5178571428571429
+    },
+    "even_months": {
+     "bets": 65,
+     "days": 53,
+     "return": 0.018110899442420798,
+     "lo90": -0.004670810526734087,
+     "hi90": 0.04069438956909513,
+     "won_share": 0.5538461538461539
+    },
+    "lead": false,
+    "pass": false
+   }
+  },
+  "pooled_runner_busy": {
+   "360 over 0.05": {
+    "all": {
+     "bets": 59,
+     "days": 52,
+     "return": -0.004513075789369369,
+     "lo90": -0.03202843255305927,
+     "hi90": 0.019714714000055412,
+     "won_share": 0.3898305084745763,
+     "deflated_sharpe": {
+      "n_obs": 52,
+      "n_trials": 558,
+      "sharpe": -0.085929,
+      "dsr": 1e-05,
+      "passed": false,
+      "reason": "DSR 0.000 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 59,
+     "days": 52,
+     "return": 0.01287188804670936,
+     "lo90": -0.014274805190462639,
+     "hi90": 0.037398457139596136,
+     "won_share": 0.5423728813559322
+    },
+    "odd_months": {
+     "bets": 22
+    },
+    "even_months": {
+     "bets": 37,
+     "days": 32,
+     "return": 0.02031806023848567,
+     "lo90": -0.00033607464894364996,
+     "hi90": 0.04568284439500014,
+     "won_share": 0.4594594594594595
+    },
+    "lead": false,
+    "pass": false
+   },
+   "360 over 0.03": {
+    "all": {
+     "bets": 380,
+     "days": 240,
+     "return": -0.009971646144590514,
+     "lo90": -0.016855182365338894,
+     "hi90": -0.004068765943894029,
+     "won_share": 0.35789473684210527,
+     "deflated_sharpe": {
+      "n_obs": 240,
+      "n_trials": 558,
+      "sharpe": -0.164531,
+      "dsr": 0.0,
+      "passed": false,
+      "reason": "DSR 0.000 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 380,
+     "days": 240,
+     "return": 0.007326793060433936,
+     "lo90": 0.0005713471963095093,
+     "hi90": 0.013068582075697934,
+     "won_share": 0.5447368421052632
+    },
+    "odd_months": {
+     "bets": 157,
+     "days": 106,
+     "return": -0.020667841261822913,
+     "lo90": -0.032387585213811194,
+     "hi90": -0.010282615944215787,
+     "won_share": 0.28662420382165604
+    },
+    "even_months": {
+     "bets": 223,
+     "days": 134,
+     "return": -0.0024411410620547,
+     "lo90": -0.009683144448677183,
+     "hi90": 0.004857676444355388,
+     "won_share": 0.4080717488789238
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.05": {
+    "all": {
+     "bets": 80,
+     "days": 71,
+     "return": -0.0038842380130172487,
+     "lo90": -0.01639353764025457,
+     "hi90": 0.009743968994333567,
+     "won_share": 0.3625,
+     "deflated_sharpe": {
+      "n_obs": 71,
+      "n_trials": 558,
+      "sharpe": -0.068365,
+      "dsr": 0.000157,
+      "passed": false,
+      "reason": "DSR 0.000 below 0.95"
+     }
+    },
+    "all_at_the_price": {
+     "bets": 80,
+     "days": 71,
+     "return": 0.027302930679572308,
+     "lo90": 0.013377288395762386,
+     "hi90": 0.041328034949971185,
+     "won_share": 0.5875
+    },
+    "odd_months": {
+     "bets": 30,
+     "days": 28,
+     "return": -0.006681735852447682,
+     "lo90": -0.024679268623926057,
+     "hi90": 0.012386520300429974,
+     "won_share": 0.3
+    },
+    "even_months": {
+     "bets": 50,
+     "days": 43,
+     "return": -0.0022057393093589885,
+     "lo90": -0.021184424721183055,
+     "hi90": 0.017071924736080202,
+     "won_share": 0.4
+    },
+    "lead": false,
+    "pass": false
+   },
+   "15 over 0.08": {
+    "all": {
+     "bets": 15
+    },
+    "all_at_the_price": {
+     "bets": 15
+    },
+    "odd_months": {
+     "bets": 4
+    },
+    "even_months": {
+     "bets": 11
+    },
+    "lead": false,
+    "pass": false
+   }
+  }
+ },
+ "by_activity_quintile": {
+  "360 over 0.05": {
+   "q1": {
+    "bets": 483,
+    "mean_tick_worse": 0.0137,
+    "activity_min": 3,
+    "activity_max": 17
+   },
+   "q2": {
+    "bets": 469,
+    "mean_tick_worse": 0.0319,
+    "activity_min": 18,
+    "activity_max": 35
+   },
+   "q3": {
+    "bets": 259,
+    "mean_tick_worse": 0.0012,
+    "activity_min": 35,
+    "activity_max": 67
+   },
+   "q4": {
+    "bets": 149,
+    "mean_tick_worse": 0.0185,
+    "activity_min": 67,
+    "activity_max": 143
+   },
+   "q5": {
+    "bets": 56,
+    "mean_tick_worse": -0.0106,
+    "activity_min": 148,
+    "activity_max": 1354
+   }
+  },
+  "360 over 0.03": {
+   "q1": {
+    "bets": 1228,
+    "mean_tick_worse": 0.0079,
+    "activity_min": 3,
+    "activity_max": 17
+   },
+   "q2": {
+    "bets": 1207,
+    "mean_tick_worse": 0.009,
+    "activity_min": 17,
+    "activity_max": 35
+   },
+   "q3": {
+    "bets": 765,
+    "mean_tick_worse": 0.0011,
+    "activity_min": 35,
+    "activity_max": 67
+   },
+   "q4": {
+    "bets": 573,
+    "mean_tick_worse": 0.0034,
+    "activity_min": 67,
+    "activity_max": 144
+   },
+   "q5": {
+    "bets": 360,
+    "mean_tick_worse": -0.0107,
+    "activity_min": 144,
+    "activity_max": 1577
+   }
+  },
+  "15 over 0.05": {
+   "q1": {
+    "bets": 548,
+    "mean_tick_worse": 0.0267,
+    "activity_min": 4,
+    "activity_max": 30
+   },
+   "q2": {
+    "bets": 465,
+    "mean_tick_worse": 0.0193,
+    "activity_min": 30,
+    "activity_max": 51
+   },
+   "q3": {
+    "bets": 366,
+    "mean_tick_worse": -0.003,
+    "activity_min": 51,
+    "activity_max": 86
+   },
+   "q4": {
+    "bets": 253,
+    "mean_tick_worse": -0.0058,
+    "activity_min": 86,
+    "activity_max": 163
+   },
+   "q5": {
+    "bets": 121,
+    "mean_tick_worse": -0.0063,
+    "activity_min": 165,
+    "activity_max": 1710
+   }
+  },
+  "15 over 0.08": {
+   "q1": {
+    "bets": 175,
+    "mean_tick_worse": 0.0793,
+    "activity_min": 6,
+    "activity_max": 30
+   },
+   "q2": {
+    "bets": 125,
+    "mean_tick_worse": 0.0729,
+    "activity_min": 30,
+    "activity_max": 51
+   },
+   "q3": {
+    "bets": 87,
+    "mean_tick_worse": 0.0341,
+    "activity_min": 51,
+    "activity_max": 84
+   },
+   "q4": {
+    "bets": 52,
+    "mean_tick_worse": 0.0414,
+    "activity_min": 86,
+    "activity_max": 159
+   },
+   "q5": {
+    "bets": 27,
+    "mean_tick_worse": 0.0305,
+    "activity_min": 168,
+    "activity_max": 703
+   }
+  }
+ },
+ "busy_skill": {
+  "pooled": {
+   "skill": 0.024365997075926904,
+   "lo95": 0.018459176202767696,
+   "hi95": 0.030927349886969487,
+   "days": 518,
+   "rows": 113580
+  },
+  "busy_trained_vs_pooled": {
+   "skill": 0.023020116161717286,
+   "lo95": 0.016969182849710242,
+   "hi95": 0.029165343175858546,
+   "days": 518,
+   "rows": 113580,
+   "vs_base": -0.0013458809142096158,
+   "vs_base_lo95": -0.004442657873089036,
+   "vs_base_hi95": 0.0015849948503975618
+  }
+ },
+ "passes": [
+  "all_rows_cap10 / 15 over 0.08"
+ ],
+ "leads": [
+  "all_rows_cap10 / 15 over 0.08",
+  "all_rows_cap10 / 360 over 0.03",
+  "all_rows_cap10 / 360 over 0.05"
+ ],
+ "any_busy_lead": false
+}

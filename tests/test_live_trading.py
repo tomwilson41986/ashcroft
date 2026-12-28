@@ -260,6 +260,154 @@ def test_a_lost_reply_on_a_top_ups_lay_is_never_settled_by_the_horses_earlier_la
     assert LiveExchange(_Data(c)).lay_at_bsp("1.5", 7, 114.0, "ash10017x").status == "UNKNOWN"
 
 
+class _Unclear(_Book):
+    """Betfair answering placeOrders with `reply` (a TIMEOUT, say) for the calls in `which`. `placed`: whether the
+    order was in fact placed; `late`: how many reads of listCurrentOrders pass before Betfair shows it."""
+
+    def __init__(self, reply, which=(1,), placed=True, late=0, **kw):
+        super().__init__(**kw)
+        self.reply, self.which, self.placed, self.late, self.hidden = reply, set(which), placed, late, []
+
+    def _api_call(self, method, params):
+        if method == "listCurrentOrders":
+            if self.late > 0:
+                self.late -= 1
+            elif self.hidden:
+                self.current += self.hidden
+                self.hidden = []
+            return super()._api_call(method, params)
+        if method != "placeOrders" or self.n + 1 not in self.which:
+            return super()._api_call(method, params)
+        before = list(self.current)
+        try:
+            super()._api_call(method, params)                     # Betfair's record as it would be
+        except Exception:
+            pass
+        made = [o for o in self.current if o not in before]
+        self.current = before
+        if self.placed:
+            self.hidden += made
+        return dict(self.reply)
+
+
+TIMEOUT = {"status": "TIMEOUT", "instructionReports": [{"status": "TIMEOUT"}]}
+
+
+def _quick(x):
+    x._reread_waits = (0.0, 0.0, 0.0)                              # the re-reads, without the 15 s of waiting
+    return x
+
+
+def test_a_timeout_on_a_back_is_settled_by_betfairs_record_never_by_a_second_back():
+    """Audit EX-01/EL-01 (24 Nov 2026): Betfair's TIMEOUT means the order's state is unknown. Until now it was booked
+    as a refusal: the horse was backed again at the next poll while the first fill sat unhedged."""
+    c = _Unclear(TIMEOUT)                                          # placed and matched; shown at the first read
+    f = _quick(LiveExchange(_Data(c))).back("1.5", 7, 10.0, 27.77, "ash10017")
+    assert (f.status, f.matched, f.avg_price, f.bet_id) == ("SUCCESS", 27.77, 10.0, "B1")
+    c = _Unclear(TIMEOUT, late=2)                                  # Betfair shows it only at the third read
+    f = _quick(LiveExchange(_Data(c))).back("1.5", 7, 10.0, 27.77, "ash10017")
+    assert (f.status, f.matched, f.bet_id) == ("SUCCESS", 27.77, "B1")
+    c = _Unclear(TIMEOUT, placed=False)                            # never shown: placed or not cannot be told
+    f = _quick(LiveExchange(_Data(c))).back("1.5", 7, 10.0, 27.77, "ash10017")
+    assert f.status == "UNKNOWN" and f.matched == 0
+    assert sum(1 for m, _ in c.calls if m == "listCurrentOrders") == 4      # read, then three re-reads
+
+    class Blind(_Unclear):                                         # and Betfair's orders cannot be read
+        def _api_call(self, method, params):
+            if method == "listCurrentOrders":
+                raise ConnectionError("no route")
+            return super()._api_call(method, params)
+    assert _quick(LiveExchange(_Data(Blind(TIMEOUT)))).back("1.5", 7, 10.0, 27.77, "ash10017").status == "UNKNOWN"
+    assert _quick(LiveExchange(_Data(Blind(TIMEOUT)))).lay_at_bsp("1.5", 7, 249.93, "a").status == "UNKNOWN"
+
+
+@pytest.mark.parametrize("reply", [
+    {"status": "SUCCESS", "instructionReports": [{"status": "TIMEOUT"}]},
+    {"status": "TIMEOUT"},
+    {"status": "PROCESSED_WITH_ERRORS", "instructionReports": [{"status": "SUCCESS", "sizeMatched": 27.77}]},
+    {"instructionReports": [{"betId": "X", "sizeMatched": 27.77}]},                      # no status
+    {"status": "SUCCESS", "instructionReports": [{"status": "SUCCESS", "sizeMatched": 27.77}]},   # no bet id
+    {},
+])
+def test_any_reply_but_a_clean_success_or_failure_is_a_lost_reply(reply):
+    for placed, want in ((True, "SUCCESS"), (False, "UNKNOWN")):
+        c = _Unclear(reply, placed=placed)
+        f = _quick(LiveExchange(_Data(c))).back("1.5", 7, 10.0, 27.77, "ash10017")
+        assert f.status == want and f.matched == (27.77 if placed else 0)
+        c = _Unclear(reply, placed=placed)
+        f = _quick(LiveExchange(_Data(c))).lay_at_bsp("1.5", 7, 249.93, "ash10017x")
+        assert f.status == ("PENDING" if placed else "UNKNOWN")
+
+
+def test_a_clean_success_and_a_clean_failure_are_as_before_and_read_nothing():
+    for client, side, want in (
+            (_Client(), "back", ("SUCCESS", 27.77, "B1", "")),
+            (_Client(fill=False), "back", ("FAILURE", 0.0, "B0", "EXPIRED")),
+            (_Client(), "lay", ("PENDING", 0.0, "L1", ""))):
+        x = LiveExchange(_Data(client))
+        f = x.back("1.5", 7, 10.0, 27.77, "ash10017") if side == "back" else x.lay_at_bsp("1.5", 7, 249.93, "a")
+        assert (f.status, f.matched, f.bet_id, f.error) == want
+        assert not [m for m, _ in client.calls if m == "listCurrentOrders"]
+    # a fill-or-kill that Betfair says lapsed, with no bet id: still a clean miss
+    lapsed = {"status": "SUCCESS", "instructionReports": [{"status": "SUCCESS", "sizeMatched": 0.0,
+                                                           "orderStatus": "EXPIRED"}]}
+    c = _Unclear(lapsed, placed=False)
+    f = LiveExchange(_Data(c)).back("1.5", 7, 10.0, 27.77, "ash10017")
+    assert (f.status, f.error) == ("FAILURE", "EXPIRED") and not [m for m, _ in c.calls if m == "listCurrentOrders"]
+    refused = {"status": "FAILURE", "errorCode": "BET_ACTION_ERROR",
+               "instructionReports": [{"status": "FAILURE", "errorCode": "MARKET_SUSPENDED"}]}
+    for side in ("back", "lay"):
+        c = _Unclear(refused, placed=False)
+        x = LiveExchange(_Data(c))
+        f = x.back("1.5", 7, 10.0, 27.77, "ash10017") if side == "back" else x.lay_at_bsp("1.5", 7, 249.93, "a")
+        assert (f.status, f.error) == ("FAILURE", "MARKET_SUSPENDED (BET_ACTION_ERROR)")
+        assert not [m for m, _ in c.calls if m == "listCurrentOrders"]
+    bare = {"status": "FAILURE", "errorCode": "INSUFFICIENT_FUNDS"}                    # no instruction reports
+    c = _Unclear(bare, placed=False)
+    assert LiveExchange(_Data(c)).back("1.5", 7, 10.0, 27.77, "ash10017").status == "FAILURE"
+
+
+def test_a_timeout_on_a_trade_out_never_lays_the_horse_twice():
+    """A TIMEOUT on the lay at SP was counted as a refusal and the liability sent again at each poll, up to five
+    times: a lay at SP cannot be cancelled, so each copy was a naked liability."""
+    off = datetime(2026, 10, 1, 13, 30, tzinfo=UTC)
+    race = lambda: [_race("1.7", off, [7.0, 2.3, 3.6, 6.0], [4.0, 2.6, 4.2, 8.0], [500, 900, 800, 300])]  # noqa: E731
+    sides = lambda c: [p["instructions"][0]["side"] for m, p in c.calls if m == "placeOrders"]             # noqa: E731
+    laid = lambda c: sum(o["bspLiability"] for o in c.current if o["side"] == "LAY")                      # noqa: E731
+    c = _Unclear(TIMEOUT, which={2}, late=1)                       # the lay is placed; Betfair shows it a read later
+    s, clock = _session(c, race())
+    _quick(s.x)
+    for _ in range(4):
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+    pos = s.positions[("1.7", 1)]
+    assert sides(c) == ["BACK", "LAY"] and pos.hedged and laid(c) == pytest.approx(249.96)
+    assert not s.state.stopped
+    c = _Unclear(TIMEOUT, which={2}, placed=False)                 # not placed, and never shown: never sent again
+    s, clock = _session(c, race())
+    _quick(s.x)
+    for _ in range(4):
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+    pos = s.positions[("1.7", 1)]
+    assert sides(c) == ["BACK", "LAY"] and not pos.hedged and laid(c) == 0
+    assert s.state.stopped.startswith("trade-out state unknown")
+    c = _Unclear(TIMEOUT, which={1})                               # the back timed out but was matched
+    s, clock = _session(c, race())
+    _quick(s.x)
+    for _ in range(3):
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+    assert sides(c) == ["BACK", "LAY"] and s.positions[("1.7", 1)].hedged   # backed once, and laid
+    c = _Unclear(TIMEOUT, which={1}, placed=False)                 # the back timed out and is never shown
+    s, clock = _session(c, race())
+    _quick(s.x)
+    for _ in range(3):
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+    assert sides(c) == ["BACK"] and s.state.stopped.startswith("order state unknown")
+
+
 # ---------------------------------------------------------------- a live session
 
 class _Clock:
@@ -957,6 +1105,195 @@ def test_the_live_summary_carries_the_accounts_funds_at_the_start_and_the_end(mo
     assert out["funds_end"] == out["funds_start"] and data.reads == 2
 
 
+def _public_run(monkeypatch, tmp_path, *argv, **funds):
+    """A live run of auto_trade.main on a toy account and a toy S3: (the summary, what went to S3, the summary e-mailed)."""
+    import auto_trade
+    for k in ("BETFAIR_USERNAME", "BETFAIR_PASSWORD", "BETFAIR_APP_KEY"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("TRADING_LIVE", "yes")
+    data, puts, sent = _Funded(_Client(), funds=funds.get("available", 1520.37)), {}, []
+    data.recorder = None
+
+    class S3:
+        def put_object(self, Bucket, Key, Body):
+            puts[Key] = Body.decode()
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: S3())
+    monkeypatch.setattr(auto_trade, "BetfairData", lambda recorder=None: data)
+    monkeypatch.setattr(auto_trade, "read_ledger", lambda *a, **k: [])
+    monkeypatch.setattr(auto_trade, "load_predictions", lambda *a, **k: pd.DataFrame(
+        {"market_id": ["1.1"], "selection_id": [1], "predicted_bfsp": [3.0]}))
+    monkeypatch.setattr(auto_trade.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(auto_trade, "running_totals", lambda mode: None)
+    monkeypatch.setattr(auto_trade, "email", lambda summary, races=None, totals=None: sent.append(summary))
+    out = auto_trade.main(["--live", "--date", "2026-10-01", "--out", str(tmp_path), *argv])
+    return out, puts, sent[0]
+
+
+@pytest.mark.parametrize("argv", [["--until", "05:00"], ["--settle"]])
+def test_the_accounts_amounts_go_to_s3_and_the_email_and_never_to_the_public_log_or_artifact(
+        monkeypatch, tmp_path, caplog, capfd, argv):
+    """26 Dec 2026: the repository's runs are public, their logs and out/trading/ (live-trade.yml's artifact) with them."""
+    caplog.set_level("INFO")
+    out, puts, mailed = _public_run(monkeypatch, tmp_path, *argv)
+    shown = caplog.text + "".join(capfd.readouterr()) + "".join(f.read_text() for f in tmp_path.rglob("*") if f.is_file())
+    assert "Summary:" in shown and list(tmp_path.glob("summary_live_*.json"))
+    assert not [x for x in ("1520", "1,520", "1490", "1,490", "funds_start", "funds_end") if x in shown]
+    if "--settle" not in argv:
+        assert "Account funds: under the day's limit" in shown      # how it stands, in words
+    job = "settle" if "--settle" in argv else "trade"
+    private = [k for k in puts if k.startswith(f"trading/private/live/2026-10-01/funds_{job}_")]
+    assert len(private) == 1 and "1520.37" in puts[private[0]] and "-1490.84" in puts[private[0]]
+    day = {k: v for k, v in puts.items() if k.startswith("trading/live/")}      # the evening queries print these files
+    assert "trading/live/2026-10-01/summary.json" in day and not [k for k, v in day.items() if "1520" in v or "1490" in v]
+    assert mailed["funds_start"]["available"] == mailed["funds_end"]["available"] == out["funds_end"]["available"] == 1520.37
+
+
+def test_a_trading_run_says_it_has_started_even_when_the_funds_could_not_be_read(monkeypatch):
+    import auto_trade
+    puts = {}
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: type("S3", (), {"put_object": lambda s, Bucket, Key, Body: puts.update({Key: Body})})())
+    for job in ("trade", "settle"):
+        auto_trade.keep_funds(date(2027, 1, 16), "live", f"funds_{job}_045012.json", None, None, [])
+    assert list(puts) == ["trading/private/live/2027-01-16/funds_trade_045012.json"]     # pipeline/retrained.py started
+
+
+def test_how_the_account_stands_is_said_in_words():
+    import auto_trade
+    said = [auto_trade.funds_words(f, LIVE.limits) for f in ({"available": 4000.0}, {"available": 3999.99}, {}, None)]
+    assert said[0] == "enough for the day" and "some horses may wait" in said[1] and said[2] == said[3] == "not read"
+    assert not any(ch.isdigit() for ch in "".join(said))
+
+
+def test_a_hold_for_funds_prints_no_amount_and_keeps_what_it_read(caplog):
+    caplog.set_level("INFO")
+    off = datetime(2026, 10, 1, 13, 30, tzinfo=UTC)
+    c = _Short()
+    market, book, preds = _race("1.7", off, [7.0, 2.3, 3.6, 6.0], [4.0, 2.6, 4.2, 8.0], [500, 900, 800, 300])
+    data = _Funded(c, [market], {"1.7": book}, funds=1.37)
+    clock = _Clock(datetime(2026, 10, 1, 8, 0, tzinfo=UTC))
+    s = Session(LiveExchange(data), preds, _live_cfg(), DAY, clock=clock, sleep=lambda _: None)
+    s.load_markets()
+    s.step(clock())                                             # refused: held
+    c.short, data.available = False, 31.73
+    clock.t += timedelta(minutes=5)
+    s.step(clock())                                             # the money is back
+    assert "Short of funds (INSUFFICIENT_FUNDS" in caplog.text and "Trading again: the account has the funds" in caplog.text
+    assert not [x for x in ("1.37", "31.73", "1490") if x in caplog.text]
+    assert [f["available"] for f in s.funds_seen][:2] == [1.37, 31.73] and s.funds_seen[0]["at"] == "2026-10-01T08:00:00Z"
+
+
+# ---------------------------------------------------------------- the kill switch, with real orders (26 Dec 2026)
+
+class _Stop:
+    """S3 as the kill switch reads it: "404" (no STOP), "there", or an error code that is no answer."""
+
+    def __init__(self, says="404"):
+        self.says = says
+
+    def head_object(self, Bucket, Key):
+        from botocore.exceptions import ClientError
+        assert Key == "trading/STOP"
+        if self.says != "there":
+            raise ClientError({"Error": {"Code": self.says, "Message": "toy"}}, "HeadObject")
+
+
+def _switched(monkeypatch, c, races, says="404"):
+    import auto_trade
+    s3 = _Stop(says)
+    monkeypatch.setattr(auto_trade, "_s3", lambda **k: s3)
+    clock = _Clock(datetime(2026, 10, 1, 8, 0, tzinfo=UTC))
+    markets, books, preds = zip(*races)
+    data = _Data(c, markets, {b.market_id: b for b in books})
+    s = Session(LiveExchange(data), pd.concat(preds, ignore_index=True), _live_cfg(), DAY, clock=clock,
+                sleep=lambda _: None, kill=auto_trade.kill_switch(None, clock=clock))
+    s.load_markets()
+    return s, clock, s3
+
+
+def _value(mid):
+    return _race(mid, datetime(2026, 10, 1, 13, 30, tzinfo=UTC), [7.0, 2.3, 3.6, 6.0], [4.0, 2.6, 4.2, 8.0],
+                 [500, 900, 800, 300])
+
+
+def _sent(c):
+    return [(p["marketId"], p["instructions"][0]["side"]) for m, p in c.calls if m == "placeOrders"]
+
+
+def test_no_bet_goes_on_until_the_kill_switch_has_been_read_once(monkeypatch):
+    c = _Client()
+    s, clock, _ = _switched(monkeypatch, c, [_value("1.7")])            # S3 as on any day: no STOP there
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")]                # the first minute's bets, as ever
+    c = _Client()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7")], says="403")
+    s.step(clock())
+    assert _sent(c) == [] and [r["error"] for r in s.ledger] == ["held: the kill switch cannot be read"]
+    s3.says = "404"
+    clock.t += timedelta(minutes=1)
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")] and not s.state.stopped
+
+
+def test_a_switch_unread_for_three_minutes_holds_new_bets_only_and_the_day_goes_on(monkeypatch, caplog):
+    class Lays(_Client):
+        refuse = True
+
+        def _api_call(self, method, params):
+            if method == "placeOrders" and self.refuse and params["instructions"][0]["side"] == "LAY":
+                self.calls.append((method, params))
+                return {"status": "FAILURE", "errorCode": "MARKET_SUSPENDED", "instructionReports": [{"status": "FAILURE"}]}
+            return super()._api_call(method, params)
+    c = Lays()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7"), _value("1.8"), _value("1.9")])
+    books = s.x.data._books
+    books["1.8"].status = books["1.9"].status = "SUSPENDED"
+
+    def minute():
+        n = len(_sent(c))
+        s.step(clock())
+        clock.t += timedelta(minutes=1)
+        return _sent(c)[n:]
+    assert minute() == [("1.7", "BACK"), ("1.7", "LAY")]                # 08:00: backed, its lay at SP refused
+    s3.says, books["1.8"].status = "SlowDown", "OPEN"
+    assert minute() == [("1.7", "LAY"), ("1.8", "BACK"), ("1.8", "LAY")]   # 08:01: a blip stops nothing
+    minute()                                                            # 08:02
+    books["1.9"].status, c.refuse = "OPEN", False
+    assert minute() == [("1.7", "LAY"), ("1.8", "LAY")]                 # 08:03: no new back; the open lays at SP still go
+    assert all(p.hedged for p in s.positions.values()) and minute() == []
+    assert not s.state.stopped
+    s3.says = "404"
+    assert minute() == [("1.9", "BACK"), ("1.9", "LAY")]                # read again: the day goes on
+    assert [caplog.text.count(x) for x in ("could not be read", "New backs and top-ups held", "is read again")] == [1, 1, 1]
+
+
+def test_the_races_run_are_settled_while_the_switch_cannot_be_read(monkeypatch):
+    c = _Client()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7")])
+    s.step(clock())
+    s3.says = "403"
+    clock.t = datetime(2026, 10, 1, 13, 40, tzinfo=UTC)
+    s.x.data._cleared = [_settled("1.7", 1, "BACK", -41.66, 7.0, 41.66), _settled("1.7", 1, "LAY", 62.49, 5.0, 62.49)]
+    s.step(clock())
+    assert s.blind and [r["pnl"] for r in s.ledger if r["event"] == "settle"] == [20.83]
+
+
+def test_a_stop_set_while_the_minutes_orders_go_on_stops_the_rest_of_them(monkeypatch):
+    class Slow(_Client):                                                # the owner's STOP lands during the first order
+        def _api_call(self, method, params):
+            if method == "placeOrders":
+                clock.t += timedelta(seconds=40)
+                s3.says = "there"
+            return super()._api_call(method, params)
+    c = Slow()
+    s, clock, s3 = _switched(monkeypatch, c, [_value("1.7"), _value("1.8")])
+    s.step(clock())
+    assert _sent(c) == [("1.7", "BACK"), ("1.7", "LAY")] and s.state.stopped == "kill switch"
+    s3.says = "404"                                                     # taken away again: the session's stop stands
+    clock.t += timedelta(minutes=2)
+    s.step(clock())
+    assert len(_sent(c)) == 2
+
+
 def test_the_summary_scores_the_bets_entered_by_11_apart_from_the_later_ones():
     s = Session(LiveExchange(_Data(_Client())), pd.DataFrame(columns=["market_id", "selection_id", "predicted_bfsp"]),
                 _live_cfg(), DAY)
@@ -1175,13 +1512,13 @@ def test_the_owners_max_price_from_21_oct_is_200():
     assert 1 not in [d.selection_id for d in plan_race(views, LIVE, 4000)]      # never over 200
 
 
-@pytest.mark.parametrize("fills, topped_up", [(5, True), (6, False)])
-def test_the_owners_max_topups_from_22_oct_is_5(fills, topped_up):
-    """The owner, 21 Oct ("cap the top-ups at 5", after research query replay_1020, ledger replay-1020): a horse takes
-    its first back and at most 5 top-ups. Replayed through this code 12-19 Oct with the ladder: CLV x stake GBP3,091
-    against GBP2,711 uncapped, the money going to more horses' first backs. The count comes from Betfair's own record
-    of the day's orders, so a session that starts again keeps it."""
-    assert LIVE.max_topups == 5
+@pytest.mark.parametrize("fills, topped_up", [(3, True), (4, False)])
+def test_the_owners_max_topups_from_22_nov_is_3(fills, topped_up):
+    """The owner, 21 Nov 2026 ("Cap 3 top ups per horse", after ledger phase5-reductions-1119: after the non-runners'
+    reductions the 1st top-up made +6.07%, the 2nd +3.88%, the 3rd +1.94%, the 4th +0.43%, the 5th -1.46%): a horse
+    takes its first back and at most 3 top-ups (5 from 22 Oct, "cap the top-ups at 5"). The count comes from
+    Betfair's own record of the day's orders, so a session that starts again keeps it."""
+    assert LIVE.max_topups == 3
     off = datetime(2026, 10, 1, 13, 30, tzinfo=UTC)
     each = round(41.66 / fills, 2)
     held = [{"marketId": "1.7", "selectionId": 1, "side": "BACK", "orderType": "LIMIT", "sizeMatched": each,
@@ -1190,7 +1527,7 @@ def test_the_owners_max_topups_from_22_oct_is_5(fills, topped_up):
                  "bspLiability": round(each * fills * 6.0, 2), "customerOrderRef": "ash10011x"})
     c = _Client(orders=held)
     cfg = _live_cfg()
-    cfg.topup_to, cfg.max_topups = "stake", 5
+    cfg.topup_to, cfg.max_topups = "stake", 3
     s, clock = _session(c, [_race("1.7", off, [6.0, 2.3, 3.6, 6.0], [3.5, 2.6, 4.2, 8.0], [500, 900, 800, 300])],
                         cfg)
     s.sync(s.x.orders(["1.7"]))

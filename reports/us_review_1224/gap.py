@@ -1,0 +1,13 @@
+from lib import *
+X=pd.read_pickle('gbm_keys.pkl'); X['rob']=np.load('gbm_robust.npy'); K=pd.read_pickle('rat_keys.pkl'); R=np.load('rat_best.npy'); K['rat']=R[:,0]; K['rw']=R[:,1]; F=pd.read_parquet('feat.parquet',columns=['market_id','selection_id','days','n'])
+d=load().merge(X,on=['market_id','selection_id']).merge(K,on=['market_id','selection_id']).merge(F.rename(columns={'n':'runs'}),on=['market_id','selection_id']); d=d[d.rob.notna()].copy(); d['g']=pd.factorize(d.market_id)[0]; g=d.g.to_numpy(); d['T']=np.log(d.p_tom_blind)
+fit=(d.date<'2026-07-01').to_numpy(); Z=d[['T','rob','rat']].to_numpy(); b,_=clogit(Z[fit],pd.factorize(g[fit])[0],d.won.to_numpy()[fit],ridge=1); d['S']=logp(Z@b,g); d['p_s']=np.exp(d.S); t=d[~fit].copy(); t['g']=pd.factorize(t.g)[0]; print('stack coef',b.round(3),'races',t.g.nunique())
+def band(col,bs,by):
+    q=pd.cut(t[by],bs); r=t.groupby(q,observed=True).agg(n=('won','size'),win=('won','mean'),tom=('p_tom_blind','mean'),stk=('p_s','mean'),bsp=('p_norm','mean')); return r.round(4)
+bs=[0,.01,.02,.03,.05,.08,.12,.18,.25,.35,.5,1]; q=pd.cut(t.p_s,bs); r=t.groupby(q,observed=True).agg(n=('won','size'),wins=('won','sum'),stk=('p_s','mean'),win=('won','mean')); r['A/E']=r.win/r.stk; r['z']=(r.wins-r['n']*r.stk)/np.sqrt(r['n']*r.stk*(1-r.stk)); print('STACK calibration, Jul-Dec 2026'); print(r.round(3).to_string())
+print('by BSP band: what each model gives horses the market ends up pricing there'); print(band('p_norm',bs,'p_norm').to_string())
+s=np.log(t.p_s*t.n); y=np.log(t.p_norm*t.n); x=np.log(t.p_tom_blind*t.n); print('corr with BSP: tom %.3f stack %.3f; spread sd tom %.3f stack %.3f bsp %.3f'%(np.corrcoef(x,y)[0,1],np.corrcoef(s,y)[0,1],x.std(),s.std(),y.std()))
+rc=t.groupby('g').agg(tom=('T',lambda v:0),n=('n','first'),noh=('runs',lambda v:(v<=1).mean()),lay=('days',lambda v:(v>90).mean()),track=('track','first'),m=('date','first')); wn=t[t.won==1].set_index('g'); rc['lt']=-wn['T']; rc['ls']=-wn.S; rc['lb']=-np.log(wn.p_norm)
+def show(nm,k): z=rc.groupby(k,observed=True).agg(races=('lt','size'),tom_gap=('lt',lambda v:0),bsp=('lb','mean'),t=('lt','mean'),s=('ls','mean')); z['tom gap']=z.t-z.bsp; z['stack gap']=z.s-z.bsp; print(nm); print(z[['races','bsp','tom gap','stack gap']].round(3).to_string())
+show('share of runners with 0-1 runs held',pd.cut(rc.noh,[-.01,0,.2,.4,.7,1])); show('share back after 90+ days',pd.cut(rc.lay,[-.01,0,.2,.4,1])); show('field',pd.cut(rc.n,[2,5,7,9,20]))
+z=rc.groupby('track').agg(races=('lt','size'),b=('lb','mean'),t=('lt','mean'),s=('ls','mean')); z['tom gap']=z.t-z.b; z['stack gap']=z.s-z.b; print(z[z.races>=200].sort_values('stack gap')[['races','tom gap','stack gap']].round(3).to_string())

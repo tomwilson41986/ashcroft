@@ -1,0 +1,99 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+     tree_race_lin then: [   1.7m] fold 0: 483,017 training rows, 1,461 columns, 0.474 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  23.5m] fold 1: 506,852 training rows, 1,461 columns, 0.477 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  45.7m] fold 2: 537,076 training rows, 1,461 columns, 0.505 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  69.0m] fold 3: 569,857 training rows, 1,461 columns, 0.542 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  93.7m] fold 4: 602,483 training rows, 1,461 columns, 0.630 s a round: 3,000 rounds at rate 0.060
+   tree_race_lin: run 51673096434, artifact lab-tree_race_lin, 141,867 rows, 0 of days not opened dropped, 2024-12-28 to 2026-03-27
+   base tree_race_lin: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+     tree_rel then: [   0.6m] fold 0: 483,017 training rows, 1,460 columns, 0.351 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  16.3m] fold 1: 506,852 training rows, 1,460 columns, 0.407 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  32.6m] fold 2: 537,076 training rows, 1,460 columns, 0.425 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  50.6m] fold 3: 569,857 training rows, 1,460 columns, 0.482 s a round: 3,000 rounds at rate 0.060
+     tree_rel then: [  70.0m] fold 4: 602,483 training rows, 1,460 columns, 0.524 s a round: 3,000 rounds at rate 0.060
+   tree_rel: run 51673096434, artifact lab-tree_rel, 141,867 rows, 0 of days not opened dropped, 2024-12-28 to 2026-03-27
+   base tree_rel: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+[   1.0m] frame: 120,885 training rows, 571,059 to score, 1,416 columns of 1,460 features
+[   1.2m]   L, fold 0: 429,192 rows teach it, penalty 0.01 (held-out 0.34277 -> 0.33834); scored 0.35054 -> 0.34790
+[   1.3m]   L, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34185 -> 0.33802); scored 0.34290 -> 0.34114
+[   1.6m]   L, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.34061 -> 0.33748); scored 0.32159 -> 0.32108
+[   1.8m]   L, fold 3: 518,357 rows teach it, penalty 0.1 (held-out 0.33665 -> 0.33444); scored 0.34984 -> 0.34531
+[   2.1m]   L, fold 4: 548,421 rows teach it, penalty 0.1 (held-out 0.34087 -> 0.33846); scored 0.33829 -> 0.33616
+[   2.3m]   L1, fold 0: 429,192 rows teach it, penalty 0.003 (held-out 0.34277 -> 0.33830); scored 0.35054 -> 0.34825
+[   2.5m]   L1, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34185 -> 0.33802); scored 0.34290 -> 0.34114
+[   2.7m]   L1, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.34061 -> 0.33748); scored 0.32159 -> 0.32108
+[   2.9m]   L1, fold 3: 518,357 rows teach it, penalty 0.1 (held-out 0.33665 -> 0.33444); scored 0.34984 -> 0.34531
+[   3.1m]   L1, fold 4: 548,421 rows teach it, penalty 0.1 (held-out 0.34087 -> 0.33846); scored 0.33829 -> 0.33616
+[   3.3m]   Q, fold 0: 429,192 rows teach it, penalty 0.01 (held-out 0.34277 -> 0.33834); scored 0.34512 -> 0.34198
+[   3.5m]   Q, fold 1: 452,501 rows teach it, penalty 0.01 (held-out 0.34104 -> 0.33709); scored 0.33811 -> 0.33580
+[   3.7m]   Q, fold 2: 485,886 rows teach it, penalty 0.01 (held-out 0.33889 -> 0.33554); scored 0.31786 -> 0.31667
+[   4.0m]   Q, fold 3: 518,357 rows teach it, penalty 0.03 (held-out 0.33431 -> 0.33190); scored 0.34463 -> 0.34001
+[   4.2m]   Q, fold 4: 548,421 rows teach it, penalty 0.03 (held-out 0.33778 -> 0.33521); scored 0.33315 -> 0.33074
+
+folds 1 to 4, 118,558 runners
+  live price                         error 0.3497  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  L                                  error 0.3361  CE  61.36  Brier skill -0.0224  concordance 0.6678
+     less live price: error -0.0136 (-0.0145 to -0.0127)  CE -2.62 (-2.96 to -2.27)  Brier skill +0.0010 (-0.0001 to +0.0022)  concordance +0.0013 (+0.0007 to +0.0019)
+     the winner beside the BSP: weight on its shift from live price +0.002 (se 0.059)
+  L curve                            error 0.3381  CE  60.59  Brier skill -0.0219  concordance 0.6678
+     less L: error +0.0020 (+0.0017 to +0.0023)  CE -0.76 (-0.84 to -0.67)  Brier skill +0.0005 (+0.0001 to +0.0008)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price -0.003 (se 0.059)
+     the winner beside the BSP: weight on its shift from L -0.227 (se 0.401)
+  L sum                              error 0.3359  CE  60.28  Brier skill -0.0218  concordance 0.6682
+     less L curve: error -0.0022 (-0.0026 to -0.0018)  CE -0.31 (-0.47 to -0.17)  Brier skill +0.0001 (-0.0004 to +0.0006)  concordance +0.0005 (+0.0001 to +0.0008)
+     the winner beside the BSP: weight on its shift from live price +0.012 (se 0.053)
+     the winner beside the BSP: weight on its shift from L curve +0.097 (se 0.137)
+  L1 sum                             error 0.3359  CE  60.28  Brier skill -0.0218  concordance 0.6682
+     less L curve: error -0.0022 (-0.0026 to -0.0018)  CE -0.31 (-0.47 to -0.17)  Brier skill +0.0001 (-0.0004 to +0.0006)  concordance +0.0005 (+0.0001 to +0.0008)
+     the winner beside the BSP: weight on its shift from live price +0.012 (se 0.053)
+     the winner beside the BSP: weight on its shift from L curve +0.097 (se 0.137)
+  Q                                  error 0.3321  CE  59.93  Brier skill -0.0215  concordance 0.6683
+     less live price: error -0.0176 (-0.0184 to -0.0168)  CE -4.05 (-4.29 to -3.79)  Brier skill +0.0020 (+0.0012 to +0.0027)  concordance +0.0018 (+0.0013 to +0.0023)
+     the winner beside the BSP: weight on its shift from live price +0.029 (se 0.082)
+  Q curve                            error 0.3334  CE  59.16  Brier skill -0.0211  concordance 0.6683
+     less Q: error +0.0013 (+0.0010 to +0.0016)  CE -0.77 (-0.85 to -0.69)  Brier skill +0.0004 (+0.0000 to +0.0007)  concordance +0.0000 (+0.0000 to +0.0000)
+     the winner beside the BSP: weight on its shift from live price +0.016 (se 0.080)
+     the winner beside the BSP: weight on its shift from Q -0.328 (se 0.414)
+  Q sum                              error 0.3308  CE  58.63  Brier skill -0.0208  concordance 0.6685
+     less Q curve: error -0.0026 (-0.0030 to -0.0022)  CE -0.53 (-0.69 to -0.38)  Brier skill +0.0002 (-0.0003 to +0.0008)  concordance +0.0002 (-0.0002 to +0.0006)
+     the winner beside the BSP: weight on its shift from live price +0.047 (se 0.067)
+     the winner beside the BSP: weight on its shift from Q curve +0.137 (se 0.131)
+  L sum less L: error -0.00020 (-0.00062 to +0.00021), CE -1.07 (-1.23 to -0.92), Brier skill +0.00056 (+0.00003 to +0.00110), concordance +0.00046 (+0.00008 to +0.00082)
+  L sum less L curve: error -0.00219 (-0.00256 to -0.00180), CE -0.31 (-0.47 to -0.17), Brier skill +0.00009 (-0.00041 to +0.00061), concordance +0.00046 (+0.00008 to +0.00082)
+  L1 sum less L sum: error +0.00000 (+0.00000 to +0.00000), CE +0.00 (+0.00 to +0.00), Brier skill +0.00000 (+0.00000 to +0.00000), concordance +0.00000 (+0.00000 to +0.00000)
+  Q sum less Q curve: error -0.00257 (-0.00299 to -0.00218), CE -0.53 (-0.69 to -0.38), Brier skill +0.00025 (-0.00027 to +0.00080), concordance +0.00015 (-0.00024 to +0.00055)
+  Q sum less L sum: error -0.00505 (-0.00543 to -0.00469), CE -1.65 (-1.80 to -1.51), Brier skill +0.00101 (+0.00058 to +0.00146), concordance +0.00025 (-0.00012 to +0.00061)
+  L sum less live price: error -0.01382 (-0.01478 to -0.01288), CE -3.70 (-4.06 to -3.32), Brier skill +0.00158 (+0.00035 to +0.00279), concordance +0.00175 (+0.00106 to +0.00242)
+  Q sum less live price: error -0.01887 (-0.01970 to -0.01806), CE -5.34 (-5.65 to -5.06), Brier skill +0.00260 (+0.00159 to +0.00351), concordance +0.00200 (+0.00136 to +0.00257)
+
+MONEY, the 3% bar, GBP250 to win, at the morning average price
+  live price                   23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  L                            24,182 bets, turnover GBP1,138,822, net CLV GBP+115,841 (+10.17 (+9.87 to +10.46)%), GBP+356.43 a day; held GBP+97,522
+  L curve                      24,202 bets, turnover GBP1,129,515, net CLV GBP+114,894 (+10.17 (+9.86 to +10.47)%), GBP+353.52 a day; held GBP+95,195
+  L sum                        24,394 bets, turnover GBP1,136,309, net CLV GBP+115,888 (+10.20 (+9.89 to +10.48)%), GBP+356.58 a day; held GBP+96,704
+  L1 sum                       24,394 bets, turnover GBP1,136,309, net CLV GBP+115,888 (+10.20 (+9.89 to +10.48)%), GBP+356.58 a day; held GBP+96,704
+  L less live price: GBP a day +46.93 (+39.38 to +53.99) as staked, +26.37 (+18.00 to +33.85) at its turnover
+  L curve less live price: GBP a day +44.02 (+36.67 to +51.45) as staked, +26.37 (+18.22 to +34.12) at its turnover
+  L sum less live price: GBP a day +47.08 (+39.21 to +54.86) as staked, +27.25 (+19.22 to +35.02) at its turnover
+  L1 sum less live price: GBP a day +47.08 (+39.21 to +54.86) as staked, +27.25 (+19.22 to +35.02) at its turnover
+  live price                   23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  Q                            24,260 bets, turnover GBP1,130,858, net CLV GBP+115,624 (+10.22 (+9.90 to +10.53)%), GBP+355.77 a day; held GBP+95,340
+  Q curve                      24,248 bets, turnover GBP1,117,396, net CLV GBP+114,880 (+10.28 (+9.96 to +10.59)%), GBP+353.48 a day; held GBP+96,107
+  Q sum                        24,467 bets, turnover GBP1,129,964, net CLV GBP+117,742 (+10.42 (+10.11 to +10.72)%), GBP+362.28 a day; held GBP+104,328
+  Q less live price: GBP a day +46.27 (+39.57 to +52.40) as staked, +28.11 (+21.60 to +34.34) at its turnover
+  Q curve less live price: GBP a day +43.98 (+37.41 to +50.23) as staked, +29.98 (+23.24 to +36.34) at its turnover
+  Q sum less live price: GBP a day +52.78 (+45.73 to +59.58) as staked, +34.56 (+27.35 to +41.81) at its turnover
+  L curve                      24,202 bets, turnover GBP1,129,515, net CLV GBP+114,894 (+10.17 (+9.86 to +10.47)%), GBP+353.52 a day; held GBP+95,195
+  L sum                        24,394 bets, turnover GBP1,136,309, net CLV GBP+115,888 (+10.20 (+9.89 to +10.48)%), GBP+356.58 a day; held GBP+96,704
+  L1 sum                       24,394 bets, turnover GBP1,136,309, net CLV GBP+115,888 (+10.20 (+9.89 to +10.48)%), GBP+356.58 a day; held GBP+96,704
+  L sum less L curve: GBP a day +3.06 (-1.88 to +8.04) as staked, +0.93 (-4.08 to +6.24) at its turnover
+  L1 sum less L curve: GBP a day +3.06 (-1.88 to +8.04) as staked, +0.93 (-4.08 to +6.24) at its turnover
+  Q curve                      24,248 bets, turnover GBP1,117,396, net CLV GBP+114,880 (+10.28 (+9.96 to +10.59)%), GBP+353.48 a day; held GBP+96,107
+  Q sum                        24,467 bets, turnover GBP1,129,964, net CLV GBP+117,742 (+10.42 (+10.11 to +10.72)%), GBP+362.28 a day; held GBP+104,328
+  Q sum less Q curve: GBP a day +8.81 (+3.98 to +14.04) as staked, +4.78 (-0.15 to +10.50) at its turnover
+
+chain_lin: 6.4 minutes, peak memory 10.0 GB

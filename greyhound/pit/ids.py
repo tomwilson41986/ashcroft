@@ -24,7 +24,7 @@ FEATURE = False
 SOURCE = "GBGB results (sources/gbgb.py); Betfair's greyhound price files (sources/greyhound_prices.py, GB win)"
 
 
-def load_runners(store, years: str = "2014-2026") -> pd.DataFrame | None:
+def load_runners(store, years: str = "2014-2099") -> pd.DataFrame | None:
     """The price files' GB win runners: day, off, track, trap, selection id and name."""
     keys = sorted(k for k in store.listing("greyhound_prices/") if re.search(r"prices_(\d{4})\.parquet$", k))
     lo, hi = (int(x) for x in years.split("-"))

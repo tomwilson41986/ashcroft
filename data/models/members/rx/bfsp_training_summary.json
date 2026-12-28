@@ -1,22 +1,22 @@
 {
   "model_type": "bfsp_regression",
   "target": "race_xent",
-  "n_features": 1181,
+  "n_features": 1335,
   "walk_forward_avg": {
     "n_folds": 0
   },
   "overall_walk_forward": {},
   "final_model": {
     "target": "race_xent",
-    "log_mae": 0.9872,
-    "log_rmse": 1.3392,
-    "log_r2": -126.8072,
-    "bfsp_mae": 3.98,
-    "median_ape_pct": 64.7,
-    "mean_ape_pct": 389.52,
-    "correlation": -0.6889,
+    "log_mae": 1.0117,
+    "log_rmse": 1.3719,
+    "log_r2": -131.9214,
+    "bfsp_mae": 4.26,
+    "median_ape_pct": 65.53,
+    "mean_ape_pct": 416.79,
+    "correlation": -0.6867,
     "best_iteration": 12600,
-    "holdout_mae": 1.0051547797061637
+    "holdout_mae": 1.0886064781999174
   },
   "fold_details": [],
   "params": {
@@ -39,8 +39,8 @@
   },
   "data_range": {
     "min_date": "2021-01-01",
-    "max_date": "2026-11-12",
-    "total_rows": 716358
+    "max_date": "2026-12-20",
+    "total_rows": 728527
   },
   "history_start": "2018-01-01"
 }

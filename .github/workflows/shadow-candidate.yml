@@ -1,0 +1,164 @@
+name: Shadow price (candidate v2)
+# The candidate's second version (ledger lab-cand-v2-1225) priced on each morning's first card, for the forward test candidate-forward-1225. It places no bet, changes
+# no served price and writes only under s3://<bucket>/shadow/candidate_v2/. A SHADOW until race day 16 January 2027, from which serve-retrained.yml puts what it wrote
+# by 05:10 London into the price served (ledger serve-retrained-0116). Public output: counts and minutes.
+# On GitHub's runner; it stops by itself when there is no card. What a morning was made from is in <day>.json beside its prices.
+# 26 Dec 2026: the 03:25 run lost its machine ("lost communication with the server", run 51890510388) and the 05:55 one came within 269 MB of the same (51905915600: 15.7
+# of 16 GB used five minutes in, 21.1 GB held at the most). So the pricing has a limit of its own, 3 GB under what the machine has, and swaps inside it while the runner's
+# own processes keep theirs; and two machines price each morning side by side, the first to end writing the day (a day is written once: research/shadow/candidate.py put).
+on:
+  schedule:
+    - cron: '25 3 * * *'      # after the 03:00 predictions have stored the card
+    - cron: '55 5 * * *'      # again, for a morning whose card came late or whose run failed; a day priced already ends at once
+  workflow_dispatch:
+    inputs:
+      day:
+        description: A day to price (YYYY-MM-DD; empty for today)
+        default: ''
+      setup:
+        description: Store the frozen model first (once)
+        type: boolean
+        default: false
+  push:                      # the first runs, before the file is on the default branch: research/shadow/go.json says which
+    branches: ['claude/happy-ritchie-0cp8eq']
+    paths: ['research/shadow/go.json']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: shadow-candidate
+  cancel-in-progress: false
+
+jobs:
+  price:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false      # a machine lost does not stop the other
+      matrix:
+        machine: ${{ fromJSON(github.event_name == 'schedule' && '[1, 2]' || '[1]') }}
+    env:
+      PRED_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+      PRED_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+      PYTHONPATH: '.'
+      # the commit whose features the frozen boosters read (moved only with a line in the ledger): a repair of a feature must not change what they see
+      PIN: '353f22e8a82f3130861806e08f52f98e0080dc61'      # 25 Dec 2026, pull request 751
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || env.PIN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'          # the lab's, whose build and boosters these are
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: What to do
+        id: what
+        env:
+          DAY: ${{ inputs.day }}
+          SETUP: ${{ inputs.setup }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, zoneinfo
+          setup, day = os.environ.get("SETUP") == "true", os.environ.get("DAY")
+          go = json.load(open("research/shadow/go.json")) if os.environ["GITHUB_EVENT_NAME"] == "push" else {"setup": setup, "days": [day] if day else [] if setup else ["today"]}
+          today = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/London")).date()
+          days = [str(today if d == "today" else datetime.date.fromisoformat(d)) for d in go["days"]]             # a day that is none stops here
+
+          def priced(day):      # the fallback run ends here on a morning that went well; a listing that fails says no, and the pricing looks for itself
+              try:
+                  import boto3
+                  s3 = boto3.client("s3", region_name=os.environ["PRED_REGION"])
+                  return any(o["Key"].endswith(f"/{day}.csv") for at in ("", "late/")
+                             for o in s3.list_objects_v2(Bucket=os.environ["PRED_BUCKET"], Prefix=f"shadow/candidate_v2/{at}{day}").get("Contents", []))
+              except Exception as e:
+                  print(f"not looked for ({type(e).__name__})")
+                  return False
+
+          if os.environ["GITHUB_EVENT_NAME"] == "schedule" and (done := [d for d in days if priced(d)]):
+              print(f"priced already: {' '.join(done)}")
+              days = [d for d in days if d not in done]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"setup={'yes' if go.get('setup') else 'no'}\ndays={' '.join(days)}\nagain={'--again' if go.get('again') else ''}\n")
+          PY
+      - name: Store the frozen model
+        if: steps.what.outputs.setup == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -W ignore -m research.shadow.candidate --setup
+      - name: Free disk space and add swap
+        if: steps.what.outputs.days != ''
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 16G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap || true
+          free -h; df -h / | tail -1; nproc
+      - name: Keep the runner's own processes
+        # should memory still run out, the kernel takes the pricing and not the runner, whose loss is the whole run's
+        if: steps.what.outputs.days != ''
+        continue-on-error: true
+        run: |
+          for p in $(pgrep -f 'Runner\.(Listener|Worker)|hosted-compute-agent|provjobd'); do
+            echo -900 | sudo tee "/proc/$p/oom_score_adj" >/dev/null || true
+          done
+      - name: The second machine waits for the first one's copy of the database
+        # both would miss GitHub's cache and read it from S3 (about USD 0.29 a read: .github/actions/fetch-db)
+        if: matrix.machine == 2 && steps.what.outputs.days != ''
+        run: sleep 180
+      - name: Download historic database from S3
+        if: steps.what.outputs.days != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+      - name: Refresh the sectionals table
+        # as predict.yml does; a failure keeps the committed table
+        if: steps.what.outputs.days != ''
+        continue-on-error: true
+        run: |
+          python scripts/build_sectionals.py --fetch --site .sectionals_site \
+            --history-table data/external/sectionals.csv.gz --out .sectionals_site/sectionals.csv.gz \
+            && cp .sectionals_site/sectionals.csv.gz data/external/sectionals.csv.gz
+      - name: Price
+        if: steps.what.outputs.days != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          DAYS: ${{ steps.what.outputs.days }}
+          AGAIN: ${{ steps.what.outputs.again }}
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          set -o pipefail
+          export SHADOW_COMMIT=$(git rev-parse HEAD)
+          ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 120; done ) &
+          # This shell, and so all it starts, goes into a control group of its own that may hold 3 GB less than the machine has; past that it swaps, and nothing else has to.
+          # Moved in rather than started by systemd-run: sudo hands on no environment (the runner's image is Ubuntu 26.04), and the keys stay where they are, in this shell's.
+          # memory.max alone: memory.high puts a process over it to sleep, and this one needs 5 to 8 GB more than fits. Anything refused here: priced without a limit, as until now
+          # On the first machine only: the limit is new on GitHub's machines (27 Dec 2026), and a fault in it must not take both. The second is without it, as on 26 Dec
+          G="${CGROUPS:-/sys/fs/cgroup}/shadow-pricing"
+          LIMIT=$(( $(awk '/^MemTotal:/{print $2}' /proc/meminfo) * 1024 - 3 * 1024 * 1024 * 1024 ))
+          echo 500 > /proc/self/oom_score_adj || true
+          echo +memory | sudo tee "${G%/*}/cgroup.subtree_control" >/dev/null 2>&1 || true
+          if [ "${MACHINE:-1}" = 1 ] && sudo mkdir -p "$G" && echo "$LIMIT" | sudo tee "$G/memory.max" >/dev/null && echo $$ | sudo tee "$G/cgroup.procs" >/dev/null; then
+            echo "the pricing may hold $(( LIMIT / 1048576 )) MB of the machine's memory, and swap past it"
+          else
+            [ "${MACHINE:-1}" = 1 ] && echo "::warning::no limit on the pricing's memory" || echo "machine $MACHINE: no limit on the pricing's memory"
+          fi
+          bad=0
+          for d in $DAYS; do
+            python -W ignore -m research.shadow.candidate --day "$d" --wait 75 $AGAIN 2>&1 | tee -a shadow.txt || bad=1
+          done
+          kill %1 2>/dev/null || true
+          echo "[mem] the pricing's most $(( $(cat "$G/memory.peak" 2>/dev/null || echo 0) / 1048576 )) MB; $(tr '\n' ' ' < "$G/memory.events" 2>/dev/null || true)"
+          exit $bad
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; tail -c 20000 shadow.txt 2>/dev/null || echo "nothing priced"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

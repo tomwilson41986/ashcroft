@@ -42,6 +42,12 @@ today's rating is on the 06:00 card).
 A non-finisher (no finishing position) is unknown for every measure, as the
 engine's NFP is. Nothing of the day being predicted enters any window: a 06:00
 card and the same day with its results in get identical values.
+
+Under the 1224 switch (model/feature_fixes.py, off by default) a horse pulled up,
+or that refused, ran out or was carried out, reads in the lbs and lbsc windows as
+a poor run (D3, fill_pulled_up; a fall stays unknown), and the three vs_or
+features read the figures of runs in today's pool only, the Flat with the
+all-weather or jumps (D11): the two sets of ratings are different scales.
 """
 
 from __future__ import annotations
@@ -49,8 +55,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.freshness_features import _Days, _col
-from model.race_shape import _codes, day_index, field_size, race_key
+from model.race_shape import _codes, day_index, field_size, race_code, race_key
 
 #: The measures, in feature order.
 MEASURES = ["win", "plc", "wax", "nfp", "lbs", "lbsc", "perf", "rsr", "mkt", "ae", "nres"]
@@ -72,6 +79,16 @@ WINNER_UNKNOWN_CREDIT = 2.0
 
 PERF_VS_OR = ["l1", "w5", "car"]
 
+#: D3 (1224 switch): how a run ended, read from the comment of a non-finisher only (a finisher's comment may say
+#: 'refused to settle' or name a rival's fall). The phrases are model/blocks/jumps_form.py's.
+FALL_RX = r"\bfell\b|\bunseated\b|\bbrought down\b"
+PU_RX = r"\bpulled up\b|\brefused\b|\bran out\b|\bcarried out\b"
+#: After a pulled-up run jumpers run next time like horses that finished 80-90% down the field: the share of the
+#: field beaten that a pulled-up run is read at, its level fitted on the runs before FIT_UNTIL.
+POOR_SHARE = (0.1, 0.2)
+FIT_UNTIL = "2023-01-01"
+MIN_POOR_RUNS = 200              # runs in the band before a code's level is read; fewer: left unknown
+
 FORM_WINDOW_FEATURES = (
     [f"fw_{m}_{w}" for m in MEASURES for w in WINDOWS]
     + [f"fw_perf_{w}_vs_or" for w in PERF_VS_OR]
@@ -80,6 +97,43 @@ FORM_WINDOW_FEATURES = (
 
 def _num(df: pd.DataFrame, name: str) -> np.ndarray:
     return pd.to_numeric(_col(df, name), errors="coerce").to_numpy(dtype=float)
+
+
+def jumps_pool(df: pd.DataFrame) -> np.ndarray:
+    """0 for the Flat and the all-weather, 1 for jumps (hurdles, chases, bumpers): the pools whose official
+    ratings are one scale (model/blocks/market_rating.py's)."""
+    return race_code(df).isin(["hurdle", "chase", "nhflat"]).to_numpy().astype(np.int64)
+
+
+def pulled_up(df: pd.DataFrame) -> np.ndarray:
+    """D3: the runs pulled up, refused, run out or carried out: no finishing position in a race that has a result,
+    and a comment that says so and names no fall. Post-race; never true on a card."""
+    out = ~(_num(df, "placing_numerical") > 0)
+    has_result = pd.Series(~out).groupby(pd.factorize(race_key(df))[0]).transform("any").to_numpy()
+    out &= has_result
+    text = _col(df, "comment")[out].fillna("").astype(str).str.lower()
+    out[out] = (text.str.contains(PU_RX, regex=True) & ~text.str.contains(FALL_RX, regex=True)).to_numpy(dtype=bool)
+    return out
+
+
+def fill_pulled_up(df: pd.DataFrame, values: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """D3: each per-run measure with a pulled-up run (pulled_up) read as a poor one, not a missing one: the mean of
+    the measure over the runs of that code (flat, aw, hurdle, chase, bumper) before FIT_UNTIL that beat 10-20% of
+    their field. Every other run keeps its value; a fall stays unknown."""
+    poor = pulled_up(df)
+    pos, n = _num(df, "placing_numerical"), field_size(df).to_numpy(dtype=float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        share = np.where(pos > 0, (n - pos) / (n - 1), np.nan)
+        band = (share >= POOR_SHARE[0] - 1e-9) & (share <= POOR_SHARE[1] + 1e-9)
+    band &= (pd.to_datetime(df["race_date"], errors="coerce") < pd.Timestamp(FIT_UNTIL)).to_numpy()
+    code = race_code(df).to_numpy()
+    out = {k: np.array(v, dtype=float) for k, v in values.items()}
+    for c in np.unique(code[poor]):
+        for v in out.values():
+            fit = v[band & (code == c) & np.isfinite(v)]
+            if len(fit) >= MIN_POOR_RUNS:
+                v[poor & (code == c)] = np.sort(fit).mean()        # sorted: the same sum in any row order
+    return out
 
 
 def _winning_margin(race: np.ndarray, pos: np.ndarray, lb: np.ndarray) -> np.ndarray:
@@ -210,6 +264,9 @@ def add_form_windows(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     horse = np.where(name.isin(["", "nan", "none"]).to_numpy(), -1, _codes(name))
     H = _Days(horse, day)
     measures = run_measures(df)
+    review = feature_fixes.review()
+    if review:                             # D3: a pulled-up run is a poor run in the two lengths windows
+        measures.update(fill_pulled_up(df, {m: measures[m] for m in ("lbs", "lbsc")}))
     cols = {}
     for m in MEASURES:
         ladder = window_ladder(H, H.per_block(measures[m]))
@@ -217,8 +274,13 @@ def add_form_windows(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
             cols[f"fw_{m}_{w}"] = H.to_rows(ladder[w])
     orr = _num(df, "official_rating")
     orr = np.where(orr > 0, orr, np.nan)
+    own = {w: cols[f"fw_perf_{w}"] for w in PERF_VS_OR}
+    if review:                             # D11: today's rating against the figures of runs in today's pool
+        P = _Days(np.where(horse >= 0, horse * 2 + jumps_pool(df), -1), day)
+        ladder = window_ladder(P, P.per_block(measures["perf"]))
+        own = {w: P.to_rows(ladder[w]) for w in PERF_VS_OR}
     for w in PERF_VS_OR:
-        cols[f"fw_perf_{w}_vs_or"] = cols[f"fw_perf_{w}"] - orr
+        cols[f"fw_perf_{w}_vs_or"] = own[w] - orr
     new = pd.DataFrame(cols, index=df.index)[FORM_WINDOW_FEATURES]
     df = pd.concat([df.drop(columns=[c for c in FORM_WINDOW_FEATURES if c in df.columns]), new], axis=1)
     return df, list(FORM_WINDOW_FEATURES)

@@ -56,7 +56,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
-        run: python scripts/fetch_data.py --db-only --s3-bucket horseracingresults --s3-key horse_racing.db
+        uses: ./.github/actions/fetch-db
       - name: Feature cache key
         id: fkey
         run: echo "key=$(python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '2021-01-01'))")" >> "$GITHUB_OUTPUT"
@@ -76,6 +76,19 @@ jobs:
         with:
           path: .feature_cache
           key: features-${{ steps.fkey18.outputs.key }}
+      - name: Feature cache key (the matrix with the 1130 feature fixes), when a query names the switch
+        id: fkeyfx
+        run: |
+          shopt -s nullglob
+          if grep -lq "ASHCROFT_FEATURE_FIXES" /dev/null research/queries/*.py; then
+            echo "key=$(ASHCROFT_FEATURE_FIXES=1130 python -c "import model.feature_cache as f; print(f.cache_key('horse_racing.db', '2018-01-01'))")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore the matrix with the feature fixes (if one is cached for this code and data)
+        if: steps.fkeyfx.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.fkeyfx.outputs.key }}
       - name: Run the queries
         env:
           # read-only S3 for queries that need files beside the database (the 06:00 record)
@@ -91,7 +104,8 @@ jobs:
           for q in research/queries/*.py; do
             name=$(basename "$q" .py)
             echo "::group::$name"
-            python "$q" 2>&1 | tee "out/$name.txt" || true
+            # the log and the artifact are public: the account's own amounts, as summary.json held them to 26 Dec 2026, are taken out
+            python "$q" 2>&1 | sed -uE "s/((available|exposure|exposure_limit|lowest_room|funds_room)[\"']?[:=] *[\"']?)-?[0-9][0-9.]*/\1hidden/g; s/GBP-?[0-9][0-9.,]* (available|at risk|kept for|for lays)/GBPhidden \1/g; s/(under a limit of GBP)-?[0-9][0-9.,]*/\1hidden/g" | tee "out/$name.txt" || true
             echo "::endgroup::"
           done
           for f in out/*.txt; do { echo "## $(basename "$f")"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; done

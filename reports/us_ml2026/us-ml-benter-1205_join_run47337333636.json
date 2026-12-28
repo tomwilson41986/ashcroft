@@ -1,0 +1,82 @@
+{
+ "built_at": "2026-12-04T12:48:37Z",
+ "mode": "join-only",
+ "tag": "us-ml-benter-1205",
+ "spec": {
+  "fit": [
+   "2026-02-06",
+   "2026-07-31"
+  ],
+  "score": [
+   "2026-08-01",
+   "2026-11-30"
+  ],
+  "columns": [
+   "p_bsp",
+   "p_ml"
+  ],
+  "min_score_races": 2500
+ },
+ "targets_rows": 2378661,
+ "window": [
+  "2026-02-06",
+  "2026-11-30"
+ ],
+ "hrn_entries_rows_in_window": 182588,
+ "hrn_dates_in_window": [
+  "2026-02-06",
+  "2026-11-30"
+ ],
+ "window_rows_with_a_bsp": 146259,
+ "join": {
+  "runners_in": 146259,
+  "races_in": 20014,
+  "races_covered": 17481,
+  "runners_covered": 129333,
+  "races_left_out": {
+   "track has no HRN slug": 2302,
+   "no HRN card for the track-day": 77,
+   "a runner with a BSP is not on the card": 16,
+   "a runner without a line (or a race with a listed line missing)": 138
+  },
+  "duplicate_runners": 0,
+  "also_eligibles_covered": 984,
+  "track_days_covered": 2006,
+  "tracks_covered": 32,
+  "hrn_join": {
+   "hrn_track_days": 2344,
+   "hrn_races": 21010,
+   "hrn_races_with_a_missing_line": 204,
+   "hrn_runners_pages_disagree": 0,
+   "hrn_line_from": {
+    "evening": 182586
+   },
+   "tracks_not_in_the_map": {}
+  },
+  "races_in_minus_covered_equals_left_out": true,
+  "by_fold": {
+   "fit": {
+    "dates": [
+     "2026-02-06",
+     "2026-07-31"
+    ],
+    "races": 9714,
+    "runners": 71139,
+    "track_days": 1114,
+    "first_day_held": "2026-02-06",
+    "last_day_held": "2026-07-31"
+   },
+   "score": {
+    "dates": [
+     "2026-08-01",
+     "2026-11-30"
+    ],
+    "races": 7767,
+    "runners": 58194,
+    "track_days": 892,
+    "first_day_held": "2026-08-01",
+    "last_day_held": "2026-11-30"
+   }
+  }
+ }
+}

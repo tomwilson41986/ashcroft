@@ -1,0 +1,77 @@
+clv-forward-live: race days 2026-10-01 to 2026-11-19 at the latest; 49 morning files in time, 1 days left out: 2026-10-04 file written 04 Oct 09:30 UK, after 09:00
+files with no Betfair price or result joined, no data found: none
+the window: 2026-10-01 to 2026-10-31, the later of the 28th race day and the 1,500th trade
+rows: 12,593 runners priced in the morning, 91.5% joined to a Betfair price; 17,210 price rows from 17,210; 0 with no BSP and 0 with no morning price in the table
+
+1. THE READING, once: net CLV a unit staked, the morning price closed at the BSP
+  the rule, 90% by race (the criterion)  +2.78% (+0.88 to +4.69); 1,539 bets in 819 races on 30 of 30 race days
+  the two halves by date                 +3.69% on 851 to 2026-10-16; +1.67% on 688 after
+  VERDICT: PASS (the interval is above zero; both halves positive), on 30 race days with 25-30 Sep not opened
+
+2. BESIDE IT, deciding nothing. 90% intervals by race day (seed 7) unless marked
+  the rule, by day                        +2.78% (+0.62 to +4.82), 1,539 bets, 30 days
+  units a day at one unit a bet          +1.43, up on 21 of 30 days; deflated Sharpe 0.093514 with 2,315 rules counted (DSR 0.094 below 0.95); not in the registration
+  every runner with GBP100 matched        -3.12% (-3.77 to -2.47), 8,381 bets, 30 days
+  22% LONGER than the morning price       -7.45% (-8.55 to -6.29), 2,867 bets, 30 days
+  the secondary, rank 1 where it fires    +3.67% (+0.28 to +7.07), 221 bets, 30 days (by race, as registered); every rank 1  +1.69% (+0.66 to +2.79), 1,188 bets, 30 days
+  races with no sign of a late non-runner  +1.93% (-0.32 to +4.03), 1,447 bets, 30 days; short books +16.17% (+10.70 to +21.22), 92 bets, 24 days
+
+by the price model that made the file
+  the gated three (from 29 Sep)                                   +2.93% (+0.35 to +5.27), 1,205 bets, 22 days
+  with sectionals (from 24 Oct)                                   +2.25% (-1.96 to +5.80), 334 bets, 8 days
+
+the registered rule over the live trader's rule periods (the registered rule itself never changed)
+  1-6 Oct: GBP250 to win, GBP4,000 a day, 08:00 UK on             +5.09% (+1.27 to +8.87), 264 bets, 5 days
+  7-9 Oct: no day limit, the volume model                         +9.53% (+6.70 to +11.68), 176 bets, 3 days
+  10-18 Oct: no-volume model, GBP400 to win, GBP4,000 a day       +0.78% (-3.16 to +4.16), 493 bets, 9 days
+  19-20 Oct: GBP15 to 200 a horse, top-ups at the price now       +3.96% (-5.76 to +10.34), 111 bets, 2 days
+  21 Oct-4 Nov: the ladder, the guard, 200 at most, 5 top-ups     +0.89% (-2.60 to +4.21), 495 bets, 11 days
+
+by the hour of the off (UK)
+  11:00                                                          n=7 (too few)
+  12:00                                                           -5.24% (-14.44 to +5.64), 30 bets, 12 days
+  13:00                                                           +1.64% (-3.37 to +7.04), 234 bets, 29 days
+  14:00                                                           +4.75% (-0.32 to +10.55), 268 bets, 30 days
+  15:00                                                           +6.89% (+2.92 to +10.72), 307 bets, 30 days
+  16:00                                                           +3.67% (-0.15 to +7.44), 318 bets, 30 days
+  17:00                                                           +2.98% (-2.05 to +8.00), 159 bets, 29 days
+  18:00                                                           -5.92% (-12.53 to +0.94), 86 bets, 25 days
+  19:00                                                           -4.03% (-11.69 to +3.63), 81 bets, 23 days
+  20:00                                                           -4.05% (-13.36 to +6.08), 49 bets, 22 days
+
+by the race's order in the day
+  the first three                                                 +1.02% (-4.11 to +6.35), 149 bets, 30 days
+  the fourth to the ninth                                         +4.31% (-2.03 to +11.97), 232 bets, 30 days
+  the tenth on                                                    +2.71% (+0.14 to +5.18), 1,158 bets, 30 days
+
+days priced on a history that stopped short
+  without the bets whose last run was missing from the history:  +2.77% (+0.59 to +4.80), 1,535 bets, 30 days; 4 such bets
+  covers 14-21 Oct and 17-19 Nov; no data found for the day the first pause's results came back, so the first days of October are not split
+
+what changed between the morning's card and the race
+  races read 1,204: the going changed in 25.2%, a rider in 6.9% (0.9% of riders), a runner lost in 41.6%
+  the going changed     +2.42% (-0.86 to +5.53), 390 bets, 26 days; not:  +2.91% (+0.54 to +5.23), 1,149 bets, 30 days
+  a rider changed       +5.33% (-2.56 to +12.36), 101 bets, 19 days; not:  +2.61% (+0.57 to +4.52), 1,438 bets, 30 days
+  a runner lost         +4.23% (+0.73 to +7.51), 451 bets, 30 days; not:  +2.19% (-0.28 to +4.64), 1,088 bets, 30 days
+  any of the three      +3.90% (+0.70 to +6.86), 735 bets, 30 days; none:  +1.77% (-0.97 to +4.50), 804 bets, 30 days
+
+at a price on offer: the best back recorded within 5 minutes of 08:00 UK, whatever its size (a stand-in; no commission but the 5%)
+  the rule's bets with a book then: at that best back  -6.90% (-11.75 to -2.23), 950 bets, 19 days; the same bets at the morning WAP  +0.66% (-2.09 to +3.25), 950 bets, 19 days
+  those whose best back then still clears the 22%:  +5.29% (+0.99 to +8.79), 575 bets, 19 days
+
+the rule less the horses the live trader backed (its own bets are part of the morning price)
+  +13.63% (+2.45 to +26.19), 160 bets, 24 days; the ones it backed  +1.53% (-0.59 to +3.53), 1,379 bets, 30 days
+
+3. THE LIVE TRADER, its own rule and real money: the CLV at the Betfair SP at the price settled, and what Betfair settled after commission
+  days with no ledger: none; backed horses with no settled row: 0
+                                                             days  bets  horses    staked  CLV %   lo   hi  CLV x stake  settled   a day    lo     hi   up           DSR
+                           the test's window, to 2026-10-31    31 18969    3994 122655.87   3.32 1.66 5.04      4067.47  4544.08  146.58  75.85 216.79  23      0.438878
+                                    every day to 2026-12-21    82 39836    9283 252388.86   3.63 2.64 4.62      9170.39  9961.75  121.48  88.09 154.27  63      0.986696
+        1-6 Oct: GBP250 to win, GBP4,000 a day, 08:00 UK on     6  1636     714  20759.66   3.17 1.16 5.31       658.56   586.46   97.74   6.26 185.92   5 under 30 days
+                    7-9 Oct: no day limit, the volume model     3  2771     482  20372.44  -3.38  NaN  NaN      -688.51  -574.34 -191.45    NaN    NaN   0 under 30 days
+  10-18 Oct: no-volume model, GBP400 to win, GBP4,000 a day     9  5901    1117  34249.67   3.47 0.07 6.77      1188.60  1321.95  146.88  -8.45 301.10   6 under 30 days
+  19-20 Oct: GBP15 to 200 a horse, top-ups at the price now     2  1510     237   7571.95   1.33  NaN  NaN       100.47   133.52   66.76    NaN    NaN   1 under 30 days
+21 Oct-4 Nov: the ladder, the guard, 200 at most, 5 top-ups    15  9876    2013  55134.25   6.20 5.02 7.33      3416.14  3771.75  251.45 188.76 312.04  14 under 30 days
+                                5-21 Nov: 05:15 to 10:00 UK    17  6814    1500  43173.46   3.81 2.31 5.50      1642.90  1669.54   98.21  53.08 146.66  13 under 30 days
+                  22 Nov-21 Dec: 3 top-ups, gate_stn prices    30 11328    3220  71127.43   4.01 2.57 5.56      2852.23  3052.87  101.76  65.96 139.90  24       0.83993
+  GBP; 90% intervals by race day; the deflated Sharpe is of the daily settled money with 2,315 rules counted. Beside the test, not part of it.

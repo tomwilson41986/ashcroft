@@ -1,0 +1,31 @@
+lab: 661,336 runners in 70,552 races, 2021-01-01 to 2026-12-21, 1,460 features, 141,867 scored, live days open (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.0m] oos_stack_b.csv of run 43713746163: 150,087 rows before 2024-12-28, 150,087 of the lab's runners in races priced whole, error 0.3875
+   race_results: 662,037 runners read (0 there twice), 661,336 of the lab's 661,336 found
+   people: jockey 2,185 names, 0.000 blank, trainer 1,898 names, 0.000 blank, stallion 1,458 names, 0.000 blank
+[   0.4m] frame: 120,885 training rows, 319,755 to score, 1,416 columns of 1,460 features
+291,954 rows teach, 2023-09-30 to 2026-03-27, 150,087 of them before the folds; 27,801 live rows in 2,916 races on 82 days, 2026-10-01 to 2026-12-21, get a number; the memory reads own, riv, jky
+
+all_old: 1,416 columns, penalty 0.03 (held-out error by penalty 0.01 0.34197, 0.03 0.34190, 0.1 0.34191, 0.3 0.34219, 1 0.34313, 3 0.34484, 10 0.34700, 100 0.34917)
+   spread by fold [0.1155, 0.1172, 0.1147, 0.1151, 0.1141], live by month {'2026-10': 0.1178, '2026-11': 0.1181, '2026-12': 0.1171}
+   spread by code, folds and live: {'aw': (0.114, 0.115), 'chase': (0.115, 0.117), 'flat': (0.115, 0.118), 'hurdle': (0.12, 0.122), 'nhflat': (0.102, 0.103)}
+   columns that say nothing on the live rows: 0 of 1,416 (0.0000 of the weight x spread): none; at the +-10 stop 0.00005 of the folds' values, 0.00006 of the live
+   weight x spread that moved most, folds to live: debut_x_trainer_wiv 0.0170 to 0.0186, missing:nbl_rating 0.0196 to 0.0209, missing:class_move 0.0185 to 0.0197, sc_late_l1 0.0045 to 0.0057, rw_preracetrainercareerCWO_gap 0.0086 to 0.0098, horse_sex_cat=1 0.0148 to 0.0159, db_x 0.0269 to 0.0278, hm_jk_w2y 0.0104 to 0.0113, fr_gap_rel_race 0.0151 to 0.0160, mmr_draw 0.0055 to 0.0046, it_code_switch 0.0043 to 0.0052, bk_jk_mkt 0.0214 to 0.0222
+   the numbers made again from the text alone differ by 2.0e-07 at most
+   heaviest cx_res +0.0510, cx_lshare +0.0470, cx_idx +0.0382, cm_co_clk +0.0355, cf_x_tr +0.0344, cx_gap +0.0336, cm_co_res +0.0323, db_x -0.0271, cf_x_field_l1 -0.0254, cm_drop_l1 +0.0249, rr_horse_age_z +0.0231, cx_mv -0.0223, bk_jk_mkt -0.0219, cx_mkt -0.0205, missing:nbl_rating +0.0205, mm_exp_l +0.0197, missing:class_move -0.0193, weight_change_lr -0.0193, mr_lshare -0.0189, pb_ped_unexp_m +0.0183, hm_tr_w2y -0.0181, cf_n_tr -0.0177, debut_x_trainer_wiv -0.0175, mm_t_l1 -0.0174, mr_rating -0.0172
+
+newer_old: 116 columns, penalty 0.1 (held-out error by penalty 0.01 0.34573, 0.03 0.34572, 0.1 0.34568, 0.3 0.34576, 1 0.34610, 3 0.34678, 10 0.34780, 100 0.34895)
+   spread by fold [0.0632, 0.0641, 0.0648, 0.065, 0.0639], live by month {'2026-10': 0.0659, '2026-11': 0.0644, '2026-12': 0.0659}
+   spread by code, folds and live: {'aw': (0.065, 0.068), 'chase': (0.062, 0.062), 'flat': (0.065, 0.067), 'hurdle': (0.064, 0.064), 'nhflat': (0.061, 0.058)}
+   columns that say nothing on the live rows: 0 of 116 (0.0000 of the weight x spread): none; at the +-10 stop 0.00000 of the folds' values, 0.00000 of the live
+   weight x spread that moved most, folds to live: cx_going 0.0158 to 0.0166, cm_news 0.0133 to 0.0141, mmr_draw 0.0044 to 0.0038, cm_own_riv 0.0154 to 0.0160, mmr_jk 0.0056 to 0.0061, ss_cap_l1 0.0168 to 0.0173, mmr_share 0.0073 to 0.0069, pr_jk 0.0044 to 0.0048, missing:time_projection 0.0042 to 0.0045, cf_x_field_l1 0.0145 to 0.0148, ss_hp_mr 0.0086 to 0.0083, tp_l1_meet 0.0039 to 0.0042
+   the numbers made again from the text alone differ by 3.4e-08 at most
+   heaviest ss_pyth_rating -0.0272, cx_mv -0.0217, cx_res +0.0201, cx_mkt -0.0182, cm_co_clk +0.0177, cx_gap +0.0176, cx_pos -0.0176, ss_cap_l1 -0.0176, cm_own_riv +0.0161, cm_drop_l1 +0.0158, cf_x_tr +0.0153, cx_lshare +0.0151, cf_x_field_l1 -0.0151, cx_going +0.0141, cm_news +0.0134, cx_idx +0.0124, cm_held +0.0104, cm_co_res +0.0091, cx_fresh -0.0086, ss_field_l1 -0.0084, ss_hp_mr -0.0084, cm_trend +0.0082, cf_c_field_l1 -0.0077, cx_course +0.0077, ss_form_w -0.0073
+
+the curve: [-0.047681242688738454, -0.10600762715060964, -0.07330602187601463] on terms over [1.1541780624923486, 4.251246932443529, 10.610134570403224]
+the numbers' correlations on the live rows
+           all_old  newer_old  placebo
+all_old      1.000      0.614   -0.005
+newer_old    0.614      1.000   -0.005
+placebo     -0.005     -0.005    1.000
+
+leftover_export: 0.5 minutes, peak memory 9.2 GB

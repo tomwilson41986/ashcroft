@@ -69,6 +69,11 @@ on:
         required: false
         default: ''
         type: string
+      feature_fixes:
+        description: "The feature fixes to train under (model/feature_fixes.py): 1130, or empty for none"
+        required: false
+        default: ''
+        type: string
       fast:
         description: 'Train from the cached feature matrix and skip the unused stage-2 win model'
         required: false
@@ -79,7 +84,7 @@ permissions:
   contents: write
 
 env:
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'   # as predict.yml and the live trader (the owner, 21 Nov 2026: "move training to Python 3.12")
   S3_BUCKET: horseracingresults
   S3_DB_KEY: horse_racing.db
 
@@ -87,7 +92,11 @@ jobs:
   train:
     if: inputs.mode != 'evaluate_only'
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    # 355 (GitHub's limit is 360): on 21 Nov the main and dml members (1,263 features, 12,000 fixed rounds) finished
+    # fitting and were cancelled at 330 minutes in the steps after it (runs 44882515734, 44882521576)
+    timeout-minutes: 355
+    env:
+      ASHCROFT_FEATURE_FIXES: ${{ inputs.feature_fixes }}      # the cache key, the fit and verify_model all read it
 
     steps:
       - name: Checkout repository
@@ -135,16 +144,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
-        run: |
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY as repository secrets."
-            exit 1
-          fi
-          python scripts/fetch_data.py \
-            --db-only \
-            --s3-bucket "$S3_BUCKET" \
-            --s3-key "$S3_DB_KEY"
+        uses: ./.github/actions/fetch-db
 
+      - name: Database info
+        run: |
           echo "Database size: $(du -h horse_racing.db | cut -f1)"
           python3 scripts/db_info.py
 
@@ -313,12 +316,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+
+      - name: Database odds check
         run: |
-          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::AWS credentials not configured."
-            exit 1
-          fi
-          python scripts/fetch_data.py --db-only --s3-bucket "$S3_BUCKET" --s3-key "$S3_DB_KEY"
           # --odds-check settles whether race_results.odds is an early price or
           # a returned SP, which decides whether closing-line value can be
           # measured historically at all. It costs seconds against a database

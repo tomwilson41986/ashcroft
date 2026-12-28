@@ -1,0 +1,48 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+   prices of long_race_lin: 141,867 runners, 141,867 of the 141,867 scored
+   prices of long_ce: 141,867 runners, 141,867 of the 141,867 scored
+   prices of long_plain: 141,867 runners, 141,867 of the 141,867 scored
+   prices of long_ce_plain: 141,867 runners, 141,867 of the 141,867 scored
+[   0.5m] morning prices: 28,703 runners read from 2023-10-01 to the end of 2023; known by year 2023 0.979, 2024 0.967, 2025 0.973, 2026 0.999
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+
+THE PRICE, folds 1 to 4, 118,558 runners
+  live                               error 0.3497  CE  63.98  Brier skill -0.0234  concordance 0.6665
+  c2                                 error 0.3265  CE  57.78  Brier skill -0.0213  concordance 0.6690
+     less live: error -0.0232 (-0.0241 to -0.0223)  CE -6.19 (-6.53 to -5.86)  Brier skill +0.0021 (+0.0010 to +0.0031)  concordance +0.0025 (+0.0019 to +0.0031)
+     the winner beside the BSP: weight on its shift from live -0.030 (se 0.060)
+       fold 1 -0.0218* -6.44* | fold 2 -0.0202* -5.94* | fold 3 -0.0253* -6.50* | fold 4 -0.0266* -5.80*
+       flat -0.0197* -6.00* | aw -0.0236* -5.45* | hurdle -0.0299* -7.53* | chase -0.0202* -5.92* | nhflat -0.0213* -5.52*
+       1-4 -0.0203* -17.44* | 4-8 -0.0147* -18.00* | 8-16 -0.0068* +2.20* | 16-40 -0.0115* +37.21* | 40+ -0.0588* +107.90*
+  v2                                 error 0.3222  CE  56.29  Brier skill -0.0202  concordance 0.6690
+     less c2: error -0.0043 (-0.0046 to -0.0039)  CE -1.49 (-1.62 to -1.35)  Brier skill +0.0012 (+0.0007 to +0.0016)  concordance -0.0000 (-0.0004 to +0.0003)
+     the winner beside the BSP: weight on its shift from live +0.012 (se 0.060)
+     the winner beside the BSP: weight on its shift from c2 +0.296 (se 0.159, ABOVE ZERO)
+       fold 1 -0.0043* -1.83* | fold 2 -0.0043* -1.40* | fold 3 -0.0047* -1.56* | fold 4 -0.0035* -1.03*
+       flat -0.0043* -1.53* | aw -0.0037* -1.48* | hurdle -0.0054* -1.46* | chase -0.0020* -0.86* | nhflat -0.0076* -3.83*
+       1-4 -0.0050* -4.89* | 4-8 -0.0027* -1.11* | 8-16 -0.0029* +1.23* | 16-40 -0.0039* +3.15* | 40+ -0.0070* +7.04*
+  v2 less c2: error -0.00426 (-0.00460 to -0.00389), CE -1.49 (-1.62 to -1.35), Brier skill +0.00116 (+0.00072 to +0.00159), concordance -0.00005 (-0.00040 to +0.00029)
+READING 1, the second version: PASS
+  live                         23,391 bets, turnover GBP1,073,132, net CLV GBP+100,588 (+9.37 (+9.04 to +9.70)%), GBP+309.50 a day; held GBP+82,094
+  c2                           24,646 bets, turnover GBP1,157,680, net CLV GBP+122,828 (+10.61 (+10.29 to +10.90)%), GBP+377.93 a day; held GBP+101,327
+  v2                           24,843 bets, turnover GBP1,178,023, net CLV GBP+125,754 (+10.68 (+10.36 to +10.96)%), GBP+386.94 a day; held GBP+102,277
+  c2 less live: GBP a day +68.43 (+60.53 to +75.00) as staked, +40.83 (+32.90 to +48.08) at its turnover
+  v2 less live: GBP a day +77.44 (+69.91 to +83.90) as staked, +42.98 (+35.11 to +50.04) at its turnover
+
+the two weights on all months to 27 March 2026: {'live': [0.625, 0.4227, 0.0, 0.0, 0.0, 0.0, 0.0], 'c2': [0.5922, 0.4491, 0.0, 0.0, 0.0, 0.0, 0.0], 'v2': [0.5846, 0.4557, 0.0, 0.0, 0.0, 0.0, 0.0]}; today's [0.774, 0.2627, 0.0, 0.0, 0.0, 0.0, 0.0]
+  live_today   15,012 bets, GBP3,094 a day, net CLV +10.33% (expected +7.49%), GBP+319.66 a day
+  live_own     22,563 bets, GBP3,731 a day, net CLV +8.47% (expected +11.14%), GBP+316.11 a day
+  c2_today     15,092 bets, GBP3,158 a day, net CLV +12.34% (expected +7.41%), GBP+389.84 a day
+  c2_own       23,210 bets, GBP3,771 a day, net CLV +10.15% (expected +11.37%), GBP+382.60 a day
+  v2_today     14,923 bets, GBP3,159 a day, net CLV +12.73% (expected +7.34%), GBP+402.18 a day
+  v2_own       23,221 bets, GBP3,782 a day, net CLV +10.52% (expected +11.35%), GBP+397.88 a day
+  v2_today less live_today: cross-entropy -1.91 (-1.99 to -1.82), below zero in 12 of 12 months; GBP a day +82.52 (+74.00 to +90.80), last five months +73.03; at equal money (bar 3.1%) +84.84 (+75.95 to +93.68)
+  v2_today less c2_today: cross-entropy -0.24 (-0.27 to -0.21), below zero in 12 of 12 months; GBP a day +12.35 (+6.97 to +17.72), last five months +6.99; at equal money (bar 3.0%) +12.67 (+7.07 to +18.10)
+  v2_own less v2_today: cross-entropy -1.96 (-2.14 to -1.78), below zero in 12 of 12 months; GBP a day -4.30 (-12.96 to +4.47), last five months +2.06; at equal money (bar 6.7%) +17.12 (+11.80 to +22.54)
+  c2_own less c2_today: cross-entropy -1.74 (-1.92 to -1.56), below zero in 12 of 12 months; GBP a day -7.23 (-15.89 to +1.51), last five months -5.57; at equal money (bar 6.7%) +15.40 (+10.01 to +20.83)
+  v2_own less live_today: cross-entropy -3.87 (-4.09 to -3.65), below zero in 12 of 12 months; GBP a day +78.22 (+67.77 to +89.09), last five months +75.09; at equal money (bar 7.0%) +98.87 (+88.89 to +108.79)
+
+cand_v2: 14.1 minutes, peak memory 6.2 GB

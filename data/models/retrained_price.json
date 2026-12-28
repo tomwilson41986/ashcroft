@@ -1,0 +1,13 @@
+{
+  "on": true,
+  "from": "2027-01-16",
+  "cut_off_london": "05:10",
+  "model_sha256": "9f8aba03458c6e5020c1d89ca3e312746128d0820b2764b86cc49a5d4703ac08",
+  "min_share_of_races": 0.8,
+  "min_correlation": 0.9,
+  "max_mean_move": 0.35,
+  "tag": "serve-retrained-0116",
+  "note": "pipeline/retrained.py: from the race day 'from' on, the price served (s3 predictions/<day>.csv, predicted_bfsp) is the retrained price (s3 shadow/candidate_v2/<day>.csv, price_layer) where the day's file is there and sane by cut_off_london; the price before it is kept in predicted_bfsp_before_retrained. To take it off, set on to false: the next morning is on the price before it, and so is a day whose predictions are run again.",
+  "cut_off_why": "the lay book reads the day's prices at 05:14 London and the live trader from 05:15 (laybook/config.json, live-trade.yml): a day has one price, so nothing is changed after 05:10 on London's clock",
+  "checks_from": "the retrained pool against a fit of the older kind (research-lab 51692347562 parts m, c, t; 51700185362 p; 51722921428 h; 51723124458 pool.json), prices against prices, 27,801 runners on 82 days, 1 October to 21 December 2026: logs less their race's mean correlate 0.976 to 0.989 a day, the mean move is 0.145 to 0.195 a day; prices shuffled within their races correlate -0.004"
+}

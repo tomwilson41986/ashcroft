@@ -1,0 +1,81 @@
+name: US Tom model v2
+
+# The Tom US Model, version 2 (us/tom_v2.py; reports/us_model_tourney_review_1224.md; the owner, 24 Dec 2026: "add all
+# suggested improvements"). Registered as us-tom-model-v2-1224 in reports/research_ledger.jsonl. A FORECAST TEST, NO BET.
+#
+#   fit     once: the walk-forward over version 1's folds against its stored prices, the ablation, the frozen fit.
+#           Reads sources/us/starters.parquet, the block exports us/blocks/batch12_1208 and us/blocks/v2_1224 (build the
+#           second with us-starters.yml, blocks rating,card,people). Nothing dated on or after 2026-12-08 is read
+#   count   forward races from 2026-12-26 both versions can price: counts only
+#   score   the registered forward read, once, at 1,600 races
+#
+# Manual dispatch only. S3: read, and its own prefix sources/us/tom_model/v2_1224/. No Betfair session is opened.
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'fit (once), count, or score (the registered forward read, once)'
+        type: choice
+        options: [count, fit, score]
+        default: count
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-tom-v2
+  cancel-in-progress: false
+
+jobs:
+  v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          free -g | sed -n 2,3p
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_v2.py tests/test_us_block_v2.py
+      - name: The v2 model
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TASK: ${{ inputs.task }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          case "$TASK" in count|fit|score) ;; *) echo "task: count, fit or score"; exit 1;; esac
+          SRC=(--source usdata=s3 --source hrn_history=s3)
+          python -m us.tom_v2 --task "$TASK" --read-tag us-tom-model-v2-1224 "${SRC[@]}" \
+            --store-prefix us/tom_model/v2_1224 --out out/ > out/us_tom_v2_stdout.json
+      - name: Summary
+        if: always()
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          mkdir -p out
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}, task $TASK" > out/run.txt
+          [ -f "out/us_tom_v2_$TASK.json" ] && head -c 60000 "out/us_tom_v2_$TASK.json" | { echo '```'; cat; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-v2-${{ inputs.task }}
+          path: |
+            out/
+            !out/model/member_*.txt
+          if-no-files-found: ignore

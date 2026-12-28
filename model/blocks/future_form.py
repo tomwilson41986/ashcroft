@@ -35,6 +35,10 @@ so those two count only the runs that have one. NaN before a horse's first run.
 Today's results never enter: only runs on days before the row's day are counted,
 each race's runs summed in a fixed order (race, then day, then horse) from zero,
 so a 06:00 card and the same rows with results in get the same values, to the bit.
+
+Under the 1224 switch (model/feature_fixes.py, off by default) a rival's later figure
+counts in _perf and _adj only when both runs are in one pool, the Flat with the
+all-weather or jumps (D11): a 60 Flat figure and a 105 hurdles figure are two scales.
 """
 
 from __future__ import annotations
@@ -42,6 +46,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.freshness_features import _Days, _col
 from model.race_shape import day_index, race_key
 
@@ -52,7 +57,7 @@ FEATURES = ([f"ff_l{b}_n{f}_{s}" for b in BACK for f in FORWARD for s in STATS]
             + [f"ff_l1_n{f}_adj" for f in FORWARD])
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "number_of_runners", "placing_numerical",
-         "bfsp", "official_rating", "LB", "total_dst_bt", "dist_furlongs"]
+         "bfsp", "official_rating", "LB", "total_dst_bt", "dist_furlongs", "race_type"]
 K = 5.0             # shrinkage, in runs
 P_WIN, NFP0 = 0.1, 0.5
 #: the per-event sums: (value, count) pairs
@@ -90,13 +95,19 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     # a horse twice on a day (rare): its later-coded race, and the larger of either run's readings
     race = np.nan_to_num(H.per_block(race_rows, how="max"), nan=-1).astype(np.int64)
     bv = {s: H.per_block(v, how="max") for s, v in vals.items()}
+    pool = np.zeros(nb)                     # one pool for all: every pair of runs is compared, as served today
+    if feature_fixes.review():              # D11: the pool of the block's race
+        from model.form_windows import jumps_pool
+        of_race = np.zeros(int(race_rows.max()) + 1 if n_rows else 1)
+        of_race[race_rows] = jumps_pool(df)
+        pool = of_race[race]
 
     def event(later: np.ndarray, then: np.ndarray) -> dict[str, np.ndarray]:
         """One run `later` after the race of block `then`: its parts, zero where unknown."""
         won = np.nan_to_num(bv["won"][later])
         pn = bv["pn"][later]
         nfp = bv["nfp"][later]
-        dperf = bv["perf"][later] - bv["perf"][then]
+        dperf = np.where(pool[later] == pool[then], bv["perf"][later] - bv["perf"][then], np.nan)
         return {"n": np.ones(len(later)), "wins": won, "ae": np.where(np.isfinite(pn), won - pn, 0.0),
                 "nfp_v": np.nan_to_num(nfp), "nfp_n": np.isfinite(nfp).astype(float),
                 "perf_v": np.nan_to_num(dperf), "perf_n": np.isfinite(dperf).astype(float)}

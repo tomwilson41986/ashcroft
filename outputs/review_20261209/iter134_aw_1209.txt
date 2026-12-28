@@ -1,0 +1,124 @@
+stn aw: 38,272 runners, 2024-12-28 to 2026-03-31
+stn_lc aw: 38,272 runners, 2024-12-28 to 2026-03-31
+
+====================================================================================================
+READING: stn_lc against stn, race_code aw
+====================================================================================================
+# oos_stn_lc_aw.csv against oos_stn_aw.csv
+
+38,272 paired runners over 4,204 races, 2024-12-28 to 2026-03-31.
+
+## Mean absolute log error, paired
+
+- base **0.3627**, variant **0.3633**
+- paired difference **+0.0006** (90% CI +0.0000 to +0.0013) — negative favours the variant
+- **the base wins**
+- by fold (folds resampled whole): 90% CI -0.0001 to +0.0014; 5 of 6 folds have the overall sign
+- the race interval holds the two fitted models fixed: it does not include fit noise (seed), so a single-member delta inside the measured seed-to-seed spread is not a model gain
+- price level, log(predicted / BSP): base mean -0.0874, median -0.0706, book 1.0000; variant mean -0.0878, median -0.0723, book 1.0000 (a level change moves the error and leaves Brier skill and concordance unchanged)
+- race cross-entropy of the BSP book against ours (proper score): base 1.83169, variant 1.83176, paired +0.00007 (90% CI -0.00017 to +0.00034); reported, not decisive
+
+## By rank in the race (the mean of the two arms' log prices)
+
+```
+rank    n  err_base  err_variant  delta   ci_lo  ci_hi
+   1 4204    0.2256       0.2258 0.0002 -0.0008 0.0013
+   2 4204    0.2798       0.2802 0.0005 -0.0010 0.0018
+   3 4202    0.3267       0.3275 0.0007 -0.0008 0.0025
+  8+ 9967    0.4346       0.4356 0.0010 -0.0004 0.0025
+```
+
+## By code
+
+```
+   code     n  races  err_base  err_variant  delta  ci_lo  ci_hi
+flat/aw 38272   4204    0.3627       0.3633 0.0006    0.0 0.0013
+```
+
+## Against the market
+
+| | base | variant | variant − base (90% CI) |
+|---|---|---|---|
+| Brier skill vs market | -0.0315 | -0.0309 | +0.00057 (-0.00004 to +0.00117) |
+| log loss | 0.29849 | 0.29832 | |
+| winner-vs-loser concordance | 0.73361 | 0.73297 | -0.00064 (-0.00202 to +0.00076) |
+| ...the market's | 0.75672 | 0.75672 | |
+| implied book (1.0 by construction since Step A) | 1.0000 | 1.0000 |
+
+## Top pick, flat stakes
+
+- base    -1.31% (-5.70 to +3.23) on 4,204 bets
+- variant -1.53% (-5.91 to +2.45) on 4,204 bets
+
+Reported, not decisive: at this sample the interval is wider than any difference worth acting on.
+
+
+## Decision
+
+- paired error interval excludes zero in the variant's favour: **no**
+- Brier skill against the market not resolved worse (its interval reaches zero): **yes**
+- concordance not resolved worse (its interval reaches zero): **yes**
+
+**The default stands.**
+stn flat: 45,764 runners, 2025-03-16 to 2026-03-30
+stn_lc flat: 45,764 runners, 2025-03-16 to 2026-03-30
+
+====================================================================================================
+CONTROL: stn_lc against stn, race_code flat
+====================================================================================================
+# oos_stn_lc_flat.csv against oos_stn_flat.csv
+
+45,764 paired runners over 4,837 races, 2025-03-16 to 2026-03-30.
+
+## Mean absolute log error, paired
+
+- base **0.3593**, variant **0.3595**
+- paired difference **+0.0002** (90% CI -0.0004 to +0.0007) — negative favours the variant
+- **no difference the data can resolve**
+- by fold (folds resampled whole): 90% CI -0.0006 to +0.0008; 2 of 6 folds have the overall sign
+- the race interval holds the two fitted models fixed: it does not include fit noise (seed), so a single-member delta inside the measured seed-to-seed spread is not a model gain
+- price level, log(predicted / BSP): base mean -0.0746, median -0.0592, book 1.0000; variant mean -0.0746, median -0.0592, book 1.0000 (a level change moves the error and leaves Brier skill and concordance unchanged)
+- race cross-entropy of the BSP book against ours (proper score): base 1.86600, variant 1.86606, paired +0.00006 (90% CI -0.00016 to +0.00031); reported, not decisive
+
+## By rank in the race (the mean of the two arms' log prices)
+
+```
+rank     n  err_base  err_variant   delta   ci_lo  ci_hi
+   1  4837    0.2282       0.2283  0.0001 -0.0009 0.0012
+   2  4837    0.2846       0.2852  0.0006 -0.0007 0.0021
+   3  4832    0.3216       0.3229  0.0013 -0.0002 0.0028
+  8+ 13691    0.4222       0.4217 -0.0005 -0.0018 0.0008
+```
+
+## By code
+
+```
+   code     n  races  err_base  err_variant  delta   ci_lo  ci_hi
+flat/aw 45764   4837    0.3593       0.3595 0.0002 -0.0004 0.0007
+```
+
+## Against the market
+
+| | base | variant | variant − base (90% CI) |
+|---|---|---|---|
+| Brier skill vs market | -0.0202 | -0.0204 | -0.00026 (-0.00092 to +0.00031) |
+| log loss | 0.29146 | 0.29155 | |
+| winner-vs-loser concordance | 0.72300 | 0.72307 | +0.00007 (-0.00135 to +0.00141) |
+| ...the market's | 0.74501 | 0.74501 | |
+| implied book (1.0 by construction since Step A) | 1.0000 | 1.0000 |
+
+## Top pick, flat stakes
+
+- base    -3.27% (-7.37 to +1.41) on 4,837 bets
+- variant -4.24% (-8.14 to +0.17) on 4,837 bets
+
+Reported, not decisive: at this sample the interval is wider than any difference worth acting on.
+
+
+## Decision
+
+- paired error interval excludes zero in the variant's favour: **no**
+- Brier skill against the market not resolved worse (its interval reaches zero): **yes**
+- concordance not resolved worse (its interval reaches zero): **yes**
+
+**The default stands.**

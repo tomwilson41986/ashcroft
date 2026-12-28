@@ -1,0 +1,69 @@
+name: US research harness
+
+# The US research harness (us/folds.py, us/block_batch.py; US model review of 7 Dec 2026, section 4 and section 8
+# PR C; ledger us-harness-1208). The reproduction refits M0 the original way (au.model.walk_forward by year,
+# 2018-2026, 400 rounds, the targets to 2026-11-30) and fails the job unless it gives the ledger's 0.7235 (pooled MAE
+# of log chance against the BSP) and 0.5671 (the same weighted by the BSP chance) to 4 places. The monthly folds are
+# optional and descriptive. Read-only: S3 in, an artifact out; nothing is written to S3, nothing reaches Betfair;
+# GitHub's own runner. Dispatched by hand only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      monthly:
+        description: 'blank = the reproduction alone. YYYY-MM:YYYY-MM = also refit M0 on the monthly folds for those test months (descriptive, about one fit a month)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-harness
+  cancel-in-progress: false
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Free disk space and add swap
+        continue-on-error: true
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          free -g | sed -n 2,3p
+      - name: Tests
+        run: python -m pytest -q tests/test_us_harness.py tests/test_us_model.py tests/test_us_score.py tests/test_us_leakcheck.py
+      - name: Reproduce M0 (fails unless 0.7235 / 0.5671 to 4 places)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          MONTHLY: ${{ inputs.monthly }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          if [ -n "$MONTHLY" ] && ! [[ "$MONTHLY" =~ ^[0-9]{4}-[0-9]{2}:[0-9]{4}-[0-9]{2}$ ]]; then echo "monthly must be YYYY-MM:YYYY-MM"; exit 1; fi
+          python -m us.block_batch --reproduce ${MONTHLY:+--monthly "$MONTHLY"} --out out/ > out/us_harness_stdout.json
+      - name: Summary
+        if: always()
+        run: |
+          mkdir -p out
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}" > out/run.txt
+          for f in out/us_harness_reproduce.json; do [ -f "$f" ] && { echo "## $(basename "$f")"; echo '```'; head -c 60000 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-harness
+          path: out/
+          if-no-files-found: ignore

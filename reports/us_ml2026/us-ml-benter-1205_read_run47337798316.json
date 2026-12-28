@@ -1,0 +1,372 @@
+{
+ "built_at": "2026-12-04T12:51:05Z",
+ "mode": "read",
+ "tag": "us-ml-benter-1205",
+ "spec": {
+  "fit": [
+   "2026-02-06",
+   "2026-07-31"
+  ],
+  "score": [
+   "2026-08-01",
+   "2026-11-30"
+  ],
+  "columns": [
+   "p_bsp",
+   "p_ml"
+  ],
+  "min_score_races": 2500
+ },
+ "targets_rows": 2378661,
+ "window": [
+  "2026-02-06",
+  "2026-11-30"
+ ],
+ "hrn_entries_rows_in_window": 182588,
+ "hrn_dates_in_window": [
+  "2026-02-06",
+  "2026-11-30"
+ ],
+ "window_rows_with_a_bsp": 146259,
+ "join": {
+  "runners_in": 146259,
+  "races_in": 20014,
+  "races_covered": 17481,
+  "runners_covered": 129333,
+  "races_left_out": {
+   "track has no HRN slug": 2302,
+   "no HRN card for the track-day": 77,
+   "a runner with a BSP is not on the card": 16,
+   "a runner without a line (or a race with a listed line missing)": 138
+  },
+  "duplicate_runners": 0,
+  "also_eligibles_covered": 984,
+  "track_days_covered": 2006,
+  "tracks_covered": 32,
+  "hrn_join": {
+   "hrn_track_days": 2344,
+   "hrn_races": 21010,
+   "hrn_races_with_a_missing_line": 204,
+   "hrn_runners_pages_disagree": 0,
+   "hrn_line_from": {
+    "evening": 182586
+   },
+   "tracks_not_in_the_map": {}
+  },
+  "races_in_minus_covered_equals_left_out": true,
+  "by_fold": {
+   "fit": {
+    "dates": [
+     "2026-02-06",
+     "2026-07-31"
+    ],
+    "races": 9714,
+    "runners": 71139,
+    "track_days": 1114,
+    "first_day_held": "2026-02-06",
+    "last_day_held": "2026-07-31"
+   },
+   "score": {
+    "dates": [
+     "2026-08-01",
+     "2026-11-30"
+    ],
+    "races": 7767,
+    "runners": 58194,
+    "track_days": 892,
+    "first_day_held": "2026-08-01",
+    "last_day_held": "2026-11-30"
+   }
+  }
+ },
+ "prepare": {
+  "races_in": 17481,
+  "dropped_races": {
+   "no winner in the Betfair result": 1,
+   "dead heat (more than one winner)": 33
+  },
+  "races_out": 17447,
+  "runners_out": 129059,
+  "races_in_minus_out_equals_dropped": true
+ },
+ "read": {
+  "fit_fold": {
+   "dates": [
+    "2026-02-06",
+    "2026-07-31"
+   ],
+   "races": 9696,
+   "runners": 70999
+  },
+  "score_fold": {
+   "dates": [
+    "2026-08-01",
+    "2026-11-30"
+   ],
+   "races": 7751,
+   "runners": 58060
+  },
+  "min_score_races": 2500,
+  "stage_a": {
+   "beta": 0.9993,
+   "se": 0.0138,
+   "fit_logloss": 1.57237,
+   "score_logloss": 1.60135
+  },
+  "stage_b": {
+   "coef": {
+    "p_bsp": 1.0484,
+    "p_ml": -0.1031
+   },
+   "se": {
+    "p_bsp": 0.02,
+    "p_ml": 0.0302
+   },
+   "fit_logloss": 1.57177,
+   "score_logloss": 1.60054
+  },
+  "delta_logloss_per_race": -0.000811,
+  "ci90": [
+   -0.001422,
+   -0.000231
+  ],
+  "bootstrap": {
+   "n": 1000,
+   "seed": 7,
+   "unit": "whole races"
+  },
+  "descriptive": {
+   "score_logloss_bsp_as_is": 1.60134,
+   "score_logloss_model_alone": 1.76687,
+   "score_logloss_uniform": 1.98071
+  },
+  "verdict": "fail"
+ },
+ "descriptive_zero_trials": {
+  "fit": {
+   "dates": [
+    "2026-02-06",
+    "2026-07-31"
+   ],
+   "races": 9696,
+   "runners": 70999,
+   "mae_log": 0.6291,
+   "mae_log_weighted": 0.4333,
+   "bias_log": 0.3395,
+   "by_bsp_band": {
+    "[1.0, 2.0)": {
+     "runners": 1750,
+     "mae_log": 0.5846,
+     "mae_log_weighted": 0.5868,
+     "bias_log": -0.5824
+    },
+    "[2.0, 3.0)": {
+     "runners": 4726,
+     "mae_log": 0.4704,
+     "mae_log_weighted": 0.4754,
+     "bias_log": -0.4591
+    },
+    "[3.0, 5.0)": {
+     "runners": 10736,
+     "mae_log": 0.3468,
+     "mae_log_weighted": 0.3503,
+     "bias_log": -0.2706
+    },
+    "[5.0, 8.0)": {
+     "runners": 11260,
+     "mae_log": 0.3181,
+     "mae_log_weighted": 0.3175,
+     "bias_log": -0.0532
+    },
+    "[8.0, 13.0)": {
+     "runners": 11006,
+     "mae_log": 0.3785,
+     "mae_log_weighted": 0.375,
+     "bias_log": 0.1667
+    },
+    "[13.0, 21.0)": {
+     "runners": 9621,
+     "mae_log": 0.4967,
+     "mae_log_weighted": 0.4909,
+     "bias_log": 0.409
+    },
+    "[21.0, 34.0)": {
+     "runners": 7267,
+     "mae_log": 0.6841,
+     "mae_log_weighted": 0.6733,
+     "bias_log": 0.6656
+    },
+    "[34.0, 55.0)": {
+     "runners": 5378,
+     "mae_log": 0.966,
+     "mae_log_weighted": 0.9551,
+     "bias_log": 0.9647
+    },
+    "[55.0, 1001.0)": {
+     "runners": 9254,
+     "mae_log": 1.6207,
+     "mae_log_weighted": 1.4395,
+     "bias_log": 1.6207
+    }
+   },
+   "favourite": {
+    "races_with_one_line_favourite": 9642,
+    "races_with_joint_line_favourites": 54,
+    "bsp_favourite_is_the_line_favourite_or_a_joint_one": 5628,
+    "share_of_races": 0.5804,
+    "sole_line_favourite_is_the_bsp_favourite": 5597,
+    "share_of_races_with_one_line_favourite": 0.5805
+   }
+  },
+  "score": {
+   "dates": [
+    "2026-08-01",
+    "2026-11-30"
+   ],
+   "races": 7751,
+   "runners": 58060,
+   "mae_log": 0.5771,
+   "mae_log_weighted": 0.4148,
+   "bias_log": 0.2992,
+   "by_bsp_band": {
+    "[1.0, 2.0)": {
+     "runners": 1190,
+     "mae_log": 0.5915,
+     "mae_log_weighted": 0.5959,
+     "bias_log": -0.5902
+    },
+    "[2.0, 3.0)": {
+     "runners": 3588,
+     "mae_log": 0.4597,
+     "mae_log_weighted": 0.4659,
+     "bias_log": -0.4501
+    },
+    "[3.0, 5.0)": {
+     "runners": 8625,
+     "mae_log": 0.3304,
+     "mae_log_weighted": 0.3342,
+     "bias_log": -0.2674
+    },
+    "[5.0, 8.0)": {
+     "runners": 9385,
+     "mae_log": 0.2987,
+     "mae_log_weighted": 0.2976,
+     "bias_log": -0.0676
+    },
+    "[8.0, 13.0)": {
+     "runners": 9391,
+     "mae_log": 0.3584,
+     "mae_log_weighted": 0.3547,
+     "bias_log": 0.1474
+    },
+    "[13.0, 21.0)": {
+     "runners": 8327,
+     "mae_log": 0.4752,
+     "mae_log_weighted": 0.4704,
+     "bias_log": 0.388
+    },
+    "[21.0, 34.0)": {
+     "runners": 6616,
+     "mae_log": 0.6552,
+     "mae_log_weighted": 0.6475,
+     "bias_log": 0.6316
+    },
+    "[34.0, 55.0)": {
+     "runners": 4560,
+     "mae_log": 0.9091,
+     "mae_log_weighted": 0.9002,
+     "bias_log": 0.9067
+    },
+    "[55.0, 1001.0)": {
+     "runners": 6378,
+     "mae_log": 1.5208,
+     "mae_log_weighted": 1.369,
+     "bias_log": 1.5208
+    }
+   },
+   "favourite": {
+    "races_with_one_line_favourite": 7676,
+    "races_with_joint_line_favourites": 75,
+    "bsp_favourite_is_the_line_favourite_or_a_joint_one": 4697,
+    "share_of_races": 0.606,
+    "sole_line_favourite_is_the_bsp_favourite": 4646,
+    "share_of_races_with_one_line_favourite": 0.6053
+   }
+  },
+  "both": {
+   "dates": [
+    "2026-02-06",
+    "2026-11-30"
+   ],
+   "races": 17447,
+   "runners": 129059,
+   "mae_log": 0.6057,
+   "mae_log_weighted": 0.4251,
+   "bias_log": 0.3213,
+   "by_bsp_band": {
+    "[1.0, 2.0)": {
+     "runners": 2940,
+     "mae_log": 0.5874,
+     "mae_log_weighted": 0.5905,
+     "bias_log": -0.5855
+    },
+    "[2.0, 3.0)": {
+     "runners": 8314,
+     "mae_log": 0.4658,
+     "mae_log_weighted": 0.4713,
+     "bias_log": -0.4553
+    },
+    "[3.0, 5.0)": {
+     "runners": 19361,
+     "mae_log": 0.3395,
+     "mae_log_weighted": 0.3431,
+     "bias_log": -0.2692
+    },
+    "[5.0, 8.0)": {
+     "runners": 20645,
+     "mae_log": 0.3093,
+     "mae_log_weighted": 0.3084,
+     "bias_log": -0.0597
+    },
+    "[8.0, 13.0)": {
+     "runners": 20397,
+     "mae_log": 0.3692,
+     "mae_log_weighted": 0.3657,
+     "bias_log": 0.1578
+    },
+    "[13.0, 21.0)": {
+     "runners": 17948,
+     "mae_log": 0.4867,
+     "mae_log_weighted": 0.4814,
+     "bias_log": 0.3992
+    },
+    "[21.0, 34.0)": {
+     "runners": 13883,
+     "mae_log": 0.6703,
+     "mae_log_weighted": 0.661,
+     "bias_log": 0.6494
+    },
+    "[34.0, 55.0)": {
+     "runners": 9938,
+     "mae_log": 0.9399,
+     "mae_log_weighted": 0.9298,
+     "bias_log": 0.9381
+    },
+    "[55.0, 1001.0)": {
+     "runners": 15632,
+     "mae_log": 1.5799,
+     "mae_log_weighted": 1.4095,
+     "bias_log": 1.5799
+    }
+   },
+   "favourite": {
+    "races_with_one_line_favourite": 17318,
+    "races_with_joint_line_favourites": 129,
+    "bsp_favourite_is_the_line_favourite_or_a_joint_one": 10325,
+    "share_of_races": 0.5918,
+    "sole_line_favourite_is_the_bsp_favourite": 10243,
+    "share_of_races_with_one_line_favourite": 0.5915
+   }
+  }
+ }
+}

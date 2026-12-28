@@ -1,0 +1,79 @@
+class_move, 11 columns, beside 97 of the seven blocks; 4 processors
+matrix features_58fa9939b933793aa715.parquet: not cached, building it
+1,078,317 priced rows, 3,175 race days; 982,918 rows before 2026-03-28 are compared and counted, the rest are only later days. Columns the blocks read that the matrix lacks: none
+first priced day 2018-01-01 (419 rows): the same as 2018-01-01, where the repaired blocks count their snapshots from; first on or after it 2018-01-01
+the rows from 2026-03-28 are dropped: every block is built on 982,918
+   full time_projection: built in 1.6 min
+   full head_to_head_x: built in 0.3 min
+   full sire_season: built in 0.2 min
+   full schedule_strength: built in 0.4 min
+   full public_r2: built in 0.1 min
+   full mm_ratings: built in 2.9 min
+   full closed_form: built in 3.9 min
+class_move: 11 columns on 982,918 rows. Card of 2025-09-20 (645 runners), later rows removed and the day's results blanked: 0 of 10,207,560 cells moved. Control, the results of the 30 days before its snapshot blanked: 5,875 cells of the day moved
+   oos_fxhm_rob.csv: run 51552786201, artifact research-iter136-unserved-blocks-180, oos_fxhm_rob.csv; 141,867 rows, 0 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   rob: 141,867 runners kept of its 141,867
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+   gate: 141,867 runners kept of its 141,867
+   141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; sd of the race-centred miss rob 0.4557, gate 0.4537
+
+(3) TIME AND MEMORY on 982,918 rows; the matrix and the seven blocks took 33 min
+   mm_ratings              170 s (170 of processor); peak 1.06 GB, 0.48 above what it was handed
+   closed_form             234 s (233 of processor); peak 1.56 GB, 0.89 above what it was handed
+   time_projection          95 s (94 of processor); peak 1.02 GB, 0.46 above what it was handed
+   head_to_head_x           15 s (15 of processor); peak 0.78 GB, 0.32 above what it was handed
+   sire_season               7 s (7 of processor); peak 1.65 GB, 0.83 above what it was handed
+   schedule_strength        11 s (11 of processor); peak 1.48 GB, 0.71 above what it was handed
+   public_r2                 7 s (6 of processor); peak 1.04 GB, 0.42 above what it was handed
+   class_move               26 s (26 of processor); peak 1.01 GB, 0.45 above what it was handed
+   class_move reads closed_form
+
+(1) EACH cm_ COLUMN BESIDE THE RACE-CENTRED MISS, log(BSP / price): below zero, the horses high on it start shorter than we say. By chance |r| stays under 0.0056 19 times in 20. A column with one value a race has none
+   feature        filled | rob     folds: 0        1        2        3        4      | gate    folds: 0        1        2        3        4     | nearest column, raw and inside the race
+   cm_co_res      0.929  | -0.0936  5: -0.0885  -0.0932  -0.1092  -0.0997  -0.0735 | -0.1004  5: -0.1031  -0.0978  -0.1119  -0.1062  -0.0803 | cm_co_clk 0.91, cm_co_clk 0.91
+   cm_co_clk      0.929  | -0.0892  5: -0.0861  -0.0879  -0.1001  -0.0991  -0.0665 | -0.0949  5: -0.1013  -0.0914  -0.1010  -0.1046  -0.0723 | cm_co_res 0.91, cm_co_res 0.91
+   cm_co_mkt      0.929  | -0.0888  5: -0.0907  -0.0931  -0.0980  -0.0926  -0.0644 | -0.0926  5: -0.1020  -0.0938  -0.0970  -0.0991  -0.0671 | cm_co_res 0.89, cm_co_res 0.89
+   cm_news        0.926  | -0.0631  5: -0.0691  -0.0617  -0.0532  -0.0665  -0.0671 | -0.0500  5: -0.0554  -0.0450  -0.0411  -0.0545  -0.0571 | ss_field_l1 0.18, ss_field_l1 0.22
+   cm_field_co    0.997  |       -  0:       -        -        -        -        - |       -  0:       -        -        -        -        - | cf_t_field 0.86,  nan
+   cm_drop_l1     0.929  | -0.0523  5: -0.0469  -0.0585  -0.0679  -0.0486  -0.0351 | -0.0673  5: -0.0694  -0.0615  -0.0739  -0.0725  -0.0582 | cf_c_field_l1 0.88, cf_c_field_l1 0.89
+   cm_trend       0.800  | -0.0151  5: -0.0094  -0.0381  -0.0064  -0.0042  -0.0149 | -0.0146  5: -0.0115  -0.0317  -0.0054  -0.0072  -0.0152 | cf_c_field 0.29, cm_drop_l1 0.47
+   cm_held        0.806  | -0.0604  5: -0.0673  -0.0594  -0.0815  -0.0481  -0.0440 | -0.0871  5: -0.0976  -0.0713  -0.0968  -0.0877  -0.0843 | cm_drop_l1 0.66, cm_co_res 0.59
+   cm_depth       0.915  | +0.0053  3: +0.0014  +0.0139  +0.0336  -0.0187  -0.0062 | +0.0120  3: +0.0073  +0.0234  +0.0464  -0.0163  -0.0041 | ss_met_unexp 0.42, ss_met_unexp 0.55
+   cm_known       0.930  | -0.0108  4: -0.0072  -0.0039  -0.0441  +0.0201  -0.0198 | -0.0156  4: -0.0133  -0.0141  -0.0569  +0.0301  -0.0242 | ss_met_unexp 0.87, ss_met_unexp 0.77
+   cm_own_riv     0.929  | +0.0356  5: +0.0131  +0.0439  +0.0335  +0.0581  +0.0219 | -0.0179  4: -0.0390  +0.0210  -0.0062  -0.0231  -0.0532 | cf_c_h_z 0.80, ss_cap_dec 0.87
+   cf_t_field_l1  0.930  | -0.0278  5: -0.0257  -0.0325  -0.0382  -0.0222  -0.0176 | -0.0472  5: -0.0534  -0.0422  -0.0481  -0.0487  -0.0444 | cm_drop_l1 0.85, cf_c_field_l1 0.87
+   cf_c_field_l1  0.930  | -0.0238  5: -0.0143  -0.0326  -0.0428  -0.0154  -0.0114 | -0.0453  5: -0.0428  -0.0438  -0.0550  -0.0440  -0.0408 | cf_n_field_l1 0.94, cf_n_field_l1 0.94
+   cf_n_field_l1  0.930  | -0.0275  5: -0.0162  -0.0305  -0.0454  -0.0202  -0.0212 | -0.0448  5: -0.0412  -0.0383  -0.0542  -0.0440  -0.0462 | cf_c_field_l1 0.94, cf_c_field_l1 0.94
+   ss_field_l1    0.927  | -0.0189  5: -0.0122  -0.0209  -0.0373  -0.0166  -0.0019 | -0.0314  5: -0.0312  -0.0237  -0.0392  -0.0412  -0.0195 | cm_drop_l1 0.84, cm_drop_l1 0.84
+   near copies among cm_ (|r| 0.95 or more with another column, raw or inside the race): none
+
+(2) THE SMALL MODEL ON THE MISS, walk-forward by month
+   rob: 12 months scored, 2025-04 to 2026-03; trees chosen step 1 [25, 25, 25, 75, 125, 100, 75, 75, 125, 175, 200, 175]; step 2 [25, 25, 25, 50, 100, 100, 125, 75, 100, 125, 200, 250]; step 3 [100, 50, 25, 150, 150, 350, 600, 600, 500, 575, 500, 600]; step 4 [75, 75, 100, 425, 175, 525, 575, 550, 400, 600, 550, 600]; step placebo [50, 50, 25, 175, 200, 600, 575, 600, 550, 575, 600, 600]; step again [75, 50, 25, 300, 250, 600, 600, 600, 575, 600, 575, 575]
+   rob step 4, share of the gain: cm_ 0.194 (cm_co_res 0.039, cm_news 0.035, cm_co_mkt 0.032, cm_co_clk 0.026, cm_trend 0.015, cm_held 0.010, cm_known 0.010, cm_own_riv 0.008, cm_depth 0.008, cm_drop_l1 0.008, cm_field_co 0.004); the first ten lf 0.098, cm_co_res 0.039, cm_news 0.035, cm_co_mkt 0.032, cm_co_clk 0.026, rk 0.019, cm_trend 0.015, pr_jk 0.013, tp_h_n 0.012, ss_cap_l1 0.012
+   gate: 12 months scored, 2025-04 to 2026-03; trees chosen step 1 [25, 0, 25, 100, 125, 50, 125, 125, 225, 300, 275, 275]; step 2 [25, 0, 0, 75, 100, 50, 100, 100, 150, 200, 200, 300]; step 3 [50, 25, 25, 125, 100, 325, 600, 500, 575, 425, 600, 475]; step 4 [125, 25, 125, 375, 425, 225, 600, 575, 575, 600, 600, 600]; step placebo [50, 25, 50, 375, 100, 350, 325, 600, 575, 600, 575, 475]; step again [50, 25, 25, 450, 175, 450, 600, 500, 600, 550, 600, 600]
+   gate step 4, share of the gain: cm_ 0.180 (cm_co_res 0.046, cm_co_clk 0.027, cm_co_mkt 0.025, cm_news 0.022, cm_trend 0.013, cm_held 0.012, cm_own_riv 0.010, cm_known 0.009, cm_depth 0.006, cm_drop_l1 0.006, cm_field_co 0.003); the first ten lf 0.099, cm_co_res 0.046, rk 0.031, cm_co_clk 0.027, cm_co_mkt 0.025, cm_news 0.022, pr_month 0.021, pr_code 0.015, cm_trend 0.013, pr_jk 0.013
+
+(2) rob: 117,628 runners in 12,831 races, 2025-04-01 to 2026-03-27. Error, mean |log(price / BSP)|: price 0.3617, step 1 0.3585, step 2 0.3584, step 3 0.3573, step 4 0.3549, placebo 0.3573, again 0.3571. Brier skill against the BSP: price -0.0273, 1 -0.0277, 2 -0.0277, 3 -0.0272, 4 -0.0263, placebo -0.0271, again -0.0272
+         1 less price   error -0.0032 (-0.0035 to -0.0030), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 +0.42 (+0.35 to +0.47); Brier skill -0.00040 (-0.00062 to -0.00020)
+         2 less 1       error -0.0001 (-0.0002 to +0.0000), lower in 8 of 12 months, 2 of 4 folds; cross-entropy x1000 -0.07 (-0.10 to -0.03); Brier skill -0.00000 (-0.00011 to +0.00012)
+         3 less 1       error -0.0012 (-0.0014 to -0.0010), lower in 11 of 12 months, 3 of 4 folds; cross-entropy x1000 -0.92 (-1.01 to -0.83); Brier skill +0.00058 (+0.00028 to +0.00091)
+         3 less 2       error -0.0011 (-0.0013 to -0.0009), lower in 10 of 12 months, 3 of 4 folds; cross-entropy x1000 -0.85 (-0.93 to -0.76); Brier skill +0.00058 (+0.00030 to +0.00089)
+         4 less 3       error -0.0024 (-0.0026 to -0.0021), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.93 (-1.04 to -0.81); Brier skill +0.00081 (+0.00043 to +0.00120)
+   placebo less 3       error -0.0000 (-0.0001 to +0.0001), lower in 6 of 12 months, 2 of 4 folds; cross-entropy x1000 +0.04 (-0.02 to +0.09); Brier skill +0.00008 (-0.00008 to +0.00024)
+     again less 3       error -0.0002 (-0.0003 to -0.0001), lower in 10 of 12 months, 3 of 4 folds; cross-entropy x1000 +0.05 (-0.00 to +0.10); Brier skill -0.00004 (-0.00020 to +0.00012)
+         4 less placebo error -0.0024 (-0.0026 to -0.0021), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.96 (-1.08 to -0.85); Brier skill +0.00073 (+0.00035 to +0.00112)
+         4 less price   error -0.0068 (-0.0072 to -0.0065), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -1.43 (-1.57 to -1.28); Brier skill +0.00098 (+0.00048 to +0.00149)
+
+(2) gate: 117,628 runners in 12,831 races, 2025-04-01 to 2026-03-27. Error, mean |log(price / BSP)|: price 0.3616, step 1 0.3565, step 2 0.3567, step 3 0.3542, step 4 0.3523, placebo 0.3542, again 0.3541. Brier skill against the BSP: price -0.0255, 1 -0.0257, 2 -0.0257, 3 -0.0255, 4 -0.0250, placebo -0.0255, again -0.0254
+         1 less price   error -0.0051 (-0.0054 to -0.0048), lower in 11 of 12 months, 4 of 4 folds; cross-entropy x1000 +0.40 (+0.35 to +0.45); Brier skill -0.00013 (-0.00026 to -0.00001)
+         2 less 1       error +0.0002 (+0.0001 to +0.0003), lower in 7 of 12 months, 2 of 4 folds; cross-entropy x1000 -0.15 (-0.21 to -0.09); Brier skill -0.00003 (-0.00016 to +0.00011)
+         3 less 1       error -0.0024 (-0.0026 to -0.0021), lower in 11 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.51 (-0.60 to -0.41); Brier skill +0.00012 (-0.00014 to +0.00039)
+         3 less 2       error -0.0026 (-0.0028 to -0.0023), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.36 (-0.44 to -0.29); Brier skill +0.00016 (-0.00005 to +0.00036)
+         4 less 3       error -0.0019 (-0.0021 to -0.0017), lower in 11 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.72 (-0.81 to -0.62); Brier skill +0.00049 (+0.00017 to +0.00081)
+   placebo less 3       error -0.0000 (-0.0001 to +0.0001), lower in 5 of 12 months, 2 of 4 folds; cross-entropy x1000 -0.02 (-0.06 to +0.03); Brier skill +0.00003 (-0.00013 to +0.00018)
+     again less 3       error -0.0001 (-0.0002 to +0.0000), lower in 5 of 12 months, 1 of 4 folds; cross-entropy x1000 -0.08 (-0.12 to -0.03); Brier skill +0.00014 (+0.00000 to +0.00029)
+         4 less placebo error -0.0019 (-0.0021 to -0.0016), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.70 (-0.79 to -0.61); Brier skill +0.00046 (+0.00014 to +0.00077)
+         4 less price   error -0.0093 (-0.0098 to -0.0089), lower in 12 of 12 months, 4 of 4 folds; cross-entropy x1000 -0.83 (-0.97 to -0.68); Brier skill +0.00048 (+0.00008 to +0.00090)
+
+class-move-screen-1224: OFFERED to iteration 139 as one more arm. On rob, step 4 less step 3 below zero with its interval: yes; the placebo's too: no; the blanked card moved nothing: yes. Step 4 moved the error by -0.00239, the placebo by -0.00002, another seed alone by -0.00020. A screen on folds already read many times: no evidence that the member gains
+done in 47 min

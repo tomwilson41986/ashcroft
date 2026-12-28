@@ -32,6 +32,12 @@ owner rating.
     cr_jk_delta_s  cr_jk_delta_f  cr_jk_delta_m   today's jockey's rating less the last run's jockey's, as both stand today
     cr_jk_new_s               the jockey's decayed mean of s on the rides where they took a horse over (uplift on a
                               change), shrunk to 0 by twenty rides
+
+Under ASHCROFT_FEATURE_FIXES=1224 (D5, the feature review of 24 Dec 2026) the f and m residuals are first centred on
+what any horse at that stage does: m on earlier runs at the same number of market readings and code, f on earlier runs
+at the same number of figures, age and code (lightly raced horses beat their own mean, and are shorter than rated less
+often, whoever has them). And a trainer or jockey with no record starts at the mean rating of those with under THIN
+runs, not at 0. The s residual needs neither.
 """
 
 from __future__ import annotations
@@ -39,8 +45,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.blocks import time_figure as _tf
-from model.blocks._resid import price_residual
+from model.blocks._resid import centred, code_id, price_residual
 from model.freshness_features import _Days, _col
 from model.race_shape import asof_decayed_mean, day_index, race_key
 
@@ -49,12 +56,14 @@ FEATURES = ["cr_tr_s", "cr_jk_s", "cr_tr_s_sd", "cr_jk_s_sd", "cr_tr_f", "cr_jk_
             "cr_sum_f_z", "cr_sum_m_z", "cr_jk_change", "cr_jk_delta_s", "cr_jk_delta_f", "cr_jk_delta_m",
             "cr_jk_new_s"]
 POST_RACE: set[str] = set()
-READS = sorted(set(_tf.READS) | {"trainer", "jockey_name", "number_of_runners", "bfsp", "mr_lshare"})
+READS = sorted(set(_tf.READS) | {"trainer", "jockey_name", "number_of_runners", "bfsp", "mr_lshare", "mr_n", "horse_age"})
 AFTER = ("market_rating",)
 PRIOR_VAR = {"s": 0.05 ** 2, "f": 2.0 ** 2, "m": 0.10 ** 2}
 DRIFT_YEAR = {"s": 0.02 ** 2, "f": 0.8 ** 2, "m": 0.04 ** 2}
 NOISE = {"s": 0.30 ** 2, "f": 12.0 ** 2, "m": 0.50 ** 2}
 K_NEW = 20.0
+THIN = 50                # D5: runs under which a trainer or jockey is new
+STAGE_HALF = 730.0       # D5: the half-life of what a horse's stage is worth
 
 
 def _codes(s: pd.Series) -> np.ndarray:
@@ -62,14 +71,17 @@ def _codes(s: pd.Series) -> np.ndarray:
     return np.where(t.isin(["", "nan", "none"]).to_numpy(), -1, pd.factorize(t, sort=True)[0]).astype(np.int64)
 
 
-def _filter(day, tr, jk, r, which):
-    """Ratings before each row's day: (trainer mean, sd, jockey mean, sd), and each jockey's final-state lookup."""
+def _filter(day, tr, jk, r, which, thin_start=False):
+    """Ratings before each row's day: (trainer mean, sd, jockey mean, sd), and each jockey's final-state lookup.
+    `thin_start` (D5): a name with no reading yet stands at the mean rating of the names with under THIN (of all the
+    names, where none has so few), not at 0."""
     n = len(day)
     nt, nj = int(tr.max()) + 1 if len(tr) else 0, int(jk.max()) + 1 if len(jk) else 0
     p0, q, R = PRIOR_VAR[which], DRIFT_YEAR[which] / 365.0, NOISE[which]
     m = [np.zeros(max(nt, 1)), np.zeros(max(nj, 1))]
     P = [np.full(max(nt, 1), p0), np.full(max(nj, 1), p0)]
     last = [np.full(max(nt, 1), -1.0), np.full(max(nj, 1), -1.0)]
+    seen = [np.zeros(max(nt, 1)), np.zeros(max(nj, 1))]
     out = [np.full(n, np.nan) for _ in range(4)]
     jk_at = np.full((n, 2), np.nan)                 # the jockey's rating and sd as of each row's day, any jockey code
     order = np.argsort(day, kind="stable")
@@ -89,6 +101,11 @@ def _filter(day, tr, jk, r, which):
             kk = np.where(has, k, 0)
             gap = np.where(last[i][kk] >= 0, d - last[i][kk], 0.0)
             v = np.minimum(P[i][kk] + q * gap, p0)
+            if thin_start:
+                some = seen[i] > 0
+                thin = some & (seen[i] < THIN)
+                some = thin if thin.any() else some
+                m[i][seen[i] == 0] = m[i][some].mean() if some.any() else 0.0
             pm.append(np.where(has, m[i][kk], 0.0))
             pv.append(np.where(has, v, 0.0))
             out[2 * i][rows] = np.where(has, m[i][kk], np.nan)
@@ -116,6 +133,8 @@ def _filter(day, tr, jk, r, which):
             if new[i] is not None:
                 u, mm, pp = new[i]
                 m[i][u], P[i][u], last[i][u] = mm, pp, d
+                if thin_start:
+                    seen[i] += np.bincount(ks[i][ok & (ks[i] >= 0)], minlength=len(seen[i]))
     return out, (m[1], P[1], last[1], q, p0)
 
 
@@ -139,9 +158,18 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
         lshare = np.where(priced & (npr >= 0.9 * rows_n), np.log(rows_n * inv / inv.groupby(race).transform("sum")), np.nan)
     mres = np.clip(lshare - pd.to_numeric(_col(df, "mr_lshare"), errors="coerce").to_numpy(float), -3.0, 3.0)
 
+    fix = feature_fixes.review()
+    if fix:                                                    # D5: less what a horse at this stage does anyway
+        code = code_id(df)
+        read = np.searchsorted([1, 2, 4, 8], pd.to_numeric(_col(df, "mr_n"), errors="coerce").fillna(0), side="right")
+        mres = centred(mres, day, read * 8 + code, STAGE_HALF)
+        _, figs = asof_decayed_mean(horse, day, fig, horse, day)
+        age = np.clip(pd.to_numeric(_col(df, "horse_age"), errors="coerce").fillna(4), 2, 4).to_numpy(np.int64) - 2
+        f = centred(f, day, (np.searchsorted([2, 3, 6, 11], figs, side="right") * 3 + age) * 8 + code, STAGE_HALF)
+
     cols: dict[str, np.ndarray] = {}
     for which, r in (("s", s), ("f", f), ("m", mres)):
-        (tm, tsd, jm, jsd), _ = _filter(day, tr, jk, r, which)
+        (tm, tsd, jm, jsd), _ = _filter(day, tr, jk, r, which, thin_start=fix and which != "s")
         cols[f"cr_tr_{which}"], cols[f"cr_tr_{which}_sd"] = tm, tsd
         cols[f"cr_jk_{which}"], cols[f"cr_jk_{which}_sd"] = jm, jsd
         tot = pd.Series(np.nan_to_num(tm) + np.nan_to_num(jm), index=df.index).where(np.isfinite(tm) | np.isfinite(jm))

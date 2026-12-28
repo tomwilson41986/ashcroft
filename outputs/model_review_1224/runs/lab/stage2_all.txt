@@ -1,0 +1,33 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.1m] 125,577 runners in 14,255 whole races, 2024-12-28 to 2026-03-27, 1,460 features
+[   0.5m] gate S: trees by month {'2025-04': 75, '2025-05': 175, '2025-06': 250, '2025-07': 450, '2025-08': 275, '2025-09': 225, '2025-10': 200, '2025-11': 175, '2025-12': 200, '2026-01': 400, '2026-02': 500, '2026-03': 475}
+[   5.0m] gate A: trees by month {'2025-04': 500, '2025-05': 500, '2025-06': 500, '2025-07': 500, '2025-08': 500, '2025-09': 500, '2025-10': 500, '2025-11': 500, '2025-12': 500, '2026-01': 500, '2026-02': 500, '2026-03': 500}
+[   5.0m] gate A: share of the gain on the shape 0.08; the first forty shape2 0.022, cx_today 0.021, shape1 0.021, shape0 0.018, rr_LRNFP_z 0.012, cx_form 0.011, shape5 0.010, shape6 0.009, cr_jk_delta_m 0.008, cx_going 0.008, hm_or_vs_top 0.008, fv_nfp0_l1 0.007, draw_bias_ev_stall 0.007, cx_gap 0.006, rr_LRNFP_gap 0.006, mmr_conn_z 0.006, cx_res 0.006, cx_course 0.005, rr_official_rating_z 0.005, cr_jk_delta_s 0.005, rr_LR_LB_z 0.005, cm_co_mkt 0.005, fw_nfp_l1 0.005, mmr_conn 0.005, hm_pr_l1 0.005, hm_lr_lbsp 0.005, rr_OFS1_z 0.005, fw_plc_w3 0.005, LRNFP 0.004, cm_co_res 0.004, tp_gap 0.004, days_since_lr_num 0.004, cm_co_clk 0.004, fr_gap_rel_race 0.004, cx_lshare 0.004, LRPTotalScore 0.004, bk_jk_upgrade 0.004, layoff_adjusted_form 0.004, mmr_draw 0.004, rr_LR_ORR2_z 0.003
+[   8.7m] gate placebo: trees by month {'2025-04': 25, '2025-05': 50, '2025-06': 175, '2025-07': 225, '2025-08': 200, '2025-09': 350, '2025-10': 350, '2025-11': 350, '2025-12': 375, '2026-01': 500, '2026-02': 250, '2026-03': 225}
+[   9.1m] pool S: trees by month {'2025-04': 125, '2025-05': 300, '2025-06': 225, '2025-07': 325, '2025-08': 175, '2025-09': 225, '2025-10': 275, '2025-11': 200, '2025-12': 275, '2026-01': 475, '2026-02': 450, '2026-03': 350}
+[  13.5m] pool A: trees by month {'2025-04': 500, '2025-05': 500, '2025-06': 475, '2025-07': 500, '2025-08': 500, '2025-09': 500, '2025-10': 500, '2025-11': 500, '2025-12': 500, '2026-01': 500, '2026-02': 500, '2026-03': 500}
+[  13.5m] pool A: share of the gain on the shape 0.10; the first forty shape2 0.026, shape0 0.025, shape1 0.023, shape5 0.013, rr_LRNFP_z 0.012, cx_today 0.010, shape6 0.009, fv_nfp0_l1 0.008, hm_or_vs_top 0.007, cr_jk_delta_m 0.007, rr_LRNFP_gap 0.006, draw_bias_ev_stall 0.006, cm_co_mkt 0.006, rr_official_rating_z 0.006, hm_pr_l1 0.006, mmr_conn_z 0.005, cm_co_clk 0.005, LRNFP 0.005, rr_LR_LB_z 0.005, fw_nfp_l1 0.005, cr_jk_delta_s 0.005, hm_lr_lbsp 0.005, fw_plc_w3 0.005, cm_co_res 0.004, mmr_conn 0.004, cx_abil 0.004, tp_gap 0.004, or_vs_max 0.004, rr_OFS1_z 0.004, cx_going 0.004, LRPTotalScore 0.004, days_since_lr_num 0.004, cx_mkt 0.004, mmr_draw 0.004, cx_pos 0.004, cx_form 0.004, bk_jk_upgrade 0.004, hm_sire_going 0.003, cx_course 0.003, headgear_cat 0.003
+
+scored: 103,046 runners in 11,672 races on 355 days, 2025-04-01 to 2026-03-27; entered a tick worse than the morning average price
+  gate_L         21,212 bets, GBP3,681 a day, net CLV +8.58% (expected +10.49%), GBP+315.95 a day
+  gate_S         23,077 bets, GBP3,654 a day, net CLV +8.88% (expected +10.09%), GBP+324.36 a day
+  gate_A         21,140 bets, GBP3,555 a day, net CLV +11.79% (expected +13.33%), GBP+419.11 a day
+  gate_F         19,760 bets, GBP3,567 a day, net CLV +11.43% (expected +14.01%), GBP+407.62 a day
+  gate_placebo   19,266 bets, GBP3,623 a day, net CLV +8.53% (expected +11.61%), GBP+309.16 a day
+  pool_L         22,201 bets, GBP3,705 a day, net CLV +8.88% (expected +10.43%), GBP+329.11 a day
+  pool_S         24,172 bets, GBP3,683 a day, net CLV +9.10% (expected +10.26%), GBP+335.19 a day
+  pool_A         21,871 bets, GBP3,561 a day, net CLV +12.11% (expected +13.23%), GBP+431.34 a day
+  pool_F         20,388 bets, GBP3,577 a day, net CLV +11.68% (expected +13.68%), GBP+417.90 a day
+  gate_F less gate_L: cross-entropy -2.64 (-2.84 to -2.42), below zero in 12 of 12 months; GBP a day +91.67 (+83.15 to +100.45), last five months +74.84; at equal money (bar 1.2%) +84.25 (+74.94 to +93.89)
+  gate_A less gate_S: cross-entropy -3.35 (-3.56 to -3.15), below zero in 12 of 12 months; GBP a day +94.75 (+85.92 to +103.75), last five months +78.70; at equal money (bar 1.6%) +92.14 (+82.14 to +102.08)
+  gate_A less gate_L: cross-entropy -4.04 (-4.25 to -3.83), below zero in 12 of 12 months; GBP a day +103.16 (+94.37 to +112.27), last five months +87.20; at equal money (bar 1.2%) +99.91 (+90.33 to +109.60)
+  gate_S less gate_L: cross-entropy -0.68 (-0.77 to -0.59), below zero in 12 of 12 months; GBP a day +8.41 (+2.19 to +14.78), last five months +8.50; at equal money (bar 2.8%) +6.38 (-0.93 to +13.94)
+  gate_placebo less gate_L: cross-entropy +1.43 (+1.34 to +1.52), below zero in 0 of 12 months; GBP a day -6.79 (-11.33 to -2.08), last five months -6.48; at equal money (bar 2.4%) -17.43 (-22.31 to -12.45)
+  pool_L less gate_L: cross-entropy -0.62 (-0.68 to -0.55), below zero in 12 of 12 months; GBP a day +13.16 (+6.67 to +19.33), last five months +13.79; at equal money (bar 3.2%) +17.01 (+9.68 to +24.19)
+  pool_F less pool_L: cross-entropy -2.43 (-2.64 to -2.23), below zero in 12 of 12 months; GBP a day +88.79 (+80.31 to +97.64), last five months +68.35; at equal money (bar 1.3%) +86.19 (+76.99 to +95.39)
+  pool_A less pool_S: cross-entropy -3.15 (-3.36 to -2.95), below zero in 12 of 12 months; GBP a day +96.15 (+86.71 to +105.57), last five months +77.76; at equal money (bar 1.6%) +94.91 (+84.47 to +105.42)
+  pool_S less pool_L: cross-entropy -0.73 (-0.82 to -0.63), below zero in 12 of 12 months; GBP a day +6.08 (+0.17 to +11.87), last five months +4.90; at equal money (bar 2.8%) +6.69 (-0.23 to +13.46)
+  pool_F less gate_F: cross-entropy -0.42 (-0.49 to -0.34), below zero in 12 of 12 months; GBP a day +10.28 (+4.44 to +16.26), last five months +7.31; at equal money (bar 3.3%) +16.13 (+9.50 to +22.63)
+  pool_F less gate_L: cross-entropy -3.05 (-3.27 to -2.84), below zero in 12 of 12 months; GBP a day +101.95 (+92.75 to +111.44), last five months +82.14; at equal money (bar 1.8%) +108.94 (+98.48 to +119.59)
+
+stage2_all: 13.6 minutes, peak memory 7.1 GB

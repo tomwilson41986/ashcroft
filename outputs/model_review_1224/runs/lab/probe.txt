@@ -1,0 +1,112 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+
+=== half_gate_cx2: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  half_gate_cx2                error 0.3547  cross-entropy   65.33  Brier skill -0.0259  concordance 0.6680
+  gate_fxhm                    error 0.3643  cross-entropy   67.69  Brier skill -0.0270  concordance 0.6671
+  cx2                          error 0.3559  cross-entropy   67.76  Brier skill -0.0269  concordance 0.6676
+half_gate_cx2 less each, 90% race interval
+  less gate_fxhm               error -0.00952 (-0.00991 to -0.00916)  cross-entropy -2.36 (-2.52 to -2.20)  Brier skill +0.00111 (+0.00061 to +0.00158)  concordance +0.00085 (+0.00050 to +0.00118)
+  less cx2                     error -0.00116 (-0.00154 to -0.00077)  cross-entropy -2.43 (-2.59 to -2.26)  Brier skill +0.00110 (+0.00063 to +0.00159)  concordance +0.00034 (+0.00000 to +0.00066)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3681  -0.00932 (-0.01026 to -0.00841)  -1.60 (-2.02 to -1.20)
+    fold 1         33,385 0.3552  -0.00969 (-0.01049 to -0.00896)  -2.88 (-3.23 to -2.54)
+    fold 2         32,471 0.3339  -0.00973 (-0.01042 to -0.00895)  -2.96 (-3.25 to -2.63)
+    fold 3         30,064 0.3666  -0.00809 (-0.00894 to -0.00728)  -1.96 (-2.31 to -1.60)
+    fold 4         22,638 0.3545  -0.01107 (-0.01205 to -0.01015)  -2.08 (-2.54 to -1.67)
+    flat           45,328 0.3425  -0.00915 (-0.00979 to -0.00854)  -2.86 (-3.14 to -2.59)
+    aw             37,957 0.3447  -0.00934 (-0.01007 to -0.00863)  -1.90 (-2.22 to -1.58)
+    hurdle         36,535 0.3863  -0.01143 (-0.01225 to -0.01063)  -2.43 (-2.79 to -2.06)
+    chase          17,140 0.3030  -0.00729 (-0.00821 to -0.00637)  -2.10 (-2.43 to -1.77)
+    nhflat          4,907 0.4920  -0.00785 (-0.00999 to -0.00582)  -2.00 (-3.20 to -0.90)
+    BSP 1-4        15,277 0.2522  -0.00518 (-0.00609 to -0.00435)  -0.71 (-1.43 to +0.01)
+    BSP 4-8        29,343 0.2574  -0.00765 (-0.00823 to -0.00697)  -7.62 (-8.18 to -7.04)
+    BSP 8-16       32,523 0.2956  -0.00279 (-0.00343 to -0.00216)  -3.91 (-4.50 to -3.28)
+    BSP 16-40      31,120 0.3766  -0.00506 (-0.00580 to -0.00428)  +6.26 (+5.39 to +7.09)
+    BSP 40+        33,604 0.5233  -0.02376 (-0.02479 to -0.02286)  +27.02 (+25.88 to +28.14)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3681  -0.00076 (-0.00169 to +0.00013)  -3.01 (-3.41 to -2.60)
+    fold 1         33,385 0.3552  -0.00138 (-0.00212 to -0.00060)  -2.00 (-2.33 to -1.65)
+    fold 2         32,471 0.3339  -0.00122 (-0.00197 to -0.00050)  -1.71 (-2.04 to -1.42)
+    fold 3         30,064 0.3666  -0.00219 (-0.00304 to -0.00127)  -3.05 (-3.42 to -2.69)
+    fold 4         22,638 0.3545  +0.00024 (-0.00067 to +0.00122)  -2.63 (-3.06 to -2.16)
+    flat           45,328 0.3425  -0.00104 (-0.00166 to -0.00039)  -1.60 (-1.88 to -1.31)
+    aw             37,957 0.3447  -0.00194 (-0.00264 to -0.00123)  -3.08 (-3.42 to -2.76)
+    hurdle         36,535 0.3863  +0.00050 (-0.00034 to +0.00136)  -2.84 (-3.20 to -2.48)
+    chase          17,140 0.3030  -0.00322 (-0.00413 to -0.00226)  -1.91 (-2.27 to -1.56)
+    nhflat          4,907 0.4920  -0.00130 (-0.00334 to +0.00084)  -3.99 (-5.14 to -2.78)
+    BSP 1-4        15,277 0.2522  -0.00619 (-0.00704 to -0.00531)  -4.36 (-5.09 to -3.64)
+    BSP 4-8        29,343 0.2574  -0.00423 (-0.00488 to -0.00360)  +3.04 (+2.47 to +3.60)
+    BSP 8-16       32,523 0.2956  -0.00790 (-0.00857 to -0.00725)  -0.64 (-1.29 to -0.07)
+    BSP 16-40      31,120 0.3766  -0.00557 (-0.00637 to -0.00478)  -10.99 (-11.81 to -10.11)
+    BSP 40+        33,604 0.5233  +0.01444 (+0.01353 to +0.01550)  -32.14 (-33.27 to -31.02)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3553  cross-entropy   65.37  Brier skill -0.0260  concordance 0.6679  weights [0.5, 1.0, 1.0, 1.0, 1.0]
+    less gate_fxhm             error -0.00895 (-0.00931 to -0.00861)  cross-entropy -2.32 (-2.47 to -2.17)  Brier skill +0.00101 (+0.00053 to +0.00143)  concordance +0.00081 (+0.00046 to +0.00114)
+    less half_gate_cx2         error +0.00056 (+0.00049 to +0.00064)
+  with cx2                     error 0.3539  cross-entropy   65.76  Brier skill -0.0260  concordance 0.6679  weights [0.5, 0.6, 0.6, 0.6, 0.65]
+    less cx2                   error -0.00199 (-0.00222 to -0.00175)  cross-entropy -2.00 (-2.10 to -1.90)  Brier skill +0.00093 (+0.00066 to +0.00123)  concordance +0.00027 (+0.00001 to +0.00052)
+    less half_gate_cx2         error -0.00083 (-0.00099 to -0.00067)
+  [2s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  half_gate_cx2                error 0.3467  cross-entropy   63.23  Brier skill -0.0239  concordance 0.6683
+  gate_fxhm                    error 0.3550  cross-entropy   65.26  Brier skill -0.0249  concordance 0.6678
+  blend with gate_fxhm         error 0.3472  cross-entropy   63.27  Brier skill -0.0240  concordance 0.6684
+  less gate_fxhm               error -0.00835 (-0.00872 to -0.00800)  cross-entropy -2.03 (-2.19 to -1.88)  Brier skill +0.00101 (+0.00051 to +0.00147)  concordance +0.00057 (+0.00025 to +0.00091)
+  blend less gate_fxhm         error -0.00783 (-0.00819 to -0.00751)  cross-entropy -1.99 (-2.14 to -1.85)  Brier skill +0.00093 (+0.00046 to +0.00134)  concordance +0.00063 (+0.00033 to +0.00096)
+  cx2                          error 0.3485  cross-entropy   65.58  Brier skill -0.0249  concordance 0.6682
+  blend with cx2               error 0.3462  cross-entropy   63.67  Brier skill -0.0241  concordance 0.6685
+  less cx2                     error -0.00183 (-0.00218 to -0.00144)  cross-entropy -2.35 (-2.51 to -2.19)  Brier skill +0.00102 (+0.00056 to +0.00151)  concordance +0.00018 (-0.00013 to +0.00049)
+  blend less cx2               error -0.00231 (-0.00252 to -0.00207)  cross-entropy -1.91 (-2.00 to -1.81)  Brier skill +0.00086 (+0.00060 to +0.00116)  concordance +0.00036 (+0.00013 to +0.00060)
+  [6s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 13,322 whole races on 414 days, 2025-02-01 to 2026-03-27
+  half_gate_cx2                29,260 bets, turnover GBP1,387,434, net CLV GBP+122,242 (+8.81 (+8.53 to +9.08)%), GBP+295.27 a day; held GBP+83,954
+  gate_fxhm                    28,919 bets, turnover GBP1,380,249, net CLV GBP+119,157 (+8.63 (+8.34 to +8.90)%), GBP+287.82 a day; held GBP+74,878
+  blend with gate_fxhm         29,256 bets, turnover GBP1,392,271, net CLV GBP+122,938 (+8.83 (+8.55 to +9.10)%), GBP+296.95 a day; held GBP+83,221
+  half_gate_cx2 less gate_fxhm GBP a day +7.45 (+2.50 to +12.58) as staked, +5.92 (+0.76 to +11.22) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +9.13 (+4.36 to +14.05) as staked, +6.57 (+1.48 to +11.72) at gate_fxhm's turnover
+=== half_gate_cx2: 50s, prices in out/lab/half_gate_cx2.csv ===
+
+correlation with the half's race-centred miss (above zero: starts shorter than we say), the first forty, with the folds that agree in sign
+   cm_co_res                        class_move           +0.0967  5 of 5  filled 0.93
+   cm_co_clk                        class_move           +0.0948  5 of 5  filled 0.93
+   cm_co_mkt                        class_move           +0.0891  5 of 5  filled 0.93
+   cm_held                          class_move           +0.0752  5 of 5  filled 0.81
+   cm_drop_l1                       class_move           +0.0624  5 of 5  filled 0.93
+   cm_news                          class_move           +0.0513  5 of 5  filled 0.93
+   cf_t_field_l1                    closed_form          +0.0435  5 of 5  filled 0.93
+   cx_today                         composite            +0.0408  5 of 5  filled 1.00
+   cx_form                          composite            +0.0401  5 of 5  filled 1.00
+   cf_n_field_l1                    closed_form          +0.0389  5 of 5  filled 0.93
+   cf_c_field_l1                    closed_form          +0.0383  5 of 5  filled 0.93
+   ff_l5_n5_nfp                     future_form          +0.0329  5 of 5  filled 0.93
+   sc_fvp_l1                        sectionals           +0.0322  3 of 5  filled 0.24
+   ss_field_l1                      schedule_strength    +0.0313  5 of 5  filled 0.93
+   ff_l3_n5_nfp                     future_form          +0.0308  5 of 5  filled 0.93
+   ff_l5_n5_wr                      future_form          +0.0305  5 of 5  filled 0.93
+   kr_vs_or                         kalman               +0.0305  5 of 5  filled 0.76
+   ff_l5_n3_nfp                     future_form          +0.0292  5 of 5  filled 0.93
+   ff_l3_n3_nfp                     future_form          +0.0285  5 of 5  filled 0.93
+   ff_l3_n5_wr                      future_form          +0.0283  5 of 5  filled 0.93
+   hm_cls_m3                        hrb_machine          +0.0280  4 of 5  filled 0.93
+   ff_l3_n2_nfp                     future_form          +0.0276  5 of 5  filled 0.93
+   ff_l5_n2_nfp                     future_form          +0.0273  5 of 5  filled 0.93
+   ff_l3_n1_nfp                     future_form          +0.0272  5 of 5  filled 0.93
+   ff_l5_n3_wr                      future_form          +0.0266  5 of 5  filled 0.93
+   ff_l1_n5_nfp                     future_form          +0.0264  5 of 5  filled 0.93
+   ff_l5_n1_nfp                     future_form          +0.0259  5 of 5  filled 0.93
+   fl_l3_wr                         form_lines           +0.0257  5 of 5  filled 0.93
+   ff_l3_n3_wr                      future_form          +0.0257  5 of 5  filled 0.93
+   ff_l5_n2_wr                      future_form          +0.0254  5 of 5  filled 0.93
+   ff_l1_n3_nfp                     future_form          +0.0254  5 of 5  filled 0.93
+   fl_l3_plc                        form_lines           +0.0252  5 of 5  filled 0.93
+   draw_adj                         engine               +0.0249  5 of 5  filled 0.59
+   horse_high_stall_nfp             engine               -0.0249  4 of 5  filled 0.56
+   fl_l1_wins                       form_lines           +0.0248  5 of 5  filled 0.93
+   ff_l1_n2_nfp                     future_form          +0.0247  5 of 5  filled 0.93
+   ff_l3_n2_wr                      future_form          +0.0247  5 of 5  filled 0.93
+   cx_going                         composite            +0.0244  5 of 5  filled 1.00
+   fv_lbpf_m10                      form_variants        +0.0243  4 of 5  filled 0.93
+   fr_gap_rel_race                  engine               +0.0243  5 of 5  filled 0.93
+
+probe: 1.0 minutes, peak memory 4.3 GB

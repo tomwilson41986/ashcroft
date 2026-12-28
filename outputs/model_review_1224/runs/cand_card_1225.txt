@@ -1,0 +1,32 @@
+all                    1566 memory 0.4052 table 0.3868 card 0.3934 | card less table +0.0066 (+0.0001 to +0.0137) | card less memory -0.0117 (-0.0216 to -0.0016) | table less memory -0.0183 (-0.0301 to -0.0072)
+lost name or trip       102 memory 0.4256 table 0.3762 card 0.4609 | card less table +0.0848 (+0.0471 to +0.1205) | card less memory +0.0353 (-0.0329 to +0.0648) | table less memory -0.0495 (-0.1303 to +0.0040)
+kept names             1464 memory 0.4038 table 0.3876 card 0.3887 | card less table +0.0012 (-0.0039 to +0.0066) | card less memory -0.0150 (-0.0258 to -0.0039) | table less memory -0.0162 (-0.0284 to -0.0046)
+kept, no non-runner     781 memory 0.3961 table 0.3741 card 0.3780 | card less table +0.0039 (-0.0018 to +0.0097) | card less memory -0.0181 (-0.0370 to +0.0011) | table less memory -0.0220 (-0.0389 to -0.0054)
+kept, non-runners       683 memory 0.4125 table 0.4030 card 0.4011 | card less table -0.0020 (-0.0116 to +0.0063) | card less memory -0.0115 (-0.0270 to +0.0035) | table less memory -0.0095 (-0.0264 to +0.0071)
+kept, price<8           404 memory 0.3064 table 0.2920 card 0.2990 | card less table +0.0070 (+0.0001 to +0.0142) | card less memory -0.0074 (-0.0235 to +0.0088) | table less memory -0.0145 (-0.0326 to +0.0034)
+kept, 8-25              475 memory 0.3288 table 0.3351 card 0.3381 | card less table +0.0030 (-0.0037 to +0.0102) | card less memory +0.0093 (-0.0057 to +0.0239) | table less memory +0.0063 (-0.0123 to +0.0235)
+kept, 25+               585 memory 0.5318 table 0.4962 card 0.4918 | card less table -0.0044 (-0.0127 to +0.0034) | card less memory -0.0399 (-0.0602 to -0.0181) | table less memory -0.0356 (-0.0555 to -0.0146)
+gap spread by day kept {'2026-10-29': 0.108, '2026-11-28': 0.108, '2026-12-06': 0.094, '2026-12-13': 0.053, '2026-12-21': 0.098}
+                               n      d    gap   lost  nr
+race                                                     
+2026-12-06|Huntingdon|3:00     6  0.665  0.129   True   0
+2026-12-06|Cork|1:25           8  0.676  0.264   True   1
+2026-12-13|Southwell|12:55    14  0.774  0.085  False   0
+2026-11-28|Newbury|1:40       17  0.805  0.081  False   1
+2026-11-28|Bangor|1:33         8  0.857  0.313  False   1
+2026-11-28|Newcastle|2:00      5  0.863  0.306   True   1
+2026-12-21|Musselburgh|12:10  10  0.909  0.490   True   0
+2026-10-29|Ffos Las|1:30      11  0.948  0.200  False   2
+2026-11-28|Newbury|12:00      13  0.983  0.124  False   0
+2026-10-29|Bath|3:42          16  1.135  0.195   True   1
+2026-12-06|Cork|2:30           6  1.178  0.253   True   0
+2026-12-21|Musselburgh|2:40    6  2.615  0.500   True   1
+                                n      d    gap   lost  nr
+race                                                      
+2026-12-21|Wolverhampton|6:30   9 -2.407  0.307  False   2
+2026-12-06|Huntingdon|1:18     15 -1.095  0.147  False   1
+2026-11-28|Doncaster|12:43      4 -0.637  0.245  False   0
+2026-11-28|Fairyhouse|11:45    13 -0.601  0.137  False   0
+2026-10-29|Bath|3:12           12 -0.561  0.171   True   1
+2026-12-06|Kelso|12:35         10 -0.471  0.101  False   1
+sum by race 10.34

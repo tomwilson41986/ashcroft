@@ -21,9 +21,10 @@ import argparse
 import json
 import logging
 import os
+import re
 import sqlite3
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import lightgbm as lgb
 import numpy as np
@@ -35,6 +36,7 @@ from model.bfsp_model import (
     attach_serving_rule,
     predict_prices,
 )
+from model import feature_fixes
 from model.bfsp_features import blocks_needed
 from model.custom_metrics import CustomMetricsEngine
 from train_bfsp import (
@@ -194,12 +196,232 @@ def booster_path(model_dir: str) -> str:
 
 
 def _read_booster(path: str) -> lgb.Booster:
-    """A booster from its file, plain or xz-compressed (`bfsp_model.lgb.xz`)."""
+    """A booster from its file, plain or xz-compressed (`bfsp_model.lgb.xz`). Its serving profile (which features
+    hold no missing direction, each feature's training range) is read from the same text for the serving checks
+    (`serving_checks`); the booster itself is as before."""
     if path.endswith(".xz"):
         import lzma
         with lzma.open(path, "rt") as f:
-            return lgb.Booster(model_str=f.read())
-    return lgb.Booster(model_file=path)
+            text = f.read()
+        booster = lgb.Booster(model_str=text)
+        _attach_profile(booster, lambda: _PROFILE_LINE.finditer(text))
+        del text
+        return booster
+    booster = lgb.Booster(model_file=path)
+
+    def lines():
+        with open(path) as f:
+            for ln in f:
+                m = _PROFILE_LINE.match(ln.rstrip("\n"))
+                if m:
+                    yield m
+    _attach_profile(booster, lines)
+    return booster
+
+
+# ---------------------------------------------------------------------------
+# Serving checks (audit MS-3, MS-4, BF-3; 24 Nov 2026). They read the card's feature frame and the booster's own
+# text and say what is wrong, in the log, in a JSON sidecar and in the job summary; they never change a value, a
+# price or whether the predictions are written. Failing a run on them is the owner's decision, once the counts of a
+# few weeks of real cards show which features are empty on a card by nature.
+# ---------------------------------------------------------------------------
+
+#: where the serving checks' JSON goes (set in predict.yml); unset, only the log carries them
+SERVING_CHECKS_ENV = "SERVING_CHECKS_PATH"
+_PROFILE_LINE = re.compile(r"^(feature_names|feature_infos|split_feature|decision_type)=(.*)$", re.M)
+#: the checks of the latest prepare_and_predict call (also on the returned frame's attrs)
+LAST_SERVING_CHECKS: dict | None = None
+
+
+def booster_profile(matches) -> dict:
+    """From a LightGBM model text's lines (regex matches of _PROFILE_LINE): the features that some split reads but no
+    split gives a missing direction (decision_type's missing type is not NaN: LightGBM then reads a NaN as 0.0), and
+    each feature's training range from feature_infos."""
+    names: list[str] = []
+    infos: list[str] = []
+    used: set[int] = set()
+    nan_dir: set[int] = set()
+    pending = None
+    for m in matches:
+        key, val = m.group(1), m.group(2).strip()
+        if key == "feature_names" and not names:
+            names = val.split()
+        elif key == "feature_infos" and not infos:
+            infos = val.split()
+        elif key == "split_feature":
+            pending = [int(x) for x in val.split()] if val else []
+        elif key == "decision_type" and pending is not None:
+            for f, d in zip(pending, (int(x) for x in val.split())):
+                used.add(f)
+                if (d >> 2) & 3 == 2:                       # missing type NaN: the tree holds a NaN direction
+                    nan_dir.add(f)
+            pending = None
+    ranges = {}
+    for n, inf in zip(names, infos):
+        if inf.startswith("[") and inf.endswith("]") and ":" in inf:
+            lo, hi = inf[1:-1].split(":", 1)
+            try:
+                ranges[n] = (float(lo), float(hi))
+            except ValueError:
+                pass
+    return {"never_missing": sorted(names[i] for i in used - nan_dir if i < len(names)), "ranges": ranges}
+
+
+def _attach_profile(booster, matches) -> None:
+    try:
+        booster.serving_profile = booster_profile(matches())
+    except Exception as e:  # noqa: BLE001 - a check's input, never a reason not to serve
+        log.warning(f"booster profile not read ({e}): the never-missing and range checks are off")
+
+
+def model_profile(model) -> dict | None:
+    """The serving profile of a booster or an averaged model (every member's: a feature is never-missing if it is
+    in any member, its range the widest of the members'); None where no profile was read."""
+    boosters = [b for _, b, _ in model.members] if hasattr(model, "members") else [model]
+    profiles = [getattr(b, "serving_profile", None) for b in boosters]
+    profiles = [p for p in profiles if p]
+    if not profiles:
+        return None
+    never = sorted(set().union(*(p["never_missing"] for p in profiles)))
+    ranges: dict = {}
+    for p in profiles:
+        for c, (lo, hi) in p["ranges"].items():
+            a, b = ranges.get(c, (lo, hi))
+            ranges[c] = (min(a, lo), max(b, hi))
+    return {"never_missing": never, "ranges": ranges}
+
+
+def fill_never_missing(card: pd.DataFrame, model, race_col: str = "raceid") -> tuple[pd.DataFrame, dict]:
+    """The card with a NaN filled where the model would read it as a value it never saw (the owner, 17 Dec 2026: the
+    review's nan-as-zero-fill). A feature no tree holds a missing direction for is read as 0.0 when it is NaN; where
+    0.0 is outside the feature's training range (a trip of no furlongs) that prices the whole race wrongly. Such a
+    NaN takes the median of its race, else of the card, held inside the training range. A NaN where 0.0 is inside
+    the range is left: 0.0 is a value the trees know. Returns the frame and {feature: runners filled}."""
+    profile = model_profile(model) if model is not None else None
+    if not profile:
+        return card, {}
+    filled: dict = {}
+    out = card
+    for c in profile["never_missing"]:
+        rng = profile["ranges"].get(c)
+        if c not in out.columns or rng is None or rng[0] <= 0.0 <= rng[1]:
+            continue
+        x = pd.to_numeric(out[c], errors="coerce")
+        nan = x.isna()
+        if not nan.any():
+            continue
+        fill = x.groupby(out[race_col]).transform("median") if race_col in out.columns else pd.Series(np.nan, index=x.index)
+        fill = fill.fillna(x.median())
+        fill = fill.fillna(rng[0] if abs(rng[0]) < abs(rng[1]) else rng[1]).clip(rng[0], rng[1])
+        if out is card:
+            out = card.copy()
+        out[c] = x.where(~nan, fill)
+        filled[c] = int(nan.sum())
+    return out, filled
+
+
+def serving_checks(card: pd.DataFrame, feature_cols: list[str], model=None, missing: list[str] | None = None,
+                   freshness: dict | None = None) -> dict:
+    """What on the card's feature frame the model will read wrongly (MS-3, MS-4, BF-3), as counts:
+
+    - missing_features: served features the build did not produce (filled with NaN before pricing);
+    - all_nan_features: served features built but NaN for every runner on the card;
+    - unseen_categories: runners whose category encodes to -1 (a level outside the stored vocabulary, or none),
+      by column and raw level: the served members are numeric, so -1 is read as the first level, not as missing;
+    - nan_in_never_missing: NaNs on the card in features no tree holds a missing direction for (read as 0.0);
+    - out_of_range: values outside the booster's training range (feature_infos), counted, not flagged;
+    - freshness: results_freshness's figures (the gap shortens every trainer's and jockey's 14 and 30-day window).
+
+    `flags` names the checks that need the owner. Nothing in the frame is changed."""
+    from model.bfsp_features import CATEGORICAL_COLS
+    missing = sorted(missing or [])
+    present = [c for c in feature_cols if c in card.columns and c not in missing]
+    X = card[present].apply(pd.to_numeric, errors="coerce") if present else pd.DataFrame(index=card.index)
+    out: dict = {"runners": int(len(card)), "features": int(len(feature_cols)), "missing_features": missing,
+                 "all_nan_features": sorted(c for c in present if len(card) and X[c].isna().all())}
+    unseen = {}
+    for col in CATEGORICAL_COLS:
+        cc = f"{col}_cat"
+        if cc not in card.columns or cc not in feature_cols:
+            continue
+        bad = pd.to_numeric(card[cc], errors="coerce") == -1
+        if bad.any():
+            raw = (card[col].astype("string").fillna("<missing>") if col in card.columns
+                   else pd.Series("<no column>", index=card.index))
+            unseen[cc] = {str(k): int(v) for k, v in raw[bad].value_counts().head(10).items()}
+    out["unseen_categories"] = unseen
+    profile = model_profile(model) if model is not None else None
+    out["profile_read"] = profile is not None
+    if profile is not None:
+        never = [c for c in profile["never_missing"] if c in X.columns]
+        nn = X[never].isna().sum() if never else pd.Series(dtype=int)
+        out["nan_in_never_missing"] = {str(k): int(v) for k, v in nn[nn > 0].sort_values(ascending=False).items()}
+        oor = {}
+        for c, (lo, hi) in profile["ranges"].items():
+            if c in X.columns:
+                n = int(((X[c] < lo) | (X[c] > hi)).sum())
+                if n:
+                    oor[c] = n
+        out["out_of_range"] = oor
+    out["freshness"] = freshness
+    flags = []
+    if missing:
+        flags.append(f"{len(missing)} served features not built (priced as missing): {', '.join(missing[:10])}")
+    if out["all_nan_features"]:
+        flags.append(f"{len(out['all_nan_features'])} served features NaN for every runner: "
+                     + ", ".join(out["all_nan_features"][:10]))
+    if unseen:
+        flags.append("categories outside the vocabulary, read as the first level: "
+                     + "; ".join(f"{c} {sum(v.values())} runners ({', '.join(list(v)[:5])})"
+                                 for c, v in unseen.items()))
+    if out.get("nan_in_never_missing"):
+        nm = out["nan_in_never_missing"]
+        flags.append(f"{len(nm)} features NaN on the card where the trees hold no missing direction (read as 0.0): "
+                     + ", ".join(f"{k} {v}" for k, v in list(nm.items())[:10]))
+    gap = (freshness or {}).get("gap_days")
+    if gap is not None and gap > FRESHNESS_DAYS:
+        flags.append(f"results end {freshness.get('last_result_day')}, {gap} days before the card: every trainer's "
+                     f"and jockey's 14 and 30-day window is short for every runner"
+                     + ("" if freshness.get("runners_in_gap") is None else
+                        f"; {freshness['runners_in_gap']} of {freshness.get('runners')} runners have run since"))
+    out["flags"] = flags
+    return out
+
+
+def report_serving_checks(checks: dict, target_date, path: str | None = None, summary: str | None = None) -> None:
+    """The checks in the log (one machine-readable line, "SERVING CHECKS {json}", and an ERROR per flag), in the
+    JSON sidecar `path` and in the job summary `summary` (GITHUB_STEP_SUMMARY) where given. Never raises."""
+    try:
+        doc = {"target_date": str(target_date), **checks}
+        line = json.dumps(doc, default=str, sort_keys=True)
+        (log.warning if checks.get("flags") else log.info)("SERVING CHECKS " + line)
+        for f in checks.get("flags") or []:
+            log.error(f"SERVING CHECK: {f}")
+        if path:
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write(json.dumps(doc, default=str, indent=2, sort_keys=True))
+        if summary:
+            with open(summary, "a") as fh:
+                fh.write(f"### Serving checks {target_date}\n\n"
+                         + ("".join(f"- {f}\n" for f in checks["flags"]) if checks.get("flags") else "- none flagged\n")
+                         + "\n")
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"serving checks not reported: {e}")
+
+
+def _say_memory_missing(target_df: pd.DataFrame, target_date) -> None:
+    """The miss memory is meant to be in the served price and is not: the prices are the ones before it, which is safe, but it
+    is said where the alert job reads (the serving checks' flags), not only in the log. Changes no price, never stops a run."""
+    try:
+        on = os.environ.get("MISS_MEMORY_FILE") and os.environ.get("MISS_MEMORY_REPLACE", "").strip().lower() == "yes"
+        if not on or "predicted_bfsp_pre_memory" in target_df.columns or LAST_SERVING_CHECKS is None:
+            return
+        LAST_SERVING_CHECKS.setdefault("flags", []).append("miss memory NOT applied: the card is priced without it (see the log)")
+        path = os.environ.get(SERVING_CHECKS_ENV) or None
+        report_serving_checks(LAST_SERVING_CHECKS, target_date, path, os.environ.get("GITHUB_STEP_SUMMARY") if path else None)
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"the missing miss memory not reported: {e}")
 
 
 def _objective(booster: lgb.Booster, meta: dict) -> str:
@@ -274,7 +496,15 @@ def load_bfsp_model(model_dir: str) -> tuple[lgb.Booster, list[str], dict]:
     (`load_averaged_model`); without one, the directory's single booster serves."""
     manifest = os.path.join(model_dir, ENSEMBLE_MANIFEST)
     if os.path.exists(manifest):
-        return load_averaged_model(model_dir, manifest)
+        with open(manifest) as f:
+            dirs = [m.get("dir", ".") for m in json.load(f).get("members", [])]
+        metas = []
+        for d in dirs:
+            with open(os.path.join(model_dir, d, "bfsp_model_meta.json")) as f:
+                metas.append(json.load(f))
+        out = load_averaged_model(model_dir, manifest)
+        feature_fixes.adopt(metas)
+        return out
     model_path = booster_path(model_dir)
     meta_path = os.path.join(model_dir, "bfsp_model_meta.json")
 
@@ -305,6 +535,7 @@ def load_bfsp_model(model_dir: str) -> tuple[lgb.Booster, list[str], dict]:
     # trip drops it -- so the rule for turning its output back into a price is
     # pinned here, at the one point every caller of this loader goes through.
     attach_serving_rule(model, meta)
+    feature_fixes.adopt([meta])
 
     log.info("Loaded BFSP model (%d features, objective=%s, target=%s, trained through %s)",
              len(feature_cols), _objective(model, meta),
@@ -340,6 +571,40 @@ def betfair_card_fallback(target_date: date, why: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def repeated_card(card: pd.DataFrame, target_date: date, db_path: str = DB_PATH, days: int = 10, reader=None) -> str | None:
+    """The earlier day whose horses these are, if the card is an old one shown again; None for a real card.
+
+    horseracebase.com's page is not dated by the scrape: on 23 Dec 2026, a day with no racing, it still showed 22 Dec's
+    card and both runs priced it under the 23rd's date (ledger no-racing-1223). Half of a card having run on one day of the
+    last ten cannot happen on a real one. The results table is read, and for the last three days our own predictions too:
+    at 03:17 on the 23rd the table ended on the 21st. Never a reason to stop: a failure here says so and keeps the card."""
+    try:
+        from model.miss_memory import _s3_reader, horse_key
+        names = set(card["horse_name"].map(horse_key)) - {""}
+        if not names:
+            return None
+        share = {}
+        with sqlite3.connect(db_path) as conn:
+            ran = pd.read_sql_query("SELECT race_date, horse_name FROM race_results WHERE race_date >= ? AND race_date < ?", conn,
+                                    params=(str(target_date - timedelta(days=days)), str(target_date)))
+        for day, h in ran.groupby(ran["race_date"].astype(str).str[:10])["horse_name"]:
+            share[day] = len(names & set(h.map(horse_key))) / len(names)
+        for back in (1, 2, 3):
+            day = str(target_date - timedelta(days=back))
+            if day[5:] in ("12-24", "12-25"):     # no racing in Britain or Ireland: a card priced under it is Boxing Day's, shown early
+                continue
+            try:
+                p = (reader or _s3_reader)(day)
+                share[day] = max(share.get(day, 0.0), len(names & set(p["runner_name"].map(horse_key))) / len(names))
+            except Exception:  # noqa: BLE001 - no file that day, or no bucket: the results table alone is read
+                continue
+        # the first day it was shown: a card repeated for two days is in both days' predictions
+        return min((d for d, v in share.items() if v >= 0.5), default=None)
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"repeated card not checked: {e}")
+        return None
+
+
 def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     """Fetch today's race card from horseracebase.com; Betfair's recorded catalogue when it gives none.
     CARD_SOURCE=betfair reads Betfair's card without asking horseracebase.com (the fallback's check run)."""
@@ -365,6 +630,9 @@ def fetch_racecard_from_hrb(target_date: date) -> pd.DataFrame:
     runners = get_todays_runners(session, user_id, target_date)
     if runners is None or len(runners) == 0:
         return betfair_card_fallback(target_date, "no runners")
+    old = repeated_card(runners, target_date)
+    if old:
+        return betfair_card_fallback(target_date, f"the page still shows {old}'s card")
     return runners
 
 
@@ -435,6 +703,11 @@ def prepare_and_predict(
     # features either way for the one that does. A drop-in block the model reads
     # (model/blocks) switches on the engine blocks it is computed from.
     from model import blocks as drop_in
+    freshness = None
+    try:                                     # the results' lag behind the card, logged (review item C3); never fatal
+        freshness = results_freshness(historical_df["race_date"], target_date, target_runners)
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"results freshness not read: {e}")
     served_blocks = drop_in.used_by(feature_cols)
     engine = CustomMetricsEngine(**{**blocks_needed(feature_cols), **drop_in.engine_flags(served_blocks)})
 
@@ -460,6 +733,24 @@ def prepare_and_predict(
         # the card's own text and the horses', jockeys' and tracks' earlier rows.
         from model.card_enrich import enrich_card
         target_runners = enrich_card(target_runners, historical_df)
+        if "headgear" in target_runners.columns:
+            # the card's 'CkPcTT' as the table's 'CkPc TT' (the owner, 17 Dec 2026): the level the model was
+            # trained on and the horse's last run are written the table's way
+            from model.card_enrich import normalise_headgear
+            before = target_runners["headgear"]
+            target_runners["headgear"] = normalise_headgear(before, (vocab or {}).get("headgear"))
+            changed = int((before.astype("string").fillna("") != target_runners["headgear"].astype("string").fillna("")).sum())
+            if changed:
+                log.info(f"headgear: {changed} card runners rewritten to the results table's wording")
+        if feature_fixes.active():
+            # FA-02 (1130 switch, off by default): these rows are the card's, their weight as printed (before the
+            # claim); a block trained on the card's weight reads them as they are and the table's rows with the
+            # claim put back (model/blocks/handicap_angles.py)
+            from model.card_enrich import _as_table_parts
+            if _as_table_parts(None)[1]:
+                raise ValueError("ASHCROFT_FEATURE_FIXES=1130 reads the card's weight as printed: CARD_AS_TABLE's "
+                                 "weight part (after the claim) contradicts it; serve CARD_AS_TABLE=stall")
+            target_runners[feature_fixes.CARD_ROW] = 1.0
 
         # Ensure compatible schemas
         for col in historical_df.columns:
@@ -472,6 +763,13 @@ def prepare_and_predict(
         full_df = pd.concat(
             [historical_df, target_runners], ignore_index=True
         )
+
+    # the all-weather correction's inputs (model/aw_member.py), from the raw columns before the engine adds its
+    # features (the job's peak memory is the engine's); None, and nothing applied, unless AW_MEMBER_FILE is set
+    from model import aw_member
+    aw_prepared = aw_member.prepare(
+        full_df, (pd.to_datetime(full_df["race_date"]).dt.strftime("%Y-%m-%d") == str(target_date)).to_numpy(),
+        db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
 
     # Calculate all custom metrics on the full dataset
     log.info("Calculating all custom metrics...")
@@ -500,9 +798,18 @@ def prepare_and_predict(
     log.info(f"Predicting BFSP for {len(target_df)} runners on {target_date}")
 
     # Ensure all features exist
+    not_built = [col for col in feature_cols if col not in target_df.columns]
     for col in feature_cols:
         if col not in target_df.columns:
             target_df[col] = np.nan
+    global LAST_SERVING_CHECKS
+    try:                                     # said loudly and written down (MS-3, MS-4, BF-3); never changes a price
+        LAST_SERVING_CHECKS = serving_checks(target_df, feature_cols, model, not_built, freshness)
+        report_serving_checks(LAST_SERVING_CHECKS, target_date, os.environ.get(SERVING_CHECKS_ENV) or None,
+                              (os.environ.get("GITHUB_STEP_SUMMARY") if os.environ.get(SERVING_CHECKS_ENV) else None))
+    except Exception as e:  # noqa: BLE001
+        LAST_SERVING_CHECKS = None
+        log.warning(f"serving checks not made: {e}")
 
     # One price, one probability, race book = 1. See model/bfsp_model.py.
     #
@@ -511,8 +818,34 @@ def prepare_and_predict(
     # a bias the normalisation had already removed. The calibrator is out of
     # the serving path entirely now, in every script, so live, training and
     # evaluation quote the same number.
+    try:                                     # a NaN the trees would read as 0.0, where 0.0 is no value they saw
+        target_df, filled = fill_never_missing(target_df, model)
+        if filled:
+            log.warning("NaN on the card filled from the race where the trees read it as 0.0 outside their range: "
+                        + ", ".join(f"{k} {v}" for k, v in filled.items()))
+            if LAST_SERVING_CHECKS is not None:
+                LAST_SERVING_CHECKS["nan_filled"] = filled
+    except Exception as e:  # noqa: BLE001 - never a reason not to serve
+        log.warning(f"never-missing fill not made: {e}")
     target_df = predict_prices(model, target_df, feature_cols, race_col="raceid")
+    # the booster's own price, before the race's book: OUTPUT_COLS' predicted_bfsp_raw is the price level's column, and
+    # update_for_non_runners would read this one as that and put it in predicted_bfsp's place
+    target_df = target_df.drop(columns=["predicted_bfsp_raw"], errors="ignore")
     target_df["predicted_bfsp_norm"] = target_df["predicted_bfsp"]
+    # the miss memory (model/miss_memory.py; ledger memory-layer-1224): OFF unless MISS_MEMORY_FILE names its
+    # coefficients; its price is written beside ours, and takes its place only with MISS_MEMORY_REPLACE=yes
+    from model import miss_memory
+    target_df = miss_memory.maybe_apply(target_df, db=os.environ.get("ASHCROFT_DB", "horse_racing.db"))
+    _say_memory_missing(target_df, target_date)
+    # the residual member (model/residual_member.py; ledger residual-member-1224), on the price with the memory: OFF
+    # unless RESIDUAL_MEMBER_FILE names its meta file; it takes our price's place only with RESIDUAL_MEMBER_REPLACE=yes
+    from model import residual_member
+    target_df = residual_member.maybe_apply(target_df)
+    # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction"):
+    # all-weather rows only, OFF unless AW_MEMBER_FILE names its meta file; a failure leaves every price as it was
+    target_df = aw_member.maybe_apply(target_df, miss_memory.aw_for(target_df, aw_prepared))
+    if LAST_SERVING_CHECKS is not None:
+        target_df.attrs["serving_checks"] = LAST_SERVING_CHECKS
 
     # If actual BFSP is available, compute edge
     if "bfsp" in target_df.columns:
@@ -544,7 +877,38 @@ OUTPUT_COLS = [
     "official_rating", "pounds", "horse_age", "days_since_lr", "headgear", "odds",
     "predicted_bfsp", "predicted_win_prob_norm", "model_rank",
     "actual_bfsp", "bfsp_diff_pct", "value_edge", "placing_numerical",
+    "predicted_bfsp_level", "predicted_bfsp_raw",      # only with a price level (with_price_level); default off
+    "predicted_bfsp_pre_aw", "aw_factor",              # only with the all-weather correction (model/aw_member.py)
+    "predicted_bfsp_memory", "predicted_bfsp_pre_memory",        # only with the miss memory (model/miss_memory.py)
+    "predicted_bfsp_residual", "predicted_bfsp_pre_residual",    # only with the residual member (model/residual_member.py)
 ]
+
+#: The price level (model/price_level.py; ledger price-level-1130): OFF unless a fitted file is named. With one,
+#: the levelled price is written to its own column, predicted_bfsp_level, and predicted_bfsp is left as it was;
+#: only with PRICE_LEVEL_REPLACE=yes (or --price-level-replace) does the level take predicted_bfsp's place, the
+#: book-1 price kept in predicted_bfsp_raw. The probability and the rank stay the book-1 model's either way.
+PRICE_LEVEL_ENV = "PRICE_LEVEL_FILE"
+PRICE_LEVEL_REPLACE_ENV = "PRICE_LEVEL_REPLACE"
+
+
+def with_price_level(predictions: pd.DataFrame, level_file: str | None = None,
+                     replace: bool = False) -> pd.DataFrame:
+    """The predictions with the price level's column added (model/price_level.apply), or unchanged when no level
+    file is named. ``replace`` also writes the level into predicted_bfsp, keeping the book-1 price beside."""
+    if not level_file:
+        return predictions
+    from model import price_level
+    cal = price_level.load(level_file)
+    out = predictions.copy()
+    raw = out["predicted_bfsp_raw"] if "predicted_bfsp_raw" in out.columns else out["predicted_bfsp"]
+    out["predicted_bfsp_level"] = price_level.apply(raw, cal)
+    if replace:
+        out["predicted_bfsp_raw"] = raw
+        out["predicted_bfsp"] = out["predicted_bfsp_level"]
+    log.info(f"price level {level_file} ({cal['mode']}, a {float(cal['a']):+.4f}, b {float(cal.get('b', 0)):+.4f}): "
+             f"predicted_bfsp_level written" + ("; predicted_bfsp replaced by it" if replace else
+                                                "; predicted_bfsp unchanged"))
+    return out
 
 
 def with_model_rank(predictions: pd.DataFrame) -> pd.DataFrame:
@@ -622,20 +986,42 @@ def without_non_runners(predictions: pd.DataFrame, card: pd.DataFrame):
         p = p / p.groupby(r).transform("sum")
         out.loc[hit, "predicted_win_prob_norm"] = p
         out.loc[hit, "predicted_bfsp"] = 1.0 / p
+        if "aw_factor" in out.columns:                 # the all-weather correction read again off the new book
+            fac = pd.to_numeric(out.loc[hit, "aw_factor"], errors="coerce").fillna(1.0)
+            out.loc[hit, "predicted_bfsp_pre_aw"] = 1.0 / p
+            out.loc[hit, "predicted_bfsp"] = (1.0 / p) * fac
+        for col in ("predicted_bfsp_memory", "predicted_bfsp_pre_memory", "predicted_bfsp_residual",
+                    "predicted_bfsp_pre_residual"):                              # the prices kept beside it: the book too
+            if col in out.columns:
+                q = 1.0 / pd.to_numeric(out.loc[hit, col], errors="coerce")
+                out.loc[hit, col] = q.groupby(r).transform("sum") / q
+        for col in ("predicted_bfsp_level", "predicted_bfsp_raw"):     # stale; update_for_non_runners re-levels
+            if col in out.columns:
+                out.loc[hit, col] = np.nan
         if "number_of_runners" in out.columns:
             out.loc[hit, "number_of_runners"] = r.map(r.value_counts())
         if "model_rank" in out.columns:
-            out.loc[hit, "model_rank"] = (1.0 / p).groupby(r).rank(method="min").astype(int)
+            out.loc[hit, "model_rank"] = out.loc[hit, "predicted_bfsp"].groupby(r).rank(method="min").astype(int)      # the final price, as with_model_rank
     return out.reset_index(drop=True), non_runners, unpriced.reset_index(drop=True)
 
 
-def update_for_non_runners(base_csv: str, output_csv: str, card: pd.DataFrame) -> pd.DataFrame:
+def update_for_non_runners(base_csv: str, output_csv: str, card: pd.DataFrame,
+                           level_file: str | None = None, level_replace: bool = False) -> pd.DataFrame:
     """Write base_csv's predictions without the runners the card no longer lists (without_non_runners),
     and beside them <output>_non_runners.csv, the runners taken out. Returns the non-runners."""
     base = pd.read_csv(base_csv, dtype={"race_time": str})
     card = card.copy()
     card["race_time"] = card["race_time"].astype(str)
+    replaced = "predicted_bfsp_raw" in base.columns
+    if replaced:                     # the book-1 price is the one re-normalised; the level is read off it again
+        base["predicted_bfsp"] = base["predicted_bfsp_raw"]
+        base = base.drop(columns=["predicted_bfsp_raw"])
     out, nr, unpriced = without_non_runners(base, card)
+    if "predicted_bfsp_level" in out.columns:
+        out = out.drop(columns=["predicted_bfsp_level"])
+        if not level_file:
+            log.warning("the earlier run carried a price level; none is named now, so the level column is not written")
+    out = with_price_level(out, level_file, level_replace or replaced)
     out.to_csv(output_csv, index=False)
     nr_csv = os.path.splitext(output_csv)[0] + "_non_runners.csv"
     nr.to_csv(nr_csv, index=False)
@@ -836,6 +1222,42 @@ def format_predictions(predictions: pd.DataFrame, target_date: date) -> str:
 # CLI
 # ---------------------------------------------------------------------------
 
+#: results more than this many days behind the card are flagged (a day's results load overnight; 2 covers a late load)
+FRESHNESS_DAYS = 2
+
+
+def results_freshness(history_dates, target_date, card=None, max_days: int = FRESHNESS_DAYS) -> dict:
+    """How far the results behind the card's features lag the card (the owner's review of 20 Nov 2026, item C3).
+
+    Every form feature reads the results table; when it stops (horseracebase.com paused downloads from 17 Nov 2026)
+    the card is priced as if no horse had run since. The price is made either way; this says so in the log, once, at
+    WARNING, with the runners whose last run (the card's days since its last run, where it carries one) falls in the
+    gap, so the gap is seen on the day and not a week later. Nothing is changed. The figures go on to the serving
+    checks (`serving_checks`: the sidecar and the job summary, MS-4); the gap also shortens every trainer's and
+    jockey's 14 and 30-day window, for every runner, not only those that have run since."""
+    last = pd.to_datetime(pd.Series(history_dates), errors="coerce").max()
+    target = pd.Timestamp(target_date)
+    out = {"last_result_day": None if pd.isna(last) else str(last.date()), "target": str(target.date()),
+           "gap_days": None, "runners_in_gap": None, "runners": None if card is None else int(len(card))}
+    if pd.isna(last):
+        log.warning("RESULTS FRESHNESS: no results in the history")
+        return out
+    gap = int((target - last.normalize()).days)
+    out["gap_days"] = gap
+    col = next((c for c in ("days_since_lr", "days_since_last_run", "dslr") if card is not None and c in card.columns),
+               None)
+    if col is not None:
+        dslr = pd.to_numeric(card[col], errors="coerce")
+        out["runners_in_gap"] = int((dslr < gap).sum())
+    msg = (f"RESULTS FRESHNESS: results end {out['last_result_day']}, the card is {out['target']}: {gap} days"
+           + ("" if out["runners_in_gap"] is None else
+              f"; {out['runners_in_gap']} of {out['runners']} runners have run since (their latest run is in no feature)")
+           + ("; every trainer's and jockey's 14 and 30-day window is short for every runner"
+              if gap > max_days else ""))
+    (log.warning if gap > max_days else log.info)(msg)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Generate BFSP predictions for today's races"
@@ -884,7 +1306,20 @@ def main():
         help="With --non-runners: the card as it stands from a file, a racecard CSV or the HTML card page "
              "(predict-now's probe_card saves it), in place of a fetch from HRB",
     )
+    parser.add_argument(
+        "--price-level", type=str, default=os.environ.get(PRICE_LEVEL_ENV) or None, metavar="JSON",
+        help="a fitted price level (model/price_level.py): adds predicted_bfsp_level to --output-csv. "
+             f"Default off (or ${PRICE_LEVEL_ENV})",
+    )
+    parser.add_argument(
+        "--price-level-replace", action="store_true",
+        default=(os.environ.get(PRICE_LEVEL_REPLACE_ENV, "").strip().lower() in ("1", "yes", "true")),
+        help="with --price-level: write the level into predicted_bfsp too (the book-1 price kept in "
+             f"predicted_bfsp_raw). Default off (or ${PRICE_LEVEL_REPLACE_ENV}=yes)",
+    )
     args = parser.parse_args()
+    if args.price_level_replace and not args.price_level:
+        parser.error("--price-level-replace needs --price-level (or PRICE_LEVEL_FILE)")
 
     target_date = (
         date.fromisoformat(args.date) if args.date else date.today()
@@ -902,7 +1337,7 @@ def main():
         if len(card) == 0:
             log.error("No card to check the predictions against")
             sys.exit(1)
-        update_for_non_runners(args.non_runners, args.output_csv, card)
+        update_for_non_runners(args.non_runners, args.output_csv, card, args.price_level, args.price_level_replace)
         return
 
     if not os.path.exists(args.db):
@@ -949,7 +1384,7 @@ def main():
             print(report)
 
             if args.output_csv:
-                out = with_model_rank(combined)
+                out = with_price_level(with_model_rank(combined), args.price_level, args.price_level_replace)
                 out[[c for c in OUTPUT_COLS if c in out.columns]].to_csv(args.output_csv, index=False)
                 log.info(f"Saved predictions to {args.output_csv}")
         else:
@@ -1013,9 +1448,13 @@ def main():
 
     # Save to CSV if requested
     if args.output_csv:
-        out = with_model_rank(predictions)
+        out = with_price_level(with_model_rank(predictions), args.price_level, args.price_level_replace)
         out[[c for c in OUTPUT_COLS if c in out.columns]].to_csv(args.output_csv, index=False)
         log.info(f"Saved predictions to {args.output_csv}")
+        if LAST_SERVING_CHECKS is not None and not os.environ.get(SERVING_CHECKS_ENV):
+            # beside the predictions, never in them: the CSV's columns, which the trader reads, are unchanged
+            report_serving_checks(LAST_SERVING_CHECKS, target_date,
+                                  os.path.splitext(args.output_csv)[0] + "_serving_checks.json")
 
 
 if __name__ == "__main__":

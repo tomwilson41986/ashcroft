@@ -33,6 +33,11 @@ runners, decayed over three years, shrunk to zero by twenty runners:
 s is the run's normalised finishing position (a non-finisher 0) less the mean position of earlier runners at
 its price (model/blocks/_resid.py).
 Earlier days only for every record; today's prize, mark and trip are the card's.
+
+Under ASHCROFT_FEATURE_FIXES=1224 (with D8, the feature review of 24 Dec 2026) the yard's record with a move is read
+against all runners making that move, by a strength fitted before FIT_UNTIL, and is NaN when the move is not made, so
+0 is an ordinary yard and nothing else (pl_tr_cycle_s, where every runner is at some stage, stays as it is); and
+pl_cycle_s is against the horse's runs at the OTHER points of a campaign, shrunk by K_CYCLE runs, NaN with none.
 """
 
 from __future__ import annotations
@@ -40,7 +45,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.blocks._resid import price_residual
+from model.blocks.pedigree_bayes import FIT_UNTIL, _fit_k
 from model.freshness_features import _Days, _col
 from model.race_shape import DIST_BANDS, asof_decayed_mean, bands, day_index, race_key
 
@@ -50,8 +57,9 @@ FEATURES = ["pl_prize_vs_usual", "pl_prize_vs_last", "pl_prize_rank_tr", "pl_mar
             "pl_tr_trip_up_s", "pl_tr_trip_down_s"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "trainer", "prize_money", "official_rating",
-         "dist_furlongs", "placing_numerical", "number_of_runners", "bfsp"]
+         "dist_furlongs", "placing_numerical", "number_of_runners", "bfsp", "race_type", "surface_type"]
 K = 20.0
+K_CYCLE = 10.0
 HALF = 1095.0
 BREAK_DAYS = 60
 REPEAT_WINDOW = 30
@@ -59,6 +67,7 @@ YEAR = 365.0
 MIN_AGO = 300
 # the test history is 60 days long: a "year" of 20 days exercises the repeat reading (mechanics only)
 TEST_REACH = {"YEAR": 20.0, "MIN_AGO": 15, "REPEAT_WINDOW": 4}
+READS += ["race_type"]                  # D11 (1224 switch): the pool a mark belongs to
 
 
 def _codes(s: pd.Series) -> np.ndarray:
@@ -107,6 +116,13 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     mark = pd.to_numeric(_col(df, "official_rating"), errors="coerce").to_numpy(float)
     mark = np.where(mark > 0, mark, np.nan)
     m1, m2, m3 = (H.to_rows(back(mark, j)) for j in (1, 2, 3))
+    from model import feature_fixes
+    if feature_fixes.review():              # D11: the last three RATED runs in today's pool (Flat with aw, or jumps)
+        from model.form_windows import jumps_pool
+        R = _Days(np.where((horse >= 0) & np.isfinite(mark), horse * 2 + jumps_pool(df), -1), day)
+        rb = R.per_block(mark)
+        m1, m2, m3 = (R.to_rows(np.where(R.valid & (R.pos >= j), rb[np.clip(np.arange(len(rb)) - j, 0, None)], np.nan))
+                      for j in (1, 2, 3))
     cols["pl_mark_d1"] = mark - m1
     hi3 = np.fmax(np.fmax(m1, m2), m3)
     cols["pl_mark_d3"] = mark - hi3
@@ -124,6 +140,11 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     at, at_n = asof_decayed_mean(_key(horse, cyc_i), day, s, _key(horse, cyc_i), day)
     allm, all_n = asof_decayed_mean(horse, day, s, horse, day)
     cols["pl_cycle_s"] = np.where((at_n > 0) & (all_n > 0), at - allm, np.nan)
+    if feature_fixes.review():                                  # D8: like with like, and shrunk
+        on = all_n - at_n
+        with np.errstate(invalid="ignore", divide="ignore"):
+            cols["pl_cycle_s"] = np.where((at_n > 0) & (on > 0), (at - (allm * all_n - at * at_n) / on) * at_n / (at_n + K_CYCLE),
+                                          np.nan)
 
     # back for a race it ran in before: this course and trip band, within REPEAT_WINDOW days of the date, 300+ days ago
     dist = pd.to_numeric(_col(df, "dist_furlongs"), errors="coerce").to_numpy(float)
@@ -150,6 +171,12 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
 
     def yard(flag, cell=None):
         key = trainer if cell is None else _key(trainer, cell)
+        if feature_fixes.review() and cell is None:             # D8: against every yard's runners making the move
+            v, one = np.where(flag, s, np.nan), np.zeros(len(df), dtype=np.int64)
+            every, _ = asof_decayed_mean(one, day, v, one, day, halflife_days=HALF)
+            m, cnt = asof_decayed_mean(key, day, v, key, day, halflife_days=HALF)
+            k, _ = _fit_k(key, v - every, day < int(np.datetime64(FIT_UNTIL, "D").astype(np.int64)), K)
+            return np.where(flag & (key >= 0) & np.isfinite(every), np.nan_to_num(m - every) * cnt / (cnt + k), np.nan)
         m, cnt = asof_decayed_mean(key, day, np.where(flag, s, np.nan), key, day, halflife_days=HALF)
         return np.where(flag, np.nan_to_num(m) * np.nan_to_num(cnt) / (np.nan_to_num(cnt) + K), 0.0)
 

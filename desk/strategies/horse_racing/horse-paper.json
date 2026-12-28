@@ -15,7 +15,7 @@
   "stop_keys": [
     "trading/STOP"
   ],
-  "kill_switch_fails": "open",
+  "kill_switch_fails": "safe",
   "dashboard_ids": [
     "horse-paper"
   ],

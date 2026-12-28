@@ -7,13 +7,15 @@ form") version is the one fixed point of
     rating = the mean, over its runs, of (how far above the field's average it ran) + (the field's average rating)
 
 which is solved here for every entity together, on the races of the WINDOW days before each snapshot (every
-SNAP_DAYS; a race weighted 2^(-age / HALF); each rating shrunk to zero by K runs), so a row reads only earlier
-days. With n runners, a run d above its field's mean, and the rivals' mean rating f:  rating <- f + d x n / (n - 1).
+SNAP_DAYS from 1 January 2018, _origin.py; a race weighted 2^(-age / HALF); each rating shrunk to zero by K runs),
+so a row reads only earlier days. With n runners, a run d above its field's mean, and the rivals' mean rating f:
+rating <- f + d x n / (n - 1).
 
 The same engine for four metrics and four kinds of entity:
 
     metric   n   normalised finishing position (a non-finisher 0)
-             c   the capped margin (1 the winner, falling by tanh to 0 at about fifteen lengths)
+             c   the capped margin (1 the winner, falling by tanh to 0 at about fifteen lengths; a finisher whose
+                 margin is not known has no reading)
              t   the time figure, in pounds (model/blocks/time_figure.py)
              x   the log of the runner's share of the Betfair SP book: the market's own view, closed the same way
     entity   h the horse, tr the trainer, jk the jockey, sr the sire
@@ -30,7 +32,9 @@ import numpy as np
 import pandas as pd
 
 from model.blocks import time_figure as _tf
+from model.blocks._origin import snapshots
 from model.freshness_features import _Days, _col
+from model.perf_figures import parse_beaten_lengths
 from model.race_shape import day_index, race_key
 
 METRICS = ("n", "c", "t", "x")
@@ -46,12 +50,32 @@ K = 5.0
 ITERS = 40
 DAMP = 0.5
 LIMIT = 15.0
-TEST_REACH = {"SNAP_DAYS": 5, "WINDOW": 60, "HALF": 30.0, "ITERS": 20}
+TEST_REACH = {"SNAP_DAYS": 3, "WINDOW": 60, "HALF": 30.0, "ITERS": 20}      # 3: see mm_ratings
 
 
 def _codes(s: pd.Series) -> np.ndarray:
     t = s.fillna("").astype(str).str.strip().str.lower()
     return np.where(t.isin(["", "nan", "none"]).to_numpy(), -1, pd.factorize(t, sort=True)[0]).astype(np.int64)
+
+
+def capped_margin(df: pd.DataFrame, limit: float) -> np.ndarray:
+    """Each run's margin as 1 - tanh(lengths behind / limit): 1 the winner, a non-finisher 0. The lengths are the
+    matrix's (LB) or read by the same parser ("1/2" and "nk" are margins, not blanks); a finisher without one is NaN,
+    left out rather than beaten out of sight."""
+    pos = pd.to_numeric(_col(df, "placing_numerical"), errors="coerce").to_numpy(float)
+    n = pd.to_numeric(_col(df, "number_of_runners"), errors="coerce").to_numpy(float)
+    lb = (pd.to_numeric(df["LB"], errors="coerce") if "LB" in df.columns
+          else _col(df, "total_dst_bt").map(parse_beaten_lengths)).to_numpy(float)
+    lb = np.where(pos == 1, 0.0, np.maximum(lb, 0.0))
+    return np.where(np.isfinite(pos) & (pos >= 1), 1.0 - np.tanh(lb / limit), np.where(n > 1, 0.0, np.nan))
+
+
+def per_day(H: _Days, values, race: np.ndarray) -> np.ndarray:
+    """One value a horse's day: a horse down twice on one day gives its first race's by race key (the first with a
+    reading), whatever order the rows are in."""
+    v = np.asarray(values, dtype=float)
+    o = np.lexsort((v, race))
+    return pd.Series(v[o]).groupby(H.inv[o]).first().reindex(range(len(H.u))).to_numpy(float)
 
 
 def solve(race, ent, y, w, size):
@@ -87,9 +111,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     codes = {e: _codes(_col(df, col)) for e, col in ENTITIES}
     pos = pd.to_numeric(_col(df, "placing_numerical"), errors="coerce").to_numpy(float)
     n = pd.to_numeric(_col(df, "number_of_runners"), errors="coerce").to_numpy(float)
-    lb = pd.to_numeric(_col(df, "total_dst_bt"), errors="coerce").to_numpy(float)
     fin = np.isfinite(pos) & (pos >= 1)
-    lb = np.where(pos == 1, 0.0, np.where(fin & np.isfinite(lb), np.maximum(lb, 0.0), np.nan))
     bsp = pd.to_numeric(_col(df, "bfsp"), errors="coerce").to_numpy(float)
     priced = np.isfinite(bsp) & (bsp > 1.0)
     inv = pd.Series(np.where(priced, 1.0 / np.where(priced, bsp, 1.0), 0.0), index=df.index)
@@ -97,16 +119,15 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     with np.errstate(invalid="ignore", divide="ignore"):
         metric = {
             "n": np.where(fin & (n > 1), np.clip((n - pos) / (n - 1), 0.0, 1.0), np.where(n > 1, 0.0, np.nan)),
-            "c": np.where(fin, 1.0 - np.tanh(np.where(np.isfinite(lb), lb, LIMIT * 3) / LIMIT), np.where(n > 1, 0.0, np.nan)),
+            "c": capped_margin(df, LIMIT),
             "t": np.asarray(_tf.figures(df)["fig"], dtype=float),
             "x": np.where(priced & (tot > 0), np.log(inv.to_numpy() / np.where(tot > 0, tot, 1.0)), np.nan)}
 
     out = {(m, e): np.full(len(df), np.nan) for m in METRICS for e, _ in ENTITIES}
     ok = day >= 0
     if ok.any():
-        d0, d1 = int(day[ok].min()), int(day[ok].max())
         sizes = {e: int(c.max()) + 1 if len(c) and c.max() >= 0 else 1 for e, c in codes.items()}
-        for snap in range(d0 + SNAP_DAYS, d1 + 1, SNAP_DAYS):
+        for snap in snapshots(day, SNAP_DAYS):
             tr = np.flatnonzero(ok & (day < snap) & (day >= snap - WINDOW))
             te = ok & (day >= snap) & (day < snap + SNAP_DAYS)
             if not len(tr) or not te.any():
@@ -131,7 +152,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
         cols[f"cf_{m}_h_z"] = z.replace([np.inf, -np.inf], np.nan).to_numpy(float)
         field = g.transform("mean").to_numpy(float)
         cols[f"cf_{m}_field"] = field
-        fb = H.per_block(field)
+        fb = per_day(H, field, race)
         cols[f"cf_{m}_field_l1"] = H.to_rows(np.where(has_prev, fb[prev], np.nan)) - field
     new = pd.DataFrame(cols, index=df.index)[FEATURES]
     return pd.concat([df.drop(columns=[c for c in FEATURES if c in df.columns]), new], axis=1)

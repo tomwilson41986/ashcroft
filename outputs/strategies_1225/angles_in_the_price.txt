@@ -1,0 +1,6 @@
+mean of log(our price / SP): above zero = the market makes them shorter than we do; 90% by day; folds 1 to 4
+every runner                               118,558 | gate_fxhm_mem -0.0779 (-0.0814 to -0.0745) | v2_mem -0.0276 (-0.0306 to -0.0246)
+steamed 25%+ last time and lost             11,998 | gate_fxhm_mem -0.0723 (-0.0794 to -0.0653) | v2_mem -0.0363 (-0.0430 to -0.0296)
+steamed in the last two runs, lost both      1,550 | gate_fxhm_mem -0.0660 (-0.0824 to -0.0495) | v2_mem -0.0411 (-0.0562 to -0.0263)
+back within 7 days                           4,629 | gate_fxhm_mem -0.0814 (-0.0910 to -0.0719) | v2_mem -0.0421 (-0.0507 to -0.0332)
+back within 7 days, same course              1,278 | gate_fxhm_mem -0.0649 (-0.0837 to -0.0463) | v2_mem -0.0262 (-0.0431 to -0.0088)

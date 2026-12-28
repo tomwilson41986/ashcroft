@@ -1,0 +1,893 @@
+{
+ "built_at": "2026-12-04T13:54:44Z",
+ "mode": "read",
+ "tag": "us-benter-hrnform-1205",
+ "columns": [
+  "p_bsp",
+  "spd_last_z",
+  "spd_best3_z",
+  "spd_none",
+  "days_since",
+  "runs",
+  "fin_last",
+  "surf_switch",
+  "dist_switch",
+  "tr_wr",
+  "jk_wr"
+ ],
+ "sample": {
+  "history_from": "2026-02-06",
+  "fit": [
+   "2026-05-01",
+   "2026-08-31"
+  ],
+  "score": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "untouched_from": "2026-12-01"
+ },
+ "archive": {
+  "result_rows": 232469,
+  "entry_rows": 282966,
+  "result_dates": [
+   "2025-09-06",
+   "2026-12-03"
+  ],
+  "result_rows_before_history_from": 76841,
+  "result_track_days_before_history_from": 1095,
+  "result_rows_from_untouched_from": 1586
+ },
+ "headers": {
+  "pages": 14547,
+  "pages_without_a_body": 10954,
+  "pages_unreadable": 0,
+  "pages_with_a_header": 3574,
+  "header_rows": 32092
+ },
+ "history": {
+  "result_rows_in": 154042,
+  "dropped": {
+   "no horse name, race or date": 0,
+   "the name twice in one race": 0
+  },
+  "starters_out": 154042,
+  "rows_in_minus_out_equals_dropped": true,
+  "races": 20564,
+  "track_days": 2311,
+  "tracks": 32,
+  "dates": [
+   "2026-02-06",
+   "2026-11-30"
+  ],
+  "placed_rows": 82184,
+  "with": {
+   "a speed figure": 74993,
+   "a trainer": 153893,
+   "a jockey": 153848,
+   "a sire": 153893,
+   "a distance": 154042,
+   "a surface": 153528,
+   "a class": 154042
+  },
+  "horses": 37313,
+  "a_name_twice_on_one_day": 2
+ },
+ "card": {
+  "runners": 183351,
+  "races": 21095,
+  "track_days": 2353,
+  "dates": [
+   "2026-02-06",
+   "2026-11-30"
+  ],
+  "duplicates": 0
+ },
+ "leak_check": [
+  {
+   "day": "2026-03-14",
+   "result_rows_scrambled": 750,
+   "card_runners_that_day": 863,
+   "moved_that_day": 0,
+   "card_runners_in_the_days_after": 24814,
+   "moved_in_the_days_after": 14039,
+   "ok": true,
+   "scramble_is_live": true
+  },
+  {
+   "day": "2026-06-13",
+   "result_rows_scrambled": 861,
+   "card_runners_that_day": 979,
+   "moved_that_day": 0,
+   "card_runners_in_the_days_after": 26508,
+   "moved_in_the_days_after": 16278,
+   "ok": true,
+   "scramble_is_live": true
+  },
+  {
+   "day": "2026-10-17",
+   "result_rows_scrambled": 817,
+   "card_runners_that_day": 986,
+   "moved_that_day": 0,
+   "card_runners_in_the_days_after": 31536,
+   "moved_in_the_days_after": 17734,
+   "ok": true,
+   "scramble_is_live": true
+  }
+ ],
+ "targets_rows_before_the_untouched_month": 2378221,
+ "join": {
+  "betfair_rows_in_the_window": 146260,
+  "dates": [
+   "2026-02-06",
+   "2026-12-01 (not included)"
+  ],
+  "betfair_rows_without_a_bsp_dropped": 1,
+  "duplicate_betfair_runners": 0,
+  "betfair_runners": 146259,
+  "betfair_races": 20014,
+  "runners_joined": 131145,
+  "races_joined_whole": 17695,
+  "races_dropped": {
+   "track has no HRN slug": 2302,
+   "no HRN card for the track that day": 0,
+   "more than one Betfair market for the race": 2,
+   "race not on the HRN card": 7,
+   "a runner not on the HRN card": 8
+  },
+  "runners_dropped": {
+   "track has no HRN slug": 14978,
+   "no HRN card for the track that day": 0,
+   "more than one Betfair market for the race": 15,
+   "race not on the HRN card": 59,
+   "a runner not on the HRN card": 62
+  },
+  "races_in_minus_joined_equals_dropped": true,
+  "runner_name_match_on_covered_track_days": 0.9994,
+  "race_join_rate": 0.8841,
+  "by_track": [
+   {
+    "betfair_track": "Gulfstream Park",
+    "hrn_slug": "gulfstream-park",
+    "races": 1390,
+    "runners": 9891,
+    "track_days": 142,
+    "track_days_with_a_card": 142,
+    "runners_on_the_card": 9891,
+    "races_joined_whole": 1390,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Philadelphia",
+    "hrn_slug": "parx-racing",
+    "races": 1148,
+    "runners": 7988,
+    "track_days": 122,
+    "track_days_with_a_card": 122,
+    "runners_on_the_card": 7988,
+    "races_joined_whole": 1148,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Charles Town",
+    "hrn_slug": "charles-town",
+    "races": 1109,
+    "runners": 7817,
+    "track_days": 133,
+    "track_days_with_a_card": 133,
+    "runners_on_the_card": 7799,
+    "races_joined_whole": 1107,
+    "race_join_rate": 0.9982
+   },
+   {
+    "betfair_track": "Woodbine",
+    "hrn_slug": "woodbine",
+    "races": 1060,
+    "runners": 7815,
+    "track_days": 116,
+    "track_days_with_a_card": 116,
+    "runners_on_the_card": 7808,
+    "races_joined_whole": 1056,
+    "race_join_rate": 0.9962
+   },
+   {
+    "betfair_track": "Horseshoe Indianapolis",
+    "hrn_slug": "horseshoe-indianapolis",
+    "races": 921,
+    "runners": 7213,
+    "track_days": 111,
+    "track_days_with_a_card": 111,
+    "runners_on_the_card": 7212,
+    "races_joined_whole": 920,
+    "race_join_rate": 0.9989
+   },
+   {
+    "betfair_track": "Mountaineer Park",
+    "hrn_slug": "mountaineer",
+    "races": 864,
+    "runners": 6063,
+    "track_days": 111,
+    "track_days_with_a_card": 111,
+    "runners_on_the_card": 6063,
+    "races_joined_whole": 864,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Laurel Park",
+    "hrn_slug": "laurel-park",
+    "races": 841,
+    "runners": 6025,
+    "track_days": 91,
+    "track_days_with_a_card": 91,
+    "runners_on_the_card": 6025,
+    "races_joined_whole": 841,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Churchill Downs",
+    "hrn_slug": "churchill-downs",
+    "races": 808,
+    "runners": 6626,
+    "track_days": 82,
+    "track_days_with_a_card": 82,
+    "runners_on_the_card": 6626,
+    "races_joined_whole": 808,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Santa Anita Park",
+    "hrn_slug": "santa-anita",
+    "races": 719,
+    "runners": 5281,
+    "track_days": 78,
+    "track_days_with_a_card": 78,
+    "runners_on_the_card": 5281,
+    "races_joined_whole": 719,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Finger Lakes",
+    "hrn_slug": "finger-lakes",
+    "races": 695,
+    "runners": 4655,
+    "track_days": 87,
+    "track_days_with_a_card": 87,
+    "runners_on_the_card": 4655,
+    "races_joined_whole": 695,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Penn National",
+    "hrn_slug": "penn-national",
+    "races": 684,
+    "runners": 3993,
+    "track_days": 94,
+    "track_days_with_a_card": 94,
+    "runners_on_the_card": 3993,
+    "races_joined_whole": 684,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Delaware Park",
+    "hrn_slug": "delaware-park",
+    "races": 613,
+    "runners": 4289,
+    "track_days": 73,
+    "track_days_with_a_card": 73,
+    "runners_on_the_card": 4289,
+    "races_joined_whole": 613,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Presque Isle Downs",
+    "hrn_slug": "presque-isle-downs",
+    "races": 557,
+    "runners": 3475,
+    "track_days": 71,
+    "track_days_with_a_card": 71,
+    "runners_on_the_card": 3475,
+    "races_joined_whole": 557,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Evangeline Downs",
+    "hrn_slug": "evangeline-downs",
+    "races": 551,
+    "runners": 4559,
+    "track_days": 64,
+    "track_days_with_a_card": 64,
+    "runners_on_the_card": 4559,
+    "races_joined_whole": 551,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Saratoga",
+    "hrn_slug": "saratoga",
+    "races": 524,
+    "runners": 4209,
+    "track_days": 50,
+    "track_days_with_a_card": 50,
+    "runners_on_the_card": 4207,
+    "races_joined_whole": 522,
+    "race_join_rate": 0.9962
+   },
+   {
+    "betfair_track": "Tampa Bay Downs",
+    "hrn_slug": "tampa-bay-downs",
+    "races": 520,
+    "runners": 4160,
+    "track_days": 57,
+    "track_days_with_a_card": 57,
+    "runners_on_the_card": 4160,
+    "races_joined_whole": 520,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Oaklawn Park",
+    "hrn_slug": "oaklawn-park",
+    "races": 505,
+    "runners": 4335,
+    "track_days": 50,
+    "track_days_with_a_card": 50,
+    "runners_on_the_card": 4335,
+    "races_joined_whole": 505,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Del Mar",
+    "hrn_slug": "del-mar",
+    "races": 412,
+    "runners": 3456,
+    "track_days": 45,
+    "track_days_with_a_card": 45,
+    "runners_on_the_card": 3456,
+    "races_joined_whole": 412,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Belmont Park",
+    "hrn_slug": "belmont-park",
+    "races": 407,
+    "runners": 3368,
+    "track_days": 45,
+    "track_days_with_a_card": 45,
+    "runners_on_the_card": 3368,
+    "races_joined_whole": 407,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Remington Park",
+    "hrn_slug": "remington-park",
+    "races": 385,
+    "runners": 2984,
+    "track_days": 42,
+    "track_days_with_a_card": 42,
+    "runners_on_the_card": 2984,
+    "races_joined_whole": 385,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Colonial Downs",
+    "hrn_slug": "colonial-downs",
+    "races": 380,
+    "runners": 2966,
+    "track_days": 43,
+    "track_days_with_a_card": 43,
+    "runners_on_the_card": 2966,
+    "races_joined_whole": 380,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Monmouth Park",
+    "hrn_slug": "monmouth-park",
+    "races": 380,
+    "runners": 2432,
+    "track_days": 48,
+    "track_days_with_a_card": 48,
+    "runners_on_the_card": 2432,
+    "races_joined_whole": 380,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Belterra Park",
+    "hrn_slug": null,
+    "races": 369,
+    "runners": 2066,
+    "track_days": 46,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Aqueduct",
+    "hrn_slug": "aqueduct",
+    "races": 361,
+    "runners": 2368,
+    "track_days": 43,
+    "track_days_with_a_card": 43,
+    "runners_on_the_card": 2368,
+    "races_joined_whole": 361,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Turf Paradise",
+    "hrn_slug": "turf-paradise",
+    "races": 353,
+    "runners": 2525,
+    "track_days": 55,
+    "track_days_with_a_card": 55,
+    "runners_on_the_card": 2514,
+    "races_joined_whole": 351,
+    "race_join_rate": 0.9943
+   },
+   {
+    "betfair_track": "Louisiana Downs",
+    "hrn_slug": null,
+    "races": 351,
+    "runners": 2368,
+    "track_days": 51,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Keeneland",
+    "hrn_slug": "keeneland",
+    "races": 325,
+    "runners": 2787,
+    "track_days": 34,
+    "track_days_with_a_card": 34,
+    "runners_on_the_card": 2786,
+    "races_joined_whole": 324,
+    "race_join_rate": 0.9969
+   },
+   {
+    "betfair_track": "Turfway Park",
+    "hrn_slug": "turfway-park",
+    "races": 289,
+    "runners": 2593,
+    "track_days": 29,
+    "track_days_with_a_card": 29,
+    "runners_on_the_card": 2593,
+    "races_joined_whole": 289,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Delta Downs",
+    "hrn_slug": "delta-downs",
+    "races": 274,
+    "runners": 2245,
+    "track_days": 31,
+    "track_days_with_a_card": 31,
+    "runners_on_the_card": 2245,
+    "races_joined_whole": 274,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Fair Grounds",
+    "hrn_slug": "fair-grounds",
+    "races": 265,
+    "runners": 2102,
+    "track_days": 29,
+    "track_days_with_a_card": 29,
+    "runners_on_the_card": 2102,
+    "races_joined_whole": 265,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Belmont At The Big A",
+    "hrn_slug": null,
+    "races": 257,
+    "runners": 1788,
+    "track_days": 28,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Fort Erie",
+    "hrn_slug": null,
+    "races": 211,
+    "runners": 1311,
+    "track_days": 31,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Canterbury Park",
+    "hrn_slug": null,
+    "races": 195,
+    "runners": 1157,
+    "track_days": 28,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Will Rogers Downs",
+    "hrn_slug": null,
+    "races": 193,
+    "runners": 1359,
+    "track_days": 22,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Prairie Meadows",
+    "hrn_slug": null,
+    "races": 192,
+    "runners": 1264,
+    "track_days": 28,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Hawthorne",
+    "hrn_slug": null,
+    "races": 155,
+    "runners": 887,
+    "track_days": 20,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Ellis Park",
+    "hrn_slug": "ellis-park",
+    "races": 146,
+    "runners": 1216,
+    "track_days": 16,
+    "track_days_with_a_card": 16,
+    "runners_on_the_card": 1179,
+    "races_joined_whole": 141,
+    "race_join_rate": 0.9658
+   },
+   {
+    "betfair_track": "Sunland Park",
+    "hrn_slug": null,
+    "races": 136,
+    "runners": 1072,
+    "track_days": 14,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Los Alamitos",
+    "hrn_slug": null,
+    "races": 100,
+    "runners": 678,
+    "track_days": 12,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Zia Park",
+    "hrn_slug": "zia-park",
+    "races": 90,
+    "runners": 651,
+    "track_days": 9,
+    "track_days_with_a_card": 9,
+    "runners_on_the_card": 651,
+    "races_joined_whole": 90,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Kentucky Downs",
+    "hrn_slug": "kentucky-downs",
+    "races": 81,
+    "runners": 825,
+    "track_days": 7,
+    "track_days_with_a_card": 7,
+    "runners_on_the_card": 825,
+    "races_joined_whole": 81,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Emerald Downs",
+    "hrn_slug": null,
+    "races": 67,
+    "runners": 434,
+    "track_days": 8,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Mountaineer",
+    "hrn_slug": "mountaineer",
+    "races": 55,
+    "runners": 369,
+    "track_days": 7,
+    "track_days_with_a_card": 7,
+    "runners_on_the_card": 369,
+    "races_joined_whole": 55,
+    "race_join_rate": 1.0
+   },
+   {
+    "betfair_track": "Lone Star Park",
+    "hrn_slug": null,
+    "races": 41,
+    "runners": 344,
+    "track_days": 5,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Lone Star",
+    "hrn_slug": null,
+    "races": 16,
+    "runners": 121,
+    "track_days": 2,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Prairie Medows",
+    "hrn_slug": null,
+    "races": 13,
+    "runners": 85,
+    "track_days": 2,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   },
+   {
+    "betfair_track": "Far Hills",
+    "hrn_slug": null,
+    "races": 6,
+    "runners": 44,
+    "track_days": 1,
+    "track_days_with_a_card": 0,
+    "runners_on_the_card": 0,
+    "races_joined_whole": 0,
+    "race_join_rate": 0.0
+   }
+  ]
+ },
+ "coverage_by_fold": {
+  "fit": {
+   "races": 7179,
+   "runners": 52050,
+   "share_with_an_earlier_run": 0.8373,
+   "share_with_a_last_figure": 0.6826,
+   "share_with_a_figure_in_the_last_3": 0.6651,
+   "share_today_surface_printed": 0.9952,
+   "share_today_distance_printed": 1.0,
+   "share_last_surface_known": 0.8335,
+   "share_trainer_with_an_earlier_run": 0.99,
+   "share_jockey_with_an_earlier_run": 0.9953,
+   "median_earlier_runs": 2.0,
+   "median_trainer_runs": 57.0,
+   "median_jockey_runs": 173.0,
+   "races_with_two_or_more_last_figures": 6728
+  },
+  "history only (before the fit fold)": {
+   "races": 4656,
+   "runners": 34844,
+   "share_with_an_earlier_run": 0.5409,
+   "share_with_a_last_figure": 0.3564,
+   "share_with_a_figure_in_the_last_3": 0.3557,
+   "share_today_surface_printed": 0.9957,
+   "share_today_distance_printed": 1.0,
+   "share_last_surface_known": 0.5388,
+   "share_trainer_with_an_earlier_run": 0.9327,
+   "share_jockey_with_an_earlier_run": 0.9647,
+   "median_earlier_runs": 1.0,
+   "median_trainer_runs": 15.0,
+   "median_jockey_runs": 51.0,
+   "races_with_two_or_more_last_figures": 2982
+  },
+  "score": {
+   "races": 5860,
+   "runners": 44251,
+   "share_with_an_earlier_run": 0.8874,
+   "share_with_a_last_figure": 0.7593,
+   "share_with_a_figure_in_the_last_3": 0.7204,
+   "share_today_surface_printed": 0.9974,
+   "share_today_distance_printed": 1.0,
+   "share_last_surface_known": 0.8855,
+   "share_trainer_with_an_earlier_run": 0.9943,
+   "share_jockey_with_an_earlier_run": 0.9962,
+   "median_earlier_runs": 4.0,
+   "median_trainer_runs": 103.0,
+   "median_jockey_runs": 304.0,
+   "races_with_two_or_more_last_figures": 5596
+  }
+ },
+ "prepare": {
+  "races_in": 17695,
+  "runners_in": 131145,
+  "runners_without_a_bsp_dropped": 0,
+  "dropped_races": {
+   "no runner with a BSP": 0,
+   "a runner without the block's columns": 0,
+   "no winner in the Betfair result": 1,
+   "dead heat (more than one winner)": 33
+  },
+  "races_out": 17661,
+  "runners_out": 130871,
+  "races_in_minus_out_equals_dropped": true
+ },
+ "spec": {
+  "fit": [
+   "2026-05-01",
+   "2026-08-31"
+  ],
+  "score": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "columns": [
+   "p_bsp",
+   "spd_last_z",
+   "spd_best3_z",
+   "spd_none",
+   "days_since",
+   "runs",
+   "fin_last",
+   "surf_switch",
+   "dist_switch",
+   "tr_wr",
+   "jk_wr"
+  ],
+  "min_score_races": 2500,
+  "history_from": "2026-02-06",
+  "untouched_from": "2026-12-01",
+  "control_seed": 11
+ },
+ "read": {
+  "columns": [
+   "p_bsp",
+   "spd_last_z",
+   "spd_best3_z",
+   "spd_none",
+   "days_since",
+   "runs",
+   "fin_last",
+   "surf_switch",
+   "dist_switch",
+   "tr_wr",
+   "jk_wr"
+  ],
+  "fit_fold": {
+   "dates": [
+    "2026-05-01",
+    "2026-08-31"
+   ],
+   "races": 7170,
+   "runners": 51979
+  },
+  "score_fold": {
+   "dates": [
+    "2026-09-01",
+    "2026-11-30"
+   ],
+   "races": 5846,
+   "runners": 44133
+  },
+  "min_score_races": 2500,
+  "stage_a": {
+   "beta": 0.9959,
+   "se": 0.016,
+   "fit_logloss": 1.56758,
+   "score_logloss": 1.60921
+  },
+  "descriptive": {
+   "score_logloss_bsp_as_is": 1.60912,
+   "score_logloss_uniform": 1.98817
+  },
+  "stage_b": {
+   "coef": {
+    "p_bsp": 1.0003,
+    "spd_last_z": 0.0056,
+    "spd_best3_z": -0.0015,
+    "spd_none": 0.0804,
+    "days_since": 0.0416,
+    "runs": 0.0555,
+    "fin_last": -0.0643,
+    "surf_switch": 0.0322,
+    "dist_switch": 0.0661,
+    "tr_wr": -0.0577,
+    "jk_wr": 0.0279
+   },
+   "se": {
+    "p_bsp": 0.0186,
+    "spd_last_z": 0.023,
+    "spd_best3_z": 0.0237,
+    "spd_none": 0.0516,
+    "days_since": 0.03,
+    "runs": 0.0402,
+    "fin_last": 0.0662,
+    "surf_switch": 0.0438,
+    "dist_switch": 0.0361,
+    "tr_wr": 0.0438,
+    "jk_wr": 0.0431
+   },
+   "fit_logloss": 1.56681,
+   "score_logloss": 1.60966,
+   "delta_logloss_per_race": 0.000447,
+   "ci90": [
+    -0.000441,
+    0.001318
+   ],
+   "p_one_sided": 0.791,
+   "likelihood_ratio": {
+    "fit_fold": 10.977,
+    "df": 10,
+    "fit_fold_chi2_p": 0.35935,
+    "out_of_sample": -5.231
+   }
+  },
+  "shuffled_control": {
+   "seed": 11,
+   "coef": {
+    "p_bsp": 0.9958,
+    "spd_last_z": 0.0883,
+    "spd_best3_z": -0.0507,
+    "spd_none": -0.1033,
+    "days_since": 0.0231,
+    "runs": -0.0699,
+    "fin_last": 0.1699,
+    "surf_switch": -0.02,
+    "dist_switch": 0.0043,
+    "tr_wr": 0.0651,
+    "jk_wr": -0.0397
+   },
+   "se": {
+    "p_bsp": 0.016,
+    "spd_last_z": 0.0246,
+    "spd_best3_z": 0.0251,
+    "spd_none": 0.0485,
+    "days_since": 0.0296,
+    "runs": 0.039,
+    "fin_last": 0.0656,
+    "surf_switch": 0.0426,
+    "dist_switch": 0.0356,
+    "tr_wr": 0.0425,
+    "jk_wr": 0.0407
+   },
+   "fit_logloss": 1.56571,
+   "score_logloss": 1.61199,
+   "delta_logloss_per_race": 0.002785,
+   "ci90": [
+    0.001356,
+    0.004289
+   ],
+   "p_one_sided": 0.998,
+   "likelihood_ratio": {
+    "fit_fold": 26.77,
+    "df": 10,
+    "fit_fold_chi2_p": 0.00283,
+    "out_of_sample": -32.557
+   }
+  },
+  "bootstrap": {
+   "n": 1000,
+   "seed": 7,
+   "unit": "whole races"
+  },
+  "control_gives_no_gain": true,
+  "verdict": "fail"
+ }
+}

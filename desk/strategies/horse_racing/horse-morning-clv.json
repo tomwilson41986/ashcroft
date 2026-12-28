@@ -16,7 +16,7 @@
   "stop_keys": [
     "trading/STOP"
   ],
-  "kill_switch_fails": "open",
+  "kill_switch_fails": "safe",
   "dashboard_ids": [
     "horse-live"
   ],
@@ -26,8 +26,12 @@
       "source": "reports/preregistration_clv_oos.md:32"
     },
     {
-      "claim": "kill switch: an S3 error reads as not stopped (fails open), checked at most once a minute",
-      "source": "auto_trade.py:131-146"
+      "claim": "real money, 1 Oct to 21 Dec 2026, 82 days: GBP252,388.86 staked, CLV at the SP +3.63% (90% 2.64 to 4.62), settled +GBP9,961.75 after commission (+121.48 a day, 88.09 to 154.27), up on 63 days, deflated Sharpe 0.987 with 2,315 rules counted; the rule changed six times inside it and Betfair's Expert Fee is not in it",
+      "source": "outputs/findings_1226/clv_forward_live.txt section 3 (research-query.yml run 51997943499; ledger clv-forward-live)"
+    },
+    {
+      "claim": "kill switch: read at most once a minute; an S3 error is no answer, and new bets are held before the first answer or after 3 minutes without one, while the lays at the SP go on (26 Dec 2026)",
+      "source": "auto_trade.py KillSwitch; tests/test_trading_bot.py"
     },
     {
       "claim": "limits: GBP400 to win, GBP15-200 a horse, GBP4,000 a day, max price 200",

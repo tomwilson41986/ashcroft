@@ -21,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'predict, train, settle, check-card (a past day: the card against the results), coverage (the day''s races against what was priced and decided), or running (the paper trader''s day so far, a row per market)'
+        description: 'predict, train, settle, check-card (a past day: the card against the results), coverage (the day''s races against what was priced and decided), running (the paper trader''s day so far, a row per market), or card-field (which tables read the rest of the race: the card priced with and without runners)'
         type: choice
-        options: [predict, train, settle, check-card, coverage, running]
+        options: [predict, train, settle, check-card, coverage, running, card-field]
         default: predict
       date:
         description: 'UK racing day, YYYY-MM-DD (default today)'
@@ -71,6 +71,14 @@ jobs:
         run: |
           sudo swapoff -a || true
           sudo fallocate -l 32G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - name: Keep the runner's own processes out of the OOM killer's reach
+        # 1 Dec 2026: two price runs "lost communication with the server" with 32 GB of swap (46637161523,
+        # 46727100571; logs BlobNotFound). If memory runs out, the kernel now kills the Python step, which fails with
+        # its log and the kernel's line below, not the runner's agent, which leaves nothing to read
+        continue-on-error: true
+        run: |
+          for p in $(pgrep -f 'Runner\.(Listener|Worker)'); do echo -1000 | sudo tee "/proc/$p/oom_score_adj" > /dev/null; done
+          pgrep -af 'Runner\.(Listener|Worker)' | cut -c1-80 || true
       - name: Model, prices or settlement
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -82,9 +90,21 @@ jobs:
           TASK: ${{ inputs.task }}
           DAY: ${{ inputs.date }}
         run: |
-          # memory every 60 s in the log, so a lost runner shows how close it was (15 Nov 2026)
-          ( while true; do echo "[mem $(date -u +%H:%M:%S)] $(free -m | awk 'NR==2{printf "used %s avail %s ", $3, $7} NR==3{printf "swap %s", $3}')"; sleep 60; done ) &
-          MEMPID=$!; trap 'kill $MEMPID 2>/dev/null || true' EXIT
+          # memory every 60 s in the log, so a lost runner shows how close it was (15 Nov 2026). A lost runner's log is
+          # lost too (48081470542, 8 Dec 2026: BlobNotFound), so the same lines, with each table's and stage's memory
+          # from the run (greyhound/pit trace), go to a trace file copied to S3 every 2 minutes and at the end:
+          # s3://$CAPTURE_BUCKET/sources/greyhound/live/mem_trace/<UTC day>/<run id>-<attempt>.log (9 Dec 2026)
+          export GREYHOUND_MEM_TRACE="$RUNNER_TEMP/mem_trace.log"; : > "$GREYHOUND_MEM_TRACE"
+          TRACE_KEY="s3://$CAPTURE_BUCKET/sources/greyhound/live/mem_trace/$(date -u +%F)/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.log"
+          # only a run that builds (its first [stage] line: the price run, the refit), not the 10-minute running table
+          put_trace() { grep -q '^[0-9:]* \[stage ' "$GREYHOUND_MEM_TRACE" 2>/dev/null || return 0
+                        aws s3 cp "$GREYHOUND_MEM_TRACE" "$TRACE_KEY" --region "$CAPTURE_REGION" --only-show-errors > /dev/null 2>&1 || true; }
+          ( n=0; while true; do
+              m="[mem $(date -u +%H:%M:%S)] $(free -m | awk 'NR==2{printf "used %s avail %s ", $3, $7} NR==3{printf "swap %s", $3}')"
+              echo "$m"; echo "$m" >> "$GREYHOUND_MEM_TRACE"
+              if [ $((n % 2)) -eq 0 ]; then put_trace; fi; n=$((n + 1)); sleep 60
+            done ) &
+          MEMPID=$!; trap 'kill $MEMPID 2>/dev/null || true; put_trace' EXIT
           if [ "$EVENT" = schedule ]; then
             case "$SCHEDULE" in
               '41 4 * * 0') TASK=train ;;
@@ -96,11 +116,11 @@ jobs:
           fi
           set -o pipefail                    # a failing step fails the run, through the tee
           TASK="${TASK:-predict}"
-          case "$TASK" in predict|train|settle|check-card|coverage|running) ;; *) echo "task must be predict, train, settle, check-card, coverage or running"; exit 1 ;; esac
+          case "$TASK" in predict|train|settle|check-card|coverage|running|card-field) ;; *) echo "task must be predict, train, settle, check-card, coverage, running or card-field"; exit 1 ;; esac
           if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "date must be YYYY-MM-DD"; exit 1; fi
           mkdir -p out
           # the live model from 10 Nov 2026 (greyhound/stack_model.py) has neural models: PyTorch on the CPU, pinned
-          case "$TASK" in train|predict) pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu ;; esac
+          case "$TASK" in train|predict|card-field) pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu ;; esac
           ARGS=()
           if [ -n "$DAY" ]; then ARGS+=(--date "$DAY"); fi
           case "$TASK" in
@@ -109,9 +129,17 @@ jobs:
             settle)  python -m greyhound.live --settle --days 3 "${ARGS[@]}" | tee out/greyhound_live.json ;;
             check-card) python -m greyhound.live --check-card "${ARGS[@]}" | tee out/greyhound_live.json ;;
             coverage) python -m greyhound.live --coverage "${ARGS[@]}" | tee out/greyhound_live.json ;;
+            card-field) python -m greyhound.live --card-field "${ARGS[@]}" | tee out/greyhound_live.json ;;
             running) python -m greyhound.live --running --out out/greyhound_running.md "${ARGS[@]}" | tee out/greyhound_live.json
                      cat out/greyhound_running.md ;;   # the table in the log as well as the summary
           esac
+      - name: Memory at a failure
+        # whether the kernel killed the step for memory, and how much was left (the step above logs [mem] each minute)
+        if: failure()
+        continue-on-error: true
+        run: |
+          sudo dmesg -T 2>/dev/null | grep -iE 'out of memory|killed process|oom' | tail -20 || true
+          free -m
       - name: Summary
         if: always()
         run: |

@@ -1,0 +1,65 @@
+name: US runs ingest
+
+# The owner, 17 Dec 2026: "try and fill data for a US Model, like we have for UK and Ireland." US_Data ends on
+# 16 Jul 2026. This builds the runs held since (us/us_runs.py) from the DRF and Equibase databases (usracingresultsdb,
+# checked out read-only) and the HRN database in S3, in the clean table's columns, with its census. Writes
+# sources/us/us_runs/ in S3 only (runs.parquet, census.json). No block reads the table yet, no model is fitted,
+# nothing is read against a price, nothing reaches Betfair. Manual dispatch only. GitHub's own runner.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-runs-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: US results databases (read-only checkout)
+        uses: actions/checkout@v4
+        with:
+          repository: tomwilson41986/usracingresultsdb
+          path: drfdb
+          token: ${{ secrets.DRF_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_runs.py
+      - name: Runs and census
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          mkdir -p out/usruns
+          for f in drfdb/data/drf_results.sqlite drfdb/data/equibase_results.sqlite; do
+            [ -f "$f" ] || { echo "no data found: $f"; exit 1; }
+          done
+          python -m us.us_runs --drf-db drfdb/data/drf_results.sqlite --equibase-db drfdb/data/equibase_results.sqlite \
+            --hrn-db s3 --usdata s3 --targets s3 --store --out out/usruns > out/usruns/census_stdout.json
+          rm -f out/usruns/runs.parquet
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/usruns/census.json ] && { echo '```'; head -c 30000 out/usruns/census.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-runs-ingest
+          path: out/usruns/
+          if-no-files-found: ignore

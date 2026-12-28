@@ -1,0 +1,100 @@
+1. THE PRICE, 17,089 runners that ran, 1,804 races, 54 days (days resampled)
+   p        error 0.3971  race cross-entropy to the BSP x1000 74.69  Brier skill -0.0297  concordance 0.6770
+   p_mem    error 0.3904  race cross-entropy to the BSP x1000 72.29  Brier skill -0.0278  concordance 0.6775
+   p_cand   error 0.3458  race cross-entropy to the BSP x1000 58.12  Brier skill -0.0202  concordance 0.6797
+   p_twin   error 0.3760  race cross-entropy to the BSP x1000 68.61  Brier skill -0.0235  concordance 0.6764
+   p_seq    error 0.3826  race cross-entropy to the BSP x1000 71.03  Brier skill -0.0278  concordance 0.6775
+   p_seqs   error 0.3805  race cross-entropy to the BSP x1000 71.07  Brier skill -0.0303  concordance 0.6779
+   p_cand less p_mem: error -0.0446 (-0.0480 to -0.0411); CE -14.17 (-15.64 to -12.70); Brier skill +0.00758 (+0.00402 to +0.01133); concordance +0.0022 (+0.0001 to +0.0043)
+       aw (6,579) -0.0338* | chase (2,777) -0.0503* | flat (780) -0.0456* | hurdle (6,206) -0.0521* | nhflat (747) -0.0548*
+       1-4 (1,527) -0.0225* | 16-40 (4,019) -0.0546* | 4-8 (3,139) -0.0263* | 40+ (4,434) -0.0578* | 8-16 (3,970) -0.0425*
+       2026-10 (1,177) -0.0546* | 2026-11 (9,115) -0.0421* | 2026-12 (6,797) -0.0461*
+   p_cand less p_twin: error -0.0302 (-0.0326 to -0.0278); CE -10.49 (-11.52 to -9.44); Brier skill +0.00329 (+0.00052 to +0.00606); concordance +0.0032 (+0.0021 to +0.0044)
+       aw (6,579) -0.0301* | chase (2,777) -0.0226* | flat (780) -0.0270* | hurdle (6,206) -0.0319* | nhflat (747) -0.0495*
+       1-4 (1,527) -0.0191* | 16-40 (4,019) -0.0375* | 4-8 (3,139) -0.0237* | 40+ (4,434) -0.0308* | 8-16 (3,970) -0.0316*
+       2026-10 (1,177) -0.0321* | 2026-11 (9,115) -0.0261* | 2026-12 (6,797) -0.0354*
+   p_cand less p_seq: error -0.0367 (-0.0397 to -0.0339); CE -12.91 (-14.35 to -11.47); Brier skill +0.00750 (+0.00395 to +0.01128); concordance +0.0022 (+0.0004 to +0.0040)
+       aw (6,579) -0.0299* | chase (2,777) -0.0434* | flat (780) -0.0330* | hurdle (6,206) -0.0398* | nhflat (747) -0.0501*
+       1-4 (1,527) -0.0217* | 16-40 (4,019) -0.0486* | 4-8 (3,139) -0.0226* | 40+ (4,434) -0.0414* | 8-16 (3,970) -0.0366*
+       2026-10 (1,177) -0.0495* | 2026-11 (9,115) -0.0359* | 2026-12 (6,797) -0.0356*
+   p_cand less p_seqs: error -0.0347 (-0.0378 to -0.0317); CE -12.94 (-14.37 to -11.56); Brier skill +0.01009 (+0.00660 to +0.01374); concordance +0.0018 (+0.0002 to +0.0034)
+       aw (6,579) -0.0276* | chase (2,777) -0.0385* | flat (780) -0.0307* | hurdle (6,206) -0.0399* | nhflat (747) -0.0438*
+       1-4 (1,527) -0.0230* | 16-40 (4,019) -0.0430* | 4-8 (3,139) -0.0216* | 40+ (4,434) -0.0449* | 8-16 (3,970) -0.0298*
+       2026-10 (1,177) -0.0499* | 2026-11 (9,115) -0.0342* | 2026-12 (6,797) -0.0328*
+   p_seqs less p_seq: error -0.0020 (-0.0037 to -0.0004); CE +0.04 (-0.80 to +0.87); Brier skill -0.00259 (-0.00459 to -0.00050); concordance +0.0004 (-0.0007 to +0.0016)
+       aw (6,579) -0.0023 | chase (2,777) -0.0049* | flat (780) -0.0022 | hurdle (6,206) +0.0001 | nhflat (747) -0.0063
+       1-4 (1,527) +0.0014 | 16-40 (4,019) -0.0056* | 4-8 (3,139) -0.0009 | 40+ (4,434) +0.0035 | 8-16 (3,970) -0.0068*
+       2026-10 (1,177) +0.0004 | 2026-11 (9,115) -0.0018 | 2026-12 (6,797) -0.0028*
+   p_seqs less p_mem: error -0.0099 (-0.0124 to -0.0072); CE -1.22 (-2.25 to -0.20); Brier skill -0.00251 (-0.00522 to +0.00021); concordance +0.0004 (-0.0012 to +0.0019)
+       aw (6,579) -0.0061* | chase (2,777) -0.0118* | flat (780) -0.0149* | hurdle (6,206) -0.0122* | nhflat (747) -0.0110
+       1-4 (1,527) +0.0005 | 16-40 (4,019) -0.0116* | 4-8 (3,139) -0.0047* | 40+ (4,434) -0.0129* | 8-16 (3,970) -0.0127*
+       2026-10 (1,177) -0.0047 | 2026-11 (9,115) -0.0080* | 2026-12 (6,797) -0.0133*
+   p_twin less p_seq: error -0.0065 (-0.0100 to -0.0031); CE -2.42 (-4.05 to -0.86); Brier skill +0.00421 (+0.00050 to +0.00803); concordance -0.0010 (-0.0029 to +0.0009)
+       aw (6,579) +0.0002 | chase (2,777) -0.0209* | flat (780) -0.0060 | hurdle (6,206) -0.0080* | nhflat (747) -0.0006
+       1-4 (1,527) -0.0025 | 16-40 (4,019) -0.0111* | 4-8 (3,139) +0.0011 | 40+ (4,434) -0.0106* | 8-16 (3,970) -0.0049
+       2026-10 (1,177) -0.0174* | 2026-11 (9,115) -0.0098* | 2026-12 (6,797) -0.0003
+   p_twin less p_mem: error -0.0143 (-0.0178 to -0.0109); CE -3.68 (-5.26 to -2.18); Brier skill +0.00429 (+0.00078 to +0.00796); concordance -0.0011 (-0.0032 to +0.0011)
+       aw (6,579) -0.0037 | chase (2,777) -0.0278* | flat (780) -0.0186* | hurdle (6,206) -0.0202* | nhflat (747) -0.0053
+       1-4 (1,527) -0.0034 | 16-40 (4,019) -0.0171* | 4-8 (3,139) -0.0026 | 40+ (4,434) -0.0270* | 8-16 (3,970) -0.0109*
+       2026-10 (1,177) -0.0225* | 2026-11 (9,115) -0.0160* | 2026-12 (6,797) -0.0107*
+   p_seq less p_mem: error -0.0078 (-0.0096 to -0.0060); CE -1.26 (-1.66 to -0.84); Brier skill +0.00008 (-0.00118 to +0.00135); concordance -0.0000 (-0.0010 to +0.0009)
+       aw (6,579) -0.0038* | chase (2,777) -0.0069* | flat (780) -0.0126* | hurdle (6,206) -0.0123* | nhflat (747) -0.0047
+       1-4 (1,527) -0.0009 | 16-40 (4,019) -0.0060* | 4-8 (3,139) -0.0038* | 40+ (4,434) -0.0164* | 8-16 (3,970) -0.0059*
+       2026-10 (1,177) -0.0051* | 2026-11 (9,115) -0.0062* | 2026-12 (6,797) -0.0105*
+   p_mem less p: error -0.0067 (-0.0082 to -0.0053); CE -2.40 (-3.10 to -1.69); Brier skill +0.00185 (+0.00030 to +0.00335); concordance +0.0006 (-0.0006 to +0.0018)
+       aw (6,579) -0.0077* | chase (2,777) -0.0041* | flat (780) -0.0072* | hurdle (6,206) -0.0071* | nhflat (747) -0.0039
+       1-4 (1,527) -0.0037* | 16-40 (4,019) -0.0095* | 4-8 (3,139) -0.0047* | 40+ (4,434) -0.0067* | 8-16 (3,970) -0.0065*
+       2026-10 (1,177) -0.0038 | 2026-11 (9,115) -0.0049* | 2026-12 (6,797) -0.0097*
+   beside, the 0.537 of the races whose every priced runner has the candidate's price and rode with the morning's rider, then the others: p_cand less p_mem -0.0451 (-0.0490 to -0.0411), -0.0440 (-0.0493 to -0.0388); p_cand less p_twin -0.0323 (-0.0360 to -0.0286), -0.0279 (-0.0312 to -0.0246); p_twin less p_mem -0.0128 (-0.0170 to -0.0085), -0.0161 (-0.0207 to -0.0115)
+
+2. THE TRADER'S FORECAST, race cross-entropy to the BSP book x 1000
+   cand less memory: 05:16, 1,694 races -4.288 (-4.715 to -3.865); 08:00, 1,668 races -2.921 (-3.286 to -2.563)
+   twin less memory: 05:16, 1,694 races -1.099 (-1.519 to -0.704); 08:00, 1,668 races -1.009 (-1.394 to -0.632)
+   memory_g less memory: 05:16, 1,694 races -3.507 (-4.236 to -2.798); 08:00, 1,668 races -1.780 (-2.328 to -1.247)
+   seq_g less memory: 05:16, 1,694 races -4.440 (-5.228 to -3.686); 08:00, 1,668 races -1.901 (-2.447 to -1.376)
+   cand_g less memory: 05:16, 1,694 races -5.443 (-6.175 to -4.734); 08:00, 1,668 races -3.678 (-4.227 to -3.130)
+   seq_s less memory: 05:16, 1,694 races -2.816 (-3.096 to -2.551); 08:00, 1,668 races -1.231 (-1.435 to -1.028)
+
+3. THE LIVE RULE on the recorded books, closed at the BSP after cuts
+   memory: 17,217 fills, GBP2,154 a day, expected +6.27%, got +6.01%, GBP+124.71 a day (sd 108)
+   cand: 15,712 fills, GBP2,015 a day, expected +6.05%, got +12.25%, GBP+240.58 a day (sd 129)
+   twin: 16,825 fills, GBP2,057 a day, expected +6.24%, got +7.46%, GBP+148.49 a day (sd 117)
+   memory_g: 16,815 fills, GBP2,213 a day, expected +10.41%, got +8.97%, GBP+192.78 a day (sd 128)
+   seq_g: 16,667 fills, GBP2,281 a day, expected +10.36%, got +8.83%, GBP+195.52 a day (sd 130)
+   cand_g: 17,308 fills, GBP2,312 a day, expected +9.27%, got +11.39%, GBP+256.50 a day (sd 145)
+   seq_s: 16,245 fills, GBP2,223 a day, expected +6.49%, got +8.56%, GBP+184.80 a day (sd 111)
+   memory beside its own daily totals of run 51678136208 (GBP+124.71 a day): largest difference GBP0.00: IT REPEATS; beside: served GBP+100.15, seq GBP+136.64 a day
+   cand less memory, GBP a day (115.87, 99.25, 133.26); at equal stakes (132.48, 114.65, 150.98); last 20 days (117.65, 91.98, 143.56); from 22 Nov (117.48, 96.16, 139.98); ahead 52 of 54; without the best 3 days +105.91; DSR 1.0 (1,023 trials)
+   twin less memory, GBP a day (23.78, 9.19, 38.13); at equal stakes (30.77, 15.53, 45.62); last 20 days (12.58, -12.85, 36.76); from 22 Nov (16.02, -2.49, 34.82); ahead 35 of 54; without the best 3 days +16.53; DSR 0.281508 (1,023 trials)
+   memory_g less memory, GBP a day (68.07, 52.03, 84.34); at equal stakes (62.92, 47.31, 78.82); last 20 days (76.35, 53.02, 100.01); from 22 Nov (79.14, 57.29, 100.49); ahead 47 of 54; without the best 3 days +59.77; DSR 0.999869 (1,023 trials)
+   seq_g less memory, GBP a day (70.81, 55.36, 86.3); at equal stakes (59.95, 45.51, 74.7); last 20 days (84.38, 62.61, 106.63); from 22 Nov (82.88, 61.56, 104.16); ahead 48 of 54; without the best 3 days +62.37; DSR 0.999951 (1,023 trials)
+   cand_g less memory, GBP a day (131.78, 109.7, 153.89); at equal stakes (114.25, 93.6, 134.88); last 20 days (136.28, 104.36, 168.04); from 22 Nov (138.63, 110.63, 167.28); ahead 53 of 54; without the best 3 days +119.34; DSR 1.0 (1,023 trials)
+   seq_s less memory, GBP a day (60.09, 47.01, 73.52); at equal stakes (54.34, 41.44, 67.57); last 20 days (61.54, 39.97, 83.4); from 22 Nov (66.27, 47.5, 85.45); ahead 46 of 54; without the best 3 days +52.52; DSR 0.99927 (1,023 trials)
+   seq less memory, GBP a day (11.93, 4.14, 19.74); at equal stakes (11.99, 4.19, 19.8); last 20 days (17.72, 4.87, 30.4); from 22 Nov (16.03, 5.66, 26.75); ahead 34 of 54; without the best 3 days +7.73; DSR 0.220405 (1,023 trials)
+   sum less memory, GBP a day (53.81, 42.54, 65.11); at equal stakes (53.97, 42.7, 65.28); last 20 days (57.35, 40.22, 74.26); from 22 Nov (55.45, 39.08, 71.77); ahead 46 of 54; without the best 3 days +47.89; DSR 0.999936 (1,023 trials)
+   cand less sum, GBP a day (62.06, 48.68, 75.27); at equal stakes (78.44, 64.17, 92.53); last 20 days (60.3, 35.44, 84.64); from 22 Nov (62.03, 42.62, 81.04); ahead 47 of 54; without the best 3 days +55.63; DSR 0.999362 (1,023 trials)
+   cand_g less sum, GBP a day (77.97, 60.78, 95.09); at equal stakes (60.22, 44.09, 75.93); last 20 days (78.94, 52.03, 106.09); from 22 Nov (83.18, 61.72, 104.42); ahead 47 of 54; without the best 3 days +69.15; DSR 0.999929 (1,023 trials)
+   memory_g less sum, GBP a day (14.26, 1.39, 27.63); at equal stakes (8.94, -3.67, 21.92); last 20 days (19.0, -0.18, 38.1); from 22 Nov (23.69, 6.0, 40.47); ahead 33 of 54; without the best 3 days +8.09; DSR 0.071082 (1,023 trials)
+   seq_g less sum, GBP a day (17.0, 4.66, 29.33); at equal stakes (5.97, -5.76, 17.86); last 20 days (27.03, 8.55, 45.3); from 22 Nov (27.43, 10.66, 43.17); ahead 33 of 54; without the best 3 days +10.78; DSR 0.163017 (1,023 trials)
+   seq_s less sum, GBP a day (6.28, -1.89, 14.32); at equal stakes (0.37, -7.86, 8.46); last 20 days (4.19, -7.74, 16.03); from 22 Nov (10.82, -0.71, 21.96); ahead 33 of 54; without the best 3 days +2.18; DSR 0.026447 (1,023 trials)
+   cand less twin, GBP a day (92.09, 74.56, 109.96); at equal stakes (97.14, 79.39, 115.26); last 20 days (105.07, 74.72, 134.71); from 22 Nov (101.46, 77.41, 125.62); ahead 46 of 54; without the best 3 days +82.03; DSR 1.0 (1,023 trials)
+   cand less seq, GBP a day (103.94, 87.18, 121.48); at equal stakes (120.44, 102.49, 139.01); last 20 days (99.93, 74.08, 127.35); from 22 Nov (101.45, 80.65, 122.89); ahead 51 of 54; without the best 3 days +93.79; DSR 1.0 (1,023 trials)
+   twin less seq, GBP a day (11.85, -3.1, 26.85); at equal stakes (18.77, 3.33, 34.28); last 20 days (-5.13, -27.8, 15.99); from 22 Nov (-0.01, -16.48, 16.29); ahead 31 of 54; without the best 3 days +3.09; DSR 0.024108 (1,023 trials)
+   seq_g less seq, GBP a day (58.88, 43.99, 74.08); at equal stakes (47.94, 33.89, 62.31); last 20 days (66.66, 45.55, 90.06); from 22 Nov (66.85, 46.66, 87.31); ahead 42 of 54; without the best 3 days +50.27; DSR 0.999615 (1,023 trials)
+   seq_g less memory_g, GBP a day (2.74, -5.4, 10.78); at equal stakes (-3.05, -11.14, 4.86); last 20 days (8.03, -6.17, 23.9); from 22 Nov (3.74, -6.82, 15.31); ahead 27 of 54; without the best 3 days -2.35; DSR 0.003015 (1,023 trials)
+   cand_g less cand, GBP a day (15.92, 1.82, 29.55); at equal stakes (-17.05, -29.5, -4.9); last 20 days (18.63, -2.01, 38.97); from 22 Nov (21.15, 4.48, 37.48); ahead 35 of 54; without the best 3 days +9.82; DSR 0.089135 (1,023 trials)
+   cand_g less seq_g, GBP a day (60.98, 44.63, 77.62); at equal stakes (57.49, 41.34, 73.9); last 20 days (51.9, 26.41, 78.6); from 22 Nov (55.75, 35.91, 76.63); ahead 45 of 54; without the best 3 days +51.06; DSR 0.999319 (1,023 trials)
+   cand_g less memory_g, GBP a day (63.72, 47.76, 79.75); at equal stakes (52.74, 37.38, 68.22); last 20 days (59.93, 33.71, 86.8); from 22 Nov (59.49, 39.15, 81.17); ahead 45 of 54; without the best 3 days +54.72; DSR 0.99981 (1,023 trials)
+   memory less served, GBP a day (24.56, 14.51, 35.24); at equal stakes (31.91, 21.42, 43.06); last 20 days (36.62, 15.15, 59.99); from 22 Nov (31.37, 15.17, 47.99); ahead 41 of 54; without the best 3 days +17.62; DSR 0.736995 (1,023 trials)
+   cand less served, GBP a day (140.43, 121.79, 159.17); at equal stakes (172.21, 151.06, 193.29); last 20 days (154.27, 121.41, 188.35); from 22 Nov (148.84, 122.68, 174.56); ahead 53 of 54; without the best 3 days +130.23; DSR 1.0 (1,023 trials)
+   seq_g less served, GBP a day (95.37, 77.02, 114.11); at equal stakes (95.4, 77.05, 114.15); last 20 days (121.0, 86.29, 156.72); from 22 Nov (114.24, 86.29, 141.92); ahead 47 of 54; without the best 3 days +84.40; DSR 1.0 (1,023 trials)
+   cand_g less served, GBP a day (156.34, 131.72, 180.92); at equal stakes (152.9, 128.64, 177.1); last 20 days (172.9, 130.86, 215.39); from 22 Nov (169.99, 135.91, 203.31); ahead 53 of 54; without the best 3 days +143.07; DSR 1.0 (1,023 trials)
+   beside, cand less memory in the races with every price and the morning's riders (61.22, 47.59, 74.85), in the others (54.65, 42.42, 67.35)
+   beside, cand less twin in the races with every price and the morning's riders (55.01, 41.27, 69.01), in the others (37.08, 28.34, 45.94)
+   beside, memory_g less memory in the races with every price and the morning's riders (41.58, 29.64, 53.72), in the others (26.48, 17.11, 35.89)
+   beside, cand_g less memory in the races with every price and the morning's riders (73.33, 57.63, 89.07), in the others (58.45, 45.07, 72.4)
+READING cand: money PASS, price PASS
+READING memory_g: money PASS
+READING seq_g: money PASS
+READING cand_g: money PASS
+READING seq_s: money PASS

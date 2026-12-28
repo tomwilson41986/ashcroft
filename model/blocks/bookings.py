@@ -22,6 +22,10 @@ at the field's average price, positive for one the market backed):
     bk_tr_mkt_trend      the last fortnight's reading (half-life 10 days, shrunk
                          to the long one over 10 runners) less the long one
 
+Under ASHCROFT_FEATURE_FIXES=1224 (D13, the feature review of 24 Dec 2026) both are shrunk not to 0 but to the mean
+reading of all riders' (yards') runners at the same experience, the runs held before the day in STAGE bands: the
+average runner reads about -0.6, not 0, so an unknown rider read above most of the others.
+
 The jockey is the row's jockey: as booked on the 06:00 card, as ridden in
 history, the same reading the engine's jockey features take.
 """
@@ -33,6 +37,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.form_windows import run_measures
 from model.race_shape import _codes, asof_decayed_mean, day_index
 from model.shrinkage import shrunk_mean
@@ -41,11 +46,23 @@ FEATURES = ["bk_jk_mkt", "bk_jk_upgrade", "bk_jk_same", "bk_jk_rides_on_horse", 
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "jockey_name", "trainer", "number_of_runners",
          "placing_numerical", "bfsp"]
+STAGE = (50.0, 167.0)       # D13: the (decayed) runs held at which a rider or yard is no longer new, then established
 
 
 def _key(s: pd.Series) -> np.ndarray:
     s = s.fillna("").astype(str).str.strip().str.lower()
     return np.where(s.isin(["", "nan", "none"]).to_numpy(), -1, _codes(s))
+
+
+def _prior(day, mkt, held, halflife_days):
+    """What a rider or yard is shrunk to: 0, or (D13, 1224) the mean reading at its experience on earlier days."""
+    if not feature_fixes.review():
+        return 0.0
+    stage = np.searchsorted(STAGE, held, side="right").astype(np.int64)
+    everyone = np.zeros(len(day), dtype=np.int64)
+    at, n = asof_decayed_mean(stage, day, mkt, stage, day, halflife_days=halflife_days)
+    al, _ = asof_decayed_mean(everyone, day, mkt, everyone, day, halflife_days=halflife_days)
+    return np.nan_to_num(np.where(n >= 20, at, al))
 
 
 def build(df: pd.DataFrame) -> pd.DataFrame:
@@ -57,7 +74,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     horse = _key(df["horse_name"])
 
     m, c = asof_decayed_mean(jk, day, mkt, jk, day, halflife_days=180.0)
-    jk_mkt = np.where(jk >= 0, shrunk_mean(np.nan_to_num(m) * c, c, 0.0, 30), np.nan)
+    jk_mkt = np.where(jk >= 0, shrunk_mean(np.nan_to_num(m) * c, c, _prior(day, mkt, c, 180.0), 30), np.nan)
 
     # the horse's earlier runs, in day order: their jockeys' readings as they stood then
     h = pd.DataFrame({"horse": horse, "day": day, "jk": jk, "q": jk_mkt, "i": np.arange(n)})
@@ -89,7 +106,7 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
 
     # the trainer's runners as the market rated them, long and recent
     tm, tc = asof_decayed_mean(tr, day, mkt, tr, day, halflife_days=365.0)
-    tr_long = shrunk_mean(np.nan_to_num(tm) * tc, tc, 0.0, 50)
+    tr_long = shrunk_mean(np.nan_to_num(tm) * tc, tc, _prior(day, mkt, tc, 365.0), 50)
     sm, sc = asof_decayed_mean(tr, day, mkt, tr, day, halflife_days=10.0)
     tr_short = shrunk_mean(np.nan_to_num(sm) * sc, sc, tr_long, 10)
     cols = {

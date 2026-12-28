@@ -1,0 +1,301 @@
+name: Research lab
+
+# The lab (research/lab, 24 Dec 2026): one shared feature matrix, built once and kept in the Actions cache, and every
+# experiment in research/lab/exp/ run on it side by side, a job each. An experiment is a commit; a finished one moves
+# to research/lab/done/. With no experiment waiting nothing is built or run. An experiment with a line "# folds: 0 1 2 3 4"
+# is a job a fold (LAB_FOLD), named tag_f<fold>; the last job reads such folds together (research/lab/collect.py). A line "# parts: h1 h2"
+# (a letter but f, a digit or none) is a job a part, named tag_<part>, read by the experiment itself; a line "# live: yes" sets LAB_LIVE=1.
+# A line "# needs: books" gives the step that runs it the read-only S3 of research-query.yml (the trader's recorded books); without it that step sees no AWS secret.
+#
+# Read-only: S3 for the database and the recorded books, GitHub for earlier runs' price files; nothing reaches Betfair or HRB. The repository is
+# public and so are its artifacts: the matrix stays in the cache, only out/ (price files and text) is uploaded.
+#
+# No concurrency group, as research-loop.yml: a group cancels a queued run the moment a newer one is pushed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/happy-ritchie-*']
+    paths:
+      - 'research/lab/**'
+      - '.github/workflows/research-lab.yml'
+
+permissions:
+  contents: read
+  actions: read   # an earlier run's out-of-sample files (core.Lab.base)
+
+env:
+  PYTHON_VERSION: '3.11'
+  LAB_DIR: .lab_cache
+  ASHCROFT_FEATURE_FIXES: '1224'
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      exps: ${{ steps.exps.outputs.exps }}
+      collect: ${{ steps.exps.outputs.collect }}
+      key: ${{ steps.key.outputs.lab }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The experiments waiting
+        id: exps
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import glob, json, os, re
+          jobs = []
+          for f in sorted(glob.glob("research/lab/exp/*.py")):
+              tag = os.path.basename(f)[:-3]
+              if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_]*", tag):
+                  text = open(f).read()
+                  line = re.search(r"^# *folds: *([0-4][0-4, ]*)$", text, re.M)
+                  part = re.search(r"^# *parts: *([a-eg-z][0-9]?(?: +[a-eg-z][0-9]?)*) *$", text, re.M)
+                  each = [(k, f"_f{k}") for k in sorted(set(re.findall("[0-4]", line[1])))] if line else [(p, f"_{p}") for p in dict.fromkeys(part[1].split())] if part else [("", "")]
+                  books = {"books": True} if re.search(r"^# *needs: *books *$", text, re.M) else {}
+                  jobs += [{"tag": tag, "fold": k, "name": tag + n, **books} for k, n in each]
+          print("exps=" + json.dumps(jobs))
+          print("collect=" + json.dumps(any(re.fullmatch("[0-4]", j["fold"]) for j in jobs)))
+          PY
+      - uses: actions/setup-python@v5
+        if: steps.exps.outputs.exps != '[]'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install dependencies
+        if: steps.exps.outputs.exps != '[]'
+        run: pip install -r requirements.txt
+      - name: Free disk space
+        if: steps.exps.outputs.exps != '[]'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h / /mnt 2>/dev/null || df -h /
+      - name: Download historic database from S3
+        if: steps.exps.outputs.exps != '[]'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+      - name: Cache keys
+        id: key
+        if: steps.exps.outputs.exps != '[]'
+        run: |
+          set -eo pipefail
+          LAB=$(python -m research.lab.build --key); ENGINE=$(python -m research.lab.build --engine-key)
+          [ -n "$LAB" ] && [ -n "$ENGINE" ]
+          { echo "lab=$LAB"; echo "engine=$ENGINE"; } | tee -a "$GITHUB_OUTPUT"
+      - name: Is the lab's matrix held?
+        id: held
+        if: steps.exps.outputs.exps != '[]'
+        uses: actions/cache/restore@v4
+        with:
+          path: .lab_cache
+          key: lab-${{ steps.key.outputs.lab }}
+          lookup-only: true
+      - name: Add swap
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          # the runner's own swap is left alone and ours is a second file at another path; never fatal (research-loop.yml, 13 Nov 2026)
+          AVAIL=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+          SIZE=16; [ "${AVAIL:-0}" -lt 45 ] && SIZE=8
+          if [ "${AVAIL:-0}" -ge 25 ] && [ ! -e /ashcroft_swap ]; then
+            (sudo fallocate -l ${SIZE}G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+          fi
+          sudo swapon --show || true; free -h; df -h / | tail -1
+      - name: Restore the engine's matrix
+        id: engine
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.key.outputs.engine }}
+      - name: Build the engine's matrix
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true' && steps.engine.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          ( while sleep 60; do free -m | awk -v t="$(date -u +%H:%M)" 'NR==2{u=$3; a=$7} NR==3{print t, "mem used", u, "MB avail", a, "MB swap used", $3, "MB"}'; done ) &
+          SAMPLER=$!
+          python evaluate_oos.py --start-date 2018-01-01 --feature-cache .feature_cache --build-cache-only 2>&1 | grep -v PerformanceWarning | tail -30
+          kill $SAMPLER || true
+      - name: Save the engine's matrix
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true' && steps.engine.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .feature_cache
+          key: features-${{ steps.key.outputs.engine }}
+      - name: Build the lab's matrix
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          ( while sleep 60; do free -m | awk -v t="$(date -u +%H:%M)" 'NR==2{u=$3; a=$7} NR==3{print t, "mem used", u, "MB avail", a, "MB swap used", $3, "MB"}'; done ) &
+          SAMPLER=$!
+          python -W ignore -m research.lab.build 2>&1 | tee out/lab_matrix.txt
+          kill $SAMPLER || true
+          { echo '```'; cat out/lab_matrix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the lab's matrix
+        id: save
+        if: steps.exps.outputs.exps != '[]' && steps.held.outputs.cache-hit != 'true'
+        # two runs that build the same matrix race to save it; the loser's save fails and the other's is read
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .lab_cache
+          key: lab-${{ steps.key.outputs.lab }}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.exps.outputs.exps != '[]'
+        with:
+          name: lab-matrix-${{ github.run_number }}
+          path: out/lab_matrix.txt
+          if-no-files-found: ignore
+          retention-days: 90
+
+  experiment:
+    name: experiment (${{ matrix.exp.name }})
+    needs: matrix
+    if: needs.matrix.outputs.exps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 7          # the 03:00 predictions, the traders and the watchdogs always find a runner
+      matrix:
+        exp: ${{ fromJSON(needs.matrix.outputs.exps) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install dependencies
+        env:
+          TAG: ${{ matrix.exp.tag }}
+        run: |
+          pip install -r requirements.txt
+          # "# pip: torch==2.9.1 xgboost" in the experiment: torch's packages from PyTorch's CPU index, the others from PyPI
+          for p in $(sed -n 's/^# *pip: *//p' "research/lab/exp/$TAG.py" | tr ', ' '\n\n' | grep -E '^[A-Za-z0-9_.-]+(\[[a-z,]+\])?([=<>~!]=[0-9A-Za-z.+*]+)?$'); do
+            case "$p" in
+              torch*) pip install "$p" --index-url https://download.pytorch.org/whl/cpu ;;
+              *) pip install "$p" ;;
+            esac
+          done
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+      - name: Does it read the database?
+        # a line "# needs: db" in the experiment's file (core.Lab.people, core.Lab.results)
+        id: needs
+        env:
+          TAG: ${{ matrix.exp.tag }}
+        run: |
+          if grep -qE '^# *needs: *db *$' "research/lab/exp/${TAG%%-*}.py"; then echo "db=yes" | tee -a "$GITHUB_OUTPUT"; fi
+      - name: Download historic database from S3
+        if: steps.needs.outputs.db == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-east-1' }}
+        uses: ./.github/actions/fetch-db
+      - name: Add swap
+        continue-on-error: true
+        run: |
+          # the runner's own swap is left alone and ours is a second file at another path; never fatal (research-loop.yml, 13 Nov 2026)
+          AVAIL=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+          SIZE=16; [ "${AVAIL:-0}" -lt 45 ] && SIZE=8
+          if [ "${AVAIL:-0}" -ge 25 ] && [ ! -e /ashcroft_swap ]; then
+            (sudo fallocate -l ${SIZE}G /ashcroft_swap && sudo chmod 600 /ashcroft_swap && sudo mkswap /ashcroft_swap >/dev/null && sudo swapon /ashcroft_swap) || true
+          fi
+          sudo swapon --show || true; free -h; df -h / | tail -1
+      - name: Restore the lab's matrix
+        uses: actions/cache/restore@v4
+        with:
+          path: .lab_cache
+          key: lab-${{ needs.matrix.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Run ${{ matrix.exp.name }}
+        # shorter than the job, so that what it printed is still uploaded when the time runs out
+        timeout-minutes: 320
+        env:
+          TAG: ${{ matrix.exp.tag }}
+          NAME: ${{ matrix.exp.name }}
+          LAB_FOLD: ${{ matrix.exp.fold }}
+          AWS_ACCESS_KEY_ID: ${{ matrix.exp.books && secrets.AWS_ACCESS_KEY_ID || '' }}
+          AWS_SECRET_ACCESS_KEY: ${{ matrix.exp.books && secrets.AWS_SECRET_ACCESS_KEY || '' }}
+          PRED_BUCKET: ${{ matrix.exp.books && (vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft') || '' }}
+          PRED_REGION: ${{ matrix.exp.books && (vars.AWS_DEFAULT_REGION || 'eu-west-2') || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OMP_NUM_THREADS: '4'
+          PYTHONPATH: '.'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          ( while true; do echo "[mem] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/{print "used "$3" avail "$7" MB"}') swap $(free -m | awk '/^Swap:/{print $3"/"$2}') MB"; sleep 300; done ) &
+          MEMLOG=$!
+          if grep -qE '^# *live: *yes *$' "research/lab/exp/$TAG.py"; then export LAB_LIVE=1; fi
+          CODE=0; python -W ignore "research/lab/exp/$TAG.py" 2>&1 | tee "out/$NAME.txt" || CODE=$?
+          kill $MEMLOG 2>/dev/null || true
+          exit $CODE
+      - name: Summary, and nothing but prices and text goes out
+        if: always()
+        env:
+          NAME: ${{ matrix.exp.name }}
+        run: |
+          { echo "### $NAME"; echo '```'; tail -c 60000 "out/$NAME.txt" 2>/dev/null || echo "no output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # the artifact is public: no array, table or model file, and no text file the size of a matrix
+          find out -type f \( -not \( -name '*.txt' -o -name '*.csv' -o -name '*.json' -o -name '*.md' -o -name '*.png' \) -o -size +60M \) -print -delete 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-${{ matrix.exp.name }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  collect:
+    # the fold files of this run as one price a tag, with the lab's own report; a fold that failed is left out and said
+    needs: [matrix, experiment]
+    if: ${{ !cancelled() && needs.matrix.result == 'success' && needs.matrix.outputs.collect == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Restore the lab's matrix
+        # where it has left the cache by now, the folds are read on the public price files, without the money
+        uses: actions/cache/restore@v4
+        with:
+          path: .lab_cache
+          key: lab-${{ needs.matrix.outputs.key }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-*_f[0-4]
+          path: folds
+          merge-multiple: true
+      - name: Read the folds together
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OMP_NUM_THREADS: '4'
+        run: |
+          set -o pipefail
+          mkdir -p out
+          CODE=0; python -W ignore -m research.lab.collect --dir folds 2>&1 | tee out/collect.txt || CODE=$?
+          { echo '```'; tail -c 60000 out/collect.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $CODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-collect
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 90

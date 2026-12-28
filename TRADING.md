@@ -179,6 +179,11 @@ permission mode was changed by the owner to allow the work. `auto_trade.py --liv
   UK and the live record holds none (the earliest hour traded, 08:00 UK, made +11.7% on 10 Oct and +20.4% on 11 Oct);
   the evening-before books were too thin to trade (ledger `evening-before-1007`), so the earliest books may give few
   backs. The day limit of GBP4,000 bounds the stake, and the check-ins score the 06:15-07:59 backs on their own.
+- **The owner's cap on the top-ups from 22 Nov: 3** ("Cap 3 top ups per horse", 21 Nov 2026): **a horse takes its first
+  back and at most 3 top-ups** (`max_topups: 3`). Evidence (ledger `phase5-reductions-1119`): every live fill since 30 Sep
+  scored after its horse's non-runner reductions, by the fill's number on the horse: 1st top-up +6.07%, 2nd +3.88%,
+  3rd +1.94% (+0.68 to +3.25), 4th +0.43% (-1.15 to +1.90), 5th -1.46% (-3.07 to +0.10), each fill taking its horse's
+  whole cut (a floor for the later fills). The 5 below stood from 22 Oct to 21 Nov.
 - **The owner's cap on the top-ups from 22 Oct** ("cap the top-ups at 5", after research query replay_1020, ledger
   `replay-1020`): **a horse takes its first back and at most 5 top-ups** (`max_topups: 5`; the count is each horse's
   matched backs of the day, rebuilt from the ledger and from Betfair's own record of the orders when a session starts
@@ -331,7 +336,7 @@ permission mode was changed by the owner to allow the work. `auto_trade.py --liv
   GBP87 a day), against +5.3% for the morning's entries. The summary and email score the bets entered by 11:00 UK
   apart from the later ones (`clv_entered_by_11_uk`, `clv_entered_after_11_uk`), so the live record answers it. One
   runner serves both, so on a trading day the trading job runs the market recorder beside the trader (read-only; the
-  trader's own books go to `books_trader.csv`), and the recorder's own 10:10 UTC run takes the evening's part.
+  trader's own books go to `books_trader.csv`), and the recorder's own run after the last race takes the evening's part.
 - **Every back can be laid**: Betfair takes no lay at SP under GBP10 of liability, so no back is sent whose winnings,
   with what the horse has unhedged already, would be smaller, and every fill is at least that (minFillSize); on
   1 Oct two such fills, GBP15.37 of winnings between them, were left without a lay (one was laid with the afternoon's
@@ -1917,6 +1922,538 @@ the market-rating blend.
 - **The stream late signal** (12-17 Nov, 144 markets to the off): no signal at T-5 (ledger `stream-late-signal-1117`).
 - **The record:** 39 days, +GBP6,589.31, 31 up.
 
+**The forty-ninth full day** (18 Nov; ledger `live-day-1118`), the fourth priced by the stack blend
+(bfsp-model-63/64/65).
+- **The start.** Predictions run 44228556587 wrote the file at 03:34 UTC (03:10-03:34). The night-before run ran this
+  time (predict-evening.yml 44209318637, 00:37-01:01 UTC; it failed on 15 and 17 Nov on horseracebase.com's bot check):
+  338 runners in both files, median rank correlation 1.000 (ledger `night-before-1118`). The session (44243210360) ran
+  05:17-21:30 UTC in one piece; the settle at 22:29 UTC in settle mode (run 44412110862).
+- **+GBP87.68 after commission** as Betfair settled the trader's own orders, on 382 fills on 92 horses, GBP2,132.02
+  matched, 26 races settled in 26 markets, CLV +2.51%: first backs +3.7%, top-ups +2.1%; 37 horses reached the cap of 5
+  top-ups (ledger `changes-1118`). One GBP2.00 top-up was entered at 10:00:53 UK, 53 seconds past the 10:00 limit.
+- **The account.** Funds GBP4,993.05 -> GBP5,053.21 (+GBP60.16) against the trader's +GBP87.68: a gap of -GBP27.52
+  that no trader's own record explains (the greyhound early lay placed nothing; no morning-model, football or greyhound
+  trader record; the morning models' trade run sat queued all day). Open: the 19 Nov session's opening funds and
+  Betfair's statement (ledger `account-day-1118`).
+- **The stack blend against the BSP**: no new day; HRB's results stop at 16 Nov until the pause ends on 25 Nov
+  (ledger `model-quality-1118`).
+- **The record:** 40 days, +GBP6,676.99, 32 up.
+
+**The fiftieth full day** (19 Nov; ledger `live-day-1119`), the fifth priced by the stack blend.
+- **The start.** Predictions run 44449582401 wrote the file at 03:39 UTC (03:10-03:39). The night-before run ran again
+  (predict-evening.yml 44430464346, 00:37-01:10 UTC): 364 runners in both files, median rank correlation 1.000 (ledger
+  `night-before-1119`). The session (44464141034) ran 05:17-21:30 UTC in one piece; the settle at 22:29 UTC in settle
+  mode (run 44629096717).
+- **-GBP12.83 after commission** as Betfair settled the trader's own orders, on 450 fills on 110 horses, GBP2,888.25
+  matched, 33 races settled in 33 markets, CLV +1.06%: first backs +2.2%, top-ups +0.7%; 46 horses reached the cap of 5
+  top-ups, CLV -0.22% on the 41 refused more, +3.48% on the other 64 (ledger `changes-1119`). Two top-ups (GBP27.30)
+  were entered in the 10:00 minute, the last at 10:00:53 UK, as on 18 Nov.
+- **The account.** Funds GBP5,053.21 -> GBP5,040.38 (-GBP12.83), the trader's -GBP12.83: no gap. The session opened at
+  GBP5,053.21, 18 Nov's closing figure, so 18 Nov's -GBP27.52 was no late settlement and stays unexplained (Betfair's
+  statement, which only the owner's account can read). The greyhound early lay placed nothing; the morning models'
+  trade run sat queued all day again (no 'morning' runner) (ledger `account-day-1119`).
+- **The stack blend against the BSP**: no new day; HRB's results stop at 16 Nov until the pause ends on 25 Nov
+  (ledger `model-quality-1119`).
+- **The record:** 41 days, +GBP6,664.16, 32 up.
+
+**The fifty-first full day** (20 Nov; ledger `live-day-1120`), the sixth priced by the stack blend.
+- **The start.** Predictions run 44665920361 wrote the file at 03:43 UTC (03:10-03:43). The night-before run failed
+  (predict-evening.yml 44646987906): the database changed in S3 while it downloaded (an ETag mismatch), not the
+  bot check (ledger `night-before-1120`). The session (44680041563) ran 05:17-20:39 UTC in one piece; the settle at
+  22:29 UTC in settle mode (run 44829358720).
+- **+GBP96.34 after commission** as Betfair settled the trader's own orders, on 541 fills on 119 horses, GBP3,732.61
+  matched, 35 races settled in 35 markets, CLV +1.88%: first backs +7.3%, top-ups +0.1%; 44 of 112 horses' prices
+  were cut by a non-runner. 55 horses reached the cap of 5 top-ups (ledger `changes-1120`). Last order 09:59:37 UK.
+- **The account.** Funds GBP5,040.38 -> GBP5,136.72 (+GBP96.34), the trader's +GBP96.34: no gap. The greyhound early
+  lay placed nothing; the morning models' trade run sat queued again (ledger `account-day-1120`).
+- **The stack blend against the BSP**: no new day; HRB's results stop at 16 Nov until 25 Nov
+  (ledger `model-quality-1120`).
+- **The record:** 42 days, +GBP6,760.50, 33 up.
+
+**The fifty-second full day** (21 Nov; ledger `live-day-1121`), the seventh and last priced by the stack blend.
+- **The start.** Predictions run 44859704086 wrote the file at 03:39 UTC (03:10-03:39); the night-before run
+  (44844889534) succeeded. The session (44870153268) ran 05:17-21:30 UTC in one piece; the settle at 22:29 UTC in
+  settle mode (run 44956991594).
+- **+GBP116.21 after commission** as Betfair settled the trader's own orders, on 530 fills on 132 horses, GBP3,999.69
+  matched, 42 races settled in 44 markets, CLV +2.78%; 34 horses' prices cut by a non-runner; 50 horses reached the
+  cap of 5 top-ups (3 from 22 Nov) (ledger `changes-1121`).
+- **The account.** Funds GBP5,136.72 -> GBP5,405.97 (+GBP269.25) against the trader's +GBP116.21: +GBP153.04, the
+  greyhound lay at the SP, live from 21 Nov (its reconcile +GBP153.08 on 146 lays; ledger `account-day-1121` and its
+  amendment).
+- **The record:** 43 days, +GBP6,876.71, 34 up.
+
+**The fifty-third full day** (22 Nov, a Sunday; ledger `live-day-1122`), the first priced by gate_stn.
+- **The start.** Predictions run 44979398194 wrote the file at 03:45 UTC (03:10-03:45), gate_stn's first (3 members,
+  1,263 features, 375 runners); the shadow (gate_st) priced the same card on the same database by 05:02 UTC. The
+  session (44988696415) ran 05:16-21:30 UTC in one piece; the settle at 22:30 UTC in settle mode (run 45078026196).
+- **+GBP83.09 after commission** as Betfair settled the trader's own orders, on 374 fills on 113 horses, GBP2,234.92
+  matched, 32 races settled in 33 markets, CLV +4.66%; the cap of 3 top-ups held (78 horses at 4 fills, none over).
+- **The account.** Funds GBP5,405.97 -> GBP5,634.76 (+GBP228.79): the horse trader +GBP83.09 and the greyhound lay at
+  the SP +GBP145.67 (72 lays), 3p apart (ledger `account-day-1122`).
+- **gate_stn against gate_st** on the same card: mean |log ratio| 0.070, largest 0.285 (ledger `shadow-1122`).
+- **The record (the horse trader):** 44 days, +GBP6,959.80, 35 up.
+
+**The fifty-fourth full day** (23 Nov, a Monday; ledger `live-day-1123`), the second priced by gate_stn.
+- **The start.** Predictions run 45104536709 wrote the file at 03:50 UTC (03:11-03:50, 365 runners); the shadow
+  (gate_st, run 45112453137) priced the same card on the same database. The session (45117053620) ran 05:19-21:30
+  UTC; the settle at 22:29 UTC in settle mode (run 45280186592).
+- **-GBP30.60 after commission** as Betfair settled the trader's own orders, on 534 fills on 154 horses, GBP3,114.49
+  matched, 37 races settled in 38 markets, CLV -1.66% (first backs +0.7%, top-ups -2.6%); 6 backs refused EXPIRED.
+  The cap of 3 top-ups held (114 horses at 4 fills, none over).
+- **The account.** Funds GBP5,634.76 -> GBP6,300.40 (+GBP665.64): the horse trader -GBP30.60 and the greyhound lay at
+  the SP +GBP696.19 (132 lays), 5p apart (ledger `account-day-1123`).
+- **gate_stn against gate_st** on the same card: mean |log ratio| 0.059, largest 0.245 (ledger `shadow-1123`).
+- **The price files** for 16-23 Nov were all loaded on 23 Nov; the model-quality join waits on HRB's results
+  (paused to 25 Nov) (ledger `price-files-1123`).
+- **The week** (ledger `week-drop-1123`): CLV +1.47% (+0.20 to +2.59) over 17-23 Nov against +4.97% over the 30
+  autumn days, -3.50 points (-5.48 to -1.67).
+- **The record (the horse trader):** 45 days, +GBP6,929.20, 35 up.
+
+**The fifty-fifth full day** (24 Nov, a Tuesday; ledger `live-day-1124`), the third priced by gate_stn.
+- **The start.** gate_stn's file was written at 03:47 UTC (369 runners); the shadow (gate_st) priced the same 369.
+  The session (45332285513) ran 05:17-21:30 UTC; the settle at 22:30 UTC (run 45501460610) chose its day by the
+  new rule (24 Nov, correct). The daily email failed (SMTP: connection closed).
+- **-GBP43.14 after commission** on 383 fills on 117 horses, GBP2,440.31 matched, 29 races, CLV -3.29% (first backs
+  -0.2%, top-ups -4.7%); 2 backs refused EXPIRED. The cap of 3 top-ups held (72 horses at 4 fills, none over).
+- **The account.** Funds GBP6,300.40 -> GBP5,441.65 (-GBP858.75): the horse trader -GBP43.14 and the greyhound lay
+  at the SP +GBP484.45 by its own status (116 lays). GBP1,300.06 is not explained by the ledgers read; to check against
+  Betfair's account statement (ledger `account-day-1124`).
+- **gate_stn against gate_st:** mean |log ratio| 0.069, largest 0.314 (ledger `shadow-1124`).
+- **The record (the horse trader):** 46 days, +GBP6,886.06, 35 up.
+
+**The fifty-sixth full day** (25 Nov, a Wednesday; ledger `live-day-1125`), the fourth priced by gate_stn and the
+first on the execution fixes of 24 Nov (PR #501: no unknown order state, no kill-switch warning).
+- **+GBP93.05 after commission** on 404 fills on 128 horses, GBP2,253.27 matched, 34 races, CLV +6.06% (first backs
+  +9.2%, top-ups +4.8%); 8 backs refused EXPIRED. The cap of 3 top-ups held (78 horses at 4 fills, none over).
+- **The account.** Funds GBP5,441.65 -> GBP6,159.88 (+GBP718.23): the horse trader +GBP93.05 and the greyhound lay at
+  the SP +GBP625.19 (160 lays), 1p apart. So the GBP1,300.06 that left on 24 Nov was no trader's: a non-trading
+  movement (ledger `account-day-1125`).
+- **gate_stn against the BSP** (HRB results back to 24 Nov): 0.4046 on 22-25 Nov against the stack blend's 0.3791 on
+  15-21 Nov (other days and cards); its shadow gate_st 0.0014 closer on the same runners over 21-25 Nov (0.0004 to
+  0.0029; ledger `model-error-stn-1125`). The shadow runs to 5 Dec.
+- **The record (the horse trader):** 47 days, +GBP6,979.11, 36 up.
+
+**The fifty-seventh full day** (26 Nov, a Thursday; ledger `live-day-1126`), the fifth priced by gate_stn.
+- **+GBP282.13 after commission** on 329 fills on 103 horses, GBP2,523.70 matched, 33 races, CLV +12.03% (first backs
+  +20.0%, top-ups +8.8%); 2 backs refused EXPIRED. The cap of 3 top-ups held (66 horses at 4 fills, none over). The
+  day report's forecast at 14:37 UTC was +GBP304.82 (+202.79 to +415.79): the settled figure is inside it.
+- **The account.** Funds GBP6,159.88 -> GBP7,229.44 (+GBP1,069.56): the horse trader +GBP282.13 and the greyhound lay
+  at the SP +GBP788.77 (136 lays); the football trader live but no bet; GBP1.34 not traced (ledger `account-day-1126`).
+- **gate_stn against its shadow** over 21-26 Nov, the same 2,205 runners: the shadow 0.0003 closer to the BSP (-0.0023
+  to +0.0020), no longer resolved (ledger `model-error-stn-1126`). The shadow runs to 5 Dec.
+- **The record (the horse trader):** 48 days, +GBP7,261.24, 37 up.
+
+**The fifty-eighth full day** (27 Nov, a Friday; ledger `live-day-1127`), the sixth priced by gate_stn.
+- **+GBP31.38 after commission** on 341 fills on 101 horses, GBP2,557.68 matched, 34 races, CLV +1.47% (first backs
+  +4.9%, top-ups -0.1%); 3 backs refused EXPIRED. The cap of 3 top-ups held (71 horses at 4 fills, none over).
+- **The account.** Session start GBP7,225.44 (GBP4.00 under the night before) -> GBP7,159.89 (-GBP65.55): the horse
+  trader +GBP31.38, the greyhound lay at the SP -GBP94.99 (142 lays), the football trader one GBP2 back; GBP1.94 and
+  the GBP4.00 not otherwise traced (ledger `account-day-1127`).
+- **gate_stn against its shadow** over 21-27 Nov (2,519 runners): the served price 0.0008 closer to the BSP (-0.0015
+  to +0.0034), not resolved (ledger `model-error-stn-1127`).
+- **The record (the horse trader):** 49 days, +GBP7,292.62, 38 up.
+
+**The fifty-ninth full day** (28 Nov, a Saturday; ledger `live-day-1128`), the seventh priced by gate_stn.
+- **+GBP153.01 after commission** on 522 fills on 165 horses, GBP3,999.99 matched (the GBP4,000 day limit, reached at
+  09:06 UTC), 44 races, CLV +2.80% (first backs +6.9%, top-ups +0.6%); 4 backs refused EXPIRED. The cap of 3 top-ups
+  held (94 horses at 4 fills, none over).
+- **The account.** Session start GBP7,157.99 (GBP1.90 under the night before) -> GBP7,081.38 (-GBP76.61): the horse
+  trader +GBP153.01 and the greyhound lay at the SP -GBP225.29 (160 lays); the football trader no bet. GBP4.33 untraced,
+  and GBP13.51 since 26 Nov, which no trader's ledger explains (ledger `account-day-1128`).
+- **gate_stn against its shadow:** 28 Nov not yet joined; to 27 Nov the served 0.0008 closer (not resolved).
+- **The record (the horse trader):** 50 days, +GBP7,445.63, 39 up.
+
+**The sixtieth full day** (29 Nov, a Sunday; ledger `live-day-1129`), the eighth priced by gate_stn.
+- **+GBP58.05 after commission** on 342 fills on 100 horses, GBP2,139.08 matched, 21 races, CLV +2.45% (first backs
+  +5.5%, top-ups +0.8%); 1 back refused EXPIRED. The cap of 3 top-ups held (71 horses at 4 fills, none over).
+- **The account.** Session start GBP7,084.70 (+GBP3.32 overnight) -> GBP6,890.19 (-GBP194.51): the horse trader
+  +GBP58.05 and the greyhound lay at the SP -GBP253.17 (108 lays), 61p apart. No withdrawal seen by 22:29 UTC. The small
+  gaps since 26 Nov net to -GBP9.58, and the overnight credit points to settlement timing (ledger `account-day-1129`).
+- **gate_stn against its shadow** over 21-29 Nov (3,148 runners): the served price 0.0010 closer to the BSP (-0.0010 to
+  +0.0033), not resolved (ledger `model-error-stn-1129`).
+- **The record (the horse trader):** 51 days, +GBP7,503.68, 40 up.
+
+**The sixty-first full day** (30 Nov, a Monday; ledger `live-day-1130`), the ninth priced by gate_stn.
+- **+GBP155.55 after commission** on 345 fills on 106 horses, GBP2,028.30 matched, 32 races, CLV +9.61% at the settled
+  price (+10.49% at the fill: first backs +10.7%, top-ups +10.4%); 3 backs refused EXPIRED. The cap of 3 top-ups held
+  (70 horses at 4 fills, none over).
+- **The account.** Session start GBP6,890.24 (+GBP0.05 overnight) -> GBP5,707.37 (-GBP1,182.87): the horse trader
+  +GBP155.55 and the greyhound lay at the SP +GBP550.58 (144 lays); the gap of -GBP1,889.00, to the penny, is read as
+  the Sunday withdrawal (inferred, not confirmed from Betfair's statement; ledger `account-day-1130`).
+- **gate_stn against its shadow** over 21-30 Nov (3,381 runners): the served price 0.0017 closer to the BSP (-0.0005 to
+  +0.0043), not resolved (ledger `model-error-stn-1130`).
+- **The week** (24-30 Nov, ledger `week-drop-1130`): +GBP104.29 a day, CLV +3.99% (+1.33 to +7.08), against +GBP45.11
+  and +1.47% the week before.
+- **The record (the horse trader):** 52 days, +GBP7,659.23, 41 up.
+
+**The sixty-second full day** (1 Dec, a Tuesday; ledger `live-day-1201`), the tenth priced by gate_stn.
+- **+GBP65.02 after commission** on 372 fills on 106 horses, GBP2,474.80 matched, 35 races, CLV +2.14% at the settled
+  price (+2.37% at the fill: first backs +8.1%, top-ups -0.0%); 6 backs refused EXPIRED, 1 MARKET_SUSPENDED. The cap of
+  3 top-ups held (83 horses at 4 fills, none over).
+- **The account.** Session start GBP5,707.37 (no overnight change) -> GBP6,004.93 (+GBP297.56): the horse trader
+  +GBP65.02 and the greyhound lay at the SP +GBP233.76 (94 lays), GBP1.22 apart (ledger `account-day-1201`).
+- **gate_stn against its shadow** over 21 Nov-1 Dec (3,741 runners): the served price 0.0021 closer to the BSP (-0.0000
+  to +0.0044), at the edge, not resolved (ledger `model-error-stn-1201`).
+- **The record (the horse trader):** 53 days, +GBP7,724.25, 42 up.
+
+**The sixty-third full day** (2 Dec, a Wednesday; ledger `live-day-1202`), the eleventh priced by gate_stn.
+- **+GBP186.71 after commission** on 343 fills on 103 horses, GBP2,824.45 matched, 36 races, CLV +4.86% at the settled
+  price (+5.13% at the fill: first backs +12.2%, top-ups +1.2%); 2 backs refused EXPIRED. The cap of 3 top-ups held
+  (69 horses at 4 fills, none over).
+- **The account.** Session start GBP6,004.93 (no overnight change) -> GBP5,669.76 (-GBP335.17): the horse trader
+  +GBP186.71 and the greyhound lay at the SP -GBP515.94 (148 lays), GBP5.94 apart; the football trader 1 back of GBP2,
+  not yet settled (ledger `account-day-1202`). The settle email failed for the third night ("Connection unexpectedly
+  closed"); the settle itself completed.
+- **gate_stn against its shadow** over 21 Nov-2 Dec (4,079 runners): the served price 0.0020 closer to the BSP
+  (+0.0001 to +0.0041), resolved at 90% for the first time (ledger `model-error-stn-1202`).
+- **The record (the horse trader):** 54 days, +GBP7,910.96, 43 up.
+
+**The sixty-fourth full day** (3 Dec, a Thursday; ledger `live-day-1203`), the twelfth priced by gate_stn.
+- **+GBP41.38 after commission** on 361 fills on 109 horses, GBP2,708.30 matched, 37 races, CLV +1.43% at the settled
+  price (+1.44% at the fill: first backs -0.0%, top-ups +2.1%); nothing refused. The cap of 3 top-ups held (74 horses
+  at 4 fills, none over).
+- **The session.** The 05:24 session died at 06:13 UTC on a runner shutdown signal (run 47042295373), as on 23 Oct and
+  3 Nov; the repo's watchdog restarted it at 06:31 (run 47050691108, to 21:30).
+- **The account.** Session start GBP5,669.76 (no overnight change); at the settle GBP5,633.21 available and GBP250 in
+  open bets (inferred the US bettor's): the horse trader +GBP41.38 and the greyhound lay at the SP +GBP166.59 (122
+  lays), GBP5.48 apart counting the GBP250 as stakes held (ledger `account-day-1203`). The settle email failed a fourth
+  night.
+- **gate_stn against its shadow** over 21 Nov-3 Dec (4,444 runners): the served price 0.0016 closer to the BSP
+  (-0.0002 to +0.0037), back to the edge after 3 Dec (ledger `model-error-stn-1203`).
+- **The record (the horse trader):** 55 days, +GBP7,952.34, 44 up.
+
+**The sixty-fifth full day** (4 Dec, a Friday; ledger `live-day-1204`), the thirteenth priced by gate_stn.
+- **+GBP53.23 after commission** on 394 fills on 112 horses, GBP2,716.20 matched, 32 races, CLV +4.16% at the settled
+  price (+4.34% at the fill: first backs +8.2%, top-ups +2.8%); 13 backs refused EXPIRED. The cap of 3 top-ups held
+  (86 horses at 4 fills, none over).
+- **The account.** Overnight the GBP250 open at the 3 Dec settle came back -GBP98.78 (inferred the US bettor's).
+  Session start GBP5,784.43 -> GBP4,947.63 available and GBP10 in open bets: the horse trader +GBP53.23 and the
+  greyhound lay at the SP -GBP787.59 (134 lays), GBP92.44 apart (inferred the US bettor's day, not read; ledger
+  `account-day-1204`). The settle email failed a fifth night. The night-before predictions run failed (no evening file).
+- **gate_stn against its shadow** over 21 Nov-4 Dec (4,802 runners): the served price 0.0017 closer to the BSP
+  (-0.0001 to +0.0036), at the edge (ledger `model-error-stn-1204`).
+- **The record (the horse trader):** 56 days, +GBP8,005.57, 45 up.
+
+**The sixty-sixth full day** (5 Dec, a Saturday; ledger `live-day-1205`), the fourteenth priced by gate_stn.
+- **+GBP149.68 after commission** on 479 fills on 151 horses, GBP3,999.99 matched (the GBP4,000 day limit), 43 races,
+  CLV +4.27% at the settled price (+4.33% at the fill: first backs +9.4%, top-ups +1.2%); nothing refused. The cap of 3
+  top-ups held (88 horses at 4 fills, none over).
+- **The account.** Session start GBP4,948.37 (-GBP9.26 overnight on the GBP10 open, inferred the US bettor's) ->
+  GBP4,056.80 available and GBP2 in open bets: the horse trader +GBP149.68 and the greyhound lay at the SP -GBP998.74
+  (149 lays, GBP1.26 inside its GBP1,000 day limit), GBP40.51 apart (inferred the US bettor's day, not read; ledger
+  `account-day-1205`). The greyhound lay at the SP over 2-5 Dec: -GBP515.94, +GBP166.59, -GBP787.59, -GBP998.74. The
+  settle email failed a sixth night.
+- **The shadow week read (ledger `shadow-decision-1205`): gate_stn stays served.** Over 21 Nov-5 Dec (5,232 runners)
+  the shadow's error against the BSP was 0.0012 worse (-0.0005 to +0.0031): not resolved better. The shadow ended
+  on 5 Dec as data/models/shadow.json sets (corrected 7 Dec: the 5 Dec note said it carried on).
+- **The record (the horse trader):** 57 days, +GBP8,155.25, 46 up.
+
+**The sixty-seventh full day** (6 Dec, a Sunday; ledger `live-day-1206`), the fifteenth priced by gate_stn.
+- **-GBP98.92 after commission** on 242 fills on 69 horses, GBP1,708.23 matched, 18 races, CLV -7.23% at the settled
+  price (-7.46% at the fill: first backs -5.0%, top-ups -9.0%), the worst CLV since 22 Nov; 1 back refused EXPIRED.
+  The first backs were taken at a median 0.28% over the BSP. The cap of 3 top-ups held.
+- **The account.** Session start GBP4,047.60 (-GBP11.20 overnight, inferred the US bettor's; no Sunday withdrawal) ->
+  GBP4,345.32 (+GBP297.72): the horse trader -GBP98.92 and the greyhound lay at the SP +GBP396.66 (88 lays), GBP0.02
+  apart (ledger `account-day-1206`). The settle email failed a seventh night.
+- **The record (the horse trader):** 58 days, +GBP8,056.33, 46 up.
+
+**The sixty-eighth full day** (7 Dec, a Monday; ledger `live-day-1207`), the sixteenth priced by gate_stn.
+- **-GBP95.06 after commission** on 440 fills on 133 horses, GBP2,685.97 matched, 30 races, CLV -4.84% at the settled
+  price (-4.86% at the fill: first backs -3.7%, top-ups -5.4%), the second day below zero after 6 Dec's -7.23%; 12 backs
+  refused EXPIRED. The cap of 3 top-ups held (88 horses at 4 fills, none over).
+- **The account.** Session start GBP4,345.32 (no overnight change) -> GBP4,807.03 (+GBP461.71): the horse trader
+  -GBP95.06 and the greyhound lay at the SP +GBP553.77 (146 lays), GBP3.00 apart (ledger `account-day-1207`). The settle
+  email failed an eighth night.
+- **The week** (ledger `week-drop-1207`; the record loaded to 5 Dec): CLV +3.62% (+2.57 to +4.49) against +3.99% the week
+  before and +4.97% in the autumn, not resolved apart; gate_stn's top-ups realise 4.00 points under their expected CLV
+  (-5.39 to -2.43).
+- **The record (the horse trader):** 59 days, +GBP7,961.27, 46 up.
+
+**The sixty-ninth full day** (8 Dec, a Tuesday; ledger `live-day-1208`), the seventeenth priced by gate_stn, the first
+with the all-weather correction.
+- **+GBP253.95 after commission** on 369 fills on 113 horses, GBP1,963.88 matched, 32 races, CLV +10.37% at the settled
+  price (first backs +11.9%, top-ups +9.7%), back above zero after 6 Dec's -7.23% and 7 Dec's -4.84%; 4 backs refused
+  EXPIRED. The cap of 3 top-ups held (74 horses at 4 fills, none over).
+- **The all-weather correction's first day** (ledger `aw-served-1208`): 185 of 332 runners corrected (Southwell 93,
+  Wolverhampton 92), factor median 1.070; the all-weather backs 109 horses, GBP996.76, CLV +6.76%. The guard kept 8
+  horses out at a read under the model's price (7 backed later), all venues.
+- **The account.** Session start GBP4,814.17 (overnight +GBP7.14) -> GBP5,123.35 (+GBP309.18): the horse trader
+  +GBP253.95 and the greyhound lay at the SP +GBP35.77, GBP19.46 apart (ledger `account-day-1208`). The settle email
+  failed a ninth night.
+- **Data.** The results load failed on 6 and 7 Dec (horseracebase login); 8 Dec's predictions were built on results to 4
+  Dec. The morning-models runner has not taken a job since at least 4 Dec (each trade and settle run queued, then
+  cancelled).
+- **The record (the horse trader):** 60 days, +GBP8,215.22, 47 up.
+
+**The seventieth full day** (9 Dec, a Wednesday; ledger `live-day-1209`), the eighteenth priced by gate_stn, the second
+with the all-weather correction.
+- **+GBP99.33 after commission** on 355 fills on 114 horses, GBP2,096.62 matched, 35 races, CLV +4.06% at the settled
+  price (first backs +8.5%, top-ups +2.1%); 2 backs refused EXPIRED. The UK runner received a shutdown signal at 06:08
+  UTC and the watchdog's restart took over at 06:21. The cap of 3 top-ups held (70 horses at 4 fills, none over).
+- **The all-weather correction's second day** (ledger `aw-served-1209`): 293 of 400 runners corrected (Dundalk 107,
+  Kempton 101, Lingfield 85), factor median 1.102; the all-weather backs 139 horses, GBP1,346.62, CLV +7.71%.
+- **The account.** Session start GBP5,120.04 (overnight -GBP3.31) -> GBP5,303.38 (+GBP183.34): the horse trader
+  +GBP99.33 and the greyhound lay at the SP +GBP68.67, GBP15.34 apart, GBP4.00 exposure open (ledger
+  `account-day-1209`). The settle email failed a tenth night.
+- **Data.** The results load recovered (3 new days, 1 not published yet); the serving checks flagged track_draw_bias
+  empty for every runner and 25 runners' headgear outside the vocabulary, no short results. The morning-models runner
+  still takes no job (trade queued since 08:31 UTC).
+- **The record (the horse trader):** 61 days, +GBP8,314.55, 48 up.
+
+**The seventy-first full day** (10 Dec, a Thursday; ledger `live-day-1210`), the nineteenth priced by gate_stn, the third
+with the all-weather correction.
+- **+GBP242.59 after commission** on 402 fills on 114 horses, GBP2,597.77 matched, 29 races, CLV +9.31% at the settled
+  price (first backs +13.7%, top-ups +7.3%; 06:15-07:59 +13.1%, 08:00-09:59 -5.3%); 2 backs refused. The cap of 3
+  top-ups held (85 horses at 4 fills, none over).
+- **The all-weather correction's third day** (ledger `aw-served-1210`): 81 of 287 runners corrected, all at Chelmsford
+  City, factor median 1.078; the all-weather backs 92 horses, GBP1,112.10, CLV +17.43%.
+- **The account.** Session start GBP5,287.94 (overnight -GBP15.44) -> GBP5,642.09 (+GBP354.15): the horse trader
+  +GBP242.59 and the greyhound lay at the SP +GBP113.57, -GBP2.01 apart (ledger `account-day-1210`). The settle email
+  failed an eleventh night.
+- **Data.** The serving checks flagged 31 runners with the trip missing on the card (8 trip features read as 0), beside
+  track_draw_bias empty for every runner and 20 runners' headgear outside the vocabulary. The results load added 2 days
+  (1 not published yet). The morning-models runner still takes no job.
+- **The record (the horse trader):** 62 days, +GBP8,557.14, 49 up.
+
+**The seventy-second full day** (11 Dec, a Friday; ledger `live-day-1211`), the twentieth priced by gate_stn, the fourth
+with the all-weather correction.
+- **+GBP440.61 after commission** on 332 fills, GBP3,036.48 matched, 33 markets (32 settled at the settle run), CLV
+  +14.51% at the settled price (first backs +17.5%, top-ups +13.3%; 06:15-07:59 +15.7%, 08:00-09:59 +10.1%); 5 backs
+  refused (4 EXPIRED, 1 MARKET_SUSPENDED). The ladder took 47% of the money.
+- **The all-weather correction's fourth day** (ledger `aw-served-1211`): 168 of 350 runners corrected (Dundalk 91,
+  Southwell 77), factor median 1.087; the all-weather backs 55 horses, GBP541.30, CLV +13.98%.
+- **The account.** Session start GBP5,642.09 (overnight GBP0.00) -> GBP6,058.50 (+GBP416.41): the horse trader
+  +GBP440.61 and the greyhound lay at the SP +GBP10.32, -GBP34.52 apart, GBP4.00 exposure open with one market
+  unsettled (ledger `account-day-1211`). The settle email failed a twelfth night.
+- **Data.** The card's 7½f trips are read from 12 Dec (PR #649; 31 runners on 10 Dec were priced with no trip). The
+  serving checks flagged hca_penalty_edge_lbs and track_draw_bias empty for every runner and 28 runners' headgear
+  outside the vocabulary. The morning-models runner still takes no job.
+- **The record (the horse trader):** 63 days, +GBP8,997.75, 50 up.
+
+**The seventy-third full day** (12 Dec, a Saturday; ledger `live-day-1212`), the twenty-first priced by gate_stn, the
+fifth with the all-weather correction.
+- **+GBP107.96 after commission** on 459 fills, GBP3,403.23 matched, 38 markets (37 settled at the settle run), CLV
+  +3.71% at the settled price (first backs +5.6%, top-ups +2.7%; 06:15-07:59 +4.6%, 08:00-09:59 +0.8%); 1 back refused
+  (EXPIRED). The ladder took 41% of the money.
+- **The all-weather correction's fifth day** (ledger `aw-served-1212`): 154 of 462 runners corrected (Newcastle 84,
+  Wolverhampton 70), factor median 1.065; the all-weather backs 153 horses, GBP1,571.22, CLV +3.36%.
+- **Doncaster** (ledger `donc-card-1212`): the trader priced and traded its 7 races, but no result, BSP or Tote dividend
+  came for any of them; the meeting looks not to have run after the morning (not confirmed from a racing source), its
+  bets void. No change to the trader.
+- **The account.** Overnight GBP6,058.50 -> GBP6,067.20 (+GBP8.70 of the 11 Dec gap); session start GBP6,067.20 ->
+  GBP6,252.99 (+GBP185.79): the horse trader +GBP107.96 and the greyhound lay at the SP +GBP71.23, +GBP6.60 apart,
+  no exposure open (ledger `account-day-1212`). The settle email failed a thirteenth night.
+- **Data.** The serving checks flagged hca_penalty_edge_lbs and track_draw_bias empty for every runner and 30 runners'
+  headgear outside the vocabulary; no runner without a trip. The morning-models runner still takes no job.
+- **The record (the horse trader):** 64 days, +GBP9,105.71, 51 up.
+
+**The seventy-fourth full day** (13 Dec, a Sunday; ledger `live-day-1213`), the twenty-second priced by gate_stn, the
+sixth with the all-weather correction.
+- **+GBP31.77 after commission** on 380 fills, GBP2,323.57 matched, 27 markets (all settled), CLV -0.12% at the
+  settled price (first backs +4.7%, top-ups -2.2%; 06:15-07:59 +0.8%, 08:00-09:59 -6.3%); 1 back refused (EXPIRED).
+  The ladder took 25% of the money.
+- **The all-weather correction's sixth day** (ledger `aw-served-1213`): 0 of 286 runners corrected, no all-weather
+  race on the card by the member's code (a jumps Sunday; the query's venue list counts Southwell, not confirmed).
+- **The account.** Overnight GBP6,252.99 unchanged; session start GBP6,252.99 -> GBP6,959.94 (+GBP706.95): the horse
+  trader +GBP31.77 and the greyhound lay at the SP +GBP698.12, -GBP22.94 apart with GBP4 exposure open (ledger
+  `account-day-1213`). The settle email failed a fourteenth night.
+- **Data.** The morning serving check flagged 16 draw features empty for every runner (the evening run 2), 32 runners'
+  headgear outside the vocabulary; no runner without a trip. The morning-models trade job queued and never ran.
+- **The record (the horse trader):** 65 days, +GBP9,137.48, 52 up.
+
+**The seventy-fifth full day** (14 Dec, a Monday; ledger `live-day-1214`), the twenty-third priced by gate_stn, the
+seventh with the all-weather correction.
+- **+GBP311.69 after commission** on 405 fills, GBP2,530.41 matched, 33 markets (all settled), CLV +9.98% at the
+  settled price (first backs +9.7%, top-ups +10.4%; to 07:59 UK +12.0%, 08:00-09:59 -2.9%); 8 backs refused
+  (EXPIRED). The ladder took 36% of the money at CLV +31% (ledger `changes-1214`).
+- **The all-weather correction's seventh day** (ledger `aw-served-1214`): 151 of 343 runners corrected (median 1.089);
+  all-weather backs CLV +18.21% on GBP1,198.35, turf/jumps about +2%. From 14 Dec the all-weather split reads each
+  race's own surface (`research/surface.py`), not the course list, which had counted jumps races at Southwell and
+  the other mixed courses as all-weather (ledger `aw-surface-1214`).
+- **The account.** 13 Dec settle GBP6,959.94 -> 14 Dec start GBP6,963.95 -> settle GBP5,300.30 (-GBP1,663.65),
+  exposure 0: the horse trader +GBP311.69 and the greyhound lay at the SP -GBP29.09; GBP1,946.25 is not in any
+  trader's record (no US bettor record for the day; a withdrawal is the likeliest reading, unverified; ledger
+  `account-day-1214`).
+- **The settle email** failed again, now at login on both ports (STARTTLS and SSL 465): the server closes the
+  connection at the login, so the app password needs renewing (ledger `settle-email-result-1214`).
+- **Fixed on the day:** the results load's BSPs from the archived price files, not a Betfair login from GitHub's runner
+  (PR 669); the morning models' trade and settle jobs on the football runner (PR 671).
+- **The record (the horse trader):** 66 days, +GBP9,449.17, 53 up.
+
+**The seventy-sixth full day** (15 Dec, a Tuesday; ledger `live-day-1215`), the twenty-fourth priced by gate_stn, the
+eighth with the all-weather correction, the first with the morning models live.
+- **+GBP96.24 after commission** on 89 fills, GBP641.82 matched, 9 markets (8 settled), CLV +11.13% at the settled
+  price (first backs +12.0%, top-ups +10.8%; 06:15-07:59 UK +12.2%, 08:00-09:59 +9.2%). Wolverhampton only.
+- **The session.** The 05:22 run died at 06:55 on a runner shutdown; the 07:01 restart landed on the US server and
+  was cancelled at 09:20. Every live-runner job now stops unless it is on the UK server (PR 678); the restart at 09:43
+  ran on ashcroft to 21:30. Every back was laid at the SP (hedge check, no shortfall; ledger `runner-guard-1215`).
+- **The all-weather correction's eighth day** (ledger `aw-served-1215`): 94 of 94 runners corrected (median 1.077);
+  all-weather backs CLV +11.18% on GBP587.28.
+- **The morning models' first live day** (ledger `morning-live-1215`): one real back, the steamer's GBP8.62, laid at
+  the SP, -GBP1.27; two selections left to the live trader.
+- **The account.** Start GBP5,300.30 -> settle GBP4,932.88 (-GBP367.42), exposure 0: the horse trader +GBP96.24, the
+  greyhound lay at the SP -GBP473.42, the morning steamer -GBP1.27; +GBP11.03 in no trader's record (ledger
+  `account-day-1215`).
+- **The results load failed** (the HRB login; ledger `results-load-hrb-login-1215`); the settle email failed at login.
+- **The record (the horse trader):** 67 days, +GBP9,545.41, 54 up.
+
+**The seventy-seventh full day** (16 Dec, a Wednesday; ledger `live-day-1216`), the twenty-fifth priced by gate_stn,
+the ninth with the all-weather correction, the second with the morning models live.
+- **+GBP130.63 after commission** on 391 fills, GBP2,395.53 matched, 36 markets (all settled), CLV +7.04% at the
+  settled price (first backs +7.6%, top-ups +6.8%; 06:15-07:59 UK +8.4%, 08:00-09:59 +0.5%); 5 backs refused
+  (EXPIRED). The scheduled session landed on the US server and the guard stopped it; the 05:25 run traded on ashcroft.
+- **The all-weather correction's ninth day** (ledger `aw-served-1216`): 272 of 399 runners corrected (median 1.084);
+  all-weather backs CLV +3.35% on GBP1,244.26, turf/jumps about +11%.
+- **The morning models' second day** (ledger `morning-live-1216`): 8 backs, GBP108.06, each laid at the SP, -GBP7.22.
+- **The account.** Start GBP4,932.88 -> settle GBP4,496.42 (-GBP436.46), exposure 0: the horse trader +GBP130.63,
+  the greyhound lay at the SP -GBP550.81, the morning models -GBP7.22; -GBP9.06 in no trader's record (ledger
+  `account-day-1216`).
+- **The results load is back** (ledger `results-load-1216`); the settle email failed at login again.
+- **The record (the horse trader):** 68 days, +GBP9,676.04, 55 up.
+
+**The seventy-eighth full day** (17 Dec, a Thursday; ledger `live-day-1217`), the twenty-sixth priced by gate_stn,
+the tenth with the all-weather correction, the third with the morning models live.
+- **+GBP228.38 after commission** on 541 fills, GBP3,054.90 matched, 43 markets (42 settled), CLV +7.19% at the
+  settled price (first backs +8.8%, top-ups +6.5%; 06:15-07:59 UK +8.3%, 08:00-09:59 +4.4%); 3 backs refused
+  (EXPIRED). The scheduled session landed on the US server again; the 05:25 run traded on ashcroft.
+- **The all-weather correction's tenth day** (ledger `aw-served-1217`): 137 of 452 runners corrected (median 1.091);
+  all-weather backs CLV +6.95% on GBP1,108.42.
+- **The morning models' third day** (ledger `morning-live-1217`): 13 backs, GBP111.52, each laid at the SP, -GBP8.86.
+- **The account.** GBP4,496.42 -> GBP4,833.36 (+GBP336.94): the horse trader +GBP228.38, the greyhound lay at the SP
+  +GBP144.53, the morning models -GBP8.86; -GBP27.11 in no trader's record (ledger `account-day-1217`).
+- **The recorder job's runs 16-18 Dec** went to the US server and the guard stopped them; the day's books were still
+  recorded by the trader's own job (correction of 18 Dec, ledger `runner-guard-1217`). The settle email failed again.
+- **The record (the horse trader):** 69 days, +GBP9,904.42, 56 up.
+
+**The seventy-ninth full day** (18 Dec, a Friday; ledger `live-day-1218`), the twenty-seventh priced by gate_stn,
+the eleventh with the all-weather correction, the fourth with the morning models live, the first with the headgear and
+NaN fixes.
+- **-GBP40.17 after commission** on 436 fills, GBP2,247.96 matched, 36 markets (all settled), CLV -1.09% at the
+  settled price (first backs +1.2%, top-ups -2.3%; 06:15-07:59 UK -2.0%, 08:00-09:59 +1.7%; the 05 UK hour's top-ups
+  -11.1% on GBP395.89); 10 backs refused (EXPIRED). The scheduled session started on ashcroft at 05:16.
+- **The all-weather correction's eleventh day** (ledger `aw-served-1218`): 272 of 435 runners corrected (median 1.064);
+  all-weather backs CLV +0.81% on GBP921.92.
+- **The morning models' fourth day** (ledger `morning-live-1218`): 8 backs, GBP49.66, each laid at the SP, -GBP4.88.
+- **The account.** GBP4,833.36 -> GBP4,954.78 (+GBP121.42): 17 Dec's last race +GBP14.73, the horse trader -GBP40.17,
+  the greyhound lay at the SP +GBP151.72, the morning models -GBP4.88; +GBP0.02 in no trader's record (ledger
+  `account-day-1218`).
+- **The serving fixes' first day** (ledger `serving-fixes-1218`): 36 runners' headgear rewritten, no headgear flag.
+- **The record (the horse trader):** 70 days, +GBP9,864.25, 56 up.
+
+**The eightieth full day** (19 Dec, a Saturday; ledger `live-day-1219`), the twenty-eighth priced by gate_stn, the
+twelfth with the all-weather correction, the fifth with the morning models live.
+- **+GBP29.98 after commission** on 511 fills, GBP3,640.50 matched, 43 markets (all settled), CLV +1.91% at the
+  settled price; 3 backs refused (EXPIRED). The 05:16 schedule landed on the US runner; its retry job started the
+  session on ashcroft at 05:17, the retry's first working use (ledger `runner-guard-1219`).
+- **The all-weather correction's twelfth day** (ledger `aw-served-1219`): 170 of 454 runners corrected (median 1.066);
+  all-weather backs CLV +3.01% on GBP1,015.18.
+- **The morning models' fifth day** (ledger `morning-live-1219`): 22 backs, GBP236.30, each laid at the SP, -GBP4.57.
+- **The account.** GBP4,954.78 -> GBP4,501.36 (-GBP453.42): the horse trader +GBP29.98, the greyhound lay at the SP
+  -GBP479.02, the morning models -GBP4.57; +GBP0.19 in no trader's record (ledger `account-day-1219`).
+- **The record (the horse trader):** 71 days, +GBP9,894.23, 57 up.
+
+**The eighty-first full day** (20 Dec, a Sunday; ledger `live-day-1220`), the twenty-ninth priced by gate_stn, the
+thirteenth with the all-weather correction, the sixth with the morning models live.
+- **-GBP34.36 after commission** on 134 fills, GBP1,191.63 matched, 16 markets (all settled), CLV +2.19% at the
+  settled price; 1 back refused (EXPIRED). Trading and the settle ran on ashcroft.
+- **The all-weather correction's thirteenth day** (ledger `aw-served-1220`): 86 of 127 runners corrected (median 1.073);
+  all-weather backs CLV +3.31% on GBP690.79.
+- **The morning models' sixth day** (ledger `morning-live-1220`): 6 backs, GBP65.92, each laid at the SP, -GBP5.10.
+- **The account.** GBP4,501.36 -> GBP3,608.91 (-GBP892.45): the horse trader -GBP34.36, the greyhound lay at the SP
+  -GBP827.49, the morning models -GBP5.10; -GBP25.50 in no trader's record, GBP2.00 of it open exposure (ledger
+  `account-day-1220`).
+- **The record (the horse trader):** 72 days, +GBP9,859.87, 57 up.
+
+**The eighty-second full day** (21 Dec, a Monday; ledger `live-day-1221`), the thirtieth priced by gate_stn, the
+fourteenth with the all-weather correction, the seventh with the morning models live.
+- **+GBP69.71 after commission** on 319 fills, GBP2,125.55 matched, 29 markets (all settled), CLV +5.28% at the
+  settled price; 3 backs refused (2 EXPIRED, 1 MARKET_SUSPENDED). The 05:18 schedule and two retries landed on the US
+  runner; the third retry traded on ashcroft from 05:22 (ledger `runner-guard-1221`).
+- **The all-weather correction's fourteenth day** (ledger `aw-served-1221`): 76 of 257 runners corrected (median 1.067);
+  all-weather backs CLV +8.50% on GBP423.25.
+- **The morning models' seventh day** (ledger `morning-live-1221`): 11 backs, GBP98.29, each laid at the SP, -GBP13.81.
+- **The account.** GBP3,607.37 -> GBP3,068.03 (-GBP539.34): the horse trader +GBP69.71, the greyhound lay at the SP
+  -GBP590.84, the morning models -GBP13.81; -GBP4.40 in no trader's record (ledger `account-day-1221`).
+- **The record (the horse trader):** 73 days, +GBP9,929.58, 58 up.
+
+**The eighty-third full day** (22 Dec, a Tuesday; ledger `live-day-1222`), the thirty-first and last priced by gate_stn,
+the fifteenth and last with the first all-weather correction, the eighth with the morning models live.
+- **+GBP39.79 after commission** on 235 fills, GBP1,759.14 matched, 23 markets (all settled), CLV -0.94% at the
+  settled price; 1 back refused (EXPIRED). The first run traded on ashcroft, from 05:17.
+- **The all-weather correction's fifteenth day** (ledger `aw-served-1222`): 76 of 176 runners corrected (median 1.065);
+  all-weather backs CLV -4.71% on GBP520.53, its first day down. Its window is complete, read on 7-8 Jan.
+- **The morning models' eighth day** (ledger `morning-live-1222`): 9 backs, GBP151.01, each laid at the SP, +GBP2.60.
+- **The account.** GBP3,068.03 -> GBP3,086.37 (+GBP18.34): the horse trader +GBP39.79, the morning models +GBP2.60, the
+  greyhound lay at the SP no lays; -GBP24.05 the US picks bettor, live at GBP2 a bet: the evening query had
+  read its ledger at the wrong path (ledger `us-bettor-correction-1222`, `account-day-1222-closed`).
+- **The record (the horse trader):** 74 days, +GBP9,969.37, 59 up.
+
+**23 Dec: no racing** (ledger `no-racing-1223`). The card page still showed 22 Dec's card, so the morning's prices were
+for races already run; Betfair had no markets and nothing was bet. The new price model's first racing day is still to come.
+
+**24 and 25 Dec: no racing.**
+
+**The eighty-fourth full day** (26 Dec, Boxing Day, a Saturday; ledger `live-day-1226`), the first priced by gate_fxhm with
+the miss memory in the price, the ninth with the morning models live.
+- **+GBP277.05 after commission** on 317 fills, GBP3,607.21 matched on 123 horses, 64 races (all settled), CLV +10.54% at
+  the settled price; first backs +14.4%, top-ups +6.2%. 3 backs refused. One day, so no reading of the new price.
+- **Short of funds.** GBP3,000 was on by 05:38 and the funds ran out at 06:06: 109 horses the rule wanted were never backed.
+- **The all-weather correction refitted on the memory's price, its first day** (ledger `aw-served-1226`): 122 of 723 runners
+  corrected (Lingfield median 1.088, Wolverhampton 1.038); all-weather backs CLV +2.12% on GBP638.02.
+- **The morning models' ninth day** (ledger `morning-live-1226`): 20 orders, none matched, the funds being out; no bet.
+- **The account** (changes only from 26 Dec 2026: this file is public; ledger `account-day-1226`). +GBP269.11 since 25 Dec's
+  settle: the horse trader +GBP277.05, the greyhound lay at the SP -GBP67.70, +GBP59.76 the US picks bettor's evening so
+  far, settled tomorrow. 23 to 25 Dec: +GBP453.40, of which the greyhound lay +GBP475.73.
+- **The record (the horse trader):** 75 days, +GBP10,246.42, 60 up.
+
+**The eighty-fifth full day** (27 Dec, a Sunday; ledger `live-day-1227`), the second on the new price, the tenth with the
+morning models live, the first with the lay book live.
+- **+GBP229.31 after commission** on 442 fills, GBP3,396.73 matched on 138 horses, 35 races (all settled), CLV +7.20% at the
+  settled price; first backs +8.8%, top-ups +6.2%. 3 backs refused, none held for funds.
+- **The lay book's first live day** (ledger `lay-book-1227`): 2 horses, GBP120.83 of liability, each backed at the SP; both
+  lost, so 0.00 (-GBP2.96 closed evenly, the test's figure). The account's money stopped or cut lays on 68 horses. Its runs
+  ended red on a false alarm, repaired the same morning (ledger `lay-book-forward-1227`).
+- **The all-weather correction** (ledger `aw-served-1227`): 82 of 472 runners corrected (Wolverhampton, median 1.064);
+  all-weather backs CLV +14.15% on GBP284.55.
+- **The morning models' tenth day** (ledger `morning-live-1227`): 12 backs, GBP105.79, each laid at the SP, -GBP16.09.
+- **The account** (ledger `account-day-1227`): +GBP317.93, to the penny: the horse trader +GBP229.31, the greyhound lay at the
+  SP +GBP104.71, the morning models -GBP16.09. 26 Dec's +GBP59.76 was the US picks' last real night.
+- **The record (the horse trader):** 76 days, +GBP10,475.73, 61 up.
+
+**22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
+"Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
+ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched
+on by the model's own metadata, so a roll back switches them off). Evidence, out of sample 28 Dec 2024 to 31 Mar 2026 on
+143,075 runners: the fixes -0.0009 in error against the BSP (-0.0012 to -0.0005; `feature-fixes-1130`), the ratings
+-0.0016 more (-0.0020 to -0.0013; `iter135-fx-hrb-machine`); Brier skill and concordance not resolved worse in either.
+The locked holdout was not read, so the evidence is from the window that has chosen the recipe before. The all-weather
+correction passed again on the new prices (-0.0026, -0.0034 to -0.0018; `aw-confirm-1222`) and is refitted
+(`aw-fit-1222`; the serving code matched exactly on 1,012 runners, `aw-parity-1222`). The refit ends the windows of
+`aw-served-reading-1209` and `aw-topup-guard-forward-1208` on 22 Dec, as they were registered; the 08:00 cutoff, top-up
+cap and spread-aware tests run on. The dry run priced 22 Dec's card, 167 runners in 23 races, in 26 minutes with no
+flag. The trader's closing model, rule and stakes are unchanged; the spread-aware forecast is built and off.
+Off: revert the merge (data/models as at e0868a48).
+
+**7 Dec: the all-weather correction served from 8 Dec** (ledger `serve-aw-member-1207`). The owner, 7 Dec: "serve
+the all-weather correction". On all-weather runners only, the served price is multiplied by the price level (+0.0759 in
+log, factor 1.079) and the all-weather member's correction (model/aw_member.py; files in data/models/aw_member/), from
+the predictions of 8 Dec (the night-before run and the 03:00 UTC run); other codes are unchanged. Evidence: against the
+levelled price -0.0023 in error against the BSP (-0.0032 to -0.0014), Brier skill and concordance not resolved worse
+(`aw-confirm-1207`); the serving code matched the research path exactly on 1,012 runners (`aw-member-parity-1207`).
+The trader's closing model reads our price normalised within the race, so only the member's within-race changes reach
+it; the guard reads the price itself, and all-weather prices come out 6-10% longer (median factors 1.06-1.10 on
+20-27 Mar), so fewer all-weather backs pass it. The price before the correction (predicted_bfsp_pre_aw) and the factor
+(aw_factor) are written beside it. Off: remove AW_MEMBER_FILE from predict.yml and predict-evening.yml.
+
+**21 Nov: gate_stn served from 22 Nov** (ledger `serve-stn-1121`). The owner, 21 Nov: "Serve the Phase 6 result."
+From the 03:00 UTC predictions of 22 Nov the served blend is the stack blend with collateral, future_form and
+nbl_rating in all three members (bfsp-model-72/73/71, 1,263 features, trained through 16 Nov, the gate unchanged).
+The locked holdout, read once (ledger `iter132-final`), passed all five gates: error against the BSP -0.0027
+(-0.0031 to -0.0022) on 83,712 runners and -0.0019 (-0.0030 to -0.0009) on the fold no research run had seen; net CLV
+at the 3% bar +8.58% against +8.26%. The gain is on the Flat and all-weather; over jumps it is level. The dry run
+priced 440 runners in 46 races in 26 minutes. The previous blend is priced beside it each morning to 5 Dec
+(predict-shadow.yml). The trader's rule and stakes are unchanged.
+
 **The runner's shutdowns, diagnosed** (3 Nov evening; `runner-diagnose.yml` run 41733018025, read-only; ledger
 `runner-diagnosis-1103`). The server's own record settles it: on 3 Nov Ubuntu's unattended upgrade ran at 06:09:29 UTC
 (six package runs to 06:11:25) and at 06:09:33 the runner's service was told to stop ("Shutting down runner listener",
@@ -2044,7 +2581,7 @@ being recorded instead, read-only: tomorrow's win markets after the last race fr
 from 5 Oct (table below). What argues for it: the live rule's earliest backs closed best (08:00 UK fills +11.4%
 CLV, 09:00 +7.7%, 10:00 +4.8%, 1-3 Oct). What argues against: the books are thinner the earlier the hour (the best
 back held a median of about GBP13 at 08:00), every non-runner taken out overnight cuts a back matched before it by
-its reduction factor while the lay at SP is not cut, and the model would price the evening's card, before the
+its reduction factor (the lay at SP is cut with it, not left whole as this line said until 17 Dec: on 263 reduced winners the lay's loss was 0.991 of matched x (settled price - 1), ledger `hedge-trueup-1217`), and the model would price the evening's card, before the
 morning's non-runners and going. The non-runners' cost is measured (1-3 Oct, 135 races, `nonrunner_timing.py`):
 most are taken out between 08:00 and 12:00 on the day, so a back already carries it in the morning (a mean cut of
 4.0% of the price matched at 08:00, 2.2% at 11:00); one matched at 19:00 the evening before carries 4.75%, 0.8%
@@ -2070,8 +2607,8 @@ trader ever bets the evening before.
 `betfair_live_marks` keeps, for each runner, the book nearest to 08:00-12:00 UK and to 120, 60, 30, 15, 10, 5, 3
 and 1 minutes before the off, the last book before the off, and the settled one. The full-resolution books stay in
 S3. One runner serves both jobs, so the recorder gives way to the trader: its 06:55 UTC run records the whole day
-only when the trader is not live, and its 10:10 UTC run waits behind the trader and takes the evening's part after
-it. Whenever the recorder holds the runner while a Live trading run waits for it (a restart), it stops its records
+only when the trader is not live, and with the trader live its 21:31 UTC run (27 Dec 2026; the 10:10 UTC one until
+then) takes the evening's part. Whenever the recorder holds the runner while a Live trading run waits for it (a restart), it stops its records
 within a minute or two, ends and queues again behind the trader (`scripts/give_way.py`; the trader's job records the
 same files on the same server, so nothing is lost).
 daily-results.yml, the one job that writes the database, does the loading; a failed load never costs the night's
@@ -2080,3 +2617,29 @@ results.
 The old `execute.yml` workflow (disabled by hand on 19 Aug) places live bets by default and has known
 faults (real bets never settle, the stop-loss never counts them, the timing window is unused, the
 certificate path is never expanded). It should stay disabled.
+
+## The miss memory, in the served price from 26 December 2026
+
+The owner, 24 Dec 2026: "Use it from 26 December". Both prediction jobs now move our price by our own past misses on the horse, on the
+rivals it has met and on the jockey (`model/miss_memory.py`, `data/models/miss_memory.json`), and the trader reads that price
+(`predicted_bfsp`). There is no racing on 25 December, so 26 December's card is the first it prices. The price before it is kept in
+`predicted_bfsp_pre_memory`, and the misses are always read against that one, so the correction never learns from itself.
+
+The evidence is in the ledger: `memory-layer-1224` (an unseen year), `memory-layer-live-1224` and `memory-as-served-1224` (the
+trader's own code on 29 Oct to 21 Dec: +GBP24.56 a day, 90% 14.51 to 35.24, deflated Sharpe 0.753, under the 0.95 bar). The replay runs
+about GBP38 a day above the real account (`execution-fill-and-sizing-1224`), so plan on less.
+
+- The all-weather correction refitted on this price (`data/models/aw_member_memory/`) goes on with it by itself.
+- The trader's rule is unchanged: the same window, 3% bar, guard, cap, stakes and SP lay. The guard now reads the new price.
+- **To take it off**, remove `MISS_MEMORY_REPLACE: 'yes'` from predict.yml and predict-evening.yml.
+- A day it fails, the prices are what they always were; the run's log says `miss memory NOT applied`.
+- `predict-now.yml`, the by-hand run, carries neither this nor the all-weather correction: its prices are the model's own.
+
+## The residual member, in shadow (24 Dec 2026)
+
+Both prediction jobs also write `predicted_bfsp_residual` (`model/residual_member.py`, `data/models/residual_member/`): small trees that
+read 118 of the model's own features and move the price, memory included, by what it still tends to get wrong. **It changes no served
+price and no bet.** On 29 Oct to 21 Dec: error 0.3899 to 0.3833, +GBP10.12 a day in the replay (90% 2.72 to 17.61), deflated Sharpe
+0.145, far under the 0.95 bar (`residual-live-1224`, `residual-money-check-1224`). On eight stored morning cards it reads as it did on the
+results table (`residual-member-parity-1224`: card less table -0.0005, the two shifts correlate 0.981). It belongs to the price model it was
+fitted on: a retrain needs a new one, and it refuses features built under another setting. To take it off, remove `RESIDUAL_MEMBER_FILE`.

@@ -1,0 +1,59 @@
+name: US HRN census
+
+# A census of the HRN archive in S3 (us/hrn_census.py; US review, 4 Dec 2026, roadmap items 6 and 7): pages by track,
+# month and kind, entry and result rows, the share of rows carrying a printed morning line, whether scratch-marked
+# rows keep it, whether the morning and evening pages print the same line, and the join's coverage of the BSP targets
+# by track-day. Counts only, zero trials. Read-only: S3 in, an artifact out; nothing is written to S3 and nothing
+# reaches HRN or Betfair. GitHub's own runner.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/us-betfair-model-*']
+    paths:
+      - 'us/hrn_census.py'
+      - 'us/hrn_track_map.csv'
+      - '.github/workflows/us-hrn-census.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-hrn-census
+  cancel-in-progress: false
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_hrn.py
+      - name: Census
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+        run: |
+          set -o pipefail
+          df -h . | tail -1
+          python -m us.hrn_census --out out/hrn_census | tee out_census.json
+      - name: Summary
+        if: always()
+        run: |
+          [ -f out/hrn_census/census.json ] && { echo '## census.json'; echo '```'; head -c 60000 out/hrn_census/census.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-hrn-census
+          path: out/hrn_census/
+          if-no-files-found: ignore

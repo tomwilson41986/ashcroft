@@ -47,6 +47,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
 from model.pace_metrics import epf_norm_from_style
 
 # ---------------------------------------------------------------------------
@@ -305,13 +306,25 @@ def asof_decayed_mean(key, day, value, qkey, qday, halflife_days: float = np.inf
     blk = np.cumsum(new) - 1
     t0 = ut[np.flatnonzero(new)][blk]
     finite = np.isfinite(halflife_days)
-    grow = np.exp2(np.minimum((ut - t0) / halflife_days, 1000.0)) if finite else np.ones(len(u))
-    cs = pd.Series(grow * s).groupby(blk).cumsum().to_numpy()
-    cc = pd.Series(grow * c).groupby(blk).cumsum().to_numpy()
     q = (qkey << _DAY_BITS) | qd
     p = np.searchsorted(u, q, side="left") - 1
     p0 = np.clip(p, 0, None)
     valid = (p >= 0) & (qkey >= 0) & (qday >= 0) & (uk[p0] == qkey)
+    if finite and feature_fixes.active():
+        # FS-1 / CONN-1 (audit 24 Nov): the exponents below are capped at 1,000 half-lives, so past that every day
+        # weighs the same and the mean goes flat (a 1-day half-life over a jockey's 2,000 days reads their average
+        # since day 1,000, not their latest). Under the 1130 switch, a call in which any key's span or any query's
+        # distance passes the cap is computed exactly (_asof_decayed_exact); any other call takes the lines below,
+        # bit for bit as before (every half-life of 180 days or more over the history from 2018).
+        reach = max(float((ut - t0).max()), float((qd - t0[p0])[valid].max()) if valid.any() else 0.0)
+        if reach / halflife_days > _EXP_CAP:
+            m, n = _asof_decayed_exact(blk, ut, s, c, p0, qd, halflife_days)
+            out_m[valid] = m[valid]
+            out_n[valid] = n[valid]
+            return out_m, out_n
+    grow = np.exp2(np.minimum((ut - t0) / halflife_days, 1000.0)) if finite else np.ones(len(u))
+    cs = pd.Series(grow * s).groupby(blk).cumsum().to_numpy()
+    cc = pd.Series(grow * c).groupby(blk).cumsum().to_numpy()
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         m = cs[p0] / cc[p0]
         decay = np.exp2(-np.minimum((qd - t0[p0]) / halflife_days, 1000.0)) if finite else 1.0
@@ -319,6 +332,45 @@ def asof_decayed_mean(key, day, value, qkey, qday, halflife_days: float = np.inf
     out_m[valid] = m[valid]
     out_n[valid] = np.broadcast_to(n, valid.shape)[valid]
     return out_m, out_n
+
+
+#: asof_decayed_mean's cap on an exponent, in half-lives (2 ** 1000 is near the largest double)
+_EXP_CAP = 1000.0
+#: the exact path's segment, in half-lives: weights within one stay below 2 ** 512
+_SEG = 512.0
+
+
+def _asof_decayed_exact(blk, ut, s, c, p0, qd, halflife_days):
+    """asof_decayed_mean's sums with no cap: each key's days cut into segments of _SEG half-lives, every weight taken
+    from its own segment's start (at most 2 ** _SEG), and each segment's running sums carried into the next scaled by
+    2 ** -(the distance between their starts). The result is the decayed sum to double precision whatever the span;
+    a key's history more than ~1,075 half-lives before a later segment underflows to nothing, as its weight does.
+    Returns (mean, effective n) at each query's position p0 (the caller keeps the valid ones)."""
+    t_first = ut[np.r_[0, np.flatnonzero(np.diff(blk)) + 1]][blk]      # each key's first day
+    seg = np.floor((ut - t_first) / (_SEG * halflife_days))
+    origin = t_first + seg * _SEG * halflife_days
+    grow = np.exp2((ut - origin) / halflife_days)                    # 1 .. 2 ** _SEG
+    gid = np.cumsum(np.r_[True, (blk[1:] != blk[:-1]) | (seg[1:] != seg[:-1])]) - 1
+    ws = pd.Series(grow * s).groupby(gid).cumsum().to_numpy()
+    wc = pd.Series(grow * c).groupby(gid).cumsum().to_numpy()
+    last = np.r_[np.flatnonzero(np.diff(gid)), len(gid) - 1]          # each group's last row
+    first = np.r_[0, last[:-1] + 1]
+    g_blk, g_org = blk[first], origin[first]
+    same = np.r_[False, g_blk[1:] == g_blk[:-1]]                     # a segment after another of its key
+    g_rank = np.arange(len(first)) - np.flatnonzero(~same)[np.cumsum(~same) - 1]
+    carry_s, carry_c = np.zeros(len(first)), np.zeros(len(first))
+    end_s, end_c = ws[last].copy(), wc[last].copy()
+    with np.errstate(under="ignore"):
+        for r in range(1, int(g_rank.max()) + 1 if len(g_rank) else 1):
+            i = np.flatnonzero(g_rank == r)
+            f = np.exp2(-(g_org[i] - g_org[i - 1]) / halflife_days)
+            carry_s[i], carry_c[i] = end_s[i - 1] * f, end_c[i - 1] * f
+            end_s[i], end_c[i] = carry_s[i] + ws[last[i]], carry_c[i] + wc[last[i]]
+        cs, cc = carry_s[gid] + ws, carry_c[gid] + wc
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+            m = cs[p0] / cc[p0]
+            n = cc[p0] * np.exp2(-(qd - origin[p0]) / halflife_days)
+    return m, n
 
 
 def shrink(mean, n_eff, prior, k: float) -> np.ndarray:

@@ -1,0 +1,16 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+FAILED:
+Traceback (most recent call last):
+  File "/home/runner/work/ashcroft/ashcroft/research/lab/core.py", line 263, in main
+    fn(open_lab()) if need else fn()
+    ^^^^^^^^^^^^^^
+  File "/home/runner/work/ashcroft/ashcroft/research/lab/exp/wf_history.py", line 30, in run
+    ln.say(f"{a}: {len(tr):,} training rows to {d[tr].max()}, {len(te):,} priced from {d[te].min()} to {d[te].max()}, error {np.abs(u[te] - ly[te]).mean():.4f}")
+                                                ^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/numpy/_core/_methods.py", line 41, in _amax
+    return umr_maximum(a, axis, None, out, keepdims, initial, where)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._UFuncNoLoopError: ufunc 'maximum' did not contain a loop with signature matching types (dtype('<U10'), dtype('<U10')) -> None
+
+
+wf_history: 0.7 minutes, peak memory 2.5 GB

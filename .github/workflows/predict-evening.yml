@@ -117,10 +117,32 @@ jobs:
           BETFAIR_APP_KEY: ${{ secrets.BETFAIR_APP_KEY }}
           ULTRA_BETTING_S3_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
           PREDICTIONS_PREFIX: predictions_evening
+          # the jumps stall as the results table records it, as the morning run reads it (predict.yml; the owner,
+          # 17 Dec 2026, the review's evening-stall-env: without it the two runs' draw features differed)
+          CARD_AS_TABLE: stall
+          # a race's name is read whole, a grade or a going's word in it or not (the owner, 25 Dec 2026: "Switch on name fix"; ledger
+          # serve-card-names-1225, card-race-facts-1225): without it the page's date stood for the name and a graded jumps race was priced
+          # as a flat one. All the card's readers carry the same line. To take it off, remove it
+          CARD_RACE_NAMES: 'on'
           # with no card from horseracebase.com (its bot check failed this run on 15 and 17 Nov), the card from the
           # recorded Betfair catalogue (card_betfair.py; price check passed 18 Nov, run 44310518854)
           CARD_FALLBACK: 'on'
           RACECARDS_PREFIX: racecards_evening
+          # the all-weather correction (model/aw_member.py; the owner, 7 Dec 2026: "serve the all-weather correction";
+          # ledger serve-aw-member-1207): all-weather runners only, the price level x the fitted member; any failure
+          # leaves every price as it was. Unset it to switch the correction off
+          AW_MEMBER_FILE: data/models/aw_member/aw_member_meta.json
+          # the miss memory (model/miss_memory.py; the owner, 24 Dec 2026: "Use it from 26 December"; ledger serve-miss-memory-1224,
+          # memory-as-served-1224): our price moved by our own past misses on the horse, its rivals and the jockey, IN the served price
+          # (predicted_bfsp; the price before it is kept in predicted_bfsp_pre_memory), with the all-weather correction refitted on it
+          # (data/models/aw_member_memory/). Any failure leaves the price as it was. To take it off, remove MISS_MEMORY_REPLACE:
+          # the price goes back and the memory's is written beside it. Both prediction jobs carry the same two lines
+          MISS_MEMORY_FILE: data/models/miss_memory.json
+          MISS_MEMORY_REPLACE: 'yes'
+          # the residual member (model/residual_member.py; ledger residual-member-1224, residual-member-parity-1224): small trees on what the
+          # price with the memory still leaves, written beside it in predicted_bfsp_residual. A SHADOW: no served price and no bet
+          # changes. RESIDUAL_MEMBER_REPLACE is the owner's decision and is not set. Any failure changes nothing
+          RESIDUAL_MEMBER_FILE: data/models/residual_member/residual_member_meta.json
           DAY_IN: ${{ inputs.date }}
         run: |
           # the racing day just begun: today in the UK at 00:10 UK (the one-day card has turned over at midnight)

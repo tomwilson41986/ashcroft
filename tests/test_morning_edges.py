@@ -147,6 +147,36 @@ def test_the_gate_reads_running_until_a_thousand_bets_and_sixty_days():
     assert g.loc["qr_am", "gate"] == "running"
 
 
+def test_the_same_win_bets_are_shown_traded_out_as_the_live_models_trade_them(monkeypatch):
+    """The gate holds each bet to the result; the live models lay every back at the BSP for its winnings (EXIT, 16 Nov
+    2026). Both figures, on the same bets; the gate's own method and figure stay as fixed on 4 Nov."""
+    from morning import live as ML
+    assert ME.MIN_BSP_LIABILITY == ML.MIN_BSP_LIABILITY and set(ML.EXIT.values()) == {"trade"}
+    D = _day()
+    D.settled = {(MID, A): (5.0, "LOSER"), (MID, B): (2.2, "WINNER"), (MID, C): (12.0, "LOSER")}
+    D.removed = pd.DataFrame({"market_id": [MID], "selection_id": [99], "af": [20.0],
+                              "rt": [pd.Timestamp("2026-11-05T11:00:00Z")]})
+    bets = pd.DataFrame({"ts": ["2026-11-05T10:00:00+00:00"] * 3, "market_id": [MID] * 3, "selection_id": [A, B, C],
+                         "price": [6.0, 2.0, 11.0], "matched": [10.0, 100.0, 0.5]})
+    st = ME.settle(bets, D)
+    out = ME.traded_out(st).to_numpy()
+    assert out[0] == pytest.approx(-10 + 50 / 4)              # A lost: its GBP50 lay at a BSP of 5.0 makes 12.50
+    assert out[1] == pytest.approx(80 - 100)                  # B won: cut to 1.80 by the non-runner, its lay loses 100
+    assert out[2] == pytest.approx(-0.5)                      # C's winnings, GBP5, are too few to lay: held
+    st = st.assign(strategy="steam_am", market="win", event="back")
+    other = st.iloc[:1].assign(market="place")
+    store = {"paper/morning_edges/bets/2026-11-05.csv": pd.concat([st, other]).to_csv(index=False).encode(),
+             "paper/morning_edges/bets/2026-11-04.csv": st.to_csv(index=False).encode()}         # the backfill
+    monkeypatch.setattr(ME, "_keys", lambda prefix: sorted(k for k in store if k.startswith(prefix)))
+    monkeypatch.setattr(ME.core, "get", store.get)
+    b = ME.win_backs()
+    assert len(b) == 3 and set(b.day) == {"2026-11-05"}
+    r = ME.exit_table(b).iloc[0]
+    held, laid = -10 + 80 - 0.5, 2.5 - 20 - 0.5
+    assert r.held_2pc == pytest.approx(held * 0.98) and r.laid_at_bsp_2pc == pytest.approx(laid)
+    assert r.held_5pc == round(ME.commission(b.groupby("market_id")["pnl"].sum(), 0.05), 2) and r.win_bets == 3
+
+
 def test_the_workflow_has_no_betfair_key_and_no_live_switch():
     wf = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "paper-morning-edges.yml").read_text()
     for word in ("BETFAIR", "TRADING_LIVE", "--live", "self-hosted", "PAPER_RUNNER", "LIVE_RUNNER"):

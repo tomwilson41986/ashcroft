@@ -3,6 +3,7 @@ each table's mechanics (the Kalman spread, the learnt trouble prices, the identi
 import numpy as np
 import pandas as pd
 import pytest
+from pathlib import Path
 
 from greyhound import pit
 from greyhound.data import clean
@@ -393,3 +394,94 @@ def test_attach_matches_a_tables_own_columns(monkeypatch):
     called = []
     monkeypatch.setattr(pit, "attach", lambda d, name, store=None: called.append(name) or ["irs_n"])
     assert blocks.attach(df, "pit_irish_style") == ["irs_n"] and called == ["irish_style"]
+
+
+def test_irish_style_reports_the_codes_no_group_reads():
+    """The build notes list the event codes GROUPS misses, most frequent first, with the vocabulary's entry."""
+    from greyhound.pit.irish_style import unread
+    cm = pd.DataFrame({"events": ["fast_start|led", "rls|qaw", "rls", None]})
+    u = unread(cm, {"rls": "rails", "qaw": "quick away"})
+    assert u["codes_total"] == 5 and [x["code"] for x in u["unread_top"]] == ["rls", "qaw"]
+    assert u["unread_top"][0] == {"code": "rls", "n": 2, "vocab": "rails"}
+    assert unread(pd.DataFrame({"events": [None]})) == {}
+
+
+def test_irish_style_groups_read_the_vocabulary_codes():
+    """The widened groups (ledger amendment of greyhound-irish-style-batch51-1117): short of early pace is slow, not
+    early; the vocabulary's prominent, clear-run, rally and fade codes fall in their groups; level starts are read
+    (NEUTRAL) and in no group."""
+    import re
+    from greyhound.pit.irish_style import GROUPS, NEUTRAL, coverage
+
+    def groups(c):
+        return {k for k, v in GROUPS.items() if re.search(v, c)}
+    assert groups("lacked_early_pace") == {"slow"} and groups("early_pace") == {"early"}
+    assert groups("always_second") == {"prominent"} and groups("clear_run") == {"clear"}
+    assert groups("rallied") == {"ranon"} and groups("outpaced") == {"faded"} and groups("stumbled") == {"trouble"}
+    assert groups("level_start") == set() and "level_start" in NEUTRAL
+    assert coverage(pd.DataFrame({"events": ["level_start|clear_run", "moved_off"]})) == round(2 / 3, 4)
+
+
+def test_the_nightly_build_lets_each_table_go_once_no_later_table_reads_it(tmp_path, monkeypatch):
+    """26 Nov 2026: every table stayed in memory to the end and the nightly build outgrew its runner. A table is
+    let go as soon as no later table reads it (``DEPENDS``: trouble reads ability), and each is still written."""
+    import types
+    from greyhound.pit import core as pcore
+    from sources.common import Store
+    seen = {}
+
+    def fake(name):
+        def build(runs, figs, ctx):
+            seen[name] = sorted(k for k in ctx if k in pit.TABLES)
+            return runs[pit.KEY].assign(**{f"{name}_x": 1.0}), {}
+        return types.SimpleNamespace(build=build, SOURCE="test", PREFIX=f"{name}_")
+    monkeypatch.setattr(pit, "module", fake)
+    monkeypatch.setattr(pit, "code_hash", lambda name: "h")
+    monkeypatch.setattr(pit, "engine_hash", lambda: "e")
+    monkeypatch.setattr(pit, "coverage", lambda tab, runs: {})
+    monkeypatch.setattr(pcore, "per_run_figures", lambda runs: None)
+    runs = pd.DataFrame({"race_id": [1, 1], "dog_id": [10, 11], "race_date": ["2026-11-01"] * 2})
+    store = Store(root=tmp_path)
+    metas = pit.build_tables(["ability", "trouble", "connections"], runs, store, {})
+    assert seen == {"ability": [], "trouble": ["ability"], "connections": []}
+    assert set(metas) == {"ability", "trouble", "connections"}
+    for n in metas:
+        assert store.get_parquet(f"{pit.STORE_PREFIX}/{n}.parquet") is not None
+
+
+def test_the_nightly_groups_keep_each_table_with_what_it_reads_and_cover_every_table():
+    names = [t for t in pit.TABLES if t not in pit.ON_DEMAND]
+    secs = {"ability": 563, "form": 356, "xtime": 283, "figs": 257}
+    groups = pit.build_groups(names, 4, secs)
+    assert len(groups) == 4
+    assert sorted(t for g in groups for t in g) == sorted(names)              # every table once
+    where = {t: i for i, g in enumerate(groups) for t in g}
+    for t in names:
+        for d in pit.DEPENDS.get(t, ()):
+            if d in where:
+                assert where[t] == where[d]                                # trouble with ability, dyad with xtime
+    for g in groups:
+        assert g == [t for t in pit.TABLES if t in g]                      # each in build order
+    assert pit.build_groups(["ability", "trouble"], 4) == [["ability", "trouble"]]
+
+
+@pytest.mark.skipif(not Path("/proc/self/clear_refs").exists(), reason="Linux only")
+def test_each_table_and_stage_logs_its_own_peak_beside_the_runs_and_the_trace_gets_the_line(tmp_path, monkeypatch):
+    """9 Dec 2026: the price run's "peak" was the run's high-water mark, so no table after the one that set it showed
+    its own; a lost runner (48081470542) left no log at all. ``reset_peak`` makes each table's and stage's peak its
+    own while the run's is kept, and ``trace`` writes each line to the file the job copies to S3."""
+    big = bytearray(200 * 1024 * 1024)                 # filled with zeros, so resident
+    pit.reset_peak()
+    del big
+    pit.reset_peak()                                   # the slot that held it ends here
+    small_own = pit.reset_peak()
+    assert small_own < pit._run_peak - 150            # this slot's peak is its own, the run's is kept
+    own, run = pit.stage_peak()
+    assert run == pit._run_peak and own <= run
+    monkeypatch.delenv("GREYHOUND_MEM_TRACE", raising=False)
+    pit.trace("[table x] nothing written")             # no file named: nothing, no error
+    path = tmp_path / "trace.log"
+    monkeypatch.setenv("GREYHOUND_MEM_TRACE", str(path))
+    pit._log_table("ability", 3)
+    got = path.read_text().splitlines()
+    assert len(got) == 1 and "[table ability] 3s, rss " in got[0] and "(in the table " in got[0]

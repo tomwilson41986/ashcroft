@@ -1,0 +1,14 @@
+2026-11-21, the races given their name, 44 runners: error served 0.3700, stored 0.3718, named 0.2835; named less stored -0.0883
+2026-11-21, the other races, 394 runners: error served 0.3561, stored 0.3474, named 0.3474; named less stored +0.0000
+2026-11-14, the races given their name, 34 runners: error served 0.5007, stored 0.5848, named 0.3844; named less stored -0.2004
+2026-11-14, the other races, 264 runners: error served 0.3626, stored 0.3759, named 0.3759; named less stored +0.0000
+2026-12-06, the races given their name, 33 runners: error served 0.5036, stored 0.4877, named 0.4517; named less stored -0.0360
+2026-12-06, the other races, 212 runners: error served 0.4641, stored 0.4651, named 0.4651; named less stored +0.0000
+2026-12-07, the races given their name, 77 runners: error served 0.4140, stored 0.4602, named 0.3336; named less stored -0.1266
+2026-12-07, the other races, 225 runners: error served 0.4311, stored 0.3926, named 0.3926; named less stored +0.0000
+2026-11-29, the races given their name, 28 runners: error served 0.7004, stored 0.6470, named 0.4897; named less stored -0.1573
+2026-11-29, the other races, 184 runners: error served 0.3793, stored 0.3821, named 0.3821; named less stored +0.0000
+['2026-11-14', '2026-11-21', '2026-11-29', '2026-12-06', '2026-12-07'] races named 28 runners 216
+{'served': 0.4695, 'memory': 0.4708, 'stored': 0.4902, 'named': 0.3697}
+named less stored -0.1205 (-0.1575 to -0.0859) | named less memory -0.1011 (-0.1411 to -0.0625)
+others: largest move 0.0 {'served': 0.3919, 'memory': 0.3903, 'stored': 0.3858, 'named': 0.3858}

@@ -1,0 +1,312 @@
+[    8s] race_results read: 1,453,360 rows
+[   14s] betfair_prices read: 996,989 win rows
+[   14s] race_results: 0 rows repeat a runner of the same race under another id (the first id is kept)
+  a_market race_results: 1,453,360 rows before the holdout in, 1,453,360 kept (0 with no date, id or horse name dropped, 0 repeated ids dropped); 2014-01-01 .. 2026-03-27
+  a_market betfair_prices: 996,989 rows before the holdout in, 996,989 kept (0 before 2018-01-01, 0 not UK/IE win or place, 0 with no market or selection id, 0 repeated (market, selection) dropped); win 996,989, place 0
+  a_market win rows: 996,989 in 107,000 markets; with a BSP 983,925; markets where no selection lacks a BSP 103,917; joined to race_results 982,312 (990,606 carried an id, 0 of them point at no row before the holdout, 0 at a row of another day, 8,294 at a row another selection already holds: all left unjoined); markets with no winner 140 (a held bet there is no bet), with two or more (a dead heat: each settles on its share) 60
+  a_market runs: 1,453,360 race_results rows, 983,632 from 2018-01-01; with a win price record 982,312 (99.9% of the rows from 2018-01-01)
+
+race days 2,905: 2018-01-01 .. 2026-03-27; SELECT to 2022-12-31, CONFIRM 2023-01-01 to 2026-03-27; the locked holdout from 2026-03-28 was not read
+[   65s] styles parsed and projected
+[   79s] 53 inputs built; comments parsed to a position by year: 2014 99%, 2015 99%, 2016 99%, 2017 99%, 2018 99%, 2019 99%, 2020 99%, 2021 99%, 2022 99%, 2023 99%, 2024 100%, 2025 99%, 2026 100%
+[   89s]   led 2018: fitted on 351,929 runs of 2015-2017, scored 122,924
+[  104s]   led 2019: fitted on 474,182 runs of 2015-2018, scored 122,911
+[  121s]   led 2020: fitted on 596,306 runs of 2015-2019, scored 103,572
+[  138s]   led 2021: fitted on 584,814 runs of 2016-2020, scored 128,561
+[  156s]   led 2022: fitted on 594,961 runs of 2017-2021, scored 121,215
+[  174s]   led 2023: fitted on 595,457 runs of 2018-2022, scored 121,185
+[  191s]   led 2024: fitted on 593,696 runs of 2019-2023, scored 122,298
+[  209s]   led 2025: fitted on 593,405 runs of 2020-2024, scored 119,586
+[  227s]   led 2026: fitted on 609,514 runs of 2021-2025, scored 21,380
+[  227s]   led, the last fit's inputs by gain: lead_share 44%, track 11%, rel_epf 11%, led_3_rank 5%, front_1 3%, jk_led 3%, tr_led 3%, draw 2%
+[  238s]   rear 2018: fitted on 351,929 runs of 2015-2017, scored 122,924
+[  253s]   rear 2019: fitted on 474,182 runs of 2015-2018, scored 122,911
+[  271s]   rear 2020: fitted on 596,306 runs of 2015-2019, scored 103,572
+[  290s]   rear 2021: fitted on 584,814 runs of 2016-2020, scored 128,561
+[  308s]   rear 2022: fitted on 594,961 runs of 2017-2021, scored 121,215
+[  327s]   rear 2023: fitted on 595,457 runs of 2018-2022, scored 121,185
+[  346s]   rear 2024: fitted on 593,696 runs of 2019-2023, scored 122,298
+[  364s]   rear 2025: fitted on 593,405 runs of 2020-2024, scored 119,586
+[  383s]   rear 2026: fitted on 609,514 runs of 2021-2025, scored 21,380
+[  383s]   rear, the last fit's inputs by gain: rel_epf 46%, track 13%, jk_rear 5%, tr_rear 4%, draw 4%, epf_1 4%, dsl 2%, epf_code 2%
+
+## Forecast of 'led' (AUC known before: 0.780 on 2023-25, leader-forecast)
+   SELECT: 595,457 runs, base rate 0.126, AUC 0.791; the race's likeliest did it in 42.2% of 62,122
+   CONFIRM: 382,487 runs, base rate 0.125, AUC 0.790; the race's likeliest did it in 41.6% of 41,006
+                    races  chance    did
+        p_led                           
+CONFIRM (0.0, 0.2]   2110   0.172  0.202
+        (0.2, 0.3]   8881   0.255  0.275
+        (0.3, 0.4]  11114   0.349  0.363
+        (0.4, 0.5]   8607   0.446  0.451
+        (0.5, 0.6]   5336   0.546  0.540
+        (0.6, 0.7]   3044   0.644  0.629
+        (0.7, 1.0]   1914   0.759  0.770
+SELECT  (0.0, 0.2]   3041   0.172  0.189
+        (0.2, 0.3]  12983   0.256  0.279
+        (0.3, 0.4]  15776   0.349  0.359
+        (0.4, 0.5]  12486   0.447  0.438
+        (0.5, 0.6]   8564   0.547  0.532
+        (0.6, 0.7]   5364   0.645  0.626
+        (0.7, 1.0]   3908   0.767  0.755
+
+## Forecast of 'rear' (AUC known before: no earlier figure)
+   SELECT: 595,457 runs, base rate 0.318, AUC 0.733; the race's likeliest did it in 59.6% of 62,200
+   CONFIRM: 382,487 runs, base rate 0.298, AUC 0.726; the race's likeliest did it in 58.6% of 41,017
+                    races  chance    did
+        p_rear                          
+CONFIRM (0.0, 0.2]    386   0.153  0.207
+        (0.2, 0.3]   1142   0.259  0.345
+        (0.3, 0.4]   3245   0.358  0.435
+        (0.4, 0.5]   7700   0.457  0.498
+        (0.5, 0.6]  12291   0.551  0.573
+        (0.6, 0.7]  10201   0.646  0.649
+        (0.7, 1.0]   6052   0.759  0.768
+SELECT  (0.0, 0.2]   1646   0.141  0.191
+        (0.2, 0.3]   2349   0.254  0.318
+        (0.3, 0.4]   3812   0.354  0.388
+        (0.4, 0.5]   7385   0.456  0.486
+        (0.5, 0.6]  14530   0.554  0.563
+        (0.6, 0.7]  17678   0.649  0.649
+        (0.7, 1.0]  14800   0.766  0.762
+[  384s] runs with a win BSP: 982,312; 981,390 kept, dropped 0 in markets with no in-running low at all, 914 with no result, or in a market with no winner (a void race), 8 sharing a horse and day with another row; 2018-01-01 .. 2026-03-27, 103,670 markets
+[  384s]   the files' lows and highs: no low 0.00% (winners 0.00%), winners whose low is over 1.05 1.92%; losers with no high or one under 900 14.77% (the adverse fill is for these)
+[  387s]   short and beaten, horse: cut (quantile 0.9) by year 2019 +0.134, 2020 +0.133, 2021 +0.131, 2022 +0.130, 2023 +0.122, 2024 +0.113, 2025 +0.107, 2026 +0.104; 31,060 eligible runners at or over it
+[  388s]   short and beaten, trainer: cut (quantile 0.9) by year 2019 +0.039, 2020 +0.034, 2021 +0.032, 2022 +0.031, 2023 +0.023, 2024 +0.016, 2025 +0.009, 2026 +0.008; 35,247 eligible runners at or over it
+[  389s]   short and beaten, jockey: cut (quantile 0.9) by year 2019 +0.047, 2020 +0.042, 2021 +0.041, 2022 +0.040, 2023 +0.034, 2024 +0.025, 2025 +0.017, 2026 +0.012; 38,018 eligible runners at or over it
+[  390s]   course, code and trip: cut (quantile 0.8) by year 2019 +0.288, 2020 +0.285, 2021 +0.271, 2022 +0.257, 2023 +0.237, 2024 +0.235, 2025 +0.228, 2026 +0.219; 6,444 eligible runners at or over it
+[  391s]   slow starts, horse: cut (quantile 0.9) by year 2019 +0.086, 2020 +0.085, 2021 +0.082, 2022 +0.086, 2023 +0.092, 2024 +0.092, 2025 +0.092, 2026 +0.092; 25,888 eligible runners at or over it
+
+## The ceiling (hindsight: nobody can bet it, it is no rule): return per GBP, gross of commission
+      horses that  side  exit   window      n  matched    fair  gross_ret
+0      really led  back   0.5   select  51471   0.6106  0.5650     0.0518
+1      really led  back   0.5  confirm  33330   0.5141  0.5653    -0.1174
+2      really led  back   0.7   select  51471   0.7801  0.7148     0.0504
+3      really led  back   0.7  confirm  33330   0.6862  0.7152    -0.0772
+4  really held up   lay   1.5   select  59050   0.9341  0.9363    -0.0072
+5  really held up   lay   1.5  confirm  38196   0.9091  0.9353    -0.0211
+6  really held up   lay   2.0   select  59050   0.9108  0.9101    -0.0017
+7  really held up   lay   2.0  confirm  38196   0.8863  0.9087    -0.0128
+
+## Each rule as it is scored (SELECT, CONFIRM, net % per GBP at risk; the full tables follow)
+[  395s] R01 back, lay at 0.5: ALL runners, SP 2-20: 344,949 bets -21.8, 227,227 bets -37.5 (-37.9 to -37.2), adverse fill -37.6, DSR 0.0: benchmark
+[  396s] R02 back, lay at 0.5: leader 0.4+: 23,044 bets -19.3, 14,351 bets -31.4 (-32.5 to -30.3), adverse fill -31.4, DSR 0.0: FAIL
+[  396s] R03 back, lay at 0.5: leader 0.6+: 7,355 bets -17.1, 3,937 bets -31.1 (-33.3 to -29.0), adverse fill -31.2, DSR 0.0: FAIL
+[  397s] R04 back, lay at 0.5: leader 0.4+, flat: 8,339 bets -17.9, 4,801 bets -34.2 (-36.3 to -32.2), adverse fill -34.2, DSR 0.0: FAIL
+[  398s] R05 back, lay at 0.5: leader 0.4+, aw: 4,991 bets -24.7, 3,309 bets -37.8 (-40.2 to -35.5), adverse fill -37.8, DSR 0.0: FAIL
+[  399s] R06 back, lay at 0.5: leader 0.4+, hurdle: 4,602 bets -20.6, 3,162 bets -28.0 (-30.4 to -25.6), adverse fill -28.1, DSR 0.0: FAIL
+[  399s] R07 back, lay at 0.5: leader 0.4+, chase: 4,803 bets -14.4, 2,904 bets -22.6 (-25.2 to -20.1), adverse fill -22.7, DSR 0.0: FAIL
+[  400s] R08 back, lay at 0.5: leader 0.4+, 2-7 ran: 11,863 bets -16.9, 7,331 bets -28.1 (-29.7 to -26.5), adverse fill -28.2, DSR 0.0: FAIL
+[  401s] R09 back, lay at 0.5: leader 0.4+, 8-11 ran: 8,166 bets -21.5, 5,465 bets -34.1 (-35.9 to -32.3), adverse fill -34.1, DSR 0.0: FAIL
+[  402s] R10 back, lay at 0.5: leader 0.4+, 12+ ran: 3,015 bets -22.5, 1,555 bets -37.7 (-41.2 to -34.1), adverse fill -37.7, DSR 0.0: FAIL
+[  403s] R11 back, lay at 0.5: short and beaten, horse's top tenth: 16,954 bets -14.4, 14,040 bets -28.1 (-29.3 to -26.9), adverse fill -28.1, DSR 0.0: FAIL
+[  404s] R12 back, lay at 0.5: short and beaten, trainer's top tenth: 18,854 bets -18.2, 16,308 bets -29.6 (-30.6 to -28.5), adverse fill -29.6, DSR 0.0: FAIL
+[  404s] R13 back, lay at 0.5: short and beaten, jockey's top tenth: 22,237 bets -12.9, 15,699 bets -26.2 (-27.3 to -25.1), adverse fill -26.3, DSR 0.0: FAIL
+[  405s] R14 back, lay at 0.5: leader 0.3+ where leaders trade shortest (top fifth): 3,290 bets -18.3, 3,136 bets -32.5 (-35.0 to -30.0), adverse fill -32.5, DSR 0.0: FAIL
+[  407s] R15 back, lay at 0.7: ALL runners, SP 2-20: 344,949 bets -20.2, 227,227 bets -34.8 (-35.1 to -34.4), adverse fill -34.8, DSR 0.0: benchmark
+[  408s] R16 back, lay at 0.7: leader 0.4+: 23,044 bets -16.0, 14,351 bets -26.0 (-26.9 to -25.1), adverse fill -26.0, DSR 0.0: FAIL
+[  409s] R17 back, lay at 0.7: leader 0.6+: 7,355 bets -14.1, 3,937 bets -24.1 (-25.8 to -22.4), adverse fill -24.2, DSR 0.0: FAIL
+[  410s] R18 back, lay at 0.7: leader 0.4+, flat: 8,339 bets -13.5, 4,801 bets -29.3 (-30.9 to -27.7), adverse fill -29.3, DSR 0.0: FAIL
+[  411s] R19 back, lay at 0.7: leader 0.4+, aw: 4,991 bets -19.4, 3,309 bets -32.9 (-34.9 to -31.0), adverse fill -32.9, DSR 0.0: FAIL
+[  412s] R20 back, lay at 0.7: leader 0.4+, hurdle: 4,602 bets -17.7, 3,162 bets -21.7 (-23.6 to -19.8), adverse fill -21.8, DSR 0.0: FAIL
+[  412s] R21 back, lay at 0.7: leader 0.4+, chase: 4,803 bets -14.5, 2,904 bets -16.7 (-18.7 to -14.7), adverse fill -16.7, DSR 0.0: FAIL
+[  413s] R22 back, lay at 0.7: leader 0.4+, 2-7 ran: 11,863 bets -14.8, 7,331 bets -23.1 (-24.4 to -21.9), adverse fill -23.2, DSR 0.0: FAIL
+[  414s] R23 back, lay at 0.7: leader 0.4+, 8-11 ran: 8,166 bets -17.3, 5,465 bets -28.3 (-29.8 to -26.8), adverse fill -28.3, DSR 0.0: FAIL
+[  415s] R24 back, lay at 0.7: leader 0.4+, 12+ ran: 3,015 bets -16.9, 1,555 bets -31.3 (-34.1 to -28.4), adverse fill -31.3, DSR 0.0: FAIL
+[  416s] R25 back, lay at 0.7: short and beaten, horse's top tenth: 16,954 bets -13.7, 14,040 bets -25.6 (-26.6 to -24.7), adverse fill -25.6, DSR 0.0: FAIL
+[  416s] R26 back, lay at 0.7: short and beaten, trainer's top tenth: 18,854 bets -16.7, 16,308 bets -27.5 (-28.4 to -26.7), adverse fill -27.6, DSR 0.0: FAIL
+[  417s] R27 back, lay at 0.7: short and beaten, jockey's top tenth: 22,237 bets -12.6, 15,699 bets -24.2 (-25.1 to -23.3), adverse fill -24.3, DSR 0.0: FAIL
+[  418s] R28 back, lay at 0.7: leader 0.3+ where leaders trade shortest (top fifth): 3,290 bets -15.0, 3,136 bets -28.4 (-30.4 to -26.4), adverse fill -28.4, DSR 0.0: FAIL
+[  420s] R29 lay, back at 1.5: ALL runners, SP 2-12: 249,481 bets -4.5, 166,016 bets -6.3 (-6.4 to -6.2), adverse fill -6.5, DSR 0.0: benchmark
+[  421s] R30 lay, back at 1.5: held up 0.5+: 14,170 bets -4.1, 9,742 bets -5.6 (-6.2 to -5.1), adverse fill -5.7, DSR 0.0: FAIL
+[  422s] R31 lay, back at 1.5: held up 0.65+: 6,900 bets -4.3, 3,719 bets -5.7 (-6.5 to -4.8), adverse fill -5.8, DSR 0.0: FAIL
+[  423s] R32 lay, back at 1.5: held up 0.5+, flat and aw: 8,328 bets -3.9, 6,080 bets -5.3 (-6.0 to -4.6), adverse fill -5.5, DSR 0.0: FAIL
+[  423s] R33 lay, back at 1.5: held up 0.5+, jumps: 5,842 bets -4.5, 3,662 bets -6.2 (-7.1 to -5.3), adverse fill -6.2, DSR 0.0: FAIL
+[  424s] R34 lay, back at 1.5: slow starter, top tenth: 14,110 bets -4.6, 11,715 bets -6.3 (-6.8 to -5.8), adverse fill -6.5, DSR 0.0: FAIL
+[  426s] R35 lay, back at 2.0: ALL runners, SP 2-12: 249,481 bets -3.9, 166,016 bets -5.3 (-5.4 to -5.2), adverse fill -5.4, DSR 0.0: benchmark
+[  427s] R36 lay, back at 2.0: held up 0.5+: 14,170 bets -3.8, 9,742 bets -5.1 (-5.7 to -4.5), adverse fill -5.2, DSR 0.0: FAIL
+[  428s] R37 lay, back at 2.0: held up 0.65+: 6,900 bets -3.7, 3,719 bets -5.1 (-6.1 to -4.2), adverse fill -5.3, DSR 0.0: FAIL
+[  429s] R38 lay, back at 2.0: held up 0.5+, flat and aw: 8,328 bets -3.5, 6,080 bets -4.7 (-5.4 to -3.9), adverse fill -4.8, DSR 0.0: FAIL
+[  429s] R39 lay, back at 2.0: held up 0.5+, jumps: 5,842 bets -4.2, 3,662 bets -5.7 (-6.8 to -4.7), adverse fill -5.8, DSR 0.0: FAIL
+[  430s] R40 lay, back at 2.0: slow starter, top tenth: 14,110 bets -4.2, 11,715 bets -5.4 (-5.9 to -4.8), adverse fill -5.5, DSR 0.0: FAIL
+
+## The rules: 40 scored of 40 registered; deflated by 2,281 horse-racing rules. Return in % per GBP staked (a lay: per GBP of liability) after 2% on each market's net win, 90% by race day (seed 7)
+                                                                       rule  SEL bets SEL ret         SEL 90%  CON bets CON ret         CON 90% adverse     adverse 90%  DSR  own spread    verdict fails
+id                                                                                                                                                                                                       
+R01                                  back, lay at 0.5: ALL runners, SP 2-20    344949   -21.8  -22.1 to -21.5    227227   -37.5  -37.9 to -37.2   -37.6  -38.0 to -37.3  0.0         0.0  benchmark   a,c
+R02                                           back, lay at 0.5: leader 0.4+     23044   -19.3  -20.2 to -18.3     14351   -31.4  -32.5 to -30.3   -31.4  -32.6 to -30.3  0.0         0.0       FAIL   a,c
+R03                                           back, lay at 0.5: leader 0.6+      7355   -17.1  -18.7 to -15.5      3937   -31.1  -33.3 to -29.0   -31.2  -33.4 to -29.1  0.0         0.0       FAIL   a,c
+R04                                     back, lay at 0.5: leader 0.4+, flat      8339   -17.9  -19.5 to -16.3      4801   -34.2  -36.3 to -32.2   -34.2  -36.3 to -32.2  0.0         0.0       FAIL   a,c
+R05                                       back, lay at 0.5: leader 0.4+, aw      4991   -24.7  -26.8 to -22.6      3309   -37.8  -40.2 to -35.5   -37.8  -40.2 to -35.5  0.0         0.0       FAIL   a,c
+R06                                   back, lay at 0.5: leader 0.4+, hurdle      4602   -20.6  -22.6 to -18.5      3162   -28.0  -30.4 to -25.6   -28.1  -30.5 to -25.7  0.0         0.0       FAIL   a,c
+R07                                    back, lay at 0.5: leader 0.4+, chase      4803   -14.4  -16.5 to -12.3      2904   -22.6  -25.2 to -20.1   -22.7  -25.3 to -20.1  0.0         0.0       FAIL   a,c
+R08                                  back, lay at 0.5: leader 0.4+, 2-7 ran     11863   -16.9  -18.2 to -15.6      7331   -28.1  -29.7 to -26.5   -28.2  -29.8 to -26.6  0.0         0.0       FAIL   a,c
+R09                                 back, lay at 0.5: leader 0.4+, 8-11 ran      8166   -21.5  -23.1 to -19.9      5465   -34.1  -35.9 to -32.3   -34.1  -35.9 to -32.3  0.0         0.0       FAIL   a,c
+R10                                  back, lay at 0.5: leader 0.4+, 12+ ran      3015   -22.5  -25.1 to -19.8      1555   -37.7  -41.2 to -34.1   -37.7  -41.2 to -34.1  0.0         0.0       FAIL   a,c
+R11                   back, lay at 0.5: short and beaten, horse's top tenth     16954   -14.4  -15.5 to -13.3     14040   -28.1  -29.3 to -26.9   -28.1  -29.3 to -26.9  0.0         0.0       FAIL   a,c
+R12                 back, lay at 0.5: short and beaten, trainer's top tenth     18854   -18.2  -19.2 to -17.1     16308   -29.6  -30.6 to -28.5   -29.6  -30.6 to -28.5  0.0         0.0       FAIL   a,c
+R13                  back, lay at 0.5: short and beaten, jockey's top tenth     22237   -12.9  -13.9 to -12.0     15699   -26.2  -27.3 to -25.1   -26.3  -27.4 to -25.1  0.0         0.0       FAIL   a,c
+R14  back, lay at 0.5: leader 0.3+ where leaders trade shortest (top fifth)      3290   -18.3  -20.8 to -15.8      3136   -32.5  -35.0 to -30.0   -32.5  -35.0 to -30.0  0.0         0.0       FAIL   a,c
+R15                                  back, lay at 0.7: ALL runners, SP 2-20    344949   -20.2  -20.4 to -20.0    227227   -34.8  -35.1 to -34.4   -34.8  -35.2 to -34.5  0.0         0.0  benchmark   a,c
+R16                                           back, lay at 0.7: leader 0.4+     23044   -16.0  -16.7 to -15.2     14351   -26.0  -26.9 to -25.1   -26.0  -26.9 to -25.1  0.0         0.0       FAIL   a,c
+R17                                           back, lay at 0.7: leader 0.6+      7355   -14.1  -15.3 to -12.8      3937   -24.1  -25.8 to -22.4   -24.2  -25.9 to -22.5  0.0         0.0       FAIL   a,c
+R18                                     back, lay at 0.7: leader 0.4+, flat      8339   -13.5  -14.7 to -12.3      4801   -29.3  -30.9 to -27.7   -29.3  -30.9 to -27.7  0.0         0.0       FAIL   a,c
+R19                                       back, lay at 0.7: leader 0.4+, aw      4991   -19.4  -21.0 to -17.8      3309   -32.9  -34.9 to -31.0   -32.9  -34.9 to -31.0  0.0         0.0       FAIL   a,c
+R20                                   back, lay at 0.7: leader 0.4+, hurdle      4602   -17.7  -19.3 to -16.1      3162   -21.7  -23.6 to -19.8   -21.8  -23.7 to -19.9  0.0         0.0       FAIL   a,c
+R21                                    back, lay at 0.7: leader 0.4+, chase      4803   -14.5  -16.0 to -13.0      2904   -16.7  -18.7 to -14.7   -16.7  -18.7 to -14.7  0.0         0.0       FAIL   a,c
+R22                                  back, lay at 0.7: leader 0.4+, 2-7 ran     11863   -14.8  -15.8 to -13.8      7331   -23.1  -24.4 to -21.9   -23.2  -24.5 to -22.0  0.0         0.0       FAIL   a,c
+R23                                 back, lay at 0.7: leader 0.4+, 8-11 ran      8166   -17.3  -18.5 to -16.1      5465   -28.3  -29.8 to -26.8   -28.3  -29.8 to -26.8  0.0         0.0       FAIL   a,c
+R24                                  back, lay at 0.7: leader 0.4+, 12+ ran      3015   -16.9  -18.8 to -14.9      1555   -31.3  -34.1 to -28.4   -31.3  -34.1 to -28.4  0.0         0.0       FAIL   a,c
+R25                   back, lay at 0.7: short and beaten, horse's top tenth     16954   -13.7  -14.5 to -12.9     14040   -25.6  -26.6 to -24.7   -25.6  -26.6 to -24.7  0.0         0.0       FAIL   a,c
+R26                 back, lay at 0.7: short and beaten, trainer's top tenth     18854   -16.7  -17.5 to -15.9     16308   -27.5  -28.4 to -26.7   -27.6  -28.5 to -26.7  0.0         0.0       FAIL   a,c
+R27                  back, lay at 0.7: short and beaten, jockey's top tenth     22237   -12.6  -13.3 to -11.9     15699   -24.2  -25.1 to -23.3   -24.3  -25.2 to -23.3  0.0         0.0       FAIL   a,c
+R28  back, lay at 0.7: leader 0.3+ where leaders trade shortest (top fifth)      3290   -15.0  -16.9 to -13.1      3136   -28.4  -30.4 to -26.4   -28.4  -30.4 to -26.4  0.0         0.0       FAIL   a,c
+R29                                  lay, back at 1.5: ALL runners, SP 2-12    249481    -4.5    -4.6 to -4.4    166016    -6.3    -6.4 to -6.2    -6.5    -6.6 to -6.4  0.0         0.0  benchmark   a,c
+R30                                          lay, back at 1.5: held up 0.5+     14170    -4.1    -4.6 to -3.7      9742    -5.6    -6.2 to -5.1    -5.7    -6.3 to -5.2  0.0         0.0       FAIL   a,c
+R31                                         lay, back at 1.5: held up 0.65+      6900    -4.3    -4.9 to -3.6      3719    -5.7    -6.5 to -4.8    -5.8    -6.7 to -5.0  0.0         0.0       FAIL   a,c
+R32                             lay, back at 1.5: held up 0.5+, flat and aw      8328    -3.9    -4.5 to -3.4      6080    -5.3    -6.0 to -4.6    -5.5    -6.1 to -4.8  0.0         0.0       FAIL   a,c
+R33                                   lay, back at 1.5: held up 0.5+, jumps      5842    -4.5    -5.1 to -3.8      3662    -6.2    -7.1 to -5.3    -6.2    -7.1 to -5.3  0.0         0.0       FAIL   a,c
+R34                               lay, back at 1.5: slow starter, top tenth     14110    -4.6    -5.0 to -4.1     11715    -6.3    -6.8 to -5.8    -6.5    -7.0 to -6.0  0.0         0.0       FAIL   a,c
+R35                                  lay, back at 2.0: ALL runners, SP 2-12    249481    -3.9    -4.0 to -3.8    166016    -5.3    -5.4 to -5.2    -5.4    -5.5 to -5.3  0.0         0.0  benchmark   a,c
+R36                                          lay, back at 2.0: held up 0.5+     14170    -3.8    -4.2 to -3.3      9742    -5.1    -5.7 to -4.5    -5.2    -5.8 to -4.6  0.0         0.0       FAIL   a,c
+R37                                         lay, back at 2.0: held up 0.65+      6900    -3.7    -4.4 to -2.9      3719    -5.1    -6.1 to -4.2    -5.3    -6.3 to -4.3  0.0         0.0       FAIL   a,c
+R38                             lay, back at 2.0: held up 0.5+, flat and aw      8328    -3.5    -4.1 to -2.8      6080    -4.7    -5.4 to -3.9    -4.8    -5.6 to -4.0  0.0         0.0       FAIL   a,c
+R39                                   lay, back at 2.0: held up 0.5+, jumps      5842    -4.2    -4.9 to -3.4      3662    -5.7    -6.8 to -4.7    -5.8    -6.8 to -4.8  0.0         0.0       FAIL   a,c
+R40                               lay, back at 2.0: slow starter, top tenth     14110    -4.2    -4.7 to -3.7     11715    -5.4    -5.9 to -4.8    -5.5    -6.1 to -5.0  0.0         0.0       FAIL   a,c
+   fails: a the CONFIRM interval is not above zero, b SELECT has another sign, c the deflated Sharpe is under 0.95 (the null's spread; 'own spread' is beside and not the gate). Every in-running fill is an upper bound: the files hold no size at a price and no time of the low or high.
+
+## Is there anything there? SELECT 2018-2022: matched, in % of bets, against the fair rate (two ticks through, as the match is read) and against runners NOT selected of the same price, code and field; 'needs' is the rate that breaks even before commission; then how often a matched horse won against what the resting price says; 'big' is the share of matched exits over 5% of what the horse traded in running
+                                                                       rule       n matched   fair  needs               less fair    less like runners won if matched price says   big
+id                                                                                                                                                                                    
+R01                                  back, lay at 0.5: ALL runners, SP 2-20  344949   +44.9  +55.2  +57.1  -10.3 (-10.4 to -10.1)           - (- to -)          +33.5      +27.4  +0.1
+R02                                           back, lay at 0.5: leader 0.4+   23044   +48.1  +57.2  +58.9     -9.0 (-9.6 to -8.5)  +0.1 (-0.4 to +0.7)          +37.8      +32.1  +0.0
+R03                                           back, lay at 0.5: leader 0.6+    7355   +49.9  +57.9  +59.5     -8.0 (-8.9 to -7.0)  +0.5 (-0.4 to +1.4)          +40.2      +33.8  +0.0
+R04                                     back, lay at 0.5: leader 0.4+, flat    8339   +48.7  +57.0  +58.8     -8.3 (-9.3 to -7.4)  +2.0 (+1.1 to +3.0)          +36.7      +31.4  +0.0
+R05                                       back, lay at 0.5: leader 0.4+, aw    4991   +44.5  +56.6  +58.4  -12.1 (-13.3 to -10.9)  -0.6 (-1.8 to +0.5)          +37.9      +30.7  +0.0
+R06                                   back, lay at 0.5: leader 0.4+, hurdle    4602   +47.7  +57.4  +59.1    -9.7 (-10.8 to -8.5)  -2.0 (-3.2 to -0.8)          +40.0      +33.2  +0.0
+R07                                    back, lay at 0.5: leader 0.4+, chase    4803   +51.4  +57.8  +59.4     -6.4 (-7.6 to -5.2)  -0.2 (-1.4 to +1.0)          +37.2      +33.4  +0.0
+R08                                  back, lay at 0.5: leader 0.4+, 2-7 ran   11863   +50.7  +58.9  +60.4     -8.1 (-8.9 to -7.4)  -0.1 (-0.9 to +0.6)          +42.4      +36.1  +0.0
+R09                                 back, lay at 0.5: leader 0.4+, 8-11 ran    8166   +45.8  +55.8  +57.6   -10.0 (-10.9 to -9.1)  -0.0 (-0.9 to +0.9)          +34.2      +28.5  +0.0
+R10                                  back, lay at 0.5: leader 0.4+, 12+ ran    3015   +44.1  +54.3  +56.3   -10.1 (-11.7 to -8.7)  +1.4 (-0.1 to +2.9)          +27.0      +24.2  +0.1
+R11                   back, lay at 0.5: short and beaten, horse's top tenth   16954   +49.3  +55.2  +57.1     -5.9 (-6.6 to -5.3)  +4.4 (+3.7 to +5.0)          +29.9      +26.7  +0.1
+R12                 back, lay at 0.5: short and beaten, trainer's top tenth   18854   +47.3  +55.3  +57.3     -8.0 (-8.6 to -7.4)  +2.3 (+1.7 to +2.9)          +32.6      +27.4  +0.1
+R13                  back, lay at 0.5: short and beaten, jockey's top tenth   22237   +50.1  +55.1  +57.1     -5.0 (-5.5 to -4.4)  +5.3 (+4.8 to +5.9)          +30.0      +26.7  +0.1
+R14  back, lay at 0.5: leader 0.3+ where leaders trade shortest (top fifth)    3290   +48.2  +56.9  +58.6    -8.7 (-10.1 to -7.3)  +2.3 (+0.8 to +3.7)          +38.5      +30.9  +0.1
+R15                                  back, lay at 0.7: ALL runners, SP 2-20  344949   +59.0  +70.5  +73.7  -11.5 (-11.7 to -11.4)           - (- to -)          +25.5      +21.1  +0.2
+R16                                           back, lay at 0.7: leader 0.4+   23044   +63.2  +72.0  +74.8     -8.8 (-9.3 to -8.2)  +1.7 (+1.1 to +2.2)          +28.7      +25.1  +0.0
+R17                                           back, lay at 0.7: leader 0.6+    7355   +64.9  +72.5  +75.2     -7.6 (-8.5 to -6.7)  +2.1 (+1.2 to +3.0)          +30.9      +26.6  +0.0
+R18                                     back, lay at 0.7: leader 0.4+, flat    8339   +64.9  +71.9  +74.8     -7.0 (-7.9 to -6.1)  +4.5 (+3.6 to +5.5)          +27.5      +24.5  +0.1
+R19                                       back, lay at 0.7: leader 0.4+, aw    4991   +60.4  +71.5  +74.5  -11.1 (-12.3 to -10.0)  +1.6 (+0.5 to +2.8)          +27.9      +23.8  +0.1
+R20                                   back, lay at 0.7: leader 0.4+, hurdle    4602   +62.2  +72.2  +75.0   -10.0 (-11.2 to -8.8)  -1.1 (-2.3 to +0.0)          +30.7      +25.9  +0.0
+R21                                    back, lay at 0.7: leader 0.4+, chase    4803   +64.6  +72.5  +75.2     -7.9 (-9.0 to -6.7)  -0.3 (-1.4 to +0.9)          +29.6      +26.3  +0.0
+R22                                  back, lay at 0.7: leader 0.4+, 2-7 ran   11863   +64.9  +73.3  +75.8     -8.4 (-9.1 to -7.7)  +0.7 (+0.0 to +1.5)          +33.1      +28.6  +0.0
+R23                                 back, lay at 0.7: leader 0.4+, 8-11 ran    8166   +61.6  +71.0  +74.0    -9.4 (-10.3 to -8.5)  +1.9 (+1.0 to +2.8)          +25.4      +22.1  +0.1
+R24                                  back, lay at 0.7: leader 0.4+, 12+ ran    3015   +61.2  +69.8  +73.2    -8.6 (-10.0 to -7.1)  +4.8 (+3.3 to +6.2)          +19.5      +18.5  +0.2
+R25                   back, lay at 0.7: short and beaten, horse's top tenth   16954   +63.9  +70.5  +73.7     -6.6 (-7.3 to -6.0)  +5.1 (+4.4 to +5.7)          +23.1      +20.5  +0.2
+R26                 back, lay at 0.7: short and beaten, trainer's top tenth   18854   +61.8  +70.6  +73.8     -8.8 (-9.4 to -8.2)  +2.8 (+2.2 to +3.4)          +25.0      +21.2  +0.2
+R27                  back, lay at 0.7: short and beaten, jockey's top tenth   22237   +64.7  +70.4  +73.7     -5.7 (-6.2 to -5.2)  +5.9 (+5.4 to +6.4)          +23.2      +20.6  +0.1
+R28  back, lay at 0.7: leader 0.3+ where leaders trade shortest (top fifth)    3290   +63.6  +71.8  +74.7     -8.2 (-9.5 to -6.7)  +3.9 (+2.6 to +5.4)          +29.2      +24.2  +0.1
+R29                                  lay, back at 1.5: ALL runners, SP 2-12  249481   +89.3  +93.0  +93.7     -3.7 (-3.8 to -3.6)           - (- to -)           +8.8      +12.8  +0.0
+R30                                          lay, back at 1.5: held up 0.5+   14170   +90.4  +93.8  +94.4     -3.3 (-3.7 to -2.9)  +0.0 (-0.4 to +0.5)           +7.4      +11.2  +0.0
+R31                                         lay, back at 1.5: held up 0.65+    6900   +90.6  +94.0  +94.6     -3.4 (-4.1 to -2.9)  -0.1 (-0.7 to +0.5)           +6.7      +10.8  +0.0
+R32                             lay, back at 1.5: held up 0.5+, flat and aw    8328   +90.7  +93.9  +94.6     -3.2 (-3.7 to -2.7)  +0.5 (+0.0 to +1.1)           +7.3      +11.0  +0.0
+R33                                   lay, back at 1.5: held up 0.5+, jumps    5842   +90.0  +93.6  +94.2     -3.5 (-4.2 to -2.9)  -0.6 (-1.3 to -0.0)           +7.5      +11.6  +0.0
+R34                               lay, back at 1.5: slow starter, top tenth   14110   +89.5  +93.4  +94.1     -4.0 (-4.4 to -3.6)  -0.1 (-0.6 to +0.3)           +8.0      +11.9  +0.0
+R35                                  lay, back at 2.0: ALL runners, SP 2-12  249481   +86.9  +90.1  +90.7     -3.2 (-3.3 to -3.1)           - (- to -)           +6.4       +9.9  +0.0
+R36                                          lay, back at 2.0: held up 0.5+   14170   +88.2  +91.2  +91.8     -3.1 (-3.5 to -2.6)  -0.1 (-0.5 to +0.4)           +5.2       +8.7  +0.0
+R37                                         lay, back at 2.0: held up 0.65+    6900   +88.5  +91.6  +92.1     -3.1 (-3.7 to -2.4)  -0.1 (-0.8 to +0.5)           +4.7       +8.3  +0.0
+R38                             lay, back at 2.0: held up 0.5+, flat and aw    8328   +88.5  +91.4  +91.9     -2.9 (-3.5 to -2.3)  +0.4 (-0.2 to +1.0)           +5.2       +8.5  +0.0
+R39                                   lay, back at 2.0: held up 0.5+, jumps    5842   +87.7  +91.0  +91.5     -3.2 (-3.9 to -2.5)  -0.8 (-1.5 to -0.1)           +5.2       +9.0  +0.0
+R40                               lay, back at 2.0: slow starter, top tenth   14110   +87.0  +90.7  +91.3     -3.8 (-4.2 to -3.3)  -0.4 (-0.8 to +0.1)           +5.5       +9.2  +0.0
+
+## Is there anything there? CONFIRM 2023 to 27 Mar 2026: matched, in % of bets, against the fair rate (two ticks through, as the match is read) and against runners NOT selected of the same price, code and field; 'needs' is the rate that breaks even before commission; then how often a matched horse won against what the resting price says; 'big' is the share of matched exits over 5% of what the horse traded in running
+                                                                       rule       n matched   fair  needs               less fair    less like runners won if matched price says   big
+id                                                                                                                                                                                    
+R01                                  back, lay at 0.5: ALL runners, SP 2-20  227227   +36.0  +55.2  +57.2  -19.2 (-19.4 to -19.0)           - (- to -)          +41.9      +28.4  +0.0
+R02                                           back, lay at 0.5: leader 0.4+   14351   +41.0  +57.1  +58.8  -16.0 (-16.7 to -15.4)  +1.7 (+1.0 to +2.3)          +45.9      +32.8  +0.0
+R03                                           back, lay at 0.5: leader 0.6+    3937   +41.4  +57.6  +59.2  -16.2 (-17.5 to -14.9)  +0.4 (-0.9 to +1.6)          +46.7      +33.8  +0.0
+R04                                     back, lay at 0.5: leader 0.4+, flat    4801   +39.3  +56.9  +58.6  -17.6 (-18.8 to -16.5)  +2.4 (+1.2 to +3.5)          +47.9      +32.3  +0.0
+R05                                       back, lay at 0.5: leader 0.4+, aw    3309   +36.8  +56.3  +58.1  -19.5 (-20.9 to -18.2)  +2.3 (+0.9 to +3.6)          +44.9      +30.9  +0.0
+R06                                   back, lay at 0.5: leader 0.4+, hurdle    3162   +43.4  +57.5  +59.2  -14.1 (-15.5 to -12.7)  +0.3 (-1.2 to +1.7)          +45.6      +34.3  +0.0
+R07                                    back, lay at 0.5: leader 0.4+, chase    2904   +46.5  +57.6  +59.3   -11.2 (-12.7 to -9.6)  +1.8 (+0.3 to +3.3)          +43.4      +33.4  +0.0
+R08                                  back, lay at 0.5: leader 0.4+, 2-7 ran    7331   +44.0  +58.8  +60.3  -14.7 (-15.7 to -13.8)  +1.1 (+0.1 to +2.1)          +49.9      +36.8  +0.0
+R09                                 back, lay at 0.5: leader 0.4+, 8-11 ran    5465   +38.6  +55.6  +57.5  -17.0 (-18.1 to -16.0)  +2.2 (+1.1 to +3.2)          +41.9      +28.9  +0.0
+R10                                  back, lay at 0.5: leader 0.4+, 12+ ran    1555   +35.6  +54.1  +56.2  -18.5 (-20.5 to -16.5)  +2.5 (+0.5 to +4.5)          +37.2      +24.8  +0.0
+R11                   back, lay at 0.5: short and beaten, horse's top tenth   14040   +41.7  +55.3  +57.2  -13.6 (-14.3 to -12.9)  +5.3 (+4.6 to +5.9)          +36.6      +27.8  +0.0
+R12                 back, lay at 0.5: short and beaten, trainer's top tenth   16308   +41.0  +55.5  +57.4  -14.6 (-15.1 to -13.9)  +3.6 (+3.0 to +4.2)          +38.8      +28.7  +0.0
+R13                  back, lay at 0.5: short and beaten, jockey's top tenth   15699   +42.8  +55.5  +57.4  -12.6 (-13.3 to -11.9)  +5.5 (+4.8 to +6.1)          +36.9      +28.3  +0.0
+R14  back, lay at 0.5: leader 0.3+ where leaders trade shortest (top fifth)    3136   +39.8  +56.5  +58.2  -16.6 (-18.1 to -15.2)  +3.6 (+2.2 to +5.1)          +45.0      +30.4  +0.0
+R15                                  back, lay at 0.7: ALL runners, SP 2-20  227227   +48.2  +70.5  +73.7  -22.3 (-22.6 to -22.1)           - (- to -)          +31.4      +21.8  +0.0
+R16                                           back, lay at 0.7: leader 0.4+   14351   +55.8  +71.9  +74.8  -16.2 (-16.9 to -15.5)  +4.4 (+3.8 to +5.1)          +33.8      +25.3  +0.0
+R17                                           back, lay at 0.7: leader 0.6+    3937   +57.2  +72.3  +75.1  -15.1 (-16.3 to -13.8)  +4.0 (+2.7 to +5.3)          +33.8      +26.1  +0.0
+R18                                     back, lay at 0.7: leader 0.4+, flat    4801   +53.2  +71.8  +74.7  -18.6 (-19.8 to -17.4)  +5.3 (+4.1 to +6.6)          +35.4      +24.7  +0.0
+R19                                       back, lay at 0.7: leader 0.4+, aw    3309   +50.2  +71.3  +74.3  -21.1 (-22.6 to -19.6)  +4.6 (+3.1 to +6.0)          +32.9      +23.7  +0.0
+R20                                   back, lay at 0.7: leader 0.4+, hurdle    3162   +59.1  +72.2  +75.0  -13.1 (-14.5 to -11.6)  +2.8 (+1.5 to +4.3)          +33.4      +26.6  +0.0
+R21                                    back, lay at 0.7: leader 0.4+, chase    2904   +62.9  +72.4  +75.1    -9.4 (-10.9 to -7.9)  +5.3 (+3.8 to +6.8)          +32.1      +26.2  +0.0
+R22                                  back, lay at 0.7: leader 0.4+, 2-7 ran    7331   +58.6  +73.2  +75.8  -14.7 (-15.6 to -13.7)  +3.6 (+2.6 to +4.5)          +37.5      +28.8  +0.0
+R23                                 back, lay at 0.7: leader 0.4+, 8-11 ran    5465   +53.4  +70.8  +73.9  -17.4 (-18.5 to -16.4)  +5.2 (+4.1 to +6.2)          +30.3      +21.9  +0.0
+R24                                  back, lay at 0.7: leader 0.4+, 12+ ran    1555   +50.7  +69.7  +73.1  -18.9 (-21.0 to -16.9)  +5.9 (+3.9 to +7.9)          +26.1      +18.8  +0.0
+R25                   back, lay at 0.7: short and beaten, horse's top tenth   14040   +55.2  +70.6  +73.8  -15.4 (-16.1 to -14.7)  +6.6 (+5.9 to +7.2)          +27.6      +21.4  +0.0
+R26                 back, lay at 0.7: short and beaten, trainer's top tenth   16308   +53.8  +70.8  +73.9  -16.9 (-17.6 to -16.3)  +3.9 (+3.3 to +4.5)          +29.6      +22.1  +0.0
+R27                  back, lay at 0.7: short and beaten, jockey's top tenth   15699   +56.3  +70.7  +73.9  -14.4 (-15.1 to -13.7)  +6.2 (+5.5 to +6.9)          +28.1      +21.9  +0.0
+R28  back, lay at 0.7: leader 0.3+ where leaders trade shortest (top fifth)    3136   +53.6  +71.5  +74.4  -17.9 (-19.4 to -16.4)  +6.3 (+4.8 to +7.8)          +33.4      +23.5  +0.0
+R29                                  lay, back at 1.5: ALL runners, SP 2-12  166016   +86.5  +93.0  +93.7     -6.6 (-6.7 to -6.5)           - (- to -)           +7.0      +12.7  +0.0
+R30                                          lay, back at 1.5: held up 0.5+    9742   +87.9  +93.6  +94.3     -5.7 (-6.3 to -5.2)  +0.7 (+0.1 to +1.2)           +6.7      +11.5  +0.0
+R31                                         lay, back at 1.5: held up 0.65+    3719   +87.8  +94.0  +94.6     -6.2 (-7.1 to -5.3)  +0.3 (-0.6 to +1.2)           +6.0      +10.9  +0.0
+R32                             lay, back at 1.5: held up 0.5+, flat and aw    6080   +87.7  +93.8  +94.4     -6.1 (-6.8 to -5.4)  +1.4 (+0.7 to +2.1)           +5.9      +11.2  +0.0
+R33                                   lay, back at 1.5: held up 0.5+, jumps    3662   +88.2  +93.4  +94.1     -5.2 (-6.1 to -4.4)  -0.6 (-1.5 to +0.2)           +8.0      +11.9  +0.0
+R34                               lay, back at 1.5: slow starter, top tenth   11715   +86.2  +93.5  +94.1     -7.3 (-7.8 to -6.8)  +0.3 (-0.2 to +0.8)           +6.4      +11.9  +0.0
+R35                                  lay, back at 2.0: ALL runners, SP 2-12  166016   +84.4  +90.2  +90.7     -5.8 (-5.9 to -5.7)           - (- to -)           +5.1       +9.9  +0.0
+R36                                          lay, back at 2.0: held up 0.5+    9742   +85.7  +91.0  +91.6     -5.4 (-6.0 to -4.8)  +0.3 (-0.3 to +0.9)           +4.6       +8.9  +0.0
+R37                                         lay, back at 2.0: held up 0.65+    3719   +85.6  +91.5  +92.0     -6.0 (-6.9 to -5.0)  -0.1 (-1.1 to +0.8)           +4.0       +8.4  +0.0
+R38                             lay, back at 2.0: held up 0.5+, flat and aw    6080   +85.5  +91.2  +91.8     -5.8 (-6.6 to -5.0)  +1.0 (+0.2 to +1.7)           +3.9       +8.7  +0.0
+R39                                   lay, back at 2.0: held up 0.5+, jumps    3662   +86.0  +90.7  +91.3     -4.7 (-5.6 to -3.8)  -0.8 (-1.7 to +0.1)           +5.7       +9.2  +0.0
+R40                               lay, back at 2.0: slow starter, top tenth   11715   +84.2  +90.8  +91.3     -6.6 (-7.1 to -6.1)  +0.2 (-0.3 to +0.8)           +4.5       +9.2  +0.0
+
+   Something there (matched more often than like runners, interval above zero on SELECT and on CONFIRM), 17 of 36: back, lay at 0.5: leader 0.4+, flat; back, lay at 0.5: short and beaten, horse's top tenth; back, lay at 0.5: short and beaten, trainer's top tenth; back, lay at 0.5: short and beaten, jockey's top tenth; back, lay at 0.5: leader 0.3+ where leaders trade shortest (top fifth); back, lay at 0.7: leader 0.4+; back, lay at 0.7: leader 0.6+; back, lay at 0.7: leader 0.4+, flat; back, lay at 0.7: leader 0.4+, aw; back, lay at 0.7: leader 0.4+, 2-7 ran; back, lay at 0.7: leader 0.4+, 8-11 ran; back, lay at 0.7: leader 0.4+, 12+ ran; back, lay at 0.7: short and beaten, horse's top tenth; back, lay at 0.7: short and beaten, trainer's top tenth; back, lay at 0.7: short and beaten, jockey's top tenth; back, lay at 0.7: leader 0.3+ where leaders trade shortest (top fifth); lay, back at 1.5: held up 0.5+, flat and aw
+
+## Net return per GBP by year
+y     2018   2019   2020   2021   2022   2023   2024   2025   2026
+R01 -0.176 -0.187 -0.211 -0.236 -0.278 -0.327 -0.384 -0.415 -0.381
+R02 -0.148 -0.163 -0.208 -0.208 -0.242 -0.277 -0.342 -0.329 -0.300
+R03 -0.113 -0.157 -0.230 -0.173 -0.209 -0.265 -0.366 -0.311 -0.315
+R04 -0.115 -0.124 -0.186 -0.245 -0.229 -0.289 -0.348 -0.396 -0.172
+R05 -0.186 -0.224 -0.289 -0.239 -0.311 -0.352 -0.399 -0.377 -0.397
+R06 -0.204 -0.198 -0.189 -0.197 -0.236 -0.288 -0.340 -0.242 -0.202
+R07 -0.120 -0.133 -0.148 -0.109 -0.205 -0.168 -0.262 -0.251 -0.243
+R08 -0.122 -0.145 -0.192 -0.177 -0.214 -0.245 -0.301 -0.299 -0.289
+R09 -0.169 -0.186 -0.216 -0.230 -0.282 -0.310 -0.368 -0.350 -0.316
+R10 -0.191 -0.169 -0.231 -0.272 -0.270 -0.324 -0.420 -0.399 -0.303
+R11    NaN -0.112 -0.132 -0.145 -0.189 -0.232 -0.283 -0.321 -0.299
+R12    NaN -0.152 -0.167 -0.189 -0.228 -0.238 -0.302 -0.328 -0.302
+R13    NaN -0.087 -0.120 -0.127 -0.189 -0.229 -0.273 -0.285 -0.238
+R14    NaN -0.145 -0.237 -0.164 -0.202 -0.292 -0.321 -0.381 -0.213
+R15 -0.171 -0.178 -0.187 -0.217 -0.253 -0.299 -0.357 -0.388 -0.343
+R16 -0.126 -0.135 -0.161 -0.175 -0.203 -0.226 -0.277 -0.280 -0.247
+R17 -0.101 -0.124 -0.165 -0.166 -0.163 -0.206 -0.285 -0.242 -0.233
+R18 -0.081 -0.089 -0.145 -0.192 -0.176 -0.234 -0.314 -0.337 -0.024
+R19 -0.155 -0.164 -0.199 -0.189 -0.273 -0.303 -0.325 -0.357 -0.339
+R20 -0.182 -0.176 -0.149 -0.176 -0.194 -0.220 -0.255 -0.189 -0.193
+R21 -0.122 -0.147 -0.143 -0.122 -0.187 -0.133 -0.177 -0.199 -0.148
+R22 -0.102 -0.138 -0.165 -0.159 -0.181 -0.193 -0.242 -0.260 -0.240
+R23 -0.154 -0.126 -0.161 -0.184 -0.246 -0.266 -0.302 -0.290 -0.239
+R24 -0.137 -0.151 -0.154 -0.218 -0.188 -0.256 -0.337 -0.342 -0.342
+R25    NaN -0.111 -0.117 -0.137 -0.181 -0.220 -0.257 -0.290 -0.250
+R26    NaN -0.141 -0.151 -0.175 -0.207 -0.232 -0.282 -0.304 -0.263
+R27    NaN -0.096 -0.124 -0.120 -0.168 -0.210 -0.260 -0.261 -0.209
+R28    NaN -0.115 -0.192 -0.137 -0.171 -0.249 -0.287 -0.332 -0.204
+R29 -0.041 -0.042 -0.041 -0.046 -0.055 -0.057 -0.064 -0.068 -0.070
+R30 -0.044 -0.045 -0.032 -0.031 -0.053 -0.052 -0.056 -0.063 -0.048
+R31 -0.053 -0.052 -0.024 -0.020 -0.062 -0.052 -0.055 -0.063 -0.062
+R32 -0.049 -0.043 -0.034 -0.028 -0.041 -0.057 -0.048 -0.056 -0.034
+R33 -0.036 -0.048 -0.030 -0.035 -0.072 -0.042 -0.070 -0.074 -0.063
+R34    NaN -0.045 -0.045 -0.037 -0.054 -0.054 -0.070 -0.068 -0.052
+R35 -0.036 -0.037 -0.036 -0.040 -0.046 -0.047 -0.054 -0.056 -0.059
+R36 -0.041 -0.044 -0.023 -0.029 -0.048 -0.046 -0.049 -0.056 -0.056
+R37 -0.048 -0.045 -0.016 -0.018 -0.052 -0.051 -0.046 -0.054 -0.061
+R38 -0.044 -0.043 -0.024 -0.025 -0.036 -0.053 -0.040 -0.047 -0.035
+R39 -0.037 -0.045 -0.022 -0.036 -0.065 -0.034 -0.063 -0.070 -0.081
+R40    NaN -0.042 -0.045 -0.031 -0.051 -0.047 -0.058 -0.057 -0.045
+
+## READING: FAIL: no rule passed. A pass is a candidate for a registered paper forward test with real in-running books, nothing more.
+[  430s] done

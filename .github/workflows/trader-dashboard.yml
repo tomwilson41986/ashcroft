@@ -51,10 +51,16 @@ jobs:
           CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
           DAY: ${{ inputs.date }}
           EVENT: ${{ github.event_name }}
-          # the early lay's switch, shown on its tile (the owner, 11 Nov 2026): the repository variables as
-          # paper-models.yml reads them (paper unless 'live'); read here, never acted on
-          GREYHOUND_EARLY_LAY: ${{ vars.GREYHOUND_EARLY_LAY || 'paper' }}
+          # the early lay's switch, shown on its tile (the owner, 11 Nov 2026), as paper-models.yml reads it for its
+          # scheduled run: paper from 17 Dec 2026 (the repository variable no longer read); never acted on
+          GREYHOUND_EARLY_LAY: 'paper'
           GREYHOUND_EARLY_LAY_DAILY_LOSS: ${{ vars.GREYHOUND_EARLY_LAY_DAILY_LOSS }}
+          # the take and close's switch, on its tile (the owner, 19 Nov 2026: "add a tile"), as paper-models.yml
+          # reads it (paper unless 'live'); read here, never acted on
+          GREYHOUND_TAKE_CLOSE: ${{ vars.GREYHOUND_TAKE_CLOSE || 'paper' }}
+          GREYHOUND_TAKE_CLOSE_DAILY_LOSS: ${{ vars.GREYHOUND_TAKE_CLOSE_DAILY_LOSS }}
+          # the lay at the SP (greyhound/sp_lay.py): its switch only; its daily loss limit is fixed in its code
+          GREYHOUND_SP_LAY: ${{ vars.GREYHOUND_SP_LAY || 'paper' }}
         run: |
           ARGS=(--out out/dashboard --summary "$GITHUB_STEP_SUMMARY")
           if [ -n "$DAY" ]; then ARGS+=(--date "$DAY"); fi

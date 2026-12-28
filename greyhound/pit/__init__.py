@@ -87,6 +87,7 @@ import hashlib
 import importlib
 import io
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -176,6 +177,48 @@ DEPENDS = {"trouble": ("ability",), "dyad": ("xtime",), "ext": ("xtime",), "fitn
            "line2": ("line", "xtime", "ext"), "sim2": ("trials",), "cardread": ("xtime",)}
 
 
+def build_groups(names, n: int, seconds: dict | None = None) -> list[list[str]]:
+    """``names`` split into at most ``n`` groups, each built by its own job (greyhound-pit.yml, 26 Nov 2026: one job
+    building every table from 2014 outgrew the runner's memory). A table and the tables it reads from ``ctx``
+    (``DEPENDS``) stay in one group; the groups are balanced by each table's last build time in seconds (``seconds``,
+    60 where unknown), heaviest first; each group in ``TABLES`` order."""
+    wanted = set(names)
+    order = [t for t in TABLES if t in wanted]
+    parent = {t: t for t in order}
+
+    def find(t):
+        while parent[t] != t:
+            parent[t] = parent[parent[t]]
+            t = parent[t]
+        return t
+    for t in order:
+        for d in DEPENDS.get(t, ()):
+            if d in parent:
+                parent[find(t)] = find(d)
+    comps: dict = {}
+    for t in order:
+        comps.setdefault(find(t), []).append(t)
+
+    def weight(ts):
+        return sum(float((seconds or {}).get(t) or 60) for t in ts)
+    bins: list[list[str]] = [[] for _ in range(max(1, min(int(n), len(comps))))]
+    for comp in sorted(comps.values(), key=weight, reverse=True):
+        min(bins, key=weight).extend(comp)
+    return [[t for t in order if t in set(b)] for b in bins if b]
+
+
+def stored_seconds(store, names) -> dict:
+    """Each table's build time in seconds as its stored meta last recorded it (``build_groups``' weights)."""
+    out = {}
+    for n in names:
+        try:
+            raw = store.get(f"{STORE_PREFIX}/{n}.meta.json")
+            out[n] = json.loads(raw).get("seconds") if raw else None
+        except Exception:                                   # a meta that cannot be read weighs the default
+            out[n] = None
+    return out
+
+
 def stored_fits(store, names) -> dict:
     """Each named table's stored notes (its fitted constants), where the stored table was built by this code (its
     meta's ``hash`` equals ``code_hash``): what a card build reads instead of fitting again (``ctx["fitted"]``)."""
@@ -188,6 +231,69 @@ def stored_fits(store, names) -> dict:
         if meta.get("hash") == code_hash(name) and isinstance(meta.get("notes"), dict):
             out[name] = meta["notes"]
     return out
+
+
+#: the highest resident memory (MB) the process has reached in the run, kept across ``reset_peak``'s resets
+_run_peak = 0
+#: the highest resident memory (MB) since the last ``stage_peak``, kept across the tables' resets
+_stage_peak = 0
+
+
+def mem_now() -> dict:
+    """The process's resident memory now (VmRSS) and its high-water mark since the last reset (VmHWM), in MB; empty
+    where there is no /proc (not Linux)."""
+    try:
+        return {k: int(v.split()[0]) // 1024 for k, v in (ln.split(":", 1) for ln in Path("/proc/self/status")
+                .read_text().splitlines() if ln.startswith(("VmRSS", "VmHWM")))}
+    except Exception:
+        return {}
+
+
+def reset_peak() -> int:
+    """The high-water mark since the last reset (MB), then reset to the memory now (Linux: /proc/self/clear_refs 5),
+    so the next table's or stage's peak is its own (9 Dec 2026: the price run's "peak" was the run's high-water mark,
+    which said nothing of the tables after the one that set it). The run's and the stage's peaks are kept here."""
+    global _run_peak, _stage_peak
+    hwm = mem_now().get("VmHWM") or 0
+    _run_peak, _stage_peak = max(_run_peak, hwm), max(_stage_peak, hwm)
+    try:
+        Path("/proc/self/clear_refs").write_text("5")
+    except Exception:                                  # no /proc or not allowed: the peaks stay the run's
+        pass
+    return hwm
+
+
+def stage_peak() -> tuple[int, int]:
+    """The peak since the last call (the stage's) and the run's, in MB; the next stage starts from here."""
+    global _stage_peak
+    hwm = reset_peak()
+    got, _stage_peak = max(_stage_peak, hwm), 0
+    return got, _run_peak
+
+
+def trace(line: str) -> None:
+    """``line`` with the UTC time appended to the file in GREYHOUND_MEM_TRACE, when it is set: the price job copies
+    that file to S3 every 2 minutes with its own memory lines, so a run that loses its runner (whose log GitHub then
+    loses: 48081470542, 8 Dec 2026) still shows its last table or stage and its memory. Never fails the build."""
+    path = os.environ.get("GREYHOUND_MEM_TRACE")
+    if not path:
+        return
+    try:
+        with open(path, "a") as f:
+            f.write(f"{datetime.now(timezone.utc):%H:%M:%S} {line}\n")
+    except Exception:
+        pass
+
+
+def _log_table(name: str, seconds: int) -> None:
+    """Each table's build time and the process's memory after it, in the log (24 Nov 2026: the price run's tables
+    stage took 50 minutes and reached 15.2 GB with no word of which table): "peak" is the run's high-water mark,
+    "in the table" the table's own (``reset_peak`` runs before each table)."""
+    import logging
+    rss, own = mem_now().get("VmRSS"), reset_peak()
+    line = f"[table {name}] {seconds}s, rss {rss} MB, peak {_run_peak or None} MB (in the table {own or None} MB)"
+    logging.getLogger(__name__).info(line)
+    trace(line)
 
 
 def build_tables(names, runs: pd.DataFrame, store=None, ctx: dict | None = None, keep: bool = False,
@@ -206,6 +312,7 @@ def build_tables(names, runs: pd.DataFrame, store=None, ctx: dict | None = None,
     for name in order:
         mod = module(name)
         t0 = datetime.now(timezone.utc)
+        reset_peak()                                   # the table's own peak in its log line (``_log_table``)
         tab, notes = mod.build(runs, figs, ctx)
         ctx[name] = tab
         meta = {"table": name, "hash": code_hash(name), "engine": engine_hash(),
@@ -217,11 +324,21 @@ def build_tables(names, runs: pd.DataFrame, store=None, ctx: dict | None = None,
             store.put_parquet(f"{STORE_PREFIX}/{name}.parquet", tab)
             store.put(f"{STORE_PREFIX}/{name}.meta.json", json.dumps(meta, indent=1, default=str).encode())
         metas[name] = meta
+        _log_table(name, meta["seconds"])
+        later = order[order.index(name) + 1:]
         if keep and cut is not None:
-            later = order[order.index(name) + 1:]
             for done in [t for t in metas if t not in kept]:
                 if not any(done in DEPENDS.get(t, ()) for t in later):
                     kept[done] = ctx.pop(done).merge(cut, on=KEY)
+            gc.collect()
+        elif not keep:
+            # the nightly build (written to the store, nothing returned but the metas): each whole table is let go as
+            # soon as no later table reads it (``DEPENDS``). Until 26 Nov 2026 every table from 2014 stayed in ``ctx``
+            # to the end; as tables were added the build outgrew the runner's 16 GB and every scheduled night from
+            # 19 Nov lost its runner part-way (greyhound-pit.yml run 45563302345: after the cells table, 15.1 GB)
+            for done in [t for t in metas if t in ctx]:
+                if not any(done in DEPENDS.get(t, ()) for t in later):
+                    del ctx[done]
             gc.collect()
     if keep and cut is not None:
         return kept

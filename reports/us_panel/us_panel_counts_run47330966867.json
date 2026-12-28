@@ -1,0 +1,2786 @@
+{
+ "built_at": "2026-12-04T12:05:53Z",
+ "mode": "counts",
+ "inputs": {
+  "power_picks": {
+   "store_tables": 2,
+   "rows_from_store": 740,
+   "rows_from_history": 1040,
+   "dates": [
+    "2026-11-15",
+    "2026-12-04"
+   ]
+  },
+  "cramer": {
+   "store_tables": 0,
+   "rows_from_store": 0,
+   "rows_from_history": 1071,
+   "dates": [
+    "2026-12-01",
+    "2026-12-03"
+   ]
+  }
+ },
+ "panel": {
+  "races_in": 445,
+  "races_found_on_betfair": 176,
+  "race_join_rate": 0.3955,
+  "races_at_meetings_betfair_lists": 180,
+  "races_dropped_by_the_stamp_rule": 40,
+  "races_out": 136,
+  "runners_out": 953,
+  "races_dropped": {
+   "track not mapped": 80,
+   "date not in the Betfair targets": 177,
+   "meeting not on Betfair that day": 8,
+   "race not found": 1,
+   "more than one Betfair market for the race": 0,
+   "ranks 1 to 4 not held once each": 0,
+   "name disagrees (the program number finds another horse)": 0,
+   "fewer than two picks found in the Betfair field": 3,
+   "no stamp": 0,
+   "stamped at or after first post": 40
+  },
+  "races_in_minus_out_equals_dropped": true,
+  "picks_in": 1780,
+  "betfair_runners_without_a_cloth_number": 6359,
+  "betfair_runners_read": 6359,
+  "picks_matched_by_program": 0,
+  "picks_matched_by_name": 359,
+  "picks_matched_by_name_prefix": 105,
+  "picks_not_in_the_betfair_field": 80,
+  "cramer_rows_in": 1071,
+  "cramer_races_dropped_name_disagrees": 0,
+  "cramer_cards_stamped_late_or_unstamped": 7,
+  "duplicate_panel_runners": 0,
+  "nulls_in_key_fields": {
+   "market_id": 0,
+   "selection_id": 0,
+   "hrn_stamp_utc": 0,
+   "first_post_utc": 0
+  },
+  "panel_dates": [
+   "2026-11-18",
+   "2026-12-02"
+  ],
+  "forward": {
+   "from": "2026-12-05",
+   "races_in": 0,
+   "races_out_hrn_block": 0,
+   "races_out_psr_block": 0,
+   "read_triggers": {
+    "hrn": 2000,
+    "psr": 3000
+   }
+  },
+  "before_forward": {
+   "note": "cards before 2026-12-05 (the parser fix was merged 2026-12-04): for the join-rate check only, never in a read",
+   "races_in": 445,
+   "races_found_on_betfair": 176,
+   "races_out": 136,
+   "races_out_psr_whole": 0
+  },
+  "by_date_track": [
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 7,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "stamped at or after first post": 7,
+     "fewer than two picks found in the Betfair field": 1
+    }
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "stamped at or after first post": 8
+    }
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "stamped at or after first post": 9
+    }
+   },
+   {
+    "date": "2026-11-17",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-17",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "stamped at or after first post": 9
+    }
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 58,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 64,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 71,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 64,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 64,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "races_in": 9,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 56,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "fewer than two picks found in the Betfair field": 1
+    }
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 7,
+    "races_out": 7,
+    "runners_out": 43,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "race not found": 1
+    }
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 70,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 46,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 59,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-28",
+    "track_code": "TAM",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 62,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-29",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 7,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "stamped at or after first post": 7,
+     "fewer than two picks found in the Betfair field": 1
+    }
+   },
+   {
+    "date": "2026-11-29",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 57,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 58,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-12-01",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 60,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "MNR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "meeting not on Betfair that day": 8
+    }
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "PRX",
+    "races_in": 9,
+    "races_found_on_betfair": 9,
+    "races_out": 9,
+    "runners_out": 66,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "TAM",
+    "races_in": 8,
+    "races_found_on_betfair": 8,
+    "races_out": 8,
+    "runners_out": 55,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {}
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "BEL",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "CT",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "DED",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "FG",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "GP",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "MVR",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "track not mapped": 8
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "PEN",
+    "races_in": 7,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 7
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "RP",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "TP",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "WO",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "BEL",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "CT",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "DED",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "FG",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "GP",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "LRL",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "OP",
+    "races_in": 10,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 10
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "PEN",
+    "races_in": 7,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 7
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "RP",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "TAM",
+    "races_in": 9,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 9
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "TP",
+    "races_in": 10,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 10
+    }
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "WO",
+    "races_in": 8,
+    "races_found_on_betfair": 0,
+    "races_out": 0,
+    "runners_out": 0,
+    "races_psr_whole": 0,
+    "races_psr_any": 0,
+    "dropped": {
+     "date not in the Betfair targets": 8
+    }
+   }
+  ],
+  "by_date": [
+   {
+    "date": "2026-11-15",
+    "tracks": 1,
+    "races_in": 8,
+    "races_out": 0,
+    "runners_out": 0
+   },
+   {
+    "date": "2026-11-16",
+    "tracks": 3,
+    "races_in": 25,
+    "races_out": 0,
+    "runners_out": 0
+   },
+   {
+    "date": "2026-11-17",
+    "tracks": 2,
+    "races_in": 17,
+    "races_out": 0,
+    "runners_out": 0
+   },
+   {
+    "date": "2026-11-18",
+    "tracks": 4,
+    "races_in": 34,
+    "races_out": 26,
+    "runners_out": 193
+   },
+   {
+    "date": "2026-11-19",
+    "tracks": 2,
+    "races_in": 17,
+    "races_out": 9,
+    "runners_out": 64
+   },
+   {
+    "date": "2026-11-20",
+    "tracks": 1,
+    "races_in": 9,
+    "races_out": 9,
+    "runners_out": 64
+   },
+   {
+    "date": "2026-11-21",
+    "tracks": 1,
+    "races_in": 9,
+    "races_out": 8,
+    "runners_out": 56
+   },
+   {
+    "date": "2026-11-24",
+    "tracks": 3,
+    "races_in": 25,
+    "races_out": 16,
+    "runners_out": 113
+   },
+   {
+    "date": "2026-11-25",
+    "tracks": 3,
+    "races_in": 25,
+    "races_out": 17,
+    "runners_out": 105
+   },
+   {
+    "date": "2026-11-28",
+    "tracks": 1,
+    "races_in": 9,
+    "races_out": 9,
+    "runners_out": 62
+   },
+   {
+    "date": "2026-11-29",
+    "tracks": 2,
+    "races_in": 16,
+    "races_out": 0,
+    "runners_out": 0
+   },
+   {
+    "date": "2026-11-30",
+    "tracks": 3,
+    "races_in": 25,
+    "races_out": 17,
+    "runners_out": 115
+   },
+   {
+    "date": "2026-12-01",
+    "tracks": 1,
+    "races_in": 8,
+    "races_out": 8,
+    "runners_out": 60
+   },
+   {
+    "date": "2026-12-02",
+    "tracks": 4,
+    "races_in": 33,
+    "races_out": 17,
+    "runners_out": 121
+   },
+   {
+    "date": "2026-12-03",
+    "tracks": 10,
+    "races_in": 82,
+    "races_out": 0,
+    "runners_out": 0
+   },
+   {
+    "date": "2026-12-04",
+    "tracks": 12,
+    "races_in": 103,
+    "races_out": 0,
+    "runners_out": 0
+   }
+  ],
+  "stamps_by_card": [
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-16T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:32Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -2552.5,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-17T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:34Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -1112.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-16T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-17T18:32:34Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -1517.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-16T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:35Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -1527.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-17",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-17T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-17T18:32:35Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -77.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-17",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-17T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:36Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": -87.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-19T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:37Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1767.4,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-18T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-17T18:32:36Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1362.4,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-18T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T18:32:37Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1352.4,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-11-18T17:35:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-17T19:43:59Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1311.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-19T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-18T11:44:01Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1771.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-19T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-18T11:44:02Z",
+    "hrn_stamp_source": "winchell contests/data/source_manifest.csv fetched_utc",
+    "hrn_minutes_before_first_post": 1761.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-11-20T17:45:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-19T09:07:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (31936a4): held no later than this",
+    "hrn_minutes_before_first_post": 1957.2,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-11-21T17:35:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-21T07:28:30Z",
+    "hrn_stamp_source": "first commit holding the file's rows (9ee12bd): held no later than this",
+    "hrn_minutes_before_first_post": 606.5,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-25T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-24T08:48:27Z",
+    "hrn_stamp_source": "first commit holding the file's rows (4e281f9): held no later than this",
+    "hrn_minutes_before_first_post": 911.5,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-24T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-24T08:48:27Z",
+    "hrn_stamp_source": "first commit holding the file's rows (4e281f9): held no later than this",
+    "hrn_minutes_before_first_post": 506.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-24T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-24T08:48:27Z",
+    "hrn_stamp_source": "first commit holding the file's rows (4e281f9): held no later than this",
+    "hrn_minutes_before_first_post": 496.6,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-26T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-24T14:09:58Z",
+    "hrn_stamp_source": "first commit holding the file's rows (96cf933): held no later than this",
+    "hrn_minutes_before_first_post": 2030.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-25T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-24T14:09:58Z",
+    "hrn_stamp_source": "first commit holding the file's rows (96cf933): held no later than this",
+    "hrn_minutes_before_first_post": 1625.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-25",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-25T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-24T14:09:58Z",
+    "hrn_stamp_source": "first commit holding the file's rows (96cf933): held no later than this",
+    "hrn_minutes_before_first_post": 1615.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-28",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-11-28T17:15:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-27T21:15:29Z",
+    "hrn_stamp_source": "first commit holding the file's rows (7c56238): held no later than this",
+    "hrn_minutes_before_first_post": 1199.5,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-29",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-11-30T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-30T11:56:54Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58e09f2): held no later than this",
+    "hrn_minutes_before_first_post": -716.9,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-29",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-29T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-30T11:56:54Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58e09f2): held no later than this",
+    "hrn_minutes_before_first_post": -1121.9,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-12-01T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-30T11:56:54Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58e09f2): held no later than this",
+    "hrn_minutes_before_first_post": 723.1,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-11-30T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-11-30T11:56:54Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58e09f2): held no later than this",
+    "hrn_minutes_before_first_post": 318.1,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-11-30",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-11-30T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-30T11:56:54Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58e09f2): held no later than this",
+    "hrn_minutes_before_first_post": 308.1,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-01",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-12-02T00:00:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-11-30T19:04:19Z",
+    "hrn_stamp_source": "first commit holding the file's rows (58baf29): held no later than this",
+    "hrn_minutes_before_first_post": 1735.7,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "MNR",
+    "betfair_track": "Mountaineer Park; Mountaineer",
+    "first_post_utc": "2026-12-03T00:00:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-02T09:05:41Z",
+    "hrn_stamp_source": "first commit holding the file's rows (e93b81e): held no later than this",
+    "hrn_minutes_before_first_post": 894.3,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": -831.0,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-12-02T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-02T09:05:41Z",
+    "hrn_stamp_source": "first commit holding the file's rows (e93b81e): held no later than this",
+    "hrn_minutes_before_first_post": 489.3,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": -1236.0,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "PRX",
+    "betfair_track": "Philadelphia",
+    "first_post_utc": "2026-12-02T17:05:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-12-02T09:05:41Z",
+    "hrn_stamp_source": "first commit holding the file's rows (e93b81e): held no later than this",
+    "hrn_minutes_before_first_post": 479.3,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": -1246.0,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-02",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-12-02T17:40:00Z",
+    "first_post_source": "Betfair first scheduled off",
+    "hrn_stamp_utc": "2026-12-02T09:05:41Z",
+    "hrn_stamp_source": "first commit holding the file's rows (e93b81e): held no later than this",
+    "hrn_minutes_before_first_post": 514.3,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": -1211.0,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "BEL",
+    "betfair_track": "Belmont Park",
+    "first_post_utc": "2026-12-03T17:40:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 249.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 229.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "CT",
+    "betfair_track": "Charles Town",
+    "first_post_utc": "2026-12-04T00:00:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 629.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 609.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "DED",
+    "betfair_track": "Delta Downs",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "FG",
+    "betfair_track": "Fair Grounds",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "GP",
+    "betfair_track": "Gulfstream Park",
+    "first_post_utc": "2026-12-03T17:20:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 229.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 209.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "MVR",
+    "betfair_track": null,
+    "first_post_utc": "2026-12-03T17:15:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 224.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 204.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "PEN",
+    "betfair_track": "Penn National",
+    "first_post_utc": "2026-12-03T22:45:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 554.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 534.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "RP",
+    "betfair_track": "Remington Park",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "TP",
+    "betfair_track": "Turfway Park",
+    "first_post_utc": "2026-12-03T22:55:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 564.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 544.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-03",
+    "track_code": "WO",
+    "betfair_track": "Woodbine",
+    "first_post_utc": "2026-12-03T20:05:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-03T13:30:45Z",
+    "hrn_stamp_source": "first commit holding the file's rows (1565112): held no later than this",
+    "hrn_minutes_before_first_post": 394.2,
+    "cramer_held": true,
+    "cramer_stamp_utc": "2026-12-03T13:50:58Z",
+    "cramer_stamp_source": "first commit holding the file's rows (00c8c82): held no later than this",
+    "cramer_minutes_before_first_post": 374.0,
+    "cramer_used": true
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "BEL",
+    "betfair_track": "Belmont Park",
+    "first_post_utc": "2026-12-04T17:40:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:08Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 894.9,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "CT",
+    "betfair_track": "Charles Town",
+    "first_post_utc": "2026-12-05T00:00:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:14Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 1274.8,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "DED",
+    "betfair_track": "Delta Downs",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-04T02:45:16Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "FG",
+    "betfair_track": "Fair Grounds",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-04T02:45:23Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "GP",
+    "betfair_track": "Gulfstream Park",
+    "first_post_utc": "2026-12-04T17:20:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:29Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 874.5,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "LRL",
+    "betfair_track": "Laurel Park",
+    "first_post_utc": "2026-12-04T17:00:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:39Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 854.4,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "OP",
+    "betfair_track": "Oaklawn Park",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-04T02:45:45Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "PEN",
+    "betfair_track": "Penn National",
+    "first_post_utc": "2026-12-04T22:45:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:47Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 1199.2,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "RP",
+    "betfair_track": "Remington Park",
+    "first_post_utc": null,
+    "first_post_source": null,
+    "hrn_stamp_utc": "2026-12-04T02:45:51Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": null,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "TAM",
+    "betfair_track": "Tampa Bay Downs",
+    "first_post_utc": "2026-12-04T17:35:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:45:57Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 889.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "TP",
+    "betfair_track": "Turfway Park",
+    "first_post_utc": "2026-12-04T22:55:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:46:00Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 1209.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   },
+   {
+    "date": "2026-12-04",
+    "track_code": "WO",
+    "betfair_track": "Woodbine",
+    "first_post_utc": "2026-12-04T18:05:00Z",
+    "first_post_source": "HRN first post time",
+    "hrn_stamp_utc": "2026-12-04T02:46:03Z",
+    "hrn_stamp_source": "S3 LastModified",
+    "hrn_minutes_before_first_post": 919.0,
+    "cramer_held": false,
+    "cramer_stamp_utc": null,
+    "cramer_stamp_source": null,
+    "cramer_minutes_before_first_post": null,
+    "cramer_used": false
+   }
+  ],
+  "panel_feature_counts": {
+   "runners_by_hrn_rank": {
+    "0": 489,
+    "1": 113,
+    "2": 119,
+    "3": 113,
+    "4": 119
+   },
+   "runners_with_a_cramer_row": 0,
+   "first_time_starters": 0,
+   "cramer_row_without_a_figure": 0,
+   "runners_cramer_marks_scratched": 0
+  },
+  "name_disagrees_examples": [],
+  "betfair_targets_dates": [
+   "2026-11-15",
+   "2026-12-02"
+  ],
+  "betfair_tracks_on_our_dates": [
+   {
+    "track": "Belmont Park",
+    "days": 6,
+    "markets": 54,
+    "mapped": true
+   },
+   {
+    "track": "Charles Town",
+    "days": 6,
+    "markets": 48,
+    "mapped": true
+   },
+   {
+    "track": "Churchill Downs",
+    "days": 8,
+    "markets": 83,
+    "mapped": true
+   },
+   {
+    "track": "Del Mar",
+    "days": 5,
+    "markets": 44,
+    "mapped": true
+   },
+   {
+    "track": "Delta Downs",
+    "days": 7,
+    "markets": 51,
+    "mapped": true
+   },
+   {
+    "track": "Fair Grounds",
+    "days": 4,
+    "markets": 35,
+    "mapped": true
+   },
+   {
+    "track": "Finger Lakes",
+    "days": 5,
+    "markets": 41,
+    "mapped": true
+   },
+   {
+    "track": "Gulfstream Park",
+    "days": 5,
+    "markets": 52,
+    "mapped": true
+   },
+   {
+    "track": "Laurel Park",
+    "days": 4,
+    "markets": 39,
+    "mapped": true
+   },
+   {
+    "track": "Mountaineer Park",
+    "days": 9,
+    "markets": 71,
+    "mapped": true
+   },
+   {
+    "track": "Oaklawn Park",
+    "days": 1,
+    "markets": 10,
+    "mapped": true
+   },
+   {
+    "track": "Penn National",
+    "days": 4,
+    "markets": 30,
+    "mapped": true
+   },
+   {
+    "track": "Philadelphia",
+    "days": 9,
+    "markets": 81,
+    "mapped": true
+   },
+   {
+    "track": "Remington Park",
+    "days": 4,
+    "markets": 35,
+    "mapped": true
+   },
+   {
+    "track": "Tampa Bay Downs",
+    "days": 6,
+    "markets": 53,
+    "mapped": true
+   },
+   {
+    "track": "Turf Paradise",
+    "days": 3,
+    "markets": 21,
+    "mapped": true
+   },
+   {
+    "track": "Turfway Park",
+    "days": 1,
+    "markets": 3,
+    "mapped": true
+   },
+   {
+    "track": "Woodbine",
+    "days": 5,
+    "markets": 49,
+    "mapped": true
+   },
+   {
+    "track": "Zia Park",
+    "days": 5,
+    "markets": 50,
+    "mapped": true
+   }
+  ],
+  "track_suggestions": {
+   "BEL": {
+    "names_held": 111,
+    "same_day": []
+   },
+   "CT": {
+    "names_held": 106,
+    "same_day": []
+   },
+   "DED": {
+    "names_held": 93,
+    "same_day": []
+   },
+   "FG": {
+    "names_held": 106,
+    "same_day": []
+   },
+   "GP": {
+    "names_held": 104,
+    "same_day": []
+   },
+   "LRL": {
+    "names_held": 29,
+    "same_day": []
+   },
+   "MNR": {
+    "names_held": 270,
+    "same_day": [
+     {
+      "betfair_track": "Mountaineer Park",
+      "names": 153
+     }
+    ]
+   },
+   "MVR": {
+    "names_held": 318,
+    "same_day": []
+   },
+   "OP": {
+    "names_held": 35,
+    "same_day": []
+   },
+   "PEN": {
+    "names_held": 79,
+    "same_day": []
+   },
+   "PRX": {
+    "names_held": 272,
+    "same_day": [
+     {
+      "betfair_track": "Philadelphia",
+      "names": 246
+     }
+    ]
+   },
+   "RP": {
+    "names_held": 91,
+    "same_day": []
+   },
+   "TAM": {
+    "names_held": 210,
+    "same_day": [
+     {
+      "betfair_track": "Tampa Bay Downs",
+      "names": 147
+     }
+    ]
+   },
+   "TP": {
+    "names_held": 130,
+    "same_day": []
+   },
+   "WO": {
+    "names_held": 85,
+    "same_day": []
+   },
+   "ZIA": {
+    "names_held": 74,
+    "same_day": [
+     {
+      "betfair_track": "Zia Park",
+      "names": 74
+     }
+    ]
+   }
+  },
+  "races_on_betfair_by_picks_found": {
+   "1": 3,
+   "2": 22,
+   "3": 59,
+   "4": 95
+  },
+  "picks_not_in_the_betfair_field_examples": [
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 3,
+    "hrn": "Toronto Hoops",
+    "betfair_names": [
+     "Rosie Ann Rules",
+     "Mo Breezy",
+     "Super Pachi",
+     "Mi Babe",
+     "Dontmindifido",
+     "Brahmastra",
+     "Snookie Jones"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 4,
+    "hrn": "Mexicali Mike",
+    "betfair_names": [
+     "Greatdayforhockey",
+     "Hey Batter Batter",
+     "Hidden Favor",
+     "Elmore",
+     "Crime Lord",
+     "Hunted Prayer",
+     "U Crocs"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 5,
+    "hrn": "How About It",
+    "betfair_names": [
+     "Breezer",
+     "Hoylake",
+     "Boldness",
+     "Standard Of Proof",
+     "Easy Fast",
+     "Misterchilliwilli",
+     "Quistmer"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 7,
+    "hrn": "Trigger Point",
+    "betfair_names": [
+     "Big Lucky",
+     "Atkins",
+     "Forge In Fire",
+     "Spoonie"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 7,
+    "hrn": "Accona",
+    "betfair_names": [
+     "Big Lucky",
+     "Atkins",
+     "Forge In Fire",
+     "Spoonie"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Richiesgolde\u2026",
+    "betfair_names": [
+     "Fiery Side",
+     "Butterfly Effect",
+     "Morgans Bluff",
+     "Siljim",
+     "Serene Waters",
+     "Tammys Cruiser",
+     "Mitoles Secret",
+     "Revocata",
+     "Dont Blame Court",
+     "Bowling Blue"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Yalorde",
+    "betfair_names": [
+     "Fiery Side",
+     "Butterfly Effect",
+     "Morgans Bluff",
+     "Siljim",
+     "Serene Waters",
+     "Tammys Cruiser",
+     "Mitoles Secret",
+     "Revocata",
+     "Dont Blame Court",
+     "Bowling Blue"
+    ]
+   },
+   {
+    "date": "2026-11-15",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Jane Plain",
+    "betfair_names": [
+     "Fiery Side",
+     "Butterfly Effect",
+     "Morgans Bluff",
+     "Siljim",
+     "Serene Waters",
+     "Tammys Cruiser",
+     "Mitoles Secret",
+     "Revocata",
+     "Dont Blame Court",
+     "Bowling Blue"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 1,
+    "hrn": "Mexicali Mike",
+    "betfair_names": [
+     "Game Maker",
+     "Ingersoll",
+     "Cutem Loose",
+     "Goingscents",
+     "Awesome Name",
+     "Rocky Colavito"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 1,
+    "hrn": "Four Beach F\u2026",
+    "betfair_names": [
+     "Game Maker",
+     "Ingersoll",
+     "Cutem Loose",
+     "Goingscents",
+     "Awesome Name",
+     "Rocky Colavito"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 2,
+    "hrn": "Loaded Once\u2026",
+    "betfair_names": [
+     "Heavenly Dancer",
+     "Going Streakin",
+     "Little Lamb Chop",
+     "Opposite The Crowd",
+     "Stubold",
+     "Buxtehude"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 2,
+    "hrn": "Redwhiteandt\u2026",
+    "betfair_names": [
+     "Heavenly Dancer",
+     "Going Streakin",
+     "Little Lamb Chop",
+     "Opposite The Crowd",
+     "Stubold",
+     "Buxtehude"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 4,
+    "hrn": "Sang",
+    "betfair_names": [
+     "Engagement",
+     "Cinderbella",
+     "Shotgun Margaret",
+     "Faithful Steps",
+     "Beautriz",
+     "A Little Patience",
+     "Independent Streak",
+     "Sway Me Over"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 7,
+    "hrn": "Lil Breezzy",
+    "betfair_names": [
+     "Larimar",
+     "Something Sweet",
+     "Fiamma",
+     "Needed",
+     "Notiptoni",
+     "Smoocherro"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Campaign Mi\u2026",
+    "betfair_names": [
+     "Second Best",
+     "Dangereuse",
+     "Gleeful",
+     "Holly Roller",
+     "Smiles For David",
+     "Estrella Silver",
+     "Rizz",
+     "Moo Lio"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Sheshois",
+    "betfair_names": [
+     "Second Best",
+     "Dangereuse",
+     "Gleeful",
+     "Holly Roller",
+     "Smiles For David",
+     "Estrella Silver",
+     "Rizz",
+     "Moo Lio"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "race": 5,
+    "hrn": "Gordian Knot",
+    "betfair_names": [
+     "In Spades",
+     "Market Maven",
+     "Big Blue Line",
+     "Windsor Gold",
+     "Just Step On It"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "race": 6,
+    "hrn": "Golden Dancer",
+    "betfair_names": [
+     "Winkiwinki",
+     "Literary",
+     "Cocoas Vivian",
+     "Clearly Copper",
+     "Fussy Girl",
+     "Judys Flyer"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "race": 7,
+    "hrn": "Sweet Laura",
+    "betfair_names": [
+     "Secret Journey",
+     "Dancing On My Own",
+     "Flowers For Me",
+     "Pure Lure",
+     "Beautifulcrazygirl"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "race": 9,
+    "hrn": "Kuz It's Chilly",
+    "betfair_names": [
+     "Reverse The Curse",
+     "Onlygodcanjudgeme",
+     "Carry Grant",
+     "Korrongo",
+     "Hoppy Time",
+     "Bobo Liver",
+     "Weeks Strong",
+     "What It Tiz",
+     "Z Storm Is Coming"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "track_code": "PRX",
+    "race": 9,
+    "hrn": "Fielding",
+    "betfair_names": [
+     "Reverse The Curse",
+     "Onlygodcanjudgeme",
+     "Carry Grant",
+     "Korrongo",
+     "Hoppy Time",
+     "Bobo Liver",
+     "Weeks Strong",
+     "What It Tiz",
+     "Z Storm Is Coming"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 1,
+    "hrn": "Gun Policy",
+    "betfair_names": [
+     "Before And After",
+     "Arromax",
+     "Talkscheap",
+     "More Money Mo",
+     "Hot Wings",
+     "Replevin",
+     "Mr. Colossal",
+     "Robert Lee"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 1,
+    "hrn": "Finding Candy",
+    "betfair_names": [
+     "Before And After",
+     "Arromax",
+     "Talkscheap",
+     "More Money Mo",
+     "Hot Wings",
+     "Replevin",
+     "Mr. Colossal",
+     "Robert Lee"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 3,
+    "hrn": "Zealous Storm",
+    "betfair_names": [
+     "Dancing King",
+     "Premier Cru",
+     "Giacomo Casanova",
+     "Golden Survivor",
+     "She Had A Secret",
+     "Dembe Zuma"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 4,
+    "hrn": "Why Me Lord",
+    "betfair_names": [
+     "Biscotti",
+     "Bengal Cat",
+     "Klimtster",
+     "Wilding Lane",
+     "Hes A Daredevil",
+     "Principote",
+     "Speakers Lobby",
+     "Briarcliff",
+     "Hunts Promise"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 5,
+    "hrn": "Diamond Dan\u2026",
+    "betfair_names": [
+     "Outrage",
+     "Romantic Jewel",
+     "New Ways To Dream",
+     "Knobiesmagicsonde",
+     "Divisibility",
+     "Scoot Along",
+     "Palmary",
+     "La Palabra",
+     "Craving Carbs"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 6,
+    "hrn": "Mornin' Boss",
+    "betfair_names": [
+     "Del Rey Dolly",
+     "Mama Marge",
+     "Lalily"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 6,
+    "hrn": "Little Bit of That",
+    "betfair_names": [
+     "Del Rey Dolly",
+     "Mama Marge",
+     "Lalily"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "MNR",
+    "race": 8,
+    "hrn": "Clare's Cause",
+    "betfair_names": [
+     "Tyrus",
+     "Mickeleene",
+     "Legendary Star",
+     "Letshaveaday",
+     "Big Notion",
+     "Junitos Boy",
+     "Silver Curlin",
+     "Bistineau Boo Bell",
+     "Brodys Art"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "PRX",
+    "race": 1,
+    "hrn": "Anderman",
+    "betfair_names": [
+     "Depoli",
+     "Highway Patrol",
+     "Imperial Spy",
+     "Letsmakeitadouble",
+     "Extrasexymcsteemee",
+     "Cap Steak Robbery"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "PRX",
+    "race": 8,
+    "hrn": "J D Factor",
+    "betfair_names": [
+     "Profound",
+     "Paco The Taco Man",
+     "Wicked Melody",
+     "Waitlist",
+     "Handsome Pants",
+     "Red Zone Runner"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 1,
+    "hrn": "Valiant Honor",
+    "betfair_names": [
+     "Mithril",
+     "Morgs World",
+     "Jasmines World",
+     "Anna Jean",
+     "Maca Abarrio",
+     "Miss Thalia",
+     "Rules For Three"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 1,
+    "hrn": "Veronika Z",
+    "betfair_names": [
+     "Mithril",
+     "Morgs World",
+     "Jasmines World",
+     "Anna Jean",
+     "Maca Abarrio",
+     "Miss Thalia",
+     "Rules For Three"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Thankfulness\u2026",
+    "betfair_names": [
+     "Chilling Factor",
+     "One Fine Wine",
+     "Stillthinkingofyou",
+     "Dyna Soar",
+     "Dynamic Actress",
+     "La Rodada",
+     "Nancys Shawl"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Starts Now",
+    "betfair_names": [
+     "Chilling Factor",
+     "One Fine Wine",
+     "Stillthinkingofyou",
+     "Dyna Soar",
+     "Dynamic Actress",
+     "La Rodada",
+     "Nancys Shawl"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 7,
+    "hrn": "Zarafa",
+    "betfair_names": [
+     "Enchant",
+     "Point To That Star",
+     "Jesss Brew",
+     "Radar Loop",
+     "Bint Mischief",
+     "Lighten",
+     "Lioness Lillian"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 7,
+    "hrn": "Aibell",
+    "betfair_names": [
+     "Enchant",
+     "Point To That Star",
+     "Jesss Brew",
+     "Radar Loop",
+     "Bint Mischief",
+     "Lighten",
+     "Lioness Lillian"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 8,
+    "hrn": "Pining",
+    "betfair_names": [
+     "Triple Point",
+     "Razin",
+     "Sisu Spirit",
+     "Shes A Gray",
+     "Last Hot Lover",
+     "Credit Spreads",
+     "Distinctly Red",
+     "Tell It Like It Is",
+     "Melly B. Good",
+     "Great Polo",
+     "Penelope Style"
+    ]
+   },
+   {
+    "date": "2026-11-18",
+    "track_code": "TAM",
+    "race": 9,
+    "hrn": "Tocayo",
+    "betfair_names": [
+     "Surprise Package",
+     "Bay Of Bengal",
+     "Cupids Dude",
+     "Eddie The Great",
+     "Right To Win",
+     "King Reigert",
+     "Underappreciated"
+    ]
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "race": 1,
+    "hrn": "Uptown Art",
+    "betfair_names": [
+     "Bulma",
+     "Cash The Check",
+     "American Peaches",
+     "Go Alice Go",
+     "Alyvias Lil Girl",
+     "Cocoa Nimbus"
+    ]
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "race": 2,
+    "hrn": "Sunshine Da\u2026",
+    "betfair_names": [
+     "Sand Queen",
+     "Inner Excellence",
+     "Sweetbitters",
+     "Emmyaswifty",
+     "Candy Kane",
+     "Fresh Kiwi"
+    ]
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "race": 6,
+    "hrn": "Cojelo Pa Ti",
+    "betfair_names": [
+     "Diamond Heist",
+     "Transcendental",
+     "Magicnthemoonlight",
+     "Amusing Mischief",
+     "Guapo Again",
+     "My Man Woody",
+     "Dats My Pharaoh"
+    ]
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "race": 8,
+    "hrn": "Harmonique",
+    "betfair_names": [
+     "Spanish Girl",
+     "Miss Jones",
+     "Bellanova",
+     "I Can Run",
+     "Tavin",
+     "Racey Ruby",
+     "Tiz Purple"
+    ]
+   },
+   {
+    "date": "2026-11-19",
+    "track_code": "PRX",
+    "race": 9,
+    "hrn": "Chiquita's Way",
+    "betfair_names": [
+     "Flaming Eyes",
+     "Laughing Lady",
+     "Twist Her",
+     "Nohai",
+     "My Little Wildcat",
+     "Briscoe County",
+     "Share Success",
+     "Noulikeabook",
+     "California Smoke",
+     "Disco Hopp"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 2,
+    "hrn": "Imtakinittothe\u2026",
+    "betfair_names": [
+     "Ikigai",
+     "Dr. Perry",
+     "Into It",
+     "Al Ameeq",
+     "Rolly",
+     "City Panda"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 3,
+    "hrn": "Starship Dayt\u2026",
+    "betfair_names": [
+     "R N B Baby",
+     "Sound It Out",
+     "Maggies Brew",
+     "Curlina Star",
+     "D Dollys Girl",
+     "Precious Sight"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Stone Cold Flex",
+    "betfair_names": [
+     "Tifosi",
+     "Globes",
+     "Six Fortyfive",
+     "Steam Powered",
+     "Aegon Targaryen",
+     "Thorsness",
+     "Justin Smiles"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Souper Attent\u2026",
+    "betfair_names": [
+     "Tifosi",
+     "Globes",
+     "Six Fortyfive",
+     "Steam Powered",
+     "Aegon Targaryen",
+     "Thorsness",
+     "Justin Smiles"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 6,
+    "hrn": "Uncashed",
+    "betfair_names": [
+     "El Principito",
+     "Rouki",
+     "Gianluca Be Lucky",
+     "Romes Conquest",
+     "My Boy Star"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 9,
+    "hrn": "Rebel's Heir",
+    "betfair_names": [
+     "Bowstring",
+     "Kingdom Chaser",
+     "Eh Han",
+     "Son Of Mo",
+     "Rosebank Red",
+     "Thataintnowaytogo",
+     "Mucho Oro",
+     "Mindful Of You",
+     "El Rey De Oro"
+    ]
+   },
+   {
+    "date": "2026-11-20",
+    "track_code": "TAM",
+    "race": 9,
+    "hrn": "New Friend",
+    "betfair_names": [
+     "Bowstring",
+     "Kingdom Chaser",
+     "Eh Han",
+     "Son Of Mo",
+     "Rosebank Red",
+     "Thataintnowaytogo",
+     "Mucho Oro",
+     "Mindful Of You",
+     "El Rey De Oro"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 3,
+    "hrn": "Authentic Star",
+    "betfair_names": [
+     "All Over It",
+     "Voladora",
+     "Shimmering Jade",
+     "Yo Stella",
+     "Causeshzprecocious",
+     "Lady Bluesville"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 4,
+    "hrn": "Wado Wave",
+    "betfair_names": [
+     "Fiftyshadesofpink",
+     "Luciana",
+     "Tranquila Ruby",
+     "Perfect Twirl",
+     "Niftys Spirit",
+     "Miel Et Citron"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Roscommon",
+    "betfair_names": [
+     "King Of The Trail",
+     "Howitzer",
+     "Juan Camaney",
+     "Blackfoot Bounty",
+     "Alexander K",
+     "Excellion"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 5,
+    "hrn": "Landing Force",
+    "betfair_names": [
+     "King Of The Trail",
+     "Howitzer",
+     "Juan Camaney",
+     "Blackfoot Bounty",
+     "Alexander K",
+     "Excellion"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 6,
+    "hrn": "Baha Secret",
+    "betfair_names": [
+     "Belly Dance",
+     "Beautiful Bolt",
+     "Just Take Notes",
+     "Sweet Hazely",
+     "Wicked Legacy",
+     "Wildcat Minny"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 7,
+    "hrn": "Expecting a \u2026",
+    "betfair_names": [
+     "Big Dig",
+     "Caravaggios Song",
+     "Janana Han"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 7,
+    "hrn": "Tell Me Some\u2026",
+    "betfair_names": [
+     "Big Dig",
+     "Caravaggios Song",
+     "Janana Han"
+    ]
+   },
+   {
+    "date": "2026-11-21",
+    "track_code": "TAM",
+    "race": 7,
+    "hrn": "Samartina (FR)",
+    "betfair_names": [
+     "Big Dig",
+     "Caravaggios Song",
+     "Janana Han"
+    ]
+   },
+   {
+    "date": "2026-11-24",
+    "track_code": "MNR",
+    "race": 1,
+    "hrn": "Machen Reigns",
+    "betfair_names": [
+     "Delta Lady",
+     "Sufferin Succotash",
+     "Shes A Saint",
+     "Cana Gris",
+     "Political Spin"
+    ]
+   }
+  ]
+ },
+ "stored": {
+  "prefix": "sources/us/panel/",
+  "rows_by_date": {
+   "2026-11-18": 193,
+   "2026-11-19": 64,
+   "2026-11-20": 64,
+   "2026-11-21": 56,
+   "2026-11-24": 113,
+   "2026-11-25": 105,
+   "2026-11-28": 62,
+   "2026-11-30": 115,
+   "2026-12-01": 60,
+   "2026-12-02": 121
+  }
+ }
+}

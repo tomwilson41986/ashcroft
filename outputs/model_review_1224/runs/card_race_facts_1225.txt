@@ -1,0 +1,150 @@
+2026-12-25 04:32:33,325 [INFO] Found credentials in environment variables.
+82 days with a card, 2,917 races, 27,687 runners that ran; the card itself names the type in 0.000 of the races
+
+races wrong, by the race's true code
+        races  code wrong  type wrong  trip missing  trip off  class wrong
+t_code                                                                    
+aw        952           0          29             6         0           12
+chase     502          40          40             0         1           47
+flat      455           0           3             9         0           35
+hurdle    895          38          39             0         3           38
+nhflat    113           1           1             0         2            5
+
+races wrong, by month
+        code wrong        type wrong        trip missing        trip off        class wrong       
+               sum   mean        sum   mean          sum   mean      sum   mean         sum   mean
+day                                                                                               
+2026-10         19  0.015         24  0.019            9  0.007        6  0.005          52  0.042
+2026-11         36  0.037         48  0.050            2  0.002        0  0.000          55  0.057
+2026-12         24  0.033         40  0.056            4  0.006        0  0.000          30  0.042
+
+the 40 commonest wrong types: the card's, the table's, races, runners
+     race_type             t_race_type  size  sum
+  Non-Handicap                Handicap    29  278
+  Non-Handicap          Novices Hurdle    16  122
+  Non-Handicap                   Chase    15   77
+  Non-Handicap           Novices Chase    13   69
+  Non-Handicap                  Hurdle    12   66
+  Non-Handicap          Handicap Chase    10   90
+  Non-Handicap         Handicap Hurdle     7   56
+  Non-Handicap  Handicap Novices Chase     2    8
+  Non-Handicap                  Maiden     2   16
+  Non-Handicap           Maiden Hurdle     2   18
+  Non-Handicap Handicap Novices Hurdle     1   13
+  Non-Handicap        Handicap Nursery     1   13
+  Non-Handicap                 NH Flat     1    9
+Novices Hurdle  Novices Claimer Hurdle     1    8
+
+CODE WRONG: 79 races, 528 runners
+       day              race         race_name race_distance  dist  t_dist    race_type             t_race_type code t_code
+2026-10-03  Gowran Park|1:55  Sat 3rd Oct 2026         2m½f   16.5    16.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-03  Gowran Park|3:05  Sat 3rd Oct 2026         2m4f   20.0    20.0 Non-Handicap                   Chase flat  chase
+2026-10-03  Gowran Park|3:40  Sat 3rd Oct 2026         2m4f   20.0    20.0 Non-Handicap           Novices Chase flat  chase
+2026-10-09     Chepstow|2:32  Fri 9th Oct 2026           3m   24.0    24.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-09     Chepstow|3:43  Fri 9th Oct 2026         2m4f   20.0    20.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-12    Worcester|1:37 Mon 12th Oct 2026         2m4f   20.0    20.5 Non-Handicap          Handicap Chase flat  chase
+2026-10-14     Ffos Las|2:55 Wed 14th Oct 2026           3m   24.0    24.0 Non-Handicap          Handicap Chase flat  chase
+2026-10-14  Punchestown|3:55 Wed 14th Oct 2026        2m2½f   18.5    18.5 Non-Handicap           Novices Chase flat  chase
+2026-10-14  Punchestown|4:30 Wed 14th Oct 2026         2m7f   23.0    23.0 Non-Handicap                   Chase flat  chase
+2026-10-18     Limerick|4:00 Sun 18th Oct 2026           3m   24.0    24.0 Non-Handicap          Handicap Chase flat  chase
+2026-10-19     Plumpton|3:30 Mon 19th Oct 2026           2m   16.0    16.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-10-21    Worcester|2:50 Wed 21st Oct 2026           2m   16.0    16.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-21    Worcester|3:25 Wed 21st Oct 2026           2m   16.0    16.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-23   Cheltenham|3:00 Fri 23rd Oct 2026         2m½f   16.5    16.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-30   Down Royal|2:00 Fri 30th Oct 2026         2m1f   17.0    17.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-10-31     Wetherby|2:18 Sat 31st Oct 2026           3m   24.0    24.0 Non-Handicap                  Hurdle flat hurdle
+2026-10-31     Wetherby|2:55 Sat 31st Oct 2026         3m½f   24.5    24.5 Non-Handicap                   Chase flat  chase
+2026-10-31   Down Royal|3:15 Sat 31st Oct 2026           3m   24.0    24.0 Non-Handicap                   Chase flat  chase
+2026-10-31   Down Royal|3:50 Sat 31st Oct 2026        2m3½f   19.5    19.5 Non-Handicap                   Chase flat  chase
+2026-11-01    Carlisle|12:38  Sun 1st Nov 2026         2m5f   21.0    21.0 Non-Handicap  Handicap Novices Chase flat  chase
+2026-11-01         Cork|2:50  Sun 1st Nov 2026         2m4f   20.0    20.0 Non-Handicap           Novices Chase flat  chase
+2026-11-02     Plumpton|1:00  Mon 2nd Nov 2026         3m2f   26.0    26.0 Non-Handicap  Handicap Novices Chase flat  chase
+2026-11-03      Warwick|2:38  Tue 3rd Nov 2026         2m4f   20.0    20.0 Non-Handicap          Handicap Chase flat  chase
+2026-11-05      Clonmel|3:10  Thu 5th Nov 2026         2m5f   21.0    21.0 Non-Handicap                   Chase flat  chase
+2026-11-06      Aintree|3:00  Fri 6th Nov 2026           2m   16.0    16.0 Non-Handicap          Handicap Chase flat  chase
+2026-11-07      Aintree|1:45  Sat 7th Nov 2026         2m1f   17.0    17.0 Non-Handicap                  Hurdle flat hurdle
+2026-11-07      Aintree|2:25  Sat 7th Nov 2026         2m4f   20.0    20.0 Non-Handicap           Novices Chase flat  chase
+2026-11-08         Naas|2:39  Sun 8th Nov 2026           2m   16.0    16.0 Non-Handicap                   Chase flat  chase
+2026-11-13   Cheltenham|2:20 Fri 13th Nov 2026           2m   16.0    16.0 Non-Handicap                   Chase flat  chase
+2026-11-13   Cheltenham|3:30 Fri 13th Nov 2026         2m5f   21.0    21.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-11-14   Cheltenham|1:10 Sat 14th Nov 2026         2m½f   16.5    16.5 Non-Handicap                  Hurdle flat hurdle
+2026-11-14        Navan|1:35 Sat 14th Nov 2026           2m   16.0    16.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-11-14   Cheltenham|1:45 Sat 14th Nov 2026           2m   16.0    16.0 Non-Handicap           Novices Chase flat  chase
+2026-11-14        Navan|2:07 Sat 14th Nov 2026         2m4f   20.0    20.0 Non-Handicap                  Hurdle flat hurdle
+2026-11-14        Navan|2:43 Sat 14th Nov 2026           2m   16.0    16.0 Non-Handicap                   Chase flat  chase
+2026-11-15        Navan|1:15 Sun 15th Nov 2026         2m4f   20.0    20.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-11-15        Navan|3:00 Sun 15th Nov 2026           3m   24.0    24.0 Non-Handicap          Handicap Chase flat  chase
+2026-11-21       Ascot|12:55 Sat 21st Nov 2026         2m5f   21.0    21.0 Non-Handicap                   Chase flat  chase
+2026-11-21  Punchestown|1:03 Sat 21st Nov 2026           3m   24.0    24.0 Non-Handicap           Novices Chase flat  chase
+2026-11-21      Haydock|1:15 Sat 21st Nov 2026           2m   16.0    16.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-11-21        Ascot|1:30 Sat 21st Nov 2026        2m3½f   19.5    19.5 Non-Handicap                  Hurdle flat hurdle
+2026-11-21  Punchestown|2:10 Sat 21st Nov 2026         2m½f   16.5    16.5 Non-Handicap                  Hurdle flat hurdle
+2026-11-21      Haydock|3:00 Sat 21st Nov 2026         3m2f   26.0    26.0 Non-Handicap                   Chase flat  chase
+2026-11-22  Punchestown|2:30 Sun 22nd Nov 2026         2m½f   16.5    16.5 Non-Handicap           Novices Chase flat  chase
+2026-11-22  Punchestown|3:00 Sun 22nd Nov 2026         2m4f   20.0    20.0 Non-Handicap                   Chase flat  chase
+2026-11-22       Exeter|3:37 Sun 22nd Nov 2026        2m5½f   21.5    22.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-11-27    Doncaster|1:35 Fri 27th Nov 2026         2m3f   19.0    19.0 Non-Handicap          Handicap Chase flat  chase
+2026-11-27      Newbury|1:50 Fri 27th Nov 2026         2m4f   20.0    20.0 Non-Handicap           Novices Chase flat  chase
+2026-11-27      Newbury|3:00 Fri 27th Nov 2026         3m½f   24.5    24.5 Non-Handicap                  Hurdle flat hurdle
+2026-11-28   Fairyhouse|1:30 Sat 28th Nov 2026           2m   16.0    16.0 Non-Handicap                  Hurdle flat hurdle
+2026-11-28    Newcastle|2:00 Sat 28th Nov 2026         2m1f   17.0    17.0 Non-Handicap                  Hurdle flat hurdle
+2026-11-29  Fairyhouse|12:30 Sun 29th Nov 2026           2m   16.0    16.0 Non-Handicap                  Hurdle flat hurdle
+2026-11-29   Fairyhouse|1:30 Sun 29th Nov 2026           2m   16.0    16.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-11-29   Fairyhouse|2:00 Sun 29th Nov 2026         2m4f   20.0    20.0 Non-Handicap           Novices Chase flat  chase
+2026-11-29   Fairyhouse|2:30 Sun 29th Nov 2026         2m4f   20.0    20.0 Non-Handicap                  Hurdle flat hurdle
+2026-12-04      Sandown|1:40  Fri 4th Dec 2026         2m4f   20.0    20.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-12-04      Sandown|2:15  Fri 4th Dec 2026           3m   24.0    24.5 Non-Handicap           Novices Chase flat  chase
+2026-12-05        Navan|1:20  Sat 5th Dec 2026         2m4f   20.0    20.0 Non-Handicap          Novices Hurdle flat hurdle
+2026-12-05      Sandown|1:45  Sat 5th Dec 2026        1m7½f   15.5    15.5 Non-Handicap           Novices Chase flat  chase
+2026-12-05      Sandown|2:20  Sat 5th Dec 2026        1m7½f   15.5    15.5 Non-Handicap                   Chase flat  chase
+2026-12-06         Cork|1:25  Sun 6th Dec 2026         3m½f   24.5    24.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-12-06         Cork|1:55  Sun 6th Dec 2026         2m1f   17.0    17.0 Non-Handicap           Novices Chase flat  chase
+2026-12-06         Cork|2:30  Sun 6th Dec 2026         2m1f   17.0    17.0 Non-Handicap                   Chase flat  chase
+2026-12-06   Huntingdon|3:00  Sun 6th Dec 2026         2m4f   20.0    20.0 Non-Handicap                   Chase flat  chase
+2026-12-06        Kelso|3:15  Sun 6th Dec 2026         2m1f   17.0    17.0 Non-Handicap          Handicap Chase flat  chase
+2026-12-07 Musselburgh|12:45  Mon 7th Dec 2026         2m4f   20.0    20.0 Non-Handicap           Maiden Hurdle flat hurdle
+2026-12-07  Musselburgh|1:15  Mon 7th Dec 2026        1m7½f   15.5    15.5 Non-Handicap Handicap Novices Hurdle flat hurdle
+2026-12-07  Musselburgh|2:15  Mon 7th Dec 2026           3m   24.0    24.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-12-07  Musselburgh|2:45  Mon 7th Dec 2026        2m7½f   23.5    23.5 Non-Handicap          Handicap Chase flat  chase
+2026-12-07  Musselburgh|3:15  Mon 7th Dec 2026         2m4f   20.0    20.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-12-09   Leicester|12:42  Wed 9th Dec 2026        1m7½f   15.5    15.5 Non-Handicap         Handicap Hurdle flat hurdle
+2026-12-11       Bangor|1:35 Fri 11th Dec 2026         3m½f   24.5    24.5 Non-Handicap          Handicap Chase flat  chase
+2026-12-12   Cheltenham|3:00 Sat 12th Dec 2026         3m½f   24.5    24.5 Non-Handicap          Novices Hurdle flat hurdle
+2026-12-19        Ascot|1:45 Sat 19th Dec 2026         2m3f   19.0    19.0 Non-Handicap           Novices Chase flat  chase
+2026-12-19        Ascot|2:20 Sat 19th Dec 2026         3m½f   24.5    24.5 Non-Handicap                  Hurdle flat hurdle
+2026-12-21 Musselburgh|12:10 Mon 21st Dec 2026         2m4f   20.0    20.0 Non-Handicap           Maiden Hurdle flat hurdle
+2026-12-21  Musselburgh|1:40 Mon 21st Dec 2026           3m   24.0    24.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-12-21  Musselburgh|2:40 Mon 21st Dec 2026         2m4f   20.0    20.0 Non-Handicap         Handicap Hurdle flat hurdle
+2026-12-21  Musselburgh|3:10 Mon 21st Dec 2026        1m7½f   15.5    15.5 Non-Handicap                 NH Flat flat nhflat
+
+TRIP MISSING: 15 races, 170 runners
+       day                 race                                                       race_name race_distance  dist  t_dist race_type t_race_type code t_code
+2026-10-06        Brighton|5:08                    Download The Matchbook Exchange App Handicap           NaN   NaN     5.5  Handicap    Handicap flat   flat
+2026-10-08            Bath|5:25                                      MJ Church Fillies Handicap           NaN   NaN     5.5  Handicap    Handicap flat   flat
+2026-10-12       Roscommon|1:30                             Roscommon Racecourse (C & G) Maiden           NaN   NaN     7.5    Maiden      Maiden flat   flat
+2026-10-12       Roscommon|2:00                                               Guinness Handicap           NaN   NaN     7.5  Handicap    Handicap flat   flat
+2026-10-12       Roscommon|2:30        Roscommon Racecourse On Facebook Handicap (0-60) (Div 1)           NaN   NaN     7.5  Handicap    Handicap flat   flat
+2026-10-12       Roscommon|3:00        Roscommon Racecourse On Facebook Handicap (0-60) (Div 2)           NaN   NaN     7.5  Handicap    Handicap flat   flat
+2026-10-15        Brighton|5:25                         Best Odds Guaranteed At bet365 Handicap           NaN   NaN     5.5  Handicap    Handicap flat   flat
+2026-10-29            Bath|3:12                                           Oakenson Ltd Handicap           NaN   NaN     5.5  Handicap    Handicap flat   flat
+2026-10-29            Bath|3:42                                     Bristol Motor Club Handicap           NaN   NaN     5.5  Handicap    Handicap flat   flat
+2026-11-05 Chelmsford City|4:15                                AWC Season 14 Has Begun Handicap           NaN   NaN     7.5  Handicap    Handicap   aw     aw
+2026-11-05 Chelmsford City|4:45               Juddmonte EBF Restricted Novice Stakes (GBB Race)           NaN   NaN     7.5   Novices     Novices   aw     aw
+2026-12-03 Chelmsford City|6:15     British Stallion Studs EBF Fillies Novice Stakes (GBB Race)           NaN   NaN     7.5   Novices     Novices   aw     aw
+2026-12-10 Chelmsford City|7:30 AWC Finals Day At Newcastle 26th March Novice Stakes (GBB Race)           NaN   NaN     7.5   Novices     Novices   aw     aw
+2026-12-10 Chelmsford City|8:00                                AWC Season 14 Has Begun Handicap           NaN   NaN     7.5  Handicap    Handicap   aw     aw
+2026-12-10 Chelmsford City|8:30                 AW Trials Day - Lingfield 2nd Jan 2027 Handicap           NaN   NaN     7.5  Handicap    Handicap   aw     aw
+
+TRIP OFF: 6 races, 48 runners
+       day           race                                                                                          race_name race_distance  dist  t_dist       race_type     t_race_type   code t_code
+2026-10-10    Hexham|2:20                                                                     Hitz Novices Hurdle (GBB Race)           2m   16.0    17.0  Novices Hurdle  Novices Hurdle hurdle hurdle
+2026-10-10    Hexham|4:55                                             Tynedale RFC Community Rugby Handicap Chase (GBB Race)           3m   24.0    25.0  Handicap Chase  Handicap Chase  chase  chase
+2026-10-10    Hexham|5:30                                               Clubs Of Northumberland Open NH Flat Race (GBB Race)           2m   16.0    17.0         NH Flat         NH Flat nhflat nhflat
+2026-10-21 Worcester|2:15 CopyBet For Champions League Profit Boosts NH Flat Race (Conditional & Amateur Jockeys) (GBB Race)           2m   16.0    17.0         NH Flat         NH Flat nhflat nhflat
+2026-10-21 Worcester|4:35                                     CopyBet Overnight Best Odds Guaranteed Handicap Hurdle (Div 1)         2m4f   20.0    21.0 Handicap Hurdle Handicap Hurdle hurdle hurdle
+2026-10-21 Worcester|5:10                                     CopyBet Overnight Best Odds Guaranteed Handicap Hurdle (Div 2)         2m4f   20.0    21.0 Handicap Hurdle Handicap Hurdle hurdle hurdle
+served price's miss where code wrong: 0.4301 on 528 runners in 79 races; other races of the same code and month 0.3825
+served price's miss where type wrong: 0.3989 on 843 runners in 112 races; other races of the same code and month 0.3749
+served price's miss where trip missing: 0.3942 on 170 runners in 15 races; other races of the same code and month 0.3765
+served price's miss where trip off: 0.4323 on 48 runners in 6 races; other races of the same code and month 0.4386
+served price's miss where class wrong: 0.4032 on 1,088 runners in 137 races; other races of the same code and month 0.3822

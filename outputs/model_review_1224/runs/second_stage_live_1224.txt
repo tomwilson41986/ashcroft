@@ -1,0 +1,87 @@
+   oos_gate_fxhm.csv: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 143,075 rows, 1,208 dated 2026-03-28 or later dropped unread, 141,867 kept (2024-12-28 to 2026-03-27)
+fit: run 50990998426, artifact research-iter135-fx-hrb-machine-179, oos_gate_fxhm.csv; 125,540 runners in 14,249 whole races, 2024-12-28 to 2026-03-27; last run missing on 0.064
+trees: 1200 by the last two months' cross-entropy, -2.83 x1000 a race against no trees
+gain share: gap 0.131, lf 0.111, p_fpos 0.092, p_lbsp 0.083, lm 0.056, p_mv 0.053, or_gap 0.053, dslr 0.050, tr_mv 0.046, or 0.034, ho_mv 0.033, cls 0.032, runs_held 0.030, dist 0.023, age 0.020, fav_m 0.018, disagree 0.018, rk_f 0.018, rk_m 0.017, fav_f 0.016, code 0.015, gap_fav 0.013, tr_change 0.012, n 0.011, ire 0.006, hg_on 0.005, hg_off 0.002, green 0.002, hcap 0.001
+trees: 550 by the last two months' cross-entropy, -0.59 x1000 a race against no trees
+live runners found in race_results: 0.926
+days the layer did not apply: none
+live facts: 29,905 runners; on the card 1.000, race facts 0.984, an earlier run 0.920, trainer known 0.999
+the facts, live beside the fit (mean; share missing):
+              fit    live  fit_nan  live_nan
+dslr       51.991  62.402    0.064     0.080
+p_fpos      0.553   0.557    0.064     0.080
+p_lbsp      2.799   2.918    0.065     0.081
+p_mv       -0.140  -0.129    0.135     0.096
+runs_held  15.520  14.380    0.000     0.000
+tr_change   0.039   0.046    0.064     0.080
+hg_on       0.076   0.073    0.000     0.000
+hg_off      0.041   0.047    0.000     0.000
+ho_mv      -0.088  -0.079    0.000     0.000
+tr_mv      -0.136  -0.132    0.000     0.000
+code        1.272   1.486    0.000     0.000
+hcap        0.728   0.661    0.000     0.000
+green       0.288   0.339    0.000     0.000
+cls         4.322   4.224    0.192     0.292
+ire         0.192   0.281    0.000     0.016
+age         5.192   4.867    0.000     0.000
+or         83.158  84.289    0.224     0.271
+or_gap     -7.483  -8.157    0.224     0.271
+dist       12.794  13.510    0.000     0.016
+1. THE CLOSING FORECAST, race cross-entropy against the BSP book x 1000
+   learned less served at 05:16: 1,780 races, -10.551 (-11.585 to -9.592)
+   learned less served at 06:00: 1,825 races, -6.456 (-7.589 to -5.340)
+   learned less served at 07:00: 2,195 races, -2.919 (-3.637 to -2.211)
+   learned less served at 08:00: 2,566 races, -2.881 (-3.915 to -1.923)
+   learned less served at 09:00: 2,674 races, -0.884 (-1.623 to -0.193)
+   placebo less served at 05:16: 1,780 races, -6.975 (-8.088 to -5.922)
+   placebo less served at 06:00: 1,825 races, -1.382 (-2.792 to +0.004)
+   placebo less served at 07:00: 2,195 races, +3.509 (+2.727 to +4.289)
+   placebo less served at 08:00: 2,566 races, +2.874 (+1.627 to +4.044)
+   placebo less served at 09:00: 2,674 races, +5.014 (+4.142 to +5.850)
+   shape less served at 05:16: 1,780 races, -9.090 (-10.058 to -8.206)
+   shape less served at 06:00: 1,825 races, -4.908 (-5.948 to -3.925)
+   shape less served at 07:00: 2,195 races, -1.329 (-1.883 to -0.805)
+   shape less served at 08:00: 2,566 races, -1.684 (-2.538 to -0.875)
+   shape less served at 09:00: 2,674 races, -0.030 (-0.578 to +0.473)
+   learned less shape at 05:16: 1,780 races, -1.461 (-1.983 to -0.943)
+   learned less shape at 06:00: 1,825 races, -1.549 (-2.016 to -1.075)
+   learned less shape at 07:00: 2,195 races, -1.590 (-2.031 to -1.153)
+   learned less shape at 08:00: 2,566 races, -1.197 (-1.646 to -0.757)
+   learned less shape at 09:00: 2,674 races, -0.854 (-1.295 to -0.423)
+   layer less served at 05:16: 1,694 races, -1.264 (-1.432 to -1.100)
+   layer less served at 06:00: 1,694 races, -1.070 (-1.216 to -0.928)
+   layer less served at 07:00: 1,633 races, -0.899 (-1.028 to -0.770)
+   layer less served at 08:00: 1,668 races, -0.809 (-0.940 to -0.678)
+   layer less served at 09:00: 1,688 races, -0.682 (-0.799 to -0.568)
+   layer_learned less layer at 05:16: 1,694 races, -10.597 (-11.677 to -9.619)
+   layer_learned less layer at 06:00: 1,694 races, -5.989 (-7.110 to -4.922)
+   layer_learned less layer at 07:00: 1,633 races, -2.275 (-3.040 to -1.532)
+   layer_learned less layer at 08:00: 1,668 races, -0.849 (-1.457 to -0.255)
+   layer_learned less layer at 09:00: 1,688 races, +0.237 (-0.342 to +0.771)
+   layer_learned less served at 05:16: 1,694 races, -11.861 (-13.029 to -10.800)
+   layer_learned less served at 06:00: 1,694 races, -7.059 (-8.239 to -5.946)
+   layer_learned less served at 07:00: 1,633 races, -3.174 (-3.996 to -2.369)
+   layer_learned less served at 08:00: 1,668 races, -1.658 (-2.334 to -1.003)
+   layer_learned less served at 09:00: 1,688 races, -0.444 (-1.067 to +0.131)
+   learned less served at 05:16, reads after the price file was written: 1,757 races, -10.577 (-11.624 to -9.605)
+   learned less served at 06:00, reads after the price file was written: 1,802 races, -6.446 (-7.588 to -5.328)
+   learned less served at 07:00, reads after the price file was written: 2,170 races, -2.839 (-3.566 to -2.136)
+   learned less served at 08:00, reads after the price file was written: 2,518 races, -2.705 (-3.710 to -1.774)
+   learned less served at 09:00, reads after the price file was written: 2,674 races, -0.884 (-1.623 to -0.193)
+   learned less served at 05:16 by month: {'2026-10': -11.3, '2026-11': -9.82, '2026-12': -11.32}
+   READING 1: FAIL
+2. THE LIVE RULE, closed at the BSP after cuts
+   layer: 54 days, 17,243 fills, GBP2,155 a day, expected +6.26%, CLV +6.11%, GBP+126.87 a day (sd 109)
+   layer_learned: 54 days, 18,294 fills, GBP2,568 a day, expected +11.32%, CLV +6.40%, GBP+158.89 a day (sd 114)
+   learned: 82 days, 28,870 fills, GBP2,662 a day, expected +11.35%, CLV +6.74%, GBP+173.25 a day (sd 137)
+   served: 82 days, 27,925 fills, GBP2,281 a day, expected +6.20%, CLV +6.16%, GBP+135.20 a day (sd 132)
+   learned less served, GBP a day (38.04, 26.13, 50.38); last 20 days (41.7, 14.98, 70.51); ahead 58 of 82; DSR 0.975599
+      at equal stakes (13.26, 1.77, 24.97); GBP per 100 staked 6.51 against 5.93; from 25 Oct (32.24, 17.53, 47.15)
+   READING 2: PASS
+   layer less served, GBP a day (26.72, 16.69, 37.11); last 20 days (37.4, 16.55, 58.85); ahead 42 of 54; DSR 0.854565
+      at equal stakes (34.11, 23.62, 45.01); GBP per 100 staked 5.89 against 4.39; from 25 Oct (26.72, 16.69, 37.11)
+   layer_learned less layer, GBP a day (32.02, 18.64, 45.29); last 20 days (47.82, 24.14, 71.38); ahead 38 of 54; DSR 0.736898
+      at equal stakes (6.48, -6.16, 18.74); GBP per 100 staked 6.19 against 5.89; from 25 Oct (32.02, 18.64, 45.29)
+   layer_learned less served, GBP a day (58.73, 41.8, 75.94); last 20 days (85.22, 54.43, 116.78); ahead 41 of 54; DSR 0.994609
+      at equal stakes (40.97, 25.02, 57.09); GBP per 100 staked 6.19 against 4.39; from 25 Oct (58.73, 41.8, 75.94)
+done in 203 min

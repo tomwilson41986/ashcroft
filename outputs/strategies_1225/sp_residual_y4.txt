@@ -1,0 +1,49 @@
+sp-residual-1225, y4: 2,281 horse-racing rules counted; registered in the ledger: yes
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+none of the 1,460 features is one of the 24 columns of a race's own price or result the blocks and the table name, nor one the engine's own check bars
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+  a_market betfair_prices: 1,266,440 rows before the holdout in, 1,266,440 kept (0 before 2018-01-01, 0 not UK/IE win or place, 0 with no market or selection id, 0 repeated (market, selection) dropped); win 634,267, place 632,173
+  a_market win rows: 634,267 in 67,721 markets; with a BSP 634,267; markets where no selection lacks a BSP 67,721; joined to race_results 632,929 (633,393 carried an id, 427 of them point at no row before the holdout, 0 at a row of another day, 37 at a row another selection already holds: all left unjoined); markets with no winner 45 (a held bet there is no bet), with two or more (a dead heat: each settles on its share) 60
+  a_market PAIR-A: 634,267 win rows and 632,173 place rows in, 632,147 pairs in 67,033 races out (37 win and 0 place rows with a repeated key dropped; win rows with no place row 2,083); races with more than one place market 0 (their 0 place rows dropped: not read); every runner with a win BSP has a place BSP in 67,015; k passes K9 in 66,856
+
+runners 633,535 in 67,636 races, 2021-01-01 to 2026-03-27; a runner twice 0. Races dropped for the win: 77 not joined whole to one Betfair market, 79 with a runner that has no SP or another field, 45 with no winner. For the place beside those: 730 whose place prices or results are not whole, 0 paying other than 2 to 4 places by their book, 0 whose results do not fit it. Kept beside the plain ones: 91 with a dead heat for the last place (settled on its share), 24 with fewer home than places
+      races    win  place
+year                     
+2021  13373  13350  13186
+2022  13091  13063  12838
+2023  12890  12872  12756
+2024  12873  12794  12720
+2025  13008  12959  12840
+2026   2401   2397   2365
+the winner by Betfair is the results table's in 0.99996 of 631,602 runners; its SP the table's within 1% in 1.0000. Sum of 1/SP a race, 5%, half, 95%: win [0.9757, 1.0016, 1.0276], place over the places paid [0.9825, 1.0006, 1.0147]
+   1.4 GB held (height 2.9, the mapped matrix in it) [0.3m]
+
+win, 2024: fitted on 307,588 runners in 32,753 races, 2021-01-01 to 2023-06-30; 62,571 in 6,532 kept back, 2023-07-01 to 2023-12-31; scored 121,436 in 12,794, 2024-01-01 to 2024-12-31 [0.3m]
+   the screen, 1,460 features on 32,753 races of the fit: past 2 0.222 of them (chance 0.046), past 3 52 (chance 4); largest z layoff_adjusted_form -4.6, fr_gap_rel_race +4.5, fr_runs_30d -4.3, rLayoffAdjForm +4.1, fr_gap_vs_usual +3.9, rr_fr_gap_vs_usual_gap +3.9, fr_runs_60d -3.9, hm_h_n_td -3.8
+   nearest to the SP inside the race (1.000 would be a copy of it): cx_lshare +0.846, cx_idx +0.846, cx_res +0.839, cx_gap +0.825, cx_abil +0.747, cx_lb +0.730
+   the SP by itself there, results over its chance from the longest fifth of the runners to the shortest: 0.983 0.995 1.021 1.001 0.996
+   binned in 21s; 7.3 GB held (height 9.6, the mapped matrix in it)
+   10 seeds, 15s the longest; the months kept back, thousandths of a nat a race over the SP by trees: 10 +0.30, 30 +0.60, 50 +0.71, 90 +0.77, 100 +0.70, 150 +0.49, 200 -0.01, 250 -0.34, 300 -0.66. 90 trees a seed
+   the gain, first features: form_slope_5 0.007, ff_l5_n2_wr 0.005, preracejockeycareerCWO 0.005, h2h_last_lbs 0.004, rr_official_rating_z 0.004, pb_sire_going_s 0.004, rw_totalLRPjockeyindex_z 0.004, rr_OFS1_z 0.004, ss2_trend_s 0.004, fr_gap_rel_race 0.004, tp_z 0.004, rr_days_since_lr_z 0.003, jockey_form_delta 0.003, rr_fr_gap_vs_usual_gap 0.003, preracejockeycareerWIV 0.003
+   by block: engine 0.34, race_relative_wide 0.12, race_relative 0.06, future_form 0.06, hrb_machine 0.05, pedigree_bayes 0.03, connections_rating 0.03, form_variants 0.03
+   win, lay the bottom 10%: cut -0.0681, 9,813 bets, 0.101 of the runners at 1.5 to 50, +0.41%; matched on them before the off: GBP 3,623 at the lowest tenth, 12,182 at the middle
+   win, lay the bottom 5%: cut -0.0895, 4,890 bets, 0.050 of the runners at 1.5 to 50, +0.45%; matched on them before the off: GBP 3,456 at the lowest tenth, 10,860 at the middle
+   win, back the top 10%: cut +0.0635, 10,096 bets, 0.104 of the runners at 1.5 to 50, +1.11%; matched on them before the off: GBP 2,843 at the lowest tenth, 9,241 at the middle
+   win, back the top 5%: cut +0.0865, 4,983 bets, 0.051 of the runners at 1.5 to 50, +4.61%; matched on them before the off: GBP 2,570 at the lowest tenth, 8,149 at the middle
+y4, 1 of 2 markets saved [3.5m]
+
+place, 2024: fitted on 305,858 runners in 32,294 races, 2021-01-01 to 2023-06-30; 62,450 in 6,486 kept back, 2023-07-01 to 2023-12-31; scored 121,121 in 12,720, 2024-01-01 to 2024-12-31 [3.5m]
+   the screen, 1,460 features on 32,294 races of the fit: past 2 0.205 of them (chance 0.046), past 3 74 (chance 4); largest z cr_jk_delta_s +4.3, fw_plc_l1 -4.2, rr_LRNFP_z -4.1, nfp_macd -4.0, fw_plc_w3 -4.0, jockey_holdup_rate -3.9, cx_fresh -3.9, rr_LRNFP_gap -3.9
+   nearest to the SP inside the race (1.000 would be a copy of it): cx_lshare +0.853, cx_idx +0.853, cx_res +0.852, cx_gap +0.837, cx_abil +0.758, cx_lb +0.741
+   the SP by itself there, results over its chance from the longest fifth of the runners to the shortest: 0.999 0.988 1.011 1.003 0.996
+   binned in 24s; 6.7 GB held (height 9.7, the mapped matrix in it)
+   10 seeds, 14s the longest; the months kept back, thousandths of a nat a race over the SP by trees: 10 +0.26, 30 +0.83, 50 +1.13, 100 +1.36, 150 +1.72, 190 +1.92, 200 +1.76, 250 +1.79, 300 +1.83. 190 trees a seed
+   the gain, first features: cr_jk_delta_s 0.005, ss2_trend_s 0.005, hx_jk_min 0.005, DSLR12diff 0.005, mmr_draw 0.005, hx_tr 0.004, hm_or_vs_top 0.004, pl_tr_cycle_s 0.004, LR_EPF2 0.004, tp_l1_race 0.003, pr_sire 0.003, p2_jockey_track 0.003, DSLR23diff 0.003, tp_gap 0.003, drawdown_from_peak_nfp 0.003
+   by block: engine 0.35, race_relative_wide 0.12, future_form 0.05, hrb_machine 0.05, race_relative 0.05, form_variants 0.04, connections_rating 0.03, pedigree_bayes 0.03
+   place, lay the bottom 10%: cut -0.0724, 11,065 bets, 0.101 of the runners at 1.5 to 50, +3.57%; matched on them before the off: GBP 636 at the lowest tenth, 2,596 at the middle
+   place, lay the bottom 5%: cut -0.0945, 5,303 bets, 0.048 of the runners at 1.5 to 50, +4.78%; matched on them before the off: GBP 647 at the lowest tenth, 2,710 at the middle
+   place, back the top 10%: cut +0.0719, 11,288 bets, 0.103 of the runners at 1.5 to 50, +5.29%; matched on them before the off: GBP 498 at the lowest tenth, 1,982 at the middle
+   place, back the top 5%: cut +0.0924, 5,568 bets, 0.051 of the runners at 1.5 to 50, +1.13%; matched on them before the off: GBP 466 at the lowest tenth, 1,871 at the middle
+y4, 2 of 2 markets saved [6.6m]
+
+sp_residual_1225: 6.6 minutes, peak memory 9.7 GB

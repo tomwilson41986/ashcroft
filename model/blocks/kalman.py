@@ -21,6 +21,15 @@ figures enter only afterwards.
 
 A horse's first rating is anchored on the median official rating of the race it first
 runs in (on the card), with the filter's full initial variance.
+
+Under the 1224 switch (model/feature_fixes.py, off by default):
+  D14  a pulled-up run (model/form_windows.pulled_up) is a reading of the mark less
+       PULLED_UP_LBS, any other non-finish is no reading (both read as a run to the mark
+       before); an unrated horse starts from, and has its figure on, the median of the
+       race's rated runners (median_or counts the unrated as 0);
+  D11  a horse has two states, one for the Flat and all-weather and one for jumps: their
+       ratings are different scales. A first jumps run with no rated runner starts at the
+       median jumps rating before FIT_UNTIL, not at ANCHOR_FALLBACK, a Flat level.
 """
 
 from __future__ import annotations
@@ -28,18 +37,22 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from model import feature_fixes
+from model.form_windows import FIT_UNTIL, jumps_pool, pulled_up
 from model.race_shape import day_index, race_key
 
 FEATURES = ["kr_rating", "kr_sd", "kr_n", "kr_vs_or", "kr_z", "kr_rank", "kr_vs_max"]
 POST_RACE: set[str] = set()
 READS = ["raceid", "race_date", "race_time", "track", "horse_name", "official_rating", "median_or", "total_dst_bt",
-         "placing_numerical", "dist_furlongs"]
+         "placing_numerical", "dist_furlongs", "comment", "race_type"]
 Q = 25.0                  # drift variance a year (lb^2)
 R = 50.0                  # a run's reading variance (lb^2)
 INIT_VAR = 100.0
 Q_CAREER_MULT = 2.0       # faster drift over a horse's first runs
 Q_CAREER_RUNS = 4
 ANCHOR_FALLBACK = 70.0
+PULLED_UP_LBS = 20.0      # D14: as far below its mark as a beaten run is ever read (perf_figures' floor)
+MIN_RATED = 200           # rated jumps runs before FIT_UNTIL for their median; fewer: ANCHOR_FALLBACK
 
 
 def _name_codes(s: pd.Series) -> np.ndarray:
@@ -92,13 +105,24 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     day = day_index(df)
     h = _name_codes(df["horse_name"])
     race = pd.factorize(race_key(df), sort=True)[0]
-    src = df[[c for c in READS if c in df.columns]].copy()
+    review = feature_fixes.review()
+    src = df[[c for c in READS if c in df.columns and not (review and c == "median_or")]].copy()      # D14
     src["raceid"] = race_key(df).to_numpy()
     perf = performance_figure_lbs(src).to_numpy(float)              # post-race: enters later days only
     orr = pd.to_numeric(df["official_rating"], errors="coerce").where(lambda s: s > 0)
     med = pd.to_numeric(df["median_or"], errors="coerce").where(lambda s: s > 0)
     card_med = orr.groupby(race).transform("median")
-    anchor = med.fillna(card_med).fillna(ANCHOR_FALLBACK).to_numpy(float)
+    if review:
+        base = orr.fillna(card_med).to_numpy(float)
+        ran = (pd.to_numeric(df["placing_numerical"], errors="coerce") > 0).to_numpy()
+        perf = np.where(ran, perf, np.where(pulled_up(df), base - PULLED_UP_LBS, np.nan))             # D14
+        jumps = jumps_pool(df) == 1
+        rated = orr[jumps & (pd.to_datetime(df["race_date"], errors="coerce") < pd.Timestamp(FIT_UNTIL)).to_numpy()]
+        level = rated.median() if rated.count() >= MIN_RATED else ANCHOR_FALLBACK
+        anchor = card_med.fillna(pd.Series(np.where(jumps, level, ANCHOR_FALLBACK), index=df.index)).to_numpy(float)
+        h = np.where(h >= 0, h * 2 + jumps, -1)                                                       # D11
+    else:
+        anchor = med.fillna(card_med).fillna(ANCHOR_FALLBACK).to_numpy(float)
     order = np.lexsort((race, day, h))
     order = order[h[order] >= 0]
     pm, pv, cnt = _filter(order, h, day, perf, anchor)

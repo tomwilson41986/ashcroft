@@ -138,28 +138,55 @@ tr.lost td {{ background: #fef2f2; }}
     return html
 
 
-def send_email_report(html: str, subject: str | None = None) -> bool:
-    """Send the HTML report via SMTP."""
-    if not SMTP_USER or not SMTP_PASS:
-        log.warning("SMTP credentials not configured, skipping email")
-        return False
-
-    if subject is None:
-        subject = "Ultra Betting — Daily Report"
-
+def _message(html: str, subject: str) -> MIMEMultipart:
+    """The report as a message every server takes: the HTML in UTF-8, base64 encoded, so no line runs past the
+    998-character limit of RFC 5322 (the report is built as one long line; sent as 7-bit it was a single line of
+    several kilobytes)."""
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = SMTP_USER
     msg["To"] = REPORT_EMAIL
-    msg.attach(MIMEText(html, "html"))
+    msg.attach(MIMEText(html, "html", "utf-8"))
+    return msg
 
+
+def _send(msg: MIMEMultipart, ssl: bool, port: int, timeout: float = 30.0) -> None:
+    """One attempt; the step that failed is named in the exception's message."""
+    step = "connect"
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-            server.starttls()
+        server = (smtplib.SMTP_SSL(SMTP_HOST, port, timeout=timeout) if ssl
+                  else smtplib.SMTP(SMTP_HOST, port, timeout=timeout))
+        with server:
+            step = "ehlo"
+            server.ehlo()
+            if not ssl:
+                step = "starttls"
+                server.starttls()
+                server.ehlo()
+            step = "login"
             server.login(SMTP_USER, SMTP_PASS)
+            step = "send"
             server.send_message(msg)
-        log.info(f"Email report sent to {REPORT_EMAIL}")
-        return True
-    except Exception as e:
-        log.error(f"Failed to send email: {e}")
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{'SSL' if ssl else 'STARTTLS'} port {port}, at {step}: {type(e).__name__}: {e}") from e
+
+
+def send_email_report(html: str, subject: str | None = None) -> bool:
+    """Send the HTML report via SMTP: STARTTLS on SMTP_PORT (587 by default), then, if that fails, SSL on 465. Each
+    failed attempt is logged with the step it failed at (connect, ehlo, starttls, login, send)."""
+    if not SMTP_USER or not SMTP_PASS:
+        log.warning("SMTP credentials not configured, skipping email")
         return False
+    msg = _message(html, subject or "Ultra Betting — Daily Report")
+    attempts = [(SMTP_PORT == 465, SMTP_PORT)] + ([(True, 465)] if SMTP_PORT != 465 else [])
+    errors = []
+    for ssl, port in attempts:
+        try:
+            _send(msg, ssl, port)
+            log.info(f"Email report sent to {REPORT_EMAIL} ({'SSL' if ssl else 'STARTTLS'} port {port})")
+            return True
+        except Exception as e:  # noqa: BLE001
+            errors.append(str(e))
+            log.warning(f"Email attempt failed: {e}")
+    log.error("Failed to send email: " + " | ".join(errors))
+    return False

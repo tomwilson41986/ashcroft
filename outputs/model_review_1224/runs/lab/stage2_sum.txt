@@ -1,0 +1,57 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+   race_results: 634,225 runners read (0 there twice), 633,535 of the lab's 633,535 found
+   people: jockey 2,117 names, 0.000 blank, trainer 1,868 names, 0.000 blank, stallion 1,410 names, 0.000 blank
+[   0.1m] morning prices: 308,372 runners read from 2021-07-01 to the end of 2023; known by year 2021 0.970, 2022 0.971, 2023 0.968, 2024 0.967, 2025 0.973, 2026 0.999
+   wf_history: run 51674840790, artifact lab-wf_history, 571,059 rows, 0 of days not opened dropped, 2021-07-01 to 2026-03-27
+   base wf_history: 571,059 rows in the file, 571,059 of the 633,535 runners priced
+     tree_race_lin then: [   1.7m] fold 0: 483,017 training rows, 1,461 columns, 0.474 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  23.5m] fold 1: 506,852 training rows, 1,461 columns, 0.477 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  45.7m] fold 2: 537,076 training rows, 1,461 columns, 0.505 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  69.0m] fold 3: 569,857 training rows, 1,461 columns, 0.542 s a round: 3,000 rounds at rate 0.060
+     tree_race_lin then: [  93.7m] fold 4: 602,483 training rows, 1,461 columns, 0.630 s a round: 3,000 rounds at rate 0.060
+   tree_race_lin: run 51673096434, artifact lab-tree_race_lin, 141,867 rows, 0 of days not opened dropped, 2024-12-28 to 2026-03-27
+   base tree_race_lin: 141,867 rows in the file, 141,867 of the 141,867 scored runners priced
+[   0.8m] frame: 120,885 training rows, 487,241 to score, 1,416 columns of 1,460 features
+[   0.8m] 487,241 runners in 54,558 whole races, 2021-07-01 to 2026-03-27, 258,404 of them before 2024; 1,416 columns
+[   1.7m] g24: penalty by quarter {'2025-04': 0.01, '2025-07': 0.01, '2025-10': 0.01, '2026-01': 0.03}
+   stage2_long: run 51678484620, artifact lab-stage2_long, 103,046 rows, 0 of days not opened dropped, 2025-04-01 to 2026-03-27
+the trees' file has 103,046 of the 103,046 scored; its two weights against these, mean |log| 0.0243
+  g24      22,462 bets, GBP3,626 a day, net CLV +11.33% (expected +15.86%), GBP+410.93 a day
+  g24_L    22,563 bets, GBP3,731 a day, net CLV +8.47% (expected +11.14%), GBP+316.11 a day
+  F        18,867 bets, GBP3,492 a day, net CLV +12.44% (expected +15.71%), GBP+434.55 a day
+  g24 less g24_L: cross-entropy -3.18 (-3.40 to -2.98), below zero in 12 of 12 months; GBP a day +94.82 (+86.24 to +103.71), last five months +83.84; at equal money (bar 1.0%) +93.24 (+84.10 to +102.44)
+  F less g24_L: cross-entropy -4.05 (-4.31 to -3.78), below zero in 12 of 12 months; GBP a day +118.44 (+109.62 to +127.64), last five months +90.86; at equal money (bar -1.3%) +108.76 (+99.72 to +117.94)
+  g24 less F: cross-entropy +0.86 (+0.68 to +1.05), below zero in 1 of 12 months; GBP a day -23.62 (-31.37 to -15.99), last five months -7.02; at equal money (bar 4.5%) -11.83 (-19.96 to -3.76)
+[   3.8m] g21: penalty by quarter {'2025-04': 0.01, '2025-07': 0.01, '2025-10': 0.01, '2026-01': 0.01}
+  g21      23,132 bets, GBP3,660 a day, net CLV +11.05% (expected +15.99%), GBP+404.25 a day
+  g21_L    23,328 bets, GBP3,742 a day, net CLV +8.44% (expected +11.48%), GBP+315.74 a day
+  g24      22,462 bets, GBP3,626 a day, net CLV +11.33% (expected +15.86%), GBP+410.93 a day
+  g24_L    22,563 bets, GBP3,731 a day, net CLV +8.47% (expected +11.14%), GBP+316.11 a day
+  F        18,867 bets, GBP3,492 a day, net CLV +12.44% (expected +15.71%), GBP+434.55 a day
+  FR       21,741 bets, GBP3,622 a day, net CLV +11.76% (expected +15.85%), GBP+426.05 a day
+  g21 less g21_L: cross-entropy -3.15 (-3.36 to -2.94), below zero in 12 of 12 months; GBP a day +88.51 (+80.50 to +97.02), last five months +75.69; at equal money (bar 1.3%) +90.07 (+80.75 to +99.91)
+  g21 less g24: cross-entropy +0.11 (+0.05 to +0.17), below zero in 4 of 12 months; GBP a day -6.68 (-11.02 to -2.49), last five months -8.08; at equal money (bar 3.5%) +0.64 (-4.10 to +5.28)
+  g21 less g24_L: cross-entropy -3.07 (-3.29 to -2.87), below zero in 12 of 12 months; GBP a day +88.14 (+80.32 to +96.63), last five months +75.76; at equal money (bar 1.5%) +93.43 (+84.09 to +103.15)
+  g21 less F: cross-entropy +0.97 (+0.78 to +1.17), below zero in 0 of 12 months; GBP a day -30.30 (-37.98 to -22.95), last five months -15.10; at equal money (bar 5.0%) -15.88 (-23.91 to -8.02)
+  FR less F: cross-entropy -0.30 (-0.41 to -0.19), below zero in 10 of 12 months; GBP a day -8.50 (-13.72 to -3.28), last five months +2.03; at equal money (bar 4.6%) +4.71 (-0.93 to +10.53)
+  FR less g21: cross-entropy -1.27 (-1.37 to -1.18), below zero in 12 of 12 months; GBP a day +21.80 (+17.08 to +26.86), last five months +17.13; at equal money (bar 2.5%) +20.56 (+15.36 to +26.02)
+  FR less g24_L: cross-entropy -4.35 (-4.57 to -4.13), below zero in 12 of 12 months; GBP a day +109.94 (+101.95 to +118.30), last five months +92.89; at equal money (bar 1.0%) +110.79 (+101.76 to +120.32)
+[   5.9m] l21: penalty by quarter {'2025-04': 0.01, '2025-07': 0.01, '2025-10': 0.1, '2026-01': 0.03}
+  l21      23,772 bets, GBP3,743 a day, net CLV +11.19% (expected +16.07%), GBP+418.81 a day
+  l21_L    23,464 bets, GBP3,794 a day, net CLV +9.28% (expected +11.64%), GBP+352.03 a day
+  g24_L    22,563 bets, GBP3,731 a day, net CLV +8.47% (expected +11.14%), GBP+316.11 a day
+  g21      23,132 bets, GBP3,660 a day, net CLV +11.05% (expected +15.99%), GBP+404.25 a day
+  F        18,867 bets, GBP3,492 a day, net CLV +12.44% (expected +15.71%), GBP+434.55 a day
+  l21 less l21_L: cross-entropy -2.09 (-2.28 to -1.90), below zero in 12 of 12 months; GBP a day +66.78 (+59.03 to +74.66), last five months +57.90; at equal money (bar 1.7%) +69.53 (+60.49 to +78.86)
+  l21_L less g24_L: cross-entropy -1.39 (-1.54 to -1.26), below zero in 12 of 12 months; GBP a day +35.92 (+26.86 to +44.82), last five months +21.71; at equal money (bar 3.5%) +51.40 (+40.91 to +61.72)
+  l21 less g21: cross-entropy -0.41 (-0.54 to -0.28), below zero in 9 of 12 months; GBP a day +14.56 (+6.68 to +22.43), last five months +3.85; at equal money (bar 4.2%) +31.45 (+22.65 to +40.45)
+  l21 less F: cross-entropy +0.57 (+0.34 to +0.80), below zero in 0 of 12 months; GBP a day -15.74 (-25.31 to -6.66), last five months -11.25; at equal money (bar 6.1%) +12.32 (+1.72 to +22.89)
+  l21 less g24_L: cross-entropy -3.48 (-3.75 to -3.20), below zero in 12 of 12 months; GBP a day +102.70 (+92.58 to +112.94), last five months +79.60; at equal money (bar 2.9%) +126.80 (+114.02 to +139.84)
+[   8.0m] g21x: penalty by quarter {'2025-04': 3.0, '2025-07': 3.0, '2025-10': 3.0, '2026-01': 3.0}
+  g21x     23,334 bets, GBP3,744 a day, net CLV +8.47% (expected +11.49%), GBP+317.11 a day
+  g21x_L   23,328 bets, GBP3,742 a day, net CLV +8.44% (expected +11.48%), GBP+315.74 a day
+  g21x less g21x_L: cross-entropy +0.01 (+0.00 to +0.02), below zero in 7 of 12 months; GBP a day +1.37 (-0.42 to +3.13), last five months +1.08; at equal money (bar 3.0%) +0.94 (-1.30 to +3.15)
+g24, frozen on 228,837 rows to 2026-03-27: penalty 0.1, two weights [0.625 0.423], the sum's spread 0.0867
+g21, frozen on 487,241 rows to 2026-03-27: penalty 0.1, two weights [0.599 0.443], the sum's spread 0.0842
+
+stage2_sum: 8.9 minutes, peak memory 13.8 GB

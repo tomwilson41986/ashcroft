@@ -1,0 +1,99 @@
+name: US Tom plus
+
+# p_tom_plus (us/tom_plus.py; US review of 17 Dec 2026, action 9; the owner, 17 Dec 2026: "work all improvements"):
+# the Tom model's nightly forecast with HRN's morning line and speed figure, Power Picks and Cramer's PSR beside it.
+# A FORECAST TEST, NO BET: at best a better forecast of the BSP, nothing to bet at the BSP. Registered as
+# us-tom-plus-1217 in reports/research_ledger.jsonl.
+#
+#   count    qualifying races from 2026-12-18 so far: dates and counts only
+#   fit      once: races of 2026-12-09 to 2026-12-17, the frozen coefficients to
+#            s3 sources/us/tom_plus/1217/model/tom_plus_1217.json and the artifact, with the ledger amendment to commit
+#   predict  p_tom_plus for one day's forecast runners (the artifact only)
+#   score    the registered read, once: refused before 1,600 qualifying races, with no frozen hash in the ledger,
+#            after a result line, after an earlier read's mark in S3, and on a re-run (us.benter.read_guard)
+#            Also refused while the price files hold no day after the sample's last day, when the code is not the
+#            registered spec, and when the ledger holds two different frozen hashes (ledger amendment, 17 Dec 2026)
+#
+# Manual dispatch only: no push, no schedule. Read-only on S3 apart from its own prefix sources/us/tom_plus/1217/.
+# Nothing here opens a Betfair session.
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'count, fit (once), predict (needs day) or score (the registered read, once)'
+        type: choice
+        options: [count, fit, predict, score]
+        default: count
+      day:
+        description: 'predict only: the day, YYYY-MM-DD'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-tom-plus
+  cancel-in-progress: false
+
+jobs:
+  tom_plus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Tests
+        run: python -m pytest -q tests/test_us_tom_plus.py tests/test_us_hrn_cramer_model.py tests/test_us_hc_inputs.py
+      - name: The ledger holds the registration
+        run: python -c "from us import tom_plus as M; r = M.registered(); assert r['registration'], 'not registered'; print(r['registration']['when'], r['frozen_sha256'] or 'no frozen hash yet', len(r['results']), 'result lines')"
+      - name: HRN, Power Picks and Cramer inputs (us/hc_inputs.py, read-only on S3)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TASK: ${{ inputs.task }}
+          DAY: ${{ inputs.day }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          if [ -n "$DAY" ] && ! [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "day: YYYY-MM-DD"; exit 1; fi
+          case "$TASK" in
+            fit)     FROM=$(python -c "from us import tom_plus as M; print(M.FIT_FROM)"); TO=$(python -c "from us import tom_plus as M; print(M.TRAIN_CUT)");;
+            predict) [ -n "$DAY" ] || { echo "predict needs a day"; exit 1; }; FROM="$DAY"; TO="$DAY";;
+            count|score) FROM=$(python -c "from us import tom_plus as M; print(M.SCORE_FROM)"); TO=$(date -u -d yesterday +%F);;
+            *) echo "task: count, fit, predict or score"; exit 1;;
+          esac
+          python -m us.hc_inputs --out "$RUNNER_TEMP/hc_in" --from "$FROM" --to "$TO" --env-file "$GITHUB_ENV" | tee out/hc_inputs.json
+      - name: p_tom_plus
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          TASK: ${{ inputs.task }}
+          DAY: ${{ inputs.day }}
+        run: |
+          set -o pipefail
+          python -m us.tom_plus --task "$TASK" ${DAY:+--day "$DAY"} --out out/ > out/us_tom_plus_stdout.json
+      - name: Summary
+        if: always()
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          mkdir -p out
+          echo "run ${{ github.run_id }}, commit ${{ github.sha }}, task $TASK" > out/run.txt
+          [ -f "out/us_tom_plus_$TASK.json" ] && head -c 60000 "out/us_tom_plus_$TASK.json" | { echo '```'; cat; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-tom-plus-${{ inputs.task }}
+          path: out/
+          if-no-files-found: ignore

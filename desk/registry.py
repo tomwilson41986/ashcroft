@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,6 +47,8 @@ MIN_DAYS = 30                          # research/overfit.py MIN_OBS: no Sharpe 
                                        # not imported, so the warden's slim install can read the registry)
 LIMIT_FIELDS = ("max_order", "max_day_turnover", "max_day_loss", "max_market_exposure", "max_orders_per_minute",
                 "price_collar", "max_book_age_s", "min_stake")
+#: a legacy trader's own limit slots, the owner's to fill (us/guard.py reads horse-us-picks'): null is unset
+OWNER_LIMIT_FIELDS = ("max_market_worst_case", "max_day_loss", "funds_floor", "max_book_age_s")
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,7 @@ def check_one(d: dict, path: Path | None = None) -> list[str]:
     for e in d.get("evidence") or ():
         if not (isinstance(e, dict) and e.get("claim") and e.get("source")):
             errs.append(f"{where}: every evidence item needs a claim and its source")
+    errs += _check_slots(d, where)
     prefix = d["order_ref_prefix"]
     if d["stage"] == "legacy":
         a = d.get("approved") or {}
@@ -157,6 +161,32 @@ def check_one(d: dict, path: Path | None = None) -> list[str]:
         missing = [k for k in LIMIT_FIELDS if k not in lim]
         if missing:
             errs.append(f"{where}: stage {d['stage']} needs limits {missing}")
+    return errs
+
+
+def _check_slots(d: dict, where: str) -> list[str]:
+    """The optional owner's slots: ``owner_limits`` (each a number at or above zero, or null for unset) and
+    ``programme`` (its stage null or one of its own stages). No value is filled in here."""
+    errs = []
+    ol = d.get("owner_limits")
+    if ol is not None:
+        if not isinstance(ol, dict):
+            return [f"{where}: owner_limits must be an object"]
+        for k, v in ol.items():
+            if k == "note":
+                continue
+            if k not in OWNER_LIMIT_FIELDS:
+                errs.append(f"{where}: owner_limits.{k} is not one of {OWNER_LIMIT_FIELDS}")
+            elif v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                                    or v < 0):
+                errs.append(f"{where}: owner_limits.{k} must be a number at or above zero, or null (unset)")
+    prog = d.get("programme")
+    if prog is not None:
+        stages = prog.get("stages") if isinstance(prog, dict) else None
+        if not (isinstance(stages, list) and stages and all(isinstance(x, str) for x in stages)):
+            errs.append(f"{where}: programme.stages must list the stages")
+        elif prog.get("stage") is not None and prog["stage"] not in stages:
+            errs.append(f"{where}: programme.stage {prog['stage']!r} not one of {stages}")
     return errs
 
 

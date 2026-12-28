@@ -1,0 +1,996 @@
+{
+ "built_at": "2026-12-04T13:01:29Z",
+ "targets_rows": 2131949,
+ "targets_dates": [
+  "2012-09-18",
+  "2026-12-02"
+ ],
+ "morningwap_by_year": {
+  "2012": 0.1313,
+  "2013": 0.0671,
+  "2014": 0.0548,
+  "2015": 0.0494,
+  "2016": 0.2092,
+  "2017": 0.2798,
+  "2018": 0.2678,
+  "2019": 0.274,
+  "2020": 0.3167,
+  "2021": 0.2304,
+  "2022": 0.221,
+  "2023": 0.2122,
+  "2024": 0.1939,
+  "2025": 0.1855,
+  "2026": 0.1733
+ },
+ "thoroughbred_only": {
+  "rows_in": 2378661,
+  "rows_in_with_a_bsp": 2329241,
+  "dropped": {
+   "harness: the track name carries (Harness)": 121218,
+   "harness: the track name carries the word Harness without brackets": 740,
+   "quarter horse: the track name carries (Qh)": 26700,
+   "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)": 2514,
+   "quarter horse: an unmarked spelling of a quarter-horse meeting (shared runners, us/track_canon.csv)": 0,
+   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 46385
+  },
+  "dropped_with_a_bsp": {
+   "harness: the track name carries (Harness)": 121003,
+   "harness: the track name carries the word Harness without brackets": 740,
+   "quarter horse: the track name carries (Qh)": 26700,
+   "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)": 2514,
+   "quarter horse: an unmarked spelling of a quarter-horse meeting (shared runners, us/track_canon.csv)": 0,
+   "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)": 46335
+  },
+  "dropped_by_track": [
+   {
+    "track": "Meadow (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 28449
+   },
+   {
+    "track": "Mohawk (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 20708
+   },
+   {
+    "track": "Doverd (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 15197
+   },
+   {
+    "track": "Hawth (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 13364
+   },
+   {
+    "track": "Sunp",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 12917
+   },
+   {
+    "track": "Woodb (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 11792
+   },
+   {
+    "track": "Plain (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 10094
+   },
+   {
+    "track": "Ziap",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 9247
+   },
+   {
+    "track": "Harrahs (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 8561
+   },
+   {
+    "track": "Remp",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 7379
+   },
+   {
+    "track": "Freehold (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 7267
+   },
+   {
+    "track": "Tpara",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 6121
+   },
+   {
+    "track": "Deltad (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 5363
+   },
+   {
+    "track": "Remp (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 5284
+   },
+   {
+    "track": "Louis",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 4565
+   },
+   {
+    "track": "Fraserd (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 3384
+   },
+   {
+    "track": "Evangd (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 3082
+   },
+   {
+    "track": "Ruidd",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 2588
+   },
+   {
+    "track": "Willrd (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 2577
+   },
+   {
+    "track": "Louis (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 2218
+   },
+   {
+    "track": "Lone (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 1777
+   },
+   {
+    "track": "Ziap (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 1675
+   },
+   {
+    "track": "Prairm (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 1644
+   },
+   {
+    "track": "Doverd",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 1545
+   },
+   {
+    "track": "Samh (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 1479
+   },
+   {
+    "track": "Samh",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 1401
+   },
+   {
+    "track": "Emerald",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 673
+   },
+   {
+    "track": "Plain (Harness) (Us) Park",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 640
+   },
+   {
+    "track": "Sunp (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 603
+   },
+   {
+    "track": "Sunr",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 585
+   },
+   {
+    "track": "Canterbury Park",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 548
+   },
+   {
+    "track": "Tpara (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 517
+   },
+   {
+    "track": "Freeh (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 405
+   },
+   {
+    "track": "Hawth Harness",
+    "reason": "harness: the track name carries the word Harness without brackets",
+    "rows": 364
+   },
+   {
+    "track": "Dover (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 314
+   },
+   {
+    "track": "Harrah (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 296
+   },
+   {
+    "track": "Mohawk Harness",
+    "reason": "harness: the track name carries the word Harness without brackets",
+    "rows": 274
+   },
+   {
+    "track": "Mohawk",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 273
+   },
+   {
+    "track": "Sam (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 250
+   },
+   {
+    "track": "Sunr (Qh)",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 152
+   },
+   {
+    "track": "Freehold (Harness) (Us) Raceway",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 150
+   },
+   {
+    "track": "Plainridge (Us) Park",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 139
+   },
+   {
+    "track": "Meadow(Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 137
+   },
+   {
+    "track": "Harrahs (Us) Philadelphia",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 109
+   },
+   {
+    "track": "Harrahs",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 108
+   },
+   {
+    "track": "Dover D (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 108
+   },
+   {
+    "track": "Dover (Us) Downs",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 105
+   },
+   {
+    "track": "Harrahs (Us) (Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 105
+   },
+   {
+    "track": "Harrahs Harness",
+    "reason": "harness: the track name carries the word Harness without brackets",
+    "rows": 102
+   },
+   {
+    "track": "Mohawk(Harness)",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 93
+   },
+   {
+    "track": "Willrd",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 89
+   },
+   {
+    "track": "Plain Park",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 82
+   },
+   {
+    "track": "Fraserd (Harness) (Us) Downs",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 82
+   },
+   {
+    "track": "Sunray (Qh) (Us) Park",
+    "reason": "quarter horse: the track name carries (Qh)",
+    "rows": 79
+   },
+   {
+    "track": "Plainridge",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 77
+   },
+   {
+    "track": "Plain",
+    "reason": "harness: an unmarked spelling of a harness track (shared runners, us/track_canon.csv)",
+    "rows": 76
+   },
+   {
+    "track": "Plainridge (Harness) (Us) Park",
+    "reason": "harness: the track name carries (Harness)",
+    "rows": 72
+   },
+   {
+    "track": "Sunray",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 65
+   },
+   {
+    "track": "Deltad",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 63
+   },
+   {
+    "track": "T Para",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 44
+   },
+   {
+    "track": "Sunrp",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 42
+   },
+   {
+    "track": "Sunr (Us) Park",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 39
+   },
+   {
+    "track": "Sunp (",
+    "reason": "quarter horse: an unmarked race in a quarter-horse distance band (shared runners, us/breed_distance.csv)",
+    "rows": 19
+   }
+  ],
+  "rows_out": 2181104,
+  "rows_out_with_a_bsp": 2131949,
+  "rows_in_minus_out_equals_dropped": true,
+  "tracks": {
+   "spellings_in": 208,
+   "spellings_dropped": 47,
+   "spellings_kept": 161,
+   "names_out": 65,
+   "spellings_merged_into_another_name": 96,
+   "rows_renamed": 1171178
+  },
+  "merged": {
+   "Aqueduct": {
+    "Aque": 56462
+   },
+   "Belmont At The Big A": {
+    "Belmont Atthe Big A": 72
+   },
+   "Belmont Park": {
+    "Belmont": 52555
+   },
+   "Canterbury Park": {
+    "Canterbury": 53,
+    "Cantenbury Park": 42
+   },
+   "Charles Town": {
+    "Charlt": 74584,
+    "Charit": 929,
+    "Charles": 610,
+    "Chart": 346,
+    "Charlest": 194,
+    "Charl T": 96,
+    "Charlt Us": 76,
+    "Charlt Us)": 61,
+    "Charl": 53
+   },
+   "Churchill Downs": {
+    "Church": 179
+   },
+   "Delaware Park": {
+    "Delaw": 38915,
+    "Delawp": 169,
+    "Delaware": 51
+   },
+   "Delta Downs": {
+    "Deltad": 39287,
+    "Deltd": 103,
+    "Delta Donws": 78
+   },
+   "Emerald Downs": {
+    "Emerald": 23765
+   },
+   "Evangeline Downs": {
+    "Evangd": 31585,
+    "Evang D": 23
+   },
+   "Finger Lakes": {
+    "Fingl": 55605,
+    "Fing Lakes": 57,
+    "Finger Lake": 50,
+    "Finger Lales": 18
+   },
+   "Fonner Park": {
+    "Fonnp": 1301
+   },
+   "Fort Erie": {
+    "Forte": 18006
+   },
+   "Golden Gate Fields": {
+    "Golden Gate": 127
+   },
+   "Gulfstream Park": {
+    "Gulf": 12878,
+    "Gulfstream": 591
+   },
+   "Hastings Racecourse": {
+    "Hastings": 4252
+   },
+   "Hawthorne": {
+    "Hawth": 38791,
+    "Hawthrone": 68
+   },
+   "Keeneland": {
+    "Keenl": 22924,
+    "Keenland": 78
+   },
+   "Kentucky Downs": {
+    "Kentd": 491
+   },
+   "Laurel Park": {
+    "Laurel": 4864
+   },
+   "Lone Star Park": {
+    "Lone": 10205,
+    "Lone (Us) St": 702,
+    "Lone Star": 330,
+    "Lone St": 76,
+    "Lonestar Park": 71
+   },
+   "Los Alamitos": {
+    "Los Alamitos Racecourse": 372
+   },
+   "Louisiana Downs": {
+    "Louis": 31337
+   },
+   "Monmouth Park": {
+    "Monm": 35565,
+    "Monmmouth Park": 104
+   },
+   "Mountaineer Park": {
+    "Mountp": 60231,
+    "Mountaineer": 13321,
+    "Mountp (Us": 28,
+    "Mount P": 19
+   },
+   "Penn National": {
+    "Penn": 66370,
+    "Penn National Us)": 44
+   },
+   "Philadelphia": {
+    "Parx": 93167,
+    "Parx Racing": 156,
+    "Philadelphia Park": 81,
+    "Philadephia": 76,
+    "Parx (Us) R": 69
+   },
+   "Prairie Meadows": {
+    "Prairm": 9087,
+    "Prairie Medows": 85,
+    "Praire Meadows": 46
+   },
+   "Presque Isle Downs": {
+    "Prisled": 33196,
+    "Prlsled": 255
+   },
+   "Remington Park": {
+    "Remp": 18190,
+    "Remington (Us) Park": 160,
+    "Remington Park (Us": 75,
+    "Remington  Park": 58
+   },
+   "Sam Houston": {
+    "Samh": 16972,
+    "Sam H": 88,
+    "Sam Houston Race Park": 51,
+    "Sam": 6,
+    "Sam (Us) Houston Race Park": 6
+   },
+   "Santa Anita Park": {
+    "Santa Anita": 1828,
+    "Santa": 940,
+    "Santa Anita Park Us": 113
+   },
+   "Saratoga": {
+    "Sara": 25936
+   },
+   "Sunland Park": {
+    "Sunp (": 80,
+    "Sunland (Us) Park": 65
+   },
+   "Sunray Park": {
+    "Sunr": 1441,
+    "Sunray (Us) Park": 146,
+    "Sunr (Us) Park": 140
+   },
+   "Tampa Bay Downs": {
+    "Tampa": 64623,
+    "Tampa Bay Down": 129,
+    "Tampa Bay": 73
+   },
+   "Thistledown": {
+    "Thistle": 525
+   },
+   "Turf Paradise": {
+    "Tpara": 63012,
+    "T Para": 140
+   },
+   "Turfway Park": {
+    "Turfway": 23095
+   },
+   "Will Rogers Downs": {
+    "Willrd": 16372,
+    "Will Rorgers Downs": 78
+   },
+   "Woodbine": {
+    "Woodb": 81406,
+    "Wood": 9
+   },
+   "Zia Park": {
+    "Ziap": 19986,
+    "Zia (Us) Park": 53
+   }
+  },
+  "unmerged_proposals": {
+   "Indiana": {
+    "proposed": "Horseshoe Indianapolis",
+    "why": "UNMERGED: not an abbreviation; fewer than 20 nearest other runs, or none at the proposed track",
+    "rows": 58
+   },
+   "Sunp": {
+    "proposed": "Sunland Park",
+    "why": "UNMERGED: the abbreviation fits more than one track; shared runners 1%, below the bar",
+    "rows": 29019
+   },
+   "Sunrp": {
+    "proposed": "Sunray Park",
+    "why": "UNMERGED: the abbreviation ground is withdrawn for this spelling (the proposals file); fewer than 20 nearest other runs, or none at the proposed track",
+    "rows": 74
+   },
+   "Turf": {
+    "proposed": "Turf Paradise",
+    "why": "UNMERGED: the abbreviation ground is withdrawn for this spelling (the proposals file); fewer than 20 nearest other runs, or none at the proposed track",
+    "rows": 18
+   }
+  },
+  "spellings_not_in_the_map": [],
+  "map_file": {
+   "spellings": 208,
+   "merges": 97,
+   "distance_cells": 29
+  }
+ },
+ "same_day_name_clashes": {
+  "targets_table": {
+   "rows": 2181104,
+   "clash_rows": 20,
+   "share_of_rows": 9e-06,
+   "name_days_with_a_clash": 20,
+   "markets_holding_a_clash_row": 10,
+   "name_days_on_one_track": 10,
+   "name_days_on_two_or_more_tracks": 10,
+   "by_year": {
+    "2017": 1,
+    "2018": 12,
+    "2019": 1,
+    "2022": 1,
+    "2024": 2,
+    "2025": 3
+   }
+  },
+  "rows_with_a_bsp": {
+   "rows": 2131949,
+   "clash_rows": 10,
+   "share_of_rows": 5e-06,
+   "name_days_with_a_clash": 10,
+   "markets_holding_a_clash_row": 9,
+   "name_days_on_one_track": 0,
+   "name_days_on_two_or_more_tracks": 10,
+   "by_year": {
+    "2017": 1,
+    "2018": 2,
+    "2019": 1,
+    "2022": 1,
+    "2024": 2,
+    "2025": 3
+   }
+  }
+ },
+ "leak_check": {
+  "2019-06-15": {
+   "rows": 746,
+   "features_that_moved": {},
+   "ok": true
+  },
+  "2023-03-04": {
+   "rows": 680,
+   "features_that_moved": {},
+   "ok": true
+  },
+  "2026-09-12": {
+   "rows": 754,
+   "features_that_moved": {},
+   "ok": true
+  }
+ },
+ "leak_check_us": {
+  "2019-06-15": {
+   "rows": 746,
+   "first_off_uk": "2019-06-15 17:50",
+   "rows_scrambled": 746,
+   "earlier_dated_rows_off_after_the_first_off": 0,
+   "features_checked": 55,
+   "hrn_rows_on_the_day": null,
+   "hrn_races_with_a_line_blanked": null,
+   "hrn_rows_in_those_races": null,
+   "hrn_cells_gone_empty": null,
+   "name_clash_rows_on_the_day": 0,
+   "rows_moved": 0,
+   "rows_moved_in_a_market_with_a_name_clash": 0,
+   "rows_moved_unexplained": 0,
+   "features_that_moved": {},
+   "nothing_moved": true,
+   "ok": true
+  },
+  "2023-03-04": {
+   "rows": 680,
+   "first_off_uk": "2023-03-04 16:00",
+   "rows_scrambled": 680,
+   "earlier_dated_rows_off_after_the_first_off": 0,
+   "features_checked": 55,
+   "hrn_rows_on_the_day": null,
+   "hrn_races_with_a_line_blanked": null,
+   "hrn_rows_in_those_races": null,
+   "hrn_cells_gone_empty": null,
+   "name_clash_rows_on_the_day": 0,
+   "rows_moved": 0,
+   "rows_moved_in_a_market_with_a_name_clash": 0,
+   "rows_moved_unexplained": 0,
+   "features_that_moved": {},
+   "nothing_moved": true,
+   "ok": true
+  },
+  "2026-09-12": {
+   "rows": 754,
+   "first_off_uk": "2026-09-12 17:00",
+   "rows_scrambled": 754,
+   "earlier_dated_rows_off_after_the_first_off": 0,
+   "features_checked": 55,
+   "hrn_rows_on_the_day": null,
+   "hrn_races_with_a_line_blanked": null,
+   "hrn_rows_in_those_races": null,
+   "hrn_cells_gone_empty": null,
+   "name_clash_rows_on_the_day": 0,
+   "rows_moved": 0,
+   "rows_moved_in_a_market_with_a_name_clash": 0,
+   "rows_moved_unexplained": 0,
+   "features_that_moved": {},
+   "nothing_moved": true,
+   "ok": true
+  }
+ },
+ "features_built": {
+  "split_name_clashes": false,
+  "frozen_categories": false
+ },
+ "categories_counts": {
+  "track_code": 59,
+  "family_code": 8,
+  "last_family_code": 8
+ },
+ "features_m0": [
+  "field",
+  "distance_m",
+  "race_no",
+  "month",
+  "weekday",
+  "track_code",
+  "family_code",
+  "first_starter",
+  "h_n",
+  "h_days",
+  "h_prev_days",
+  "h_last_lp",
+  "h_last_mrank",
+  "h_last_won",
+  "h_last_field",
+  "h_mean3_lp",
+  "h_mean5_lp",
+  "h_mean10_lp",
+  "h_mean3_mrank",
+  "h_best5_lp",
+  "h_wmean3_lp",
+  "h_trend_lp",
+  "h_wins",
+  "h_wr",
+  "h_wins5",
+  "h_ae_all",
+  "h_ae5",
+  "h_mean_dist",
+  "dist_change",
+  "dist_vs_mean",
+  "h_track_runs",
+  "h_track_wins",
+  "h_dist_runs",
+  "h_dist_wins",
+  "family_change",
+  "last_family_code",
+  "race_first_starters",
+  "race_mean3_lp",
+  "r_h_mean3_lp",
+  "r_h_best5_lp",
+  "r_h_last_lp",
+  "r_h_wmean3_lp",
+  "r_h_wr",
+  "r_h_ae5",
+  "r_h_ae_all",
+  "r_h_days",
+  "r_h_mean3_mrank",
+  "r_h_n",
+  "c_h_mean3_lp",
+  "c_h_best5_lp",
+  "c_h_last_lp",
+  "c_h_wmean3_lp",
+  "c_h_wr",
+  "c_h_ae5",
+  "c_h_ae_all",
+  "c_h_days",
+  "c_h_mean3_mrank",
+  "c_h_n"
+ ],
+ "params_rounds": 400,
+ "score_m0": {
+  "pooled": {
+   "runners": 1394069,
+   "mae_log_model": 0.7139,
+   "mae_log_last_run": 0.8498,
+   "mae_log_uniform": 0.9486,
+   "logloss_bsp": 1.602,
+   "logloss_model": 1.8567
+  },
+  "by_year": {
+   "2018": {
+    "runners": 146749,
+    "races": 19356,
+    "mae_log_model": 0.7016,
+    "mae_log_last_run": 0.8243,
+    "mae_log_uniform": 0.9536,
+    "r2_logit": 0.4407,
+    "logloss_bsp": 1.6058,
+    "logloss_model": 1.8411
+   },
+   "2019": {
+    "runners": 137541,
+    "races": 18264,
+    "mae_log_model": 0.7172,
+    "mae_log_last_run": 0.8402,
+    "mae_log_uniform": 0.9778,
+    "r2_logit": 0.4364,
+    "logloss_bsp": 1.5846,
+    "logloss_model": 1.8439
+   },
+   "2020": {
+    "runners": 104124,
+    "races": 12976,
+    "mae_log_model": 0.7024,
+    "mae_log_last_run": 0.82,
+    "mae_log_uniform": 0.9637,
+    "r2_logit": 0.445,
+    "logloss_bsp": 1.6648,
+    "logloss_model": 1.9107
+   },
+   "2021": {
+    "runners": 133100,
+    "races": 17692,
+    "mae_log_model": 0.7039,
+    "mae_log_last_run": 0.8309,
+    "mae_log_uniform": 0.9287,
+    "r2_logit": 0.4159,
+    "logloss_bsp": 1.6082,
+    "logloss_model": 1.8616
+   },
+   "2022": {
+    "runners": 159884,
+    "races": 21784,
+    "mae_log_model": 0.688,
+    "mae_log_last_run": 0.8267,
+    "mae_log_uniform": 0.902,
+    "r2_logit": 0.4091,
+    "logloss_bsp": 1.6018,
+    "logloss_model": 1.8473
+   },
+   "2023": {
+    "runners": 168606,
+    "races": 22471,
+    "mae_log_model": 0.7094,
+    "mae_log_last_run": 0.8529,
+    "mae_log_uniform": 0.9293,
+    "r2_logit": 0.4108,
+    "logloss_bsp": 1.6112,
+    "logloss_model": 1.8623
+   },
+   "2024": {
+    "runners": 194291,
+    "races": 25606,
+    "mae_log_model": 0.7288,
+    "mae_log_last_run": 0.869,
+    "mae_log_uniform": 0.9598,
+    "r2_logit": 0.415,
+    "logloss_bsp": 1.6041,
+    "logloss_model": 1.8663
+   },
+   "2025": {
+    "runners": 189133,
+    "races": 24885,
+    "mae_log_model": 0.7352,
+    "mae_log_last_run": 0.8832,
+    "mae_log_uniform": 0.9722,
+    "r2_logit": 0.4276,
+    "logloss_bsp": 1.5877,
+    "logloss_model": 1.8545
+   },
+   "2026": {
+    "runners": 160641,
+    "races": 21815,
+    "mae_log_model": 0.7256,
+    "mae_log_last_run": 0.8738,
+    "mae_log_uniform": 0.9507,
+    "r2_logit": 0.4064,
+    "logloss_bsp": 1.5752,
+    "logloss_model": 1.8403
+   }
+  },
+  "blend_vs_bsp": {
+   "years": [
+    2019,
+    2026
+   ],
+   "races": 165182,
+   "d_logloss_x1000": -0.084,
+   "ci90_x1000": [
+    -0.132,
+    -0.033
+   ],
+   "by_year": {
+    "2019": {
+     "a_bsp": 0.9968,
+     "b_model": 0.0336,
+     "d_logloss_x1000": 0.376
+    },
+    "2020": {
+     "a_bsp": 1.0111,
+     "b_model": -0.0034,
+     "d_logloss_x1000": 0.04
+    },
+    "2021": {
+     "a_bsp": 1.0088,
+     "b_model": -0.007,
+     "d_logloss_x1000": -0.083
+    },
+    "2022": {
+     "a_bsp": 1.0138,
+     "b_model": -0.0138,
+     "d_logloss_x1000": -0.131
+    },
+    "2023": {
+     "a_bsp": 1.017,
+     "b_model": -0.0218,
+     "d_logloss_x1000": -0.128
+    },
+    "2024": {
+     "a_bsp": 1.018,
+     "b_model": -0.0248,
+     "d_logloss_x1000": -0.174
+    },
+    "2025": {
+     "a_bsp": 1.0188,
+     "b_model": -0.029,
+     "d_logloss_x1000": -0.224
+    },
+    "2026": {
+     "a_bsp": 1.0238,
+     "b_model": -0.0285,
+     "d_logloss_x1000": -0.188
+    }
+   }
+  },
+  "value_at_bsp": {
+   "edge_over_0.0": {
+    "bets": 838905,
+    "roi_pct": -8.12,
+    "ci90_pct": [
+     -9.04,
+     -7.12
+    ],
+    "mean_bsp": 42.34
+   },
+   "edge_over_0.1": {
+    "bets": 774820,
+    "roi_pct": -8.29,
+    "ci90_pct": [
+     -9.38,
+     -7.12
+    ],
+    "mean_bsp": 44.85
+   },
+   "edge_over_0.2": {
+    "bets": 716980,
+    "roi_pct": -8.48,
+    "ci90_pct": [
+     -9.62,
+     -7.28
+    ],
+    "mean_bsp": 47.36
+   },
+   "edge_over_0.3": {
+    "bets": 665388,
+    "roi_pct": -8.77,
+    "ci90_pct": [
+     -9.99,
+     -7.48
+    ],
+    "mean_bsp": 49.86
+   },
+   "edge_over_0.5": {
+    "bets": 577190,
+    "roi_pct": -9.41,
+    "ci90_pct": [
+     -10.83,
+     -7.92
+    ],
+    "mean_bsp": 54.81
+   },
+   "every_runner": {
+    "bets": 1394069,
+    "roi_pct": -6.2,
+    "ci90_pct": [
+     -6.78,
+     -5.57
+    ]
+   }
+  },
+  "importance_last_year": {
+   "c_h_wmean3_lp": 0.3784,
+   "field": 0.1238,
+   "r_h_wmean3_lp": 0.0824,
+   "h_wmean3_lp": 0.0596,
+   "last_family_code": 0.0356,
+   "c_h_last_lp": 0.0298,
+   "h_mean10_lp": 0.0297,
+   "c_h_mean3_mrank": 0.0294,
+   "family_change": 0.0207,
+   "family_code": 0.0202,
+   "h_track_runs": 0.0165,
+   "r_h_last_lp": 0.0142,
+   "c_h_wr": 0.0132,
+   "h_last_field": 0.0112,
+   "h_days": 0.0103
+  },
+  "value_at_bsp_commission": 0.05
+ },
+ "written": [
+  "s3://ashcroft/sources/us/model_report_tb.json",
+  "s3://ashcroft/sources/us/model_report_tb_oos.parquet",
+  "s3://ashcroft/sources/us/model_report_tb_categories.json"
+ ]
+}

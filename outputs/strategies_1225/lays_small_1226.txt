@@ -1,0 +1,7 @@
+39 days 2026-11-12 2026-12-21 ; liveserved3 off its earlier self by at most GBP 0.0 ; arms missing 0
+s300         GBP a day +7.25 (+4.35 to +10.27) on GBP292 of liability, 2.49 per 100; horses 3.3; days down 8, worst -20; order close -1.56 (-5.03 to +1.66) worst -46; 3% worse +5.88
+s500         GBP a day +11.26 (+7.49 to +14.95) on GBP490 of liability, 2.30 per 100; horses 4.4; days down 8, worst -24; order close +5.17 (-2.80 to +13.89) worst -52; 3% worse +9.01
+s750         GBP a day +17.29 (+11.93 to +22.39) on GBP736 of liability, 2.35 per 100; horses 5.9; days down 5, worst -52; order close +12.52 (-0.04 to +26.07) worst -62; 3% worse +13.70
+s1000        GBP a day +25.40 (+18.69 to +31.75) on GBP975 of liability, 2.61 per 100; horses 7.7; days down 4, worst -61; order close +20.33 (+4.79 to +37.47) worst -67; 3% worse +20.73
+s1000h200    GBP a day +24.08 (+18.20 to +29.78) on GBP968 of liability, 2.49 per 100; horses 8.9; days down 4, worst -52; order close +17.07 (+2.09 to +34.02) worst -76; 3% worse +19.03
+liveserved3  GBP a day +52.94 (+36.53 to +68.97) on GBP3,825 of liability, 1.38 per 100; horses 28.8; days down 6, worst -117; order close +31.73 (-8.16 to +77.71) worst -196; 3% worse +31.40

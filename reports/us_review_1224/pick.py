@@ -1,0 +1,12 @@
+"""Contest picks from the better chances: real points on the races with Tom, line, speed and rating all held."""
+from lib import *; import sys; sys.path.insert(0,'.'); from betfair_prices import normalise_horse as nh
+m=pd.read_pickle('ml.pkl'); K=pd.read_pickle('rat_keys.pkl'); R=np.load('rat_best.npy'); K['rat']=R[:,0]; K['deb']=(R[:,1]<.01)*1.; m=m.merge(K,on=['market_id','selection_id']); g=m.g.to_numpy(); w=m.won.to_numpy()
+days=np.array(sorted(m.meeting_date.unique())); fv=m.meeting_date.map(dict(zip(days,np.arange(len(days))%5))).to_numpy(); c=['T','lml','rat','deb','sz','snone']; X=m[c].to_numpy(); o=np.full(len(m),np.nan)
+for k in range(5): tr=fv!=k; b,_=clogit(X[tr],pd.factorize(g[tr])[0],w[tr],ridge=1); o[~tr]=logp(X[~tr]@b,pd.factorize(g[~tr])[0])
+m['ps']=np.exp(o); p=pd.read_pickle('pts.pkl')[['slug','race_date','race','program','pts','hw','hp']].rename(columns={'race':'race_no'}); m['slug']=m.track_code; m['program']=m.program.astype(str).str.strip().str.upper(); m['race_no']=m.race_no.astype(int); q=m.merge(p.drop(columns='race_date').assign(race_date=p.race_date),on=['slug','race_date','race_no','program'],how='inner'); q=q[(q.groupby('g').pts.transform('max')>0)].copy(); print('races',q.g.nunique())
+l=np.log(q.ml_decimal); q['pm']=np.exp(-1.4753*l+.0655*l**2); q['pm']/=q.groupby('g').pm.transform('sum'); pay=np.minimum(np.exp(.4008+1.1664*l-.074*l**2+.13),42); q['ev']=q.ps*pay; q['edge']=q.ps/q.pm; base=q.groupby('g').pts.mean()
+def pk(score,mask=None):
+    z=q if mask is None else q[mask]; i=z.loc[z.groupby('g')[score].idxmax()]; return i.set_index('g')
+bands=pd.cut(q.ml_decimal-1,[0,1.6,2.6,4.1,6.1,10.1,15.1,200]); exp={'(0.0, 1.6]':3.479,'(1.6, 2.6]':3.005,'(2.6, 4.1]':2.841,'(4.1, 6.1]':2.802,'(6.1, 10.1]':2.605,'(10.1, 15.1]':2.159,'(15.1, 200.0]':1.41}; q['e']=bands.astype(str).map(exp).astype(float)
+for nm,s,mk in [('morning-line favourite','pm',None),('Tom top','p_tom_blind',None),('stack top','ps',None),('stack win-EV max','ev',None),('stack EV max, 4-1 to 12-1','ev',(q.ml_decimal>=5)&(q.ml_decimal<=13)),('biggest stack/line edge, 4-1 to 12-1','edge',(q.ml_decimal>=5)&(q.ml_decimal<=13)),('BSP top (not knowable at lock)','p_norm',None)]:
+    z=pk(s,mk); r=(z.pts-z.e); m1=boot(z.pts); m2=boot(r); print(f'{nm:40s} races {len(z)} pts {m1[0]:.2f} [{m1[1]:.2f},{m1[2]:.2f}] over its price band {m2[0]:+.2f} [{m2[1]:+.2f},{m2[2]:+.2f}] sd {z.pts.std():.1f} median line {np.median(z.ml_decimal-1):.1f}')

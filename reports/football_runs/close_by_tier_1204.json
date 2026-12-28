@@ -1,0 +1,576 @@
+{
+ "tag": "football-close-tier-1204",
+ "selections": 364497,
+ "matches": 86602,
+ "days": 580,
+ "first_day": "2025-03-31",
+ "last_day": "2026-10-31",
+ "tier_cuts_mo_updates": [
+  300,
+  120,
+  40
+ ],
+ "note": "descriptive, 0 trials; closing last traded prices normalised to the book; back returns before commission",
+ "tiers": {
+  "A": {
+   "matches": 6165,
+   "slope_match_odds": {
+    "intercept": 0.00623,
+    "slope": 1.00988,
+    "slope_se": 0.02801
+   },
+   "by_selection": {
+    "away": {
+     "n": 6085,
+     "mean_chance": 0.30712,
+     "rate": 0.31274,
+     "gap": 0.00561,
+     "gap_se": 0.00555,
+     "back_return": -0.00357,
+     "back_return_se": 0.02521
+    },
+    "draw": {
+     "n": 6085,
+     "mean_chance": 0.24335,
+     "rate": 0.24339,
+     "gap": 4e-05,
+     "gap_se": 0.00533,
+     "back_return": 0.00625,
+     "back_return_se": 0.02402
+    },
+    "home": {
+     "n": 6085,
+     "mean_chance": 0.44953,
+     "rate": 0.44388,
+     "gap": -0.00565,
+     "gap_se": 0.00597,
+     "back_return": -0.03104,
+     "back_return_se": 0.01783
+    },
+    "over": {
+     "n": 6066,
+     "mean_chance": 0.53206,
+     "rate": 0.53182,
+     "gap": -0.00024,
+     "gap_se": 0.00662,
+     "back_return": -0.00013,
+     "back_return_se": 0.0131
+    },
+    "under": {
+     "n": 6066,
+     "mean_chance": 0.46794,
+     "rate": 0.46818,
+     "gap": 0.00024,
+     "gap_se": 0.00662,
+     "back_return": 0.00189,
+     "back_return_se": 0.01584
+    }
+   },
+   "by_chance_band_match_odds": {
+    "(-0.001, 0.1]": {
+     "n": 978,
+     "mean_chance": 0.06511,
+     "rate": 0.06135,
+     "gap": -0.00376,
+     "gap_se": 0.00744,
+     "back_return": -0.1682,
+     "back_return_se": 0.10309
+    },
+    "(0.1, 0.25]": {
+     "n": 5635,
+     "mean_chance": 0.18799,
+     "rate": 0.18917,
+     "gap": 0.00119,
+     "gap_se": 0.00489,
+     "back_return": 0.00324,
+     "back_return_se": 0.02669
+    },
+    "(0.25, 0.4]": {
+     "n": 6474,
+     "mean_chance": 0.30378,
+     "rate": 0.30321,
+     "gap": -0.00057,
+     "gap_se": 0.00353,
+     "back_return": -0.00383,
+     "back_return_se": 0.0126
+    },
+    "(0.4, 0.6]": {
+     "n": 3176,
+     "mean_chance": 0.4933,
+     "rate": 0.49213,
+     "gap": -0.00118,
+     "gap_se": 0.00889,
+     "back_return": -0.0023,
+     "back_return_se": 0.01842
+    },
+    "(0.6, 1.0]": {
+     "n": 1992,
+     "mean_chance": 0.71716,
+     "rate": 0.71938,
+     "gap": 0.00222,
+     "gap_se": 0.00973,
+     "back_return": 0.00294,
+     "back_return_se": 0.01408
+    }
+   },
+   "draw_by_chance_band": {
+    "(-0.001, 0.22]": {
+     "n": 1737,
+     "mean_chance": 0.16769,
+     "rate": 0.17156,
+     "gap": 0.00387,
+     "gap_se": 0.0087,
+     "back_return": 0.03506,
+     "back_return_se": 0.05634
+    },
+    "(0.22, 0.27]": {
+     "n": 2093,
+     "mean_chance": 0.24823,
+     "rate": 0.24749,
+     "gap": -0.00074,
+     "gap_se": 0.00939,
+     "back_return": -0.00358,
+     "back_return_se": 0.03822
+    },
+    "(0.27, 0.32]": {
+     "n": 1937,
+     "mean_chance": 0.29042,
+     "rate": 0.29169,
+     "gap": 0.00127,
+     "gap_se": 0.00998,
+     "back_return": 0.00346,
+     "back_return_se": 0.0345
+    },
+    "(0.32, 1.0]": {
+     "n": 318,
+     "mean_chance": 0.33769,
+     "rate": 0.31447,
+     "gap": -0.02322,
+     "gap_se": 0.02762,
+     "back_return": -0.06934,
+     "back_return_se": 0.0816
+    }
+   }
+  },
+  "B": {
+   "matches": 15225,
+   "slope_match_odds": {
+    "intercept": 0.00187,
+    "slope": 1.00291,
+    "slope_se": 0.01966
+   },
+   "by_selection": {
+    "away": {
+     "n": 14800,
+     "mean_chance": 0.30262,
+     "rate": 0.30439,
+     "gap": 0.00177,
+     "gap_se": 0.00347,
+     "back_return": -0.00361,
+     "back_return_se": 0.01581
+    },
+    "draw": {
+     "n": 14800,
+     "mean_chance": 0.2524,
+     "rate": 0.25493,
+     "gap": 0.00254,
+     "gap_se": 0.00349,
+     "back_return": 0.00953,
+     "back_return_se": 0.01445
+    },
+    "home": {
+     "n": 14800,
+     "mean_chance": 0.44498,
+     "rate": 0.44068,
+     "gap": -0.0043,
+     "gap_se": 0.00381,
+     "back_return": -0.01864,
+     "back_return_se": 0.01056
+    },
+    "over": {
+     "n": 13909,
+     "mean_chance": 0.52164,
+     "rate": 0.52089,
+     "gap": -0.00075,
+     "gap_se": 0.00422,
+     "back_return": -0.00148,
+     "back_return_se": 0.0087
+    },
+    "under": {
+     "n": 13909,
+     "mean_chance": 0.47836,
+     "rate": 0.47911,
+     "gap": 0.00075,
+     "gap_se": 0.00422,
+     "back_return": 0.0011,
+     "back_return_se": 0.00963
+    }
+   },
+   "by_chance_band_match_odds": {
+    "(-0.001, 0.1]": {
+     "n": 1540,
+     "mean_chance": 0.06609,
+     "rate": 0.05714,
+     "gap": -0.00894,
+     "gap_se": 0.00597,
+     "back_return": -0.19253,
+     "back_return_se": 0.08782
+    },
+    "(0.1, 0.25]": {
+     "n": 12619,
+     "mean_chance": 0.19383,
+     "rate": 0.19605,
+     "gap": 0.00222,
+     "gap_se": 0.00322,
+     "back_return": 0.01046,
+     "back_return_se": 0.01782
+    },
+    "(0.25, 0.4]": {
+     "n": 18023,
+     "mean_chance": 0.30483,
+     "rate": 0.30406,
+     "gap": -0.00077,
+     "gap_se": 0.0022,
+     "back_return": -0.00128,
+     "back_return_se": 0.00792
+    },
+    "(0.4, 0.6]": {
+     "n": 8590,
+     "mean_chance": 0.48891,
+     "rate": 0.48999,
+     "gap": 0.00108,
+     "gap_se": 0.00522,
+     "back_return": 0.00196,
+     "back_return_se": 0.01087
+    },
+    "(0.6, 1.0]": {
+     "n": 3628,
+     "mean_chance": 0.70524,
+     "rate": 0.70259,
+     "gap": -0.00265,
+     "gap_se": 0.00714,
+     "back_return": -0.00486,
+     "back_return_se": 0.01054
+    }
+   },
+   "draw_by_chance_band": {
+    "(-0.001, 0.22]": {
+     "n": 3283,
+     "mean_chance": 0.17388,
+     "rate": 0.17423,
+     "gap": 0.00035,
+     "gap_se": 0.00659,
+     "back_return": -0.00405,
+     "back_return_se": 0.03947
+    },
+    "(0.22, 0.27]": {
+     "n": 5417,
+     "mean_chance": 0.2487,
+     "rate": 0.25623,
+     "gap": 0.00753,
+     "gap_se": 0.00582,
+     "back_return": 0.03132,
+     "back_return_se": 0.02347
+    },
+    "(0.27, 0.32]": {
+     "n": 5108,
+     "mean_chance": 0.29035,
+     "rate": 0.29111,
+     "gap": 0.00076,
+     "gap_se": 0.00661,
+     "back_return": 0.00192,
+     "back_return_se": 0.02289
+    },
+    "(0.32, 1.0]": {
+     "n": 992,
+     "mean_chance": 0.33697,
+     "rate": 0.32863,
+     "gap": -0.00834,
+     "gap_se": 0.01474,
+     "back_return": -0.02537,
+     "back_return_se": 0.04386
+    }
+   }
+  },
+  "C": {
+   "matches": 36399,
+   "slope_match_odds": {
+    "intercept": 0.00234,
+    "slope": 1.00366,
+    "slope_se": 0.01275
+   },
+   "by_selection": {
+    "away": {
+     "n": 33811,
+     "mean_chance": 0.31443,
+     "rate": 0.31865,
+     "gap": 0.00423,
+     "gap_se": 0.00222,
+     "back_return": 0.01117,
+     "back_return_se": 0.01117
+    },
+    "draw": {
+     "n": 33811,
+     "mean_chance": 0.24907,
+     "rate": 0.25087,
+     "gap": 0.0018,
+     "gap_se": 0.00224,
+     "back_return": 0.00626,
+     "back_return_se": 0.01033
+    },
+    "home": {
+     "n": 33811,
+     "mean_chance": 0.43651,
+     "rate": 0.43048,
+     "gap": -0.00603,
+     "gap_se": 0.00232,
+     "back_return": -0.01771,
+     "back_return_se": 0.00815
+    },
+    "over": {
+     "n": 27481,
+     "mean_chance": 0.52465,
+     "rate": 0.52782,
+     "gap": 0.00317,
+     "gap_se": 0.00288,
+     "back_return": 0.00521,
+     "back_return_se": 0.00583
+    },
+    "under": {
+     "n": 27481,
+     "mean_chance": 0.47535,
+     "rate": 0.47218,
+     "gap": -0.00317,
+     "gap_se": 0.00288,
+     "back_return": -0.00318,
+     "back_return_se": 0.007
+    }
+   },
+   "by_chance_band_match_odds": {
+    "(-0.001, 0.1]": {
+     "n": 4442,
+     "mean_chance": 0.06319,
+     "rate": 0.05471,
+     "gap": -0.00848,
+     "gap_se": 0.00322,
+     "back_return": -0.05108,
+     "back_return_se": 0.06775
+    },
+    "(0.1, 0.25]": {
+     "n": 29569,
+     "mean_chance": 0.19337,
+     "rate": 0.19524,
+     "gap": 0.00187,
+     "gap_se": 0.00225,
+     "back_return": 0.0096,
+     "back_return_se": 0.01213
+    },
+    "(0.25, 0.4]": {
+     "n": 39358,
+     "mean_chance": 0.30688,
+     "rate": 0.30743,
+     "gap": 0.00055,
+     "gap_se": 0.00154,
+     "back_return": 0.00098,
+     "back_return_se": 0.00547
+    },
+    "(0.4, 0.6]": {
+     "n": 19117,
+     "mean_chance": 0.48816,
+     "rate": 0.48313,
+     "gap": -0.00503,
+     "gap_se": 0.0035,
+     "back_return": -0.00914,
+     "back_return_se": 0.00724
+    },
+    "(0.6, 1.0]": {
+     "n": 8947,
+     "mean_chance": 0.71554,
+     "rate": 0.72192,
+     "gap": 0.00638,
+     "gap_se": 0.00463,
+     "back_return": 0.00778,
+     "back_return_se": 0.00679
+    }
+   },
+   "draw_by_chance_band": {
+    "(-0.001, 0.22]": {
+     "n": 8597,
+     "mean_chance": 0.16848,
+     "rate": 0.16727,
+     "gap": -0.00121,
+     "gap_se": 0.00417,
+     "back_return": -0.00185,
+     "back_return_se": 0.02912
+    },
+    "(0.22, 0.27]": {
+     "n": 11797,
+     "mean_chance": 0.24766,
+     "rate": 0.24744,
+     "gap": -0.00022,
+     "gap_se": 0.00414,
+     "back_return": -0.00011,
+     "back_return_se": 0.01676
+    },
+    "(0.27, 0.32]": {
+     "n": 10514,
+     "mean_chance": 0.29154,
+     "rate": 0.2938,
+     "gap": 0.00226,
+     "gap_se": 0.00385,
+     "back_return": 0.0075,
+     "back_return_se": 0.01321
+    },
+    "(0.32, 1.0]": {
+     "n": 2903,
+     "mean_chance": 0.33961,
+     "rate": 0.35687,
+     "gap": 0.01726,
+     "gap_se": 0.00854,
+     "back_return": 0.0517,
+     "back_return_se": 0.02517
+    }
+   }
+  },
+  "D": {
+   "matches": 28813,
+   "slope_match_odds": {
+    "intercept": 0.0021,
+    "slope": 1.0033,
+    "slope_se": 0.01491
+   },
+   "by_selection": {
+    "away": {
+     "n": 24137,
+     "mean_chance": 0.32412,
+     "rate": 0.32307,
+     "gap": -0.00105,
+     "gap_se": 0.00271,
+     "back_return": 0.00013,
+     "back_return_se": 0.01222
+    },
+    "draw": {
+     "n": 24137,
+     "mean_chance": 0.24524,
+     "rate": 0.24286,
+     "gap": -0.00237,
+     "gap_se": 0.00254,
+     "back_return": -0.00842,
+     "back_return_se": 0.01256
+    },
+    "home": {
+     "n": 24137,
+     "mean_chance": 0.43064,
+     "rate": 0.43406,
+     "gap": 0.00343,
+     "gap_se": 0.00278,
+     "back_return": 0.0235,
+     "back_return_se": 0.01426
+    },
+    "over": {
+     "n": 16543,
+     "mean_chance": 0.53752,
+     "rate": 0.53406,
+     "gap": -0.00346,
+     "gap_se": 0.00365,
+     "back_return": -0.00822,
+     "back_return_se": 0.00759
+    },
+    "under": {
+     "n": 16543,
+     "mean_chance": 0.46248,
+     "rate": 0.46594,
+     "gap": 0.00346,
+     "gap_se": 0.00365,
+     "back_return": 0.01007,
+     "back_return_se": 0.00947
+    }
+   },
+   "by_chance_band_match_odds": {
+    "(-0.001, 0.1]": {
+     "n": 3909,
+     "mean_chance": 0.06076,
+     "rate": 0.06293,
+     "gap": 0.00217,
+     "gap_se": 0.00386,
+     "back_return": 0.12374,
+     "back_return_se": 0.09775
+    },
+    "(0.1, 0.25]": {
+     "n": 20864,
+     "mean_chance": 0.1923,
+     "rate": 0.19124,
+     "gap": -0.00106,
+     "gap_se": 0.00246,
+     "back_return": -0.00168,
+     "back_return_se": 0.01328
+    },
+    "(0.25, 0.4]": {
+     "n": 27723,
+     "mean_chance": 0.30901,
+     "rate": 0.30848,
+     "gap": -0.00053,
+     "gap_se": 0.00176,
+     "back_return": -0.00383,
+     "back_return_se": 0.00621
+    },
+    "(0.4, 0.6]": {
+     "n": 13047,
+     "mean_chance": 0.4857,
+     "rate": 0.48992,
+     "gap": 0.00422,
+     "gap_se": 0.00411,
+     "back_return": 0.00597,
+     "back_return_se": 0.00875
+    },
+    "(0.6, 1.0]": {
+     "n": 6868,
+     "mean_chance": 0.72566,
+     "rate": 0.72175,
+     "gap": -0.00391,
+     "gap_se": 0.00508,
+     "back_return": -0.00774,
+     "back_return_se": 0.00734
+    }
+   },
+   "draw_by_chance_band": {
+    "(-0.001, 0.22]": {
+     "n": 7003,
+     "mean_chance": 0.16303,
+     "rate": 0.1645,
+     "gap": 0.00147,
+     "gap_se": 0.00408,
+     "back_return": 0.0081,
+     "back_return_se": 0.03159
+    },
+    "(0.22, 0.27]": {
+     "n": 7750,
+     "mean_chance": 0.24707,
+     "rate": 0.24335,
+     "gap": -0.00371,
+     "gap_se": 0.00453,
+     "back_return": -0.01617,
+     "back_return_se": 0.0184
+    },
+    "(0.27, 0.32]": {
+     "n": 7000,
+     "mean_chance": 0.29203,
+     "rate": 0.28814,
+     "gap": -0.00389,
+     "gap_se": 0.00512,
+     "back_return": -0.01516,
+     "back_return_se": 0.01757
+    },
+    "(0.32, 1.0]": {
+     "n": 2384,
+     "mean_chance": 0.34338,
+     "rate": 0.33851,
+     "gap": -0.00487,
+     "gap_se": 0.00952,
+     "back_return": -0.01194,
+     "back_return_se": 0.02786
+    }
+   }
+  }
+ }
+}

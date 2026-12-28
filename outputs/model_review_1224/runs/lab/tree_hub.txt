@@ -1,0 +1,95 @@
+lab: 633,535 runners in 67,636 races, 2021-01-01 to 2026-03-27, 1,460 features, 141,867 scored (0.1s; matrix 94aed264183cc6b5d26d)
+[   0.5m] fold 0: 483,017 training rows, 1,460 columns, 0.251 s a round: 3,000 rounds at rate 0.060
+[  11.0m]     error by rounds: 0:1.09803 375:0.40562 750:0.38661 1500:0.37451 2250:0.37015 3000:0.36853
+[  11.4m] fold 1: 506,852 training rows, 1,460 columns, 0.262 s a round: 3,000 rounds at rate 0.060
+[  22.4m]     error by rounds: 0:1.00412 375:0.39518 750:0.37799 1500:0.36705 2250:0.36276 3000:0.36099
+[  22.9m] fold 2: 537,076 training rows, 1,460 columns, 0.291 s a round: 3,000 rounds at rate 0.060
+[  34.9m]     error by rounds: 0:0.97911 375:0.36986 750:0.35489 1500:0.34553 2250:0.34171 3000:0.34005
+[  35.4m] fold 3: 569,857 training rows, 1,460 columns, 0.306 s a round: 3,000 rounds at rate 0.060
+[  48.3m]     error by rounds: 0:1.08300 375:0.40728 750:0.38766 1500:0.37534 2250:0.37027 3000:0.36808
+[  48.8m] fold 4: 602,483 training rows, 1,460 columns, 0.319 s a round: 3,000 rounds at rate 0.060
+[  62.0m]     error by rounds: 0:1.09393 375:0.39162 750:0.37288 1500:0.36176 2250:0.35790 3000:0.35625
+[  62.0m] tree_hub: 141,867 runners 
+
+=== tree_hub: 141,867 runners in 15,549 races, 2024-12-28 to 2026-03-27; 0 scored runners dropped (a race with a runner unscored or unpriced by a base) ===
+Levels: mean |log(price / BSP)|; race cross-entropy to the BSP book over the BSP's own, x1000
+  tree_hub                     error 0.3582  cross-entropy   68.19  Brier skill -0.0270  concordance 0.6679
+  gate_fxhm                    error 0.3643  cross-entropy   67.69  Brier skill -0.0270  concordance 0.6671
+  cx2                          error 0.3559  cross-entropy   67.76  Brier skill -0.0269  concordance 0.6676
+tree_hub less each, 90% race interval
+  less gate_fxhm               error -0.00606 (-0.00695 to -0.00517)  cross-entropy +0.49 (+0.13 to +0.85)  Brier skill -0.00007 (-0.00120 to +0.00101)  concordance +0.00076 (+0.00009 to +0.00134)
+  less cx2                     error +0.00230 (+0.00161 to +0.00301)  cross-entropy +0.43 (+0.15 to +0.72)  Brier skill -0.00009 (-0.00087 to +0.00067)  concordance +0.00024 (-0.00029 to +0.00073)
+  against gate_fxhm, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3683  -0.00907 (-0.01137 to -0.00680)  +1.51 (+0.47 to +2.43)
+    fold 1         33,385 0.3609  -0.00402 (-0.00578 to -0.00229)  -0.17 (-0.97 to +0.59)
+    fold 2         32,471 0.3401  -0.00348 (-0.00519 to -0.00159)  -0.62 (-1.36 to +0.13)
+    fold 3         30,064 0.3682  -0.00646 (-0.00845 to -0.00464)  +1.39 (+0.57 to +2.20)
+    fold 4         22,638 0.3564  -0.00915 (-0.01146 to -0.00694)  +0.78 (-0.18 to +1.77)
+    flat           45,328 0.3482  -0.00346 (-0.00492 to -0.00194)  -0.23 (-0.85 to +0.42)
+    aw             37,957 0.3496  -0.00448 (-0.00614 to -0.00286)  +1.81 (+1.09 to +2.50)
+    hurdle         36,535 0.3862  -0.01151 (-0.01352 to -0.00959)  +0.28 (-0.56 to +1.17)
+    chase          17,140 0.3066  -0.00364 (-0.00580 to -0.00157)  +0.09 (-0.71 to +0.87)
+    nhflat          4,907 0.4895  -0.01029 (-0.01602 to -0.00489)  -0.00 (-3.03 to +2.93)
+    BSP 1-4        15,277 0.2582  +0.00074 (-0.00113 to +0.00267)  +1.07 (-0.57 to +2.74)
+    BSP 4-8        29,343 0.2653  +0.00028 (-0.00114 to +0.00172)  -8.43 (-9.76 to -7.13)
+    BSP 8-16       32,523 0.3059  +0.00749 (+0.00603 to +0.00890)  +0.25 (-1.23 to +1.87)
+    BSP 16-40      31,120 0.3829  +0.00126 (-0.00053 to +0.00307)  +17.60 (+15.42 to +19.55)
+    BSP 40+        33,604 0.5125  -0.03459 (-0.03702 to -0.03236)  +57.18 (+54.48 to +60.13)
+  against cx2, by fold, code and BSP: runners, error here, difference; cross-entropy difference
+    fold 0         23,309 0.3683  -0.00052 (-0.00218 to +0.00126)  +0.10 (-0.62 to +0.83)
+    fold 1         33,385 0.3609  +0.00429 (+0.00295 to +0.00573)  +0.71 (+0.16 to +1.31)
+    fold 2         32,471 0.3401  +0.00503 (+0.00364 to +0.00635)  +0.63 (+0.06 to +1.17)
+    fold 3         30,064 0.3682  -0.00056 (-0.00207 to +0.00100)  +0.30 (-0.29 to +0.88)
+    fold 4         22,638 0.3564  +0.00216 (+0.00054 to +0.00387)  +0.23 (-0.43 to +0.96)
+    flat           45,328 0.3482  +0.00465 (+0.00351 to +0.00581)  +1.02 (+0.55 to +1.53)
+    aw             37,957 0.3496  +0.00293 (+0.00182 to +0.00409)  +0.63 (+0.16 to +1.13)
+    hurdle         36,535 0.3862  +0.00043 (-0.00112 to +0.00192)  -0.13 (-0.76 to +0.59)
+    chase          17,140 0.3066  +0.00044 (-0.00133 to +0.00217)  +0.27 (-0.30 to +0.88)
+    nhflat          4,907 0.4895  -0.00374 (-0.00756 to +0.00036)  -1.99 (-4.18 to +0.12)
+    BSP 1-4        15,277 0.2582  -0.00027 (-0.00160 to +0.00118)  -2.58 (-3.69 to -1.34)
+    BSP 4-8        29,343 0.2653  +0.00370 (+0.00265 to +0.00482)  +2.24 (+1.25 to +3.26)
+    BSP 8-16       32,523 0.3059  +0.00238 (+0.00122 to +0.00367)  +3.52 (+2.26 to +4.77)
+    BSP 16-40      31,120 0.3829  +0.00075 (-0.00063 to +0.00208)  +0.35 (-1.25 to +1.86)
+    BSP 40+        33,604 0.5125  +0.00361 (+0.00167 to +0.00550)  -1.98 (-4.38 to +0.29)
+Blends (geometric; the weight on the experiment is the best on the earlier folds, one half on the first)
+  with gate_fxhm               error 0.3526  cross-entropy   64.63  Brier skill -0.0256  concordance 0.6682  weights [0.5, 0.65, 0.6, 0.6, 0.6]
+    less gate_fxhm             error -0.01163 (-0.01216 to -0.01108)  cross-entropy -3.07 (-3.29 to -2.84)  Brier skill +0.00136 (+0.00070 to +0.00199)  concordance +0.00113 (+0.00068 to +0.00156)
+    less tree_hub              error -0.00556 (-0.00596 to -0.00518)
+  with cx2                     error 0.3523  cross-entropy   66.12  Brier skill -0.0262  concordance 0.6682  weights [0.5, 0.5, 0.45, 0.4, 0.45]
+    less cx2                   error -0.00361 (-0.00393 to -0.00327)  cross-entropy -1.64 (-1.77 to -1.50)  Brier skill +0.00073 (+0.00037 to +0.00109)  concordance +0.00060 (+0.00027 to +0.00090)
+    less tree_hub              error -0.00591 (-0.00631 to -0.00552)
+  [1s]
+The same with the miss memory on both sides (own and rivals' misses, frozen coefficients)
+  tree_hub                     error 0.3518  cross-entropy   66.35  Brier skill -0.0252  concordance 0.6683
+  gate_fxhm                    error 0.3550  cross-entropy   65.26  Brier skill -0.0249  concordance 0.6678
+  blend with gate_fxhm         error 0.3454  cross-entropy   62.79  Brier skill -0.0238  concordance 0.6688
+  less gate_fxhm               error -0.00321 (-0.00406 to -0.00236)  cross-entropy +1.09 (+0.74 to +1.46)  Brier skill -0.00027 (-0.00136 to +0.00078)  concordance +0.00051 (-0.00008 to +0.00107)
+  blend less gate_fxhm         error -0.00962 (-0.01013 to -0.00911)  cross-entropy -2.47 (-2.68 to -2.25)  Brier skill +0.00116 (+0.00051 to +0.00177)  concordance +0.00100 (+0.00057 to +0.00142)
+  cx2                          error 0.3485  cross-entropy   65.58  Brier skill -0.0249  concordance 0.6682
+  blend with cx2               error 0.3453  cross-entropy   64.16  Brier skill -0.0243  concordance 0.6687
+  less cx2                     error +0.00331 (+0.00265 to +0.00398)  cross-entropy +0.78 (+0.50 to +1.07)  Brier skill -0.00026 (-0.00102 to +0.00051)  concordance +0.00011 (-0.00040 to +0.00058)
+  blend less cx2               error -0.00321 (-0.00352 to -0.00287)  cross-entropy -1.42 (-1.54 to -1.28)  Brier skill +0.00063 (+0.00027 to +0.00097)  concordance +0.00057 (+0.00026 to +0.00089)
+  [3s]
+Curve matched, 118,558 runners of folds 1, 2, 3, 4: error (cross-entropy) raw, with the memory, and with its curve redrawn on the earlier folds
+  tree_hub                            raw 0.3562 (67.42)  memory 0.3494 (65.49)  curve 0.3488 (66.40)
+  gate_fxhm                           raw 0.3617 (67.13)  memory 0.3518 (64.50)  curve 0.3500 (65.80)
+  cx2                                 raw 0.3533 (66.93)  memory 0.3455 (64.59)  curve 0.3452 (65.60)
+  half (gate, cx2)                    raw 0.3521 (64.62)  memory 0.3435 (62.35)  curve 0.3422 (63.58)
+  pool (cx2, rx16)                    raw 0.3474 (65.57)  memory 0.3409 (63.25)  curve 0.3409 (62.69)
+  pool (cx2, rx16, tree_hub)          raw 0.3438 (64.51)  memory 0.3379 (62.43)  curve 0.3378 (61.99)
+  pool (rx16, tree_hub)               raw 0.3454 (64.66)  memory 0.3396 (62.65)  curve 0.3395 (62.22)
+  tree_hub less gate_fxhm      error -0.00118 (-0.00206 to -0.00029)  cross-entropy +0.60 (+0.21 to +1.01)  Brier skill -0.00048 (-0.00177 to +0.00072)  concordance +0.00034 (-0.00032 to +0.00092)
+  tree_hub less cx2            error +0.00358 (+0.00284 to +0.00426)  cross-entropy +0.80 (+0.50 to +1.10)  Brier skill -0.00021 (-0.00109 to +0.00068)  concordance -0.00011 (-0.00066 to +0.00041)
+  pool (cx2, rx16, tree_hub) less pool (cx2, rx16) error -0.00308 (-0.00338 to -0.00279)  cross-entropy -0.69 (-0.80 to -0.59)  Brier skill +0.00016 (-0.00016 to +0.00048)  concordance +0.00039 (+0.00009 to +0.00070)
+  pool (rx16, tree_hub) less pool (cx2, rx16) error -0.00138 (-0.00184 to -0.00093)  cross-entropy -0.46 (-0.61 to -0.32)  Brier skill +0.00009 (-0.00036 to +0.00054)  concordance +0.00026 (-0.00011 to +0.00064)
+  pool (cx2, rx16) less gate_fxhm error -0.00907 (-0.00955 to -0.00857)  cross-entropy -3.12 (-3.28 to -2.94)  Brier skill +0.00101 (+0.00044 to +0.00152)  concordance +0.00067 (+0.00023 to +0.00108)
+  [11s]
+Money: GBP250 to win on every horse whose expected CLV is at least 3%, at the morning average price, closed at the BSP; 13,322 whole races on 414 days, 2025-02-01 to 2026-03-27
+  tree_hub                     29,367 bets, turnover GBP1,380,336, net CLV GBP+118,750 (+8.60 (+8.31 to +8.88)%), GBP+286.84 a day; held GBP+75,659
+  gate_fxhm                    28,919 bets, turnover GBP1,380,249, net CLV GBP+119,157 (+8.63 (+8.34 to +8.90)%), GBP+287.82 a day; held GBP+74,878
+  blend with gate_fxhm         29,550 bets, turnover GBP1,412,194, net CLV GBP+124,406 (+8.81 (+8.53 to +9.09)%), GBP+300.50 a day; held GBP+81,220
+  tree_hub less gate_fxhm      GBP a day -0.98 (-8.14 to +6.25) as staked, -1.00 (-8.92 to +6.35) at gate_fxhm's turnover
+  blend with gate_fxhm less gate_fxhm GBP a day +12.68 (+7.03 to +18.18) as staked, +5.88 (-0.36 to +11.56) at gate_fxhm's turnover
+=== tree_hub: 35s, prices in out/lab/tree_hub.csv ===
+
+tree_hub: 62.6 minutes, peak memory 12.7 GB

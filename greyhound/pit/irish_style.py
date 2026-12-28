@@ -4,7 +4,9 @@ run-style features from the comments"; ledger greyhound-irish-style-batch51-1117
 Each Irish race's comments (``sources/greyhoundapi.py fetch_comments`` -> ``greyhoundapi/comments_IE.parquet``: a row
 a runner, its events in order as codes, e.g. 'fast_start|led', and where in the race each happened, e.g. '|bend_1')
 are read into flags a run: away quickly, away slowly, led, led early (at the first bend or before), on the rails,
-wide, met trouble (baulked, bumped, crowded, checked, impeded, blocked, hampered, fell), ran on, faded. The codes are
+wide, met trouble (baulked, bumped, crowded, checked, impeded, blocked, hampered, fell, stumbled), ran on, faded,
+prominent (second or third throughout), a clear run. Codes read and in no group (a level start, a midfield run) are
+``NEUTRAL``. The codes are
 grouped by the words in them (``GROUPS``), so a code the API adds later falls in its group; the share of events no
 group reads is reported in the build notes.
 
@@ -32,15 +34,22 @@ SOURCE = "GreyhoundAPI in-running comments of Irish races (sources/greyhoundapi.
 K = 3.0
 #: each group: a regular expression on the event code (lower case, underscores)
 GROUPS = {
-    "early": r"fast_start|quick|early_pace|broke_well|good_break|pace_early|showed_early",
-    "slow": r"slow|dwelt|missed|poor_break|bad_break|crawled",
-    "led": r"(^|[_|])led($|[_|])|lead",
+    "early": r"fast_start|quick|(?<!lacked_)early_pace|broke_well|good_break|pace_early|showed_early",
+    "slow": r"slow|dwelt|missed|poor_break|bad_break|crawled|lacked_early",
+    "led": r"(^|[_|])led($|[_|])|lead|headed|disputed",
     "rails": r"rail|inside|in_?side",
     "wide": r"wide|outside|middle",
-    "trouble": r"baulk|bump|crowd|check|impede|block|hamper|fell|fall|knock|interfer|squeez|clip",
-    "ranon": r"ran_on|finished_well|stayed_on|strong_finish|came_late|closed|late_pace",
-    "faded": r"faded|weaken|tired|no_extra|one_pace|eased",
+    "trouble": r"baulk|bump|crowd|check|impede|block|hamper|fell|fall|knock|interfer|squeez|clip|stumbl|awkward",
+    "ranon": r"ran_on|finished_well|stayed_on|strong_finish|came_late|closed|late_pace|rallied|drew_clear|held_on"
+             r"|challenged",
+    "faded": r"faded|weaken|tired|no_extra|one_pace|eased|outpaced|never_involved",
+    "prominent": r"always_prominent|always_second|always_third|second_from|third_from",
+    "clear": r"clear_run",
 }
+#: codes read and deliberately in no group (a start neither quick nor slow, a run neither prominent nor in trouble):
+#: they count as read in the build notes' ``event_codes_read_share``, and add no column
+NEUTRAL = ("level_start", "fair_start", "every_chance", "always_fourth", "always_fifth", "always_sixth", "fourth_from",
+           "dead_heat", "did_not_finish")
 EARLY_PLACES = r"bend_1|first_bend|start|break|run_up|early"
 COLUMNS = {
     "irs_n": "the dog's Irish runs with in-running comments before the day (GreyhoundAPI)",
@@ -58,6 +67,13 @@ COLUMNS = {
 def load_context(store) -> dict:
     out = irish.load_context(store)
     out["api_ie_comments"] = store.get_parquet("greyhoundapi/comments_IE.parquet")
+    try:
+        import gzip
+        import json
+        raw = store.get("greyhoundapi/raw/comments/vocabulary.json.gz")
+        out["api_comment_vocab"] = json.loads(gzip.decompress(raw)) if raw else None
+    except Exception:                               # the vocabulary is for the build notes only
+        out["api_comment_vocab"] = None
     return out
 
 
@@ -84,7 +100,36 @@ def coverage(cm: pd.DataFrame) -> float | None:
     if not codes:
         return None
     rx = re.compile("|".join(f"(?:{v})" for v in GROUPS.values()))
-    return round(sum(1 for c in codes if rx.search(c)) / len(codes), 4)
+    return round(sum(1 for c in codes if rx.search(c) or c in NEUTRAL) / len(codes), 4)
+
+
+def unread(cm: pd.DataFrame, vocab=None, top: int = 40) -> dict:
+    """The event codes no group reads, most frequent first, with each one's vocabulary entry where the API's
+    vocabulary names it (build notes only: to widen ``GROUPS`` from evidence)."""
+    codes = pd.Series([c for e in cm.events.fillna("").astype(str) for c in e.lower().split("|") if c])
+    if not len(codes):
+        return {}
+    rx = re.compile("|".join(f"(?:{v})" for v in GROUPS.values()))
+    vc = codes[~codes.map(lambda c: bool(rx.search(c)) or c in NEUTRAL)].value_counts()
+    def entry(code):
+        if isinstance(vocab, dict):
+            v = vocab.get(code, vocab.get(code.upper()))
+            if v is None and isinstance(vocab.get("data"), (dict, list)):
+                return entry_in(vocab["data"], code)
+            return v
+        return entry_in(vocab, code) if isinstance(vocab, list) else None
+
+    def entry_in(items, code):
+        if isinstance(items, dict):
+            return items.get(code)
+        for it in items:
+            if isinstance(it, dict) and code in {str(x).lower() for x in it.values()}:
+                return it
+        return None
+    return {"codes_total": int(len(codes)), "distinct_codes": int(codes.nunique()),
+            "unread_top": [{"code": c, "n": int(n), "vocab": entry(c)} for c, n in vc.head(top).items()],
+            "vocabulary_type": type(vocab).__name__,
+            "vocabulary_head": str(vocab)[:1500] if vocab is not None else None}
 
 
 def build(runs: pd.DataFrame, figs: pd.DataFrame | None = None, ctx: dict | None = None):
@@ -113,6 +158,7 @@ def build(runs: pd.DataFrame, figs: pd.DataFrame | None = None, ctx: dict | None
         start = fl.gb_dog.map(first) - pd.Timedelta(days=irish.PRE_GB_DAYS)
         fl = fl[pd.to_datetime(fl.race_date) >= start.fillna(pd.Timestamp("1900-01-01"))]
     notes = {**mnotes, **nnotes, "comment_rows": int(len(cm)), "event_codes_read_share": coverage(cm),
+             "unread_codes": unread(cm, ctx.get("api_comment_vocab")),
              "irish_commented_runs_mapped": int(len(fl))}
     if not len(fl):
         return tab, {**notes, "note": "no Irish commented run of a mapped dog"}

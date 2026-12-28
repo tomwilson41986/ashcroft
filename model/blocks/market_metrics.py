@@ -102,7 +102,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     cols: dict[str, np.ndarray] = {}
     res = {}
     for o in OUT:
-        exp, cnt = asof_decayed_mean(b, day, outcome[o], b, day)
+        exp, cnt = (_resid.expected(df, day, b, outcome[o]) if o == "n" else        # D8 (1224): by code and handicap
+                    asof_decayed_mean(b, day, outcome[o], b, day))
         res[o] = np.where((b >= 0) & (cnt >= 20), outcome[o] - exp, np.nan)
         e_today, c_today = asof_decayed_mean(b, day, outcome[o], b_today, day)
         cols[f"mm_exp_{o}"] = np.where((b_today >= 0) & (c_today >= 20), e_today * (-1.0 if o == "l" else 1.0), np.nan)

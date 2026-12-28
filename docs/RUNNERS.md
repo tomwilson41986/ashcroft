@@ -15,9 +15,43 @@ The guard tests fail if anything but horse racing runs on the live runner, or a 
 | Runner label | Workflow | Runs | Key |
 |---|---|---|---|
 | `vars.BETFAIR_RUNNER` (exists) | `live-trade.yml`, `live-record.yml`, `betfair-prices.yml`, `tote-probe.yml`, `runner-diagnose.yml` | horse racing only: the live trader, its records, the UK/IE and other horse racing price files, the Tote | live (trader only) |
-| `football` | `football-trade.yml` | 05:40 UTC for 23.5 h: all football. The trader, every Betfair match recorded and paper-traded, the football book records, the line-ups collector | live for the trader only, with `FOOTBALL_LIVE=yes`; delayed for the rest |
+| `football` | `football-trade.yml` (disabled since 4 Dec 2026); `morning-models.yml` trade and settle from 14 Dec 2026 (the owner: "Reuse the football runner"; football-trade.yml refuses to start while they share it); `lay-book.yml` from 26 Dec 2026, 03:35 UTC to 07:45 UK at the latest and 23:05 UTC to settle (`laybook/live.py`); `football-warehouse.yml`'s fetch at 05:12 UTC (disabled since 4 Dec 2026: switched on again, in winter it waits for the lay book and can skip its night). The lay book needs the runner from 03:35 UTC: move it before `football-trade.yml` runs here again | 05:40 UTC for 23.5 h: all football. The trader, every Betfair match recorded and paper-traded, the football book records, the line-ups collector | live for a trader only when switched on (`FOOTBALL_LIVE`, `MORNING_LIVE`, `LAY_BOOK_LIVE` = `yes`); delayed for the rest |
 | `paper-models` | `paper-models.yml`, `greyhound-prices.yml` | greyhounds. By day (05:45 UTC to 21:30 UK): the paper trader, book recorders, early lay and the racing census. By night (22:35 to 05:15 UTC): Betfair's greyhound price files | live for the greyhound trader and book recorder; delayed for the rest |
 | `data` | `other-data.yml` | 22:30 UTC nightly, about 75 minutes: every sport's market census, tennis odds, Betfair Historic Data | delayed |
+| `streams` (its own machine) | `sports-stream.yml` | by hand for now (a schedule once Betfair confirms the key's limits): every sport's main market (MATCH_ODDS, WIN, MONEY_LINE) on the Exchange Stream, two hours before the start to the close | live, read-only (no delayed key opens the stream) |
+| `us` (`vultr-us`, a US machine) | `us-stream.yml` | from 13:47 UTC through the US night: the US markets on the Exchange Stream, read-only, and the US bettor (on paper from 27 Dec 2026) | live |
+| `us-paper` (`vultr-us-paper`, a US machine) | `us-tom-paper.yml`'s watch, 14:06 to 14:26 UTC (once its forecast has run) to 04:45 UK at the latest; `hold-us-paper.yml` the rest of the day | the US paper trader's watch; a job that only keeps the machine busy (below) | live, read-only (the watch); none (the hold) |
+
+## Two machines answer to `self-hosted`
+
+`vars.BETFAIR_RUNNER` is the generic label `self-hosted`. The UK server (`ashcroft`) has it, and so has
+`vultr-us-paper`, which was registered with the default labels beside `us-paper`. A waiting job goes to whichever is
+free first. Three things keep the UK server's jobs off the US machine:
+
+- **The guard.** Every job on `vars.BETFAIR_RUNNER` stops at its first step unless the runner is the UK server by name.
+- **The retry.** `live-trade.yml`, `live-record.yml` and `betfair-prices.yml` then ask for the same run again, a minute
+  later, at most 8, 8 and 5 times.
+- **The hold** (`hold-us-paper.yml`, `scripts/hold_runner.py`, 26 Dec 2026). A job on `us-paper` that does nothing but
+  keep the machine busy. It lets go within about a minute when the watch waits for the machine, always at 13:45 UTC
+  (nothing is held to 14:25; the watch is scheduled at 13:53), and queues behind the watch again. By hand: **Actions >
+  Hold the US paper machine > Run workflow**; to free the machine, cancel the run.
+
+A job must not be left waiting for `self-hosted` through the day: when the hold lets go for the watch, the US machine
+takes the longest waiting job it can. So `live-record.yml` runs at 21:31 UTC, after the trader, not from 10:10 behind it.
+A new job on `us-paper` needs its workflow added to `scripts/hold_runner.py` (`tests/test_hold_runner.py` says so).
+
+**The cure** (the owner, on that machine as the user its runner runs as, between 05:00 and 13:30 UTC, the hold's run
+cancelled first): register it again with its own label alone. The removal and registration tokens are on **Settings > Actions > Runners** (the runner's **Remove**, and
+**New self-hosted runner**).
+
+```bash
+cd ~/actions-runner-us-paper && sudo ./svc.sh stop && sudo ./svc.sh uninstall && ./config.sh remove --token <removal token>
+./config.sh --unattended --url https://github.com/tomwilson41986/ashcroft --token <registration token> \
+  --name vultr-us-paper --labels us-paper --no-default-labels --work _work
+sudo ./svc.sh install "$(id -un)" && sudo ./svc.sh start
+```
+
+Then disable `hold-us-paper.yml` (**Actions > Hold the US paper machine > ... > Disable workflow**).
 
 ## Set up the three new runners (on the server, as the live runner's user)
 
@@ -56,6 +90,34 @@ The guard tests fail if anything but horse racing runs on the live runner, or a 
   `self-hosted`, a new runner with the default labels could otherwise take the live horse trader's job.
 - **No shared runner.** Each workflow stops if its label is the same as the live runner's. `football-trade.yml` also
   stops if its label is the same as the paper models' runner.
+
+## The all-sports stream recorder (its own machine)
+
+`sports-stream.yml` records the main market of every event in every sport from Betfair's Exchange Stream
+(`allsports/stream.py`). It is meant for a new machine, not the UK server: it is the biggest writer of all the jobs,
+and the live trader must not share its disk or bandwidth. The machine must be one Betfair accepts logins from.
+
+Under Betfair's limits:
+- at most 190 markets a connection (Betfair's default subscription limit is 200);
+- at most `vars.STREAM_CONNECTIONS` connections (default 2), so the horse and greyhound streams on the same key keep
+  room. Raise it only once Betfair has confirmed the key's connection and subscription limits;
+- markets wanted beyond that are left out, the furthest from their start first, and counted (`left_out` in
+  `betfair_live/<day>/status_sports_stream.json`).
+
+The sizing comes from `allsports/census.py`, nightly in `other-data.yml`: every market of the next 24 hours with its
+start time, and the most open at once per sport (`betfair_live/<day>/census_streams.json`). How long a market stays
+open after its start is assumed per sport (`LIVE_MINUTES`) until the recorder's own closing times replace it.
+
+Set up (a UK machine, x86_64 Ubuntu; e.g. AWS eu-west-2 t3.small, 30 GB disk, SSH open to your own IP only):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/tomwilson41986/ashcroft/claude/scrape-horse-racing-results-vaHKc/scripts/setup_stream_machine.sh
+bash setup_stream_machine.sh
+```
+
+It installs the packages, sets the clock to UTC, adds swap, checks Betfair answers from the machine and registers two
+runners, `streams` and `data` (the nightly census has had no runner since 3 Nov). Then **Actions > Every sport's main
+markets on the Exchange Stream > Run workflow**, hours 0.25 for a first test.
 
 ## Real football stakes
 

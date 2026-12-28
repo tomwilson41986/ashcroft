@@ -1,0 +1,56 @@
+track,race,program,horse,ml,lines
+PRX,1,6,Banco Di Sicilia,3/1,entry1+model
+PRX,1,2,Maureen's E,8/1,entry2
+PRX,2,7,Stanford Dro,5/2,entry1+model
+PRX,2,6,Register,4/1,entry2
+PRX,3,1,Transcendental,6/5,entry1
+PRX,3,5,Traffic Master,6/1,entry2
+PRX,3,3,Sagamore Mi,8/5,model
+PRX,4,4,Korrongo,7/2,entry1+model
+PRX,4,5,Battle Anthem,4/1,entry2
+PRX,5,6,Extrasexymc,4/1,entry1
+PRX,5,3,Leo's Foo,5/1,entry2+model
+PRX,6,1,Dean of Belo,4/1,entry1+entry2+model
+PRX,7,3,Silent Mode,5/2,entry1+model
+PRX,7,5,Carentan,2/1,entry2
+PRX,8,8,Flyin Hawaiian,5/2,entry1
+PRX,8,3,Okie Den Den,6/1,entry2
+PRX,8,9,Au Some War,7/2,model
+PRX,9,4,Next Level B,6/1,entry1+entry2+model
+TAM,1,5,Bundalay,2/1,entry1
+TAM,1,3,Silver Juani,5/1,entry2+model
+TAM,2,7,Ashweee,9/5,entry1
+TAM,2,2,Regal Rules,6/1,entry2+model
+TAM,3,1,Loan Me a Di,5/1,entry1+entry2+model
+TAM,4,8,Freestate,8/5,entry1
+TAM,4,5,Metaphor,8/1,entry2
+TAM,4,3,Two Dollar Bill,5/2,model
+TAM,5,3,Chloe's Toy,4/5,entry1+entry2
+TAM,5,5,Lady Valor,7/2,model
+TAM,6,6,Zeus's Echo,6/5,entry1+entry2+model
+TAM,7,2,Three Kingdo,8/1,entry1+entry2+model
+TAM,8,2,Stan Theman,1/1,entry1
+TAM,8,4,Dufoof,9/2,entry2+model
+MVR,1,2,Six Seven Ce,4/1,entry1+entry2+model
+MVR,2,4,Toastmaster,6/1,entry1+entry2+model
+MVR,3,6,Patriarchal,4/1,entry1+entry2+model
+MVR,4,2,My Kinda Party,5/1,entry1+entry2+model
+MVR,5,10,Hidden Access,2/1,entry1+entry2+model
+MVR,6,6,Docs Legend,7/2,entry1+entry2+model
+MVR,7,2,Illuminate,6/1,entry1+entry2+model
+MVR,8,5,Lizzy's Dream,3/1,entry1
+MVR,8,4,Gypsy Kat,8/1,entry2
+MVR,8,3,Rivers Angel,8/1,model
+MNR,1,6,Sonny the Gr,5/1,entry1+entry2+model
+MNR,2,7,Rizz,6/1,entry1+entry2+model
+MNR,3,7,Tojo's Mojo,15/1,entry1
+MNR,3,2,Semper Anticus,6/1,entry2
+MNR,3,3,Ante Antman,3/1,model
+MNR,4,6,Aintnofearove,7/1,entry1+entry2+model
+MNR,5,9,Dropkick Mur,7/1,entry1+model
+MNR,5,5,Pallino,5/1,entry2
+MNR,6,3,Rocky Colavito,4/1,entry1
+MNR,6,4,Four Beach F,10/1,entry2+model
+MNR,7,10,Johnnyfrenchfri,10/1,entry1+entry2+model
+MNR,8,5,He's a Dared,2/1,entry1
+MNR,8,6,Giacomo Cas,4/1,entry2+model

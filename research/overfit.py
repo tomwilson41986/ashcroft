@@ -40,8 +40,16 @@ def dsr_check(returns, n_trials: int, trial_sharpes=None, threshold: float = DSR
     """The deflated Sharpe of one rule's per-period ``returns``, deflated by ``n_trials`` rules tried.
 
     ``trial_sharpes`` (the Sharpe of every rule tried, on the same periods) gives the spread of the trials' Sharpes;
-    without at least two, the null spread ``null_sr_variance`` is used. ``passed`` is True only with ``min_obs``
-    periods and a DSR at or above ``threshold``; a check that cannot be computed never passes."""
+    without at least two, the null spread ``null_sr_variance`` is used. The spread and the count must describe the
+    same trials: when fewer Sharpes are given than ``n_trials`` counts (a few rules' Sharpes against a ledger's
+    count), their spread is floored at the null spread, so a handful of near-identical rules cannot collapse the
+    expected maximum to zero (audit ME-02). ``passed`` is True only with ``min_obs`` periods and a DSR at or above
+    ``threshold``; a check that cannot be computed never passes.
+
+    The check deflates whatever series it is given. A low-variance series such as daily CLV (a mean of price
+    ratios, not a settled result) reaches a high daily Sharpe whatever the count, so for a rule's promotion pass
+    its settled profit and loss a period (or CLV x stake net of commission) and keep CLV as the effect size
+    (audit B7)."""
     r = np.asarray(returns, float)
     r = r[np.isfinite(r)]
     n_trials = max(int(n_trials or 1), 1)
@@ -51,12 +59,18 @@ def dsr_check(returns, n_trials: int, trial_sharpes=None, threshold: float = DSR
                 "reason": f"{len(r)} periods, fewer than {min_obs}"}
     t = np.asarray(trial_sharpes if trial_sharpes is not None else [], float)
     t = t[np.isfinite(t)]
-    var = float(t.var(ddof=1)) if len(t) >= 2 else null_sr_variance(len(r))
+    if len(t) < 2:
+        var, source = null_sr_variance(len(r)), "null"
+    elif len(t) >= n_trials:
+        var, source = float(t.var(ddof=1)), "trials"
+    else:                    # fewer Sharpes than trials counted: never a spread below the null's
+        var = max(float(t.var(ddof=1)), null_sr_variance(len(r)))
+        source = "trials" if var > null_sr_variance(len(r)) else "null floor"
     res = deflated_sharpe_ratio(r, n_trials=n_trials, sr_variance=var)
     dsr = res["dsr"]
     ok = bool(np.isfinite(dsr) and dsr >= threshold)
     return {**out, "sharpe": _round(res["sharpe"]), "sr_star": _round(res["sr_star"]), "dsr": _round(dsr),
-            "sr_variance": _round(var), "passed": ok,
+            "sr_variance": _round(var), "sr_variance_source": source, "passed": ok,
             "reason": "" if ok else (f"DSR {dsr:.3f} below {threshold}" if np.isfinite(dsr) else "DSR not computable")}
 
 
@@ -156,3 +170,41 @@ def _round(x, nd: int = 6):
     except (TypeError, ValueError):
         return None
     return round(x, nd) if np.isfinite(x) else None
+
+
+def pbo_cscv(returns, n_splits: int = 16) -> dict:
+    """The probability of backtest overfitting by combinatorially symmetric cross-validation (Bailey, Borwein,
+    Lopez de Prado and Zhu 2017), the owner's model brief of 18 Nov 2026 (Phase 1).
+
+    ``returns`` is a periods x trials matrix: each column one rule or model tried, each row one period (a race day),
+    the same periods for every trial. The rows are cut into ``n_splits`` contiguous blocks; for every way of taking
+    half the blocks as in-sample, the trial with the best in-sample Sharpe is found and its rank among all trials on
+    the other half read. The PBO is the share of those splits where the in-sample best lands at or below the
+    out-of-sample median (logit of its relative rank <= 0). Near 0.5: picking the best tells nothing; near 0: the
+    best in sample stays good out of sample.
+
+    Returns {"pbo", "splits", "logits"}; with fewer than 2 trials or too few rows a block, {"pbo": None, ...}.
+    """
+    from itertools import combinations
+
+    x = np.asarray(returns, dtype=float)
+    if x.ndim != 2 or x.shape[1] < 2 or n_splits < 2 or n_splits % 2 or x.shape[0] < 2 * n_splits:
+        return {"pbo": None, "splits": 0, "logits": []}
+    blocks = np.array_split(np.arange(x.shape[0]), n_splits)
+
+    def sharpe(m):
+        sd = m.std(axis=0, ddof=1)
+        return np.where(sd > 0, m.mean(axis=0) / np.where(sd > 0, sd, 1.0), 0.0)
+
+    n = x.shape[1]
+    logits = []
+    for ins in combinations(range(n_splits), n_splits // 2):
+        ins_rows = np.concatenate([blocks[i] for i in ins])
+        oos_rows = np.concatenate([blocks[i] for i in range(n_splits) if i not in ins])
+        best = int(np.argmax(sharpe(x[ins_rows])))
+        oos = sharpe(x[oos_rows])
+        rank = (oos < oos[best]).sum() + 0.5 * ((oos == oos[best]).sum() - 1) + 1     # 1..n, ties shared
+        w = rank / (n + 1.0)
+        logits.append(float(np.log(w / (1.0 - w))))
+    logits = np.array(logits)
+    return {"pbo": float((logits <= 0).mean()), "splits": len(logits), "logits": logits.tolist()}

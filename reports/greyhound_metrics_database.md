@@ -75,6 +75,27 @@ Two caveats:
 
 **Next gate:** `research/greyhound/experiments/pit_forward.json`, registered 6 Nov before its days exist. It scores the whole database against the live recipe on days after 6 Nov only, once 30 exist (from 7 Dec 2026), on both targets.
 
+### The forward test, read 7 Dec 2026
+
+Fast-loop run 47792845343 (spec `pit_forward.json`; feature cache 296fa691e4b2 rebuilt to 2026-12-06, 1,854,404 rows).
+Test 7 Nov to 6 Dec 2026: 30 days, 3,834 races, 21,319 runners; none of these days existed when the spec was registered.
+
+| Target | Live recipe | With every family | Difference (90%, by day) | Kept? |
+|---|---|---|---|---|
+| BFSP: RMSE of log(BSP), 20,620 priced runners | base_logbsp 0.4224 | pit_all_logbsp 0.4198 | -0.0026 (-0.0042 to -0.0010), z -2.7 | **yes**: the gain's 90% lower bound is +0.0010 |
+| Win: log-loss | base_softmax 0.43803 | pit_all_softmax 0.43832 | +0.00030 (-0.00085 to +0.00145), z +0.4 | **no**: the gain's 90% lower bound is -0.00145 |
+
+Sources: the run's table (artifact table-quick) for the BFSP row; the Win row is pit_all_softmax paired with base_softmax on the
+same runners, bootstrapped over days (`greyhound.fastloop.paired_vs_baseline` with baseline base_softmax on the run's
+prediction files), since the spec's own baseline is base_logbsp.
+
+- **By the registered rule, the database is kept on the BFSP target and not on the Win target.** This repeats the first test
+  out of sample: -0.0026 forward against -0.0029 on the window earlier batches had read.
+- Kept means the tables stay a block the closing-price model may read. Nothing served or traded changes with this reading:
+  the live SP lay reads the frozen residual (296fa691e4b2), which never reads these tables.
+- Beside it, descriptive and not a rule: the log-BSP model's own win chances scored a lower log-loss than the softmax
+  (0.43636 against 0.43803, -0.00166, 90% -0.00281 to -0.00050).
+
 ## Waiting on the owner
 
 - **Weather for 2026:** a Copernicus or Met Office account.
