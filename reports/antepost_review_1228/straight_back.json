@@ -1,0 +1,168 @@
+{
+ "markets": 444,
+ "left_out": [
+  "1.213087736 Cross Country Chase (winners 0)",
+  "1.224829511 Champion Chase W/O El Fabiolo (winners 1)",
+  "1.224829779 Gold Cup w/o Galopin Des Champs (winners 1)",
+  "1.224830156 Champion Hurdle w/o Constitution Hill (winners 1)",
+  "1.227273707 Grand National To Be Placed (winners 4)",
+  "1.235922914 Becher Handicap Chase (winners 0)",
+  "1.239497456 Gold Cup w/o Galopin Des Champs (winners 1)",
+  "1.241388308 Grand National To Be Placed (winners 4)",
+  "1.255800609 Grand National To Be Placed (winners 4)"
+ ],
+ "reads": {
+  "walk_forward_2024H2_2025|picks|all": {
+   "bets": 830,
+   "races": 171,
+   "ran": 567,
+   "won": 90,
+   "avg_price": 13.58,
+   "roi": -0.1887,
+   "interval_90": [
+    -0.29718,
+    -0.07918
+   ],
+   "pnl_gbp1": -156.66,
+   "roi_without_best_race": -0.2077,
+   "same_bets_laid_at_sp": -0.0949,
+   "sharpe_per_race": -0.2128
+  },
+  "walk_forward_2024H2_2025|picks|to_20": {
+   "bets": 671,
+   "races": 171,
+   "ran": 470,
+   "won": 86,
+   "avg_price": 9.49,
+   "roi": -0.1181,
+   "interval_90": [
+    -0.24311,
+    0.01079
+   ],
+   "pnl_gbp1": -79.23,
+   "roi_without_best_race": -0.1394,
+   "same_bets_laid_at_sp": -0.0869,
+   "sharpe_per_race": -0.1137
+  },
+  "walk_forward_2024H2_2025|every_horse|all": {
+   "bets": 4662,
+   "races": 186,
+   "ran": 1635,
+   "won": 149,
+   "avg_price": 64.31,
+   "roi": -0.3458,
+   "interval_90": [
+    -0.47609,
+    -0.18501
+   ],
+   "pnl_gbp1": -1612.33,
+   "roi_without_best_race": -0.423,
+   "same_bets_laid_at_sp": -0.4203,
+   "sharpe_per_race": -0.2688
+  },
+  "walk_forward_2024H2_2025|every_horse|to_20": {
+   "bets": 1194,
+   "races": 186,
+   "ran": 607,
+   "won": 95,
+   "avg_price": 12.19,
+   "roi": -0.3383,
+   "interval_90": [
+    -0.43564,
+    -0.23852
+   ],
+   "pnl_gbp1": -403.93,
+   "roi_without_best_race": -0.3512,
+   "same_bets_laid_at_sp": -0.2582,
+   "sharpe_per_race": -0.4165
+  },
+  "2026|picks|all": {
+   "bets": 326,
+   "races": 83,
+   "ran": 254,
+   "won": 40,
+   "avg_price": 10.62,
+   "roi": -0.3099,
+   "interval_90": [
+    -0.45614,
+    -0.14911
+   ],
+   "pnl_gbp1": -101.04,
+   "roi_without_best_race": -0.3477,
+   "same_bets_laid_at_sp": -0.0789,
+   "sharpe_per_race": -0.337
+  },
+  "2026|picks|to_20": {
+   "bets": 289,
+   "races": 83,
+   "ran": 233,
+   "won": 40,
+   "avg_price": 8.49,
+   "roi": -0.2216,
+   "interval_90": [
+    -0.38926,
+    -0.04628
+   ],
+   "pnl_gbp1": -64.04,
+   "roi_without_best_race": -0.2641,
+   "same_bets_laid_at_sp": -0.0356,
+   "sharpe_per_race": -0.2212
+  },
+  "2026|every_horse|all": {
+   "bets": 3366,
+   "races": 105,
+   "ran": 1090,
+   "won": 92,
+   "avg_price": 107.24,
+   "roi": -0.2967,
+   "interval_90": [
+    -0.44412,
+    -0.13959
+   ],
+   "pnl_gbp1": -998.71,
+   "roi_without_best_race": -0.3437,
+   "same_bets_laid_at_sp": -0.3951,
+   "sharpe_per_race": -0.2969
+  },
+  "2026|every_horse|to_20": {
+   "bets": 692,
+   "races": 104,
+   "ran": 370,
+   "won": 59,
+   "avg_price": 12.47,
+   "roi": -0.2279,
+   "interval_90": [
+    -0.36298,
+    -0.08098
+   ],
+   "pnl_gbp1": -157.69,
+   "roi_without_best_race": -0.2502,
+   "same_bets_laid_at_sp": -0.208,
+   "sharpe_per_race": -0.2423
+  },
+  "nrnb_quotes|all": {
+   "bets": 39,
+   "races": 12,
+   "unmatched": 0,
+   "ran": 16,
+   "won": 3,
+   "roi": 0.2778,
+   "interval_90": [
+    -0.45273,
+    0.73541
+   ]
+  },
+  "nrnb_quotes|to_20": {
+   "bets": 26,
+   "races": 12,
+   "unmatched": 0,
+   "ran": 12,
+   "won": 1,
+   "roi": -0.391,
+   "interval_90": [
+    -0.625,
+    -0.24509
+   ]
+  }
+ }
+}

@@ -73,6 +73,32 @@ can get on, log Non Runner No Bet prices for Cheltenham 2027 beside the Betfair 
 they started around 30 Jan to 3 Feb), and read that once under a new registration. If not, park the trading and keep
 only the recording.
 
+### Just backing the picks, with no lay
+
+The owner, 28 Dec: "how about just backing these horses?" **No: it loses more than laying them off.** Registered before
+the run (ledger `antepost-straight-back-1228`), read once, on `straight_back.json`. The picks are the look-back's (60 to
+14 days out, P(ran) at least 0.6), at the measured best back.
+
+| Races | Bets | Won | Backed and left to run | Same bets laid at the SP |
+|---|---|---|---|---|
+| Jul 2024 to Dec 2025 | 830 | 90 | -18.9% (-29.7% to -7.9%) | -9.5% |
+| 2026 to 24 Oct | 326 | 40 | -31.0% (-45.6% to -14.9%) | -7.9% |
+
+At prices up to 20 it lost 11.8% and 22.2%. The Non Runner No Bet quotes, backed and left to run, returned +27.8% on 39
+quotes, but only 3 won and the range is -45% to +74%; at prices up to 20 they lost 39.1% on 26.
+
+### The Cheltenham 2027 price log
+
+`sources/cheltenham_nrnb.py`, daily job `cheltenham-nrnb.yml`: every firm's price for each Festival race beside
+Betfair's and Matchbook's, from the owner's Oddschecker feed. First read, 28 Dec 2026: 26 races, 23 firms, 12,934
+prices, no duplicates; Betfair's price was beside 69% of the bookmaker prices. The Arkle and the Plate were not listed.
+- **Not running yet.** It needs the repository secret `PARSE_API_KEY`, which is missing, and its schedule starts once
+  this branch is merged. Prices go to the private store, not to this public repository.
+- **Terms.** The page doesn't say which prices are Non Runner No Bet. Those come from
+  `data/antepost/nrnb_terms_2027.csv`, one sourced line a firm. It is empty: no 2027 offer was found on 28 Dec.
+- **Unverified.** Betfair's price on that page looks to be net of 2% commission. Oddschecker's terms have not been read.
+- **It is a log, not a bet.** The owner's rule of 1 Nov 2026 is no bookmaker bets (`research/queries/done/parse_horses_1102.py`).
+
 ## 5. The look-back, corrected
 
 The exit is now the last look before the market closes (the snapshot 3 to 2 days out). If the horse can't be laid
