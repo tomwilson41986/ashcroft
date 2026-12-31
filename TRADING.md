@@ -2461,6 +2461,19 @@ the morning models live, the fourth with the lay book.
   +GBP89.27, the lay book +GBP1.50, the morning models +GBP0.97, the last two before commission.
 - **The record (the horse trader):** 79 days, +GBP10,881.43, 64 up.
 
+**The eighty-ninth full day** (31 Dec, a Thursday; ledger `live-day-1231`), the sixth on the new price, the fourteenth with
+the morning models live, the fifth with the lay book.
+- **+GBP85.98 after commission** on 373 fills, GBP2,420.10 matched on 118 horses, 28 races, CLV +1.21% at the settled price;
+  first backs +4.0%, top-ups -0.6%. 1 back refused, none held for funds.
+- **The lay book's fifth day** (ledger `lay-book-1231`): 15 horses, GBP999.64 of liability, its whole limit within a minute;
+  2 won: -GBP4.59 as paid, +GBP7.49 closed evenly. Five days: -GBP126.10 as paid, -GBP1.70 closed evenly.
+- **The all-weather correction** (ledger `aw-served-1231`): 82 of 347 runners corrected (Lingfield, median 1.109);
+  all-weather backs CLV +6.98% on GBP601.00.
+- **The morning models' fourteenth day** (ledger `morning-live-1231`): 10 backs, GBP178.13, each laid at the SP, -GBP2.91.
+- **The account** (ledger `account-day-1231`): +GBP144.17: the horse trader +GBP85.98, the greyhound lay at the SP
+  +GBP65.52, the lay book -GBP4.59, the morning models -GBP2.91, 17p over.
+- **The record (the horse trader):** 80 days, +GBP10,967.41, 65 up.
+
 **22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
 "Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
 ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched
