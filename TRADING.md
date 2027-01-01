@@ -2474,6 +2474,22 @@ the morning models live, the fifth with the lay book.
   +GBP65.52, the lay book -GBP4.59, the morning models -GBP2.91, 17p over.
 - **The record (the horse trader):** 80 days, +GBP10,967.41, 65 up.
 
+**The ninetieth full day** (1 Jan 2027, a Friday; ledger `live-day-0101`), the seventh on the new price, the fifteenth with
+the morning models live, the sixth with the lay book.
+- **+GBP134.34 after commission** on 468 fills, GBP3,960.06 matched on 146 horses, CLV +5.30% at the settled price; first
+  backs +10.3%, top-ups +2.7%. None of our horses at Cheltenham (28) or Catterick (16) ran: with 7 others GBP1,724.50 of
+  bets were void, so the day's result is 95 horses on GBP2,235.56.
+- **The lay book's sixth day** (ledger `lay-book-0101`): 5 horses, GBP404.29 of liability, 4 did not run: +GBP0.73 as paid,
+  +GBP0.38 closed evenly. Six days: -GBP125.37 as paid, -GBP1.32 closed evenly.
+- **The all-weather correction** (ledger `aw-served-0101`): 138 of 517 runners corrected (Newcastle, median 1.051;
+  Southwell, 1.070); all-weather backs CLV +14.05% on GBP671.68.
+- **The morning models' fifteenth day** (ledger `morning-live-0101`): 17 backs, GBP173.82, each laid at the SP, -GBP18.22.
+- **The spare price run read Betfair's list** (ledger `night-before-0101`): horseracebase.com refused its logins at 00:42.
+  The 03:10 run read the full card, and its prices are the ones traded.
+- **The account** (ledger `account-day-0101`): +GBP140.90: the horse trader +GBP134.34, the greyhound lay at the SP
+  +GBP23.92, the lay book +GBP0.73, the morning models -GBP18.22, 13p over.
+- **The record (the horse trader):** 81 days, +GBP11,101.75, 66 up.
+
 **22 Dec: the retrained price model served from the next predictions** (ledger `serve-fxhm-1222`). The owner, 22 Dec:
 "Implement all model improvements". All three members retrained through 20 Dec with the seven feature fixes and the HRB
 ratings block, without track_draw_bias (bfsp-model-74/75/76, 1,335 features, the gate unchanged; the fixes are switched
