@@ -2845,3 +2845,221 @@ Counted days: the stream lab's first family 50 days pooled (no candidate; top me
 - **The point-in-time tables were built, the run succeeded** (greyhound-pit.yml 51910990043, 06:44:50 to 07:13:56 UTC; four build jobs, all success): each read "GBGB runs read: 3,984,080 (2014-01-06 to 2026-12-24)"; lowest available **580 MB** (the market, form, draw, followed, line, league, speed group, job 160497095378), then 937 MB (160497095141, most swap 3,597 MB), 1,445 MB (160497095166), 3,734 MB (160497095214). Above the 172 MB floor, none killed (878 MB on 24 Dec).
 
 Counted days: the stream lab's first family 51 days pooled (no candidate; top mean -0.276%), its late family 45 days; the residual's forward test 33 completed days, the gate read at 120 days; its challenger 23 paired days, mean difference -0.059.
+
+### 27 Dec 2026 (close lab 52186210748, stream lab 52182376675, day replay 52192932951; read 28 Dec)
+
+- **The live lay at the SP, 27 Dec: +GBP104.71 at the trader's close on 48 win lays, nothing open; no place order sent, 47 paper place rows** (greyhound-sp-lay-status.yml 52192930568). 58 picks served of 675 runners in 120 races (ten meetings, last race 21:54). First serve 2026-12-27T08:21:20Z; every ledger row that names a model reads 'monthly 2026-12', cut -0.04647. Ledger rows by action: lay 48, paper_place 47, skip 19 (9 picks with a removed runner, 1 whose market was already closed). GBP2,400 of liability; **no order refused for want of funds** (10 on 26 Dec). Lays by market: win 48, place 0; place_mode 'paper'. Picks never decided 0, holds 0, blocked null, stale_model false, freed_lays 0. greyhound/sp_lay/STOP off. Not reconciled by Betfair's record at the read.
+- **26 Dec is settled by Betfair's record at -GBP67.70** (54 lays in 44 markets, all settled, gross -60.55; status run 52192928359), the trader's own figure to the penny. **Running total to 27 Dec: +GBP774.97 on 4,185 lays over 35 laying days**: win +1,811.10 on 2,222 (+1.630% of GBP111,100, benchmark +1.195%), place -1,036.13 on 1,963, frozen since 21 Dec. Win positive on 23 of 35 days; 13 of 35 days lost.
+- **The blend's paper test, 27 Dec** (greyhound-blend-forward.yml): twelve serves succeeded, each complete; the first priced all 118 races on the card (52080130324), the last 120 (52153724196, 64 paper lays); no order. The first settle (52113356184): 1 of 120 days complete, days served on changed code none. No figure is read before its readings.
+- **The trader's own summary, 27 Dec** (paper-models 52064607785, job 160985219653; env "GREYHOUND_SP_LAY: live", GREYHOUND_EARLY_LAY, GREYHOUND_QUOTE_MID and GREYHOUND_TAKE_CLOSE paper, GREYHOUND_LIVE no): "greyhound lay at the SP (live) exited 0"; "mode": "live", "model": "monthly 2026-12", picks_served **58**, lays **48** (**lays_win 48, lays_place 0**), "place_mode": "paper", "place_paper": 47, skips 19, holds 0, settled_net **+104.71**, open_liability 0.0. 118 races on the card at the first serve.
+- **The calibration to 26 Dec** (greyhound-sp-lay-calibration.yml 52111439500): live win lays A/E **0.9216** (90% 0.857 to 0.9863, 2,165 lays, 339 winners against 367.83 expected, z -1.74; gross a lay +0.0189; 0.9176 to 24 Dec). Paper place lays A/E **0.8674** (0.824 to 0.9109, 185 lays over 3 days, 52 against 59.95 expected; gross a lay +0.1049). Challenger, every runner served: gain a race -0.000623 (-0.001719 to 0.000474, 2,831 races, 25 days); the same races (2,741, 24 days) challenger less frozen **-0.000182** (-0.000572 to 0.000209).
+
+| Live SP lay, net | Lays | Win | Place | Day |
+|---|---|---|---|---|
+| 21 Nov (final) | 146 | +170.67 | -17.59 | +GBP153.08 |
+| 22 Nov (final; 2 markets lapsed, no money) | 72 | +11.14 | +134.52 | +GBP145.67 |
+| 23 Nov (final; 2 markets voided, no money) | 132 | +436.40 | +259.80 | +GBP696.19 |
+| 24 Nov (final) | 116 | +209.88 | +274.57 | +GBP484.45 |
+| 25 Nov (final; 2 markets voided, no money) | 160 | +131.47 | +493.72 | +GBP625.19 |
+| 26 Nov (final) | 136 | +115.03 | +673.75 | +GBP788.77 |
+| 27 Nov (final) | 142 | +51.91 | -146.90 | -GBP94.99 |
+| 28 Nov (final) | 160 | +240.22 | -465.51 | -GBP225.29 |
+| 29 Nov (final) | 108 | +60.89 | -314.06 | -GBP253.17 |
+| 30 Nov (final) | 144 | +127.31 | +423.28 | +GBP550.58 |
+| 1 Dec (final; 2 markets lapsed, no money) | 94 | +177.74 | +56.02 | +GBP233.76 |
+| 2 Dec (final; 2 markets lapsed, no money) | 148 | -101.75 | -414.19 | -GBP515.94 |
+| 3 Dec (final) | 122 | -71.50 | +238.08 | +GBP166.59 |
+| 4 Dec (final; 2 markets lapsed, no money; 39 holds) | 134 | -128.43 | -659.17 | -GBP787.59 |
+| 5 Dec (final; 75 holds at the day limit) | 149 | -383.27 | -615.47 | -GBP998.74 |
+| 6 Dec (final; 0 holds; 1 lay FAILURE, nothing laid) | 87 | +105.04 | +291.62 | +GBP396.66 |
+| 7 Dec (final; 0 holds; the last frozen-model day) | 146 | +53.36 | +500.40 | +GBP553.77 |
+| 8 Dec (final; 0 holds; the first monthly-refit day) | 104 | +105.33 | -69.56 | +GBP35.77 |
+| 9 Dec (final; 0 holds; 9 picks skipped for removed runners) | 162 | +124.70 | -56.03 | +GBP68.67 |
+| 10 Dec (final; 0 holds; 7 picks skipped for removed runners) | 108 | -57.41 | +170.98 | +GBP113.57 |
+| 11 Dec (final; 0 holds; 5 picks skipped for removed runners) | 182 | -139.09 | +149.42 | +GBP10.32 |
+| 12 Dec (final; 2 markets voided, no money; 4 holds at the limit, each laid later; 6 picks skipped for removed runners) | 156 | +52.38 | +18.85 | +GBP71.23 |
+| 13 Dec (final; 0 holds; 4 picks skipped for removed runners) | 114 | +319.01 | +379.10 | +GBP698.12 |
+| 14 Dec (final; laying from 13:34 UTC only, GBGB's outage; 0 holds; 11 picks skipped for removed runners) | 92 | +12.76 | -41.85 | -GBP29.09 |
+| 15 Dec (final; 2 markets voided, no money; 0 holds; 5 picks skipped for removed runners) | 92 | -143.33 | -330.09 | -GBP473.42 |
+| 16 Dec (final; 2 holds at the limit, each laid later; 5 picks skipped for removed runners) | 196 | -41.09 | -509.73 | -GBP550.81 |
+| 17 Dec (final; 0 holds; 12 picks skipped for removed runners) | 126 | +69.96 | +74.57 | +GBP144.53 |
+| 18 Dec (final; 0 holds; 12 picks skipped for removed runners) | 138 | +132.85 | +18.87 | +GBP151.72 |
+| 19 Dec (final; 57 hold rows at the limit, 8 win and 16 place picks never laid; 9 picks skipped for removed runners) | 140 | -48.12 | -430.90 | -GBP479.02 |
+| 20 Dec (final; 2 hold rows, laid later; 4 picks skipped for removed runners) | 88 | -89.85 | -737.64 | -GBP827.49 |
+| 21 Dec (final; stopped by the owner at 16:28 UTC, 31 picks never laid; 1 pick skipped for a removed runner; the last day of live place lays) | 68 | -205.85 | -384.99 | -GBP590.84 |
+| 22 Dec (no lays: stopped all day, greyhound/sp_lay/STOP on; 46 picks served, 0 paper place rows) | 0 |  |  | GBP0.00 |
+| 23 Dec (final; win lays only from here, the place lays on paper: 80 paper rows; resumed by the owner 07:41 UTC; 0 holds; 7 picks skipped for removed runners) | 80 | +340.88 |  | +GBP340.88 |
+| 24 Dec (final; 0 holds; 2 picks skipped for removed runners; 41 paper place rows) | 41 | +134.85 |  | +GBP134.85 |
+| 25 Dec (no racing) | 0 |  |  | GBP0.00 |
+| 26 Dec (final; 10 further win lays refused INSUFFICIENT_FUNDS, nothing placed; 0 holds; 9 picks skipped for removed runners; 64 paper place rows) | 54 | -67.70 |  | -GBP67.70 |
+| 27 Dec (all settled, not yet reconciled; no order refused; 0 holds; 9 picks skipped for removed runners, 1 for a market already closed; 47 paper place rows) | 48 | +104.71 |  | +GBP104.71 |
+| Total (to 27 Dec) | 4,185 | +1,811.10 | -1,036.13 | +GBP774.97 |
+
+- **The paper traders, 27 Dec** (52064607785). Early lay pinned to paper ("early lay paper: daily loss limit GBP1000.00"; 115 markets priced, 116 closed, locked_pnl 0.0, open_liability 0): no live order. Take and close paper: 115 markets decided, 0 positions, 0 unsettled. Quotes around the mid paper: 0 markets quoted. Favourite back paper: 115 markets priced. The paper trader under greyhound/STOP logged "kill switch on: no new bets" (bets 0). Stream recorder: connects 1, errors 0, 240 markets, 528,127 lines.
+- **The day replay, 27 Dec** (52192932951, 116 races): live-key books: traded fill, greened **+0.64%** (476 lays, 243 matched, +154.53 on GBP24,061.00); the live rule (through fill, greened) **-1.71%** (144 matched, -244.19 on GBP14,302.50); spclose -0.60%; spclose3 -0.60%; m10 -1.72%; short20 -3.61% (2 matched); short10 -0.13% (20 matched). Recorder, re-timed: traded fill **+0.38%** (534 lays, 193 matched, +72.42 on GBP19,019.50); live rule **-2.61%** (107 matched, -276.70 on GBP10,588.00); spclose -1.64%; spclose3 -1.34%; m10 -2.85%; short20 -1.02% (7 matched); short10 -3.04% (20 matched). The live rule below zero on both books for the twelfth racing day, the traded fill above.
+- **The SP-close paper test** (`greyhound-early-lay-sp-close-1114`): the owner has not yet answered on re-registering it. Nothing more read.
+- **The close lab scored 26 Dec** (52186210748, succeeded). BFSP: gbm_small_plus holds (strongest fresh challenger gbm_small_plus_bw: z -0.25, 5,521 races over 45 days). Win: gbm_book_flow holds; challenger gbm_all_small gain 0.00108 (0.00041 to 0.00176), z **2.62** (5,912 races over 49 days, "needs 8060 races"), under the bar of 3.0: not a pass. Trade test: lay_60_0.06 flagged again (689 trades over 47 days, +6.787% at the SP, 4.804 to 8.071; to the result +37.025%; data only, no deflated Sharpe).
+- **The stream lab, 27 Dec** (52182376675; 528,127 stream lines, 232 markets, 7,703 trades; 52 days pooled, 85 rules, 170 tests): no candidate; **no rule above zero at the SP**: the top, gap_lay_10_0.1, -0.308% (-1.132 to 0.901, q 1.00, deflated Sharpe 0.0; -0.276% on 26 Dec). Late family (46 days): every cell negative at the SP (mom_back_late0_0.05 -1.29% the highest).
+- **The early-lay forward test, 27 Dec** (the stream lab's replay): its own figure (optimistic fill, the recorder's books) 116 races, 534 lays, 193 matched, GBP19,019.50 liability, +72.42, **+0.38%**; queue-aware at the printed volume 235 matched, GBP22,074.29, **+0.42% at the SP** (+93.33), **-0.13% to the result** (-29.17); at half the volume +0.38% and 0.00% (233 matched); **the trusted fill** 233 matched, GBP18,294.87, **-0.53% at the SP** (+0.23% on 26 Dec); resting until the market really closes +0.42% at the SP, -0.20% to the result (249 matched).
+
+| | 24 Dec | 26 Dec | 27 Dec |
+|---|---|---|---|
+| At the SP | +1.14% | +1.79% | +0.42% |
+| To the result | +2.89% | -2.51% | -0.13% |
+
+- **The residual on the BSP, forward on paper.** Four frozen serves succeeded on 27 Dec (52077270554, 52097276923, 52118062552, 52140232512): first serve 118 of 118 races, 664 runners, lay_bottom10 58 picks; then 120 races, 675 runners, 59 picks; **code_changed_since_freeze false in all four**. The settle (52108980473) succeeded: **34 of 120 days**, lay_bottom10 **+1.618%** (0.104 to 3.132, t 1.76, 2,189 bets), pooled +1.336%, deflated Sharpe 0.999725; 26 Dec 14 races left out of 110. No pass or fail is claimed before 120 days (one futility look at 45). **The challenger**: four serves succeeded (52077695318, 52097704353, 52118511977, 52140718627: why [], stale_model false, model_month 2026-12; the first prints complete true). Its settle (52110227147): **24 paired days**, lay_bottom10 mean difference **-0.165** (-1.751 to 1.421). The switch check (greyhound-challenger-switch-1207) is read on 8 Jan 2027, not before.
+- **The live price runs, 27 Dec: 13 of 13 fired, 11 succeeded and 2 lost their runner** (10:25 run 52094583192, job 161081045118, 10:25:15 to 11:35:16; 13:24 run 52115201870, job 161147291272, 13:25:28 to 14:34:30). Both annotations: "The hosted runner lost communication with the server. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error"; both went in the step "Model, prices or settlement", begun 10:27:14 and 13:27:17; no log was kept (BlobNotFound), so the cause is not shown. The next run after each priced the whole card. Lowest available memory in the eleven others **179 MB** (16:25 run 52137317746, at 17:15:43, swap 3,479 MB), above the 147 MB floor; 299 MB in the 07:24 run (52074792852). Per run (created; stage tables; runners; lowest available): 07:24 (52074792852) built 3,161 s, 664, 299 MB; 08:26 (52081281230) cached, 664, 1,589 MB; 09:25 (52087785042) built 1,957 s, 665, 606 MB; 10:25 lost; 11:24 (52101278817) partial 2,618 s, 656, 587 MB; 12:29 (52108694178) cached, 656, 1,740 MB; 13:24 lost; 14:24 (52122420689) partial 2,058 s, 651, 1,180 MB; 15:24 (52129779421) cached, 651, 2,471 MB; 16:25 (52137317746) partial 1,902 s, 650, **179 MB**; 17:24 (52144696930) cached, 650, 2,100 MB; 18:26 (52152221102) cached, 650, 860 MB; 19:25 (52159414650) cached, 650, 963 MB, ended 20:00:10. **118 markets and races_not_priced 0 in all eleven.** Most swap 3,739 MB (16:25 run). Prices stood unrefreshed from 10:22:12 to 12:55:56 and from 13:25:17 to 15:37:53. Of 85 greyhound-live runs created on 27 Dec, 83 succeeded. No GBGB 503 or 504 read.
+- **greyhound-track.yml: 12 of its 13 runs failed on 27 Dec, all on the known KeyError** ("['trials_before', 'last_was_trial', 'hurdle'] not in index"; first 52103354250, last 52182852284; the 11:15 run 52100243472 succeeded). **The close-lab lays step ran for the first time** in the daily run (52103354250, 11:51:36 to 11:53:45, success; PR 762): it filled **19, 20, 21, 22, 23 and 24 Dec**, and 25 Dec reads no_books (no racing). "Running: 6 of 60 days held"; signals and trades at the checkpoint / the next poll: lay_60_0.1 83, 73 / 40; lay_30_0.1 71, 56 / 41; lay_10_0.1 66, 50 / 31. Returns are withheld until the reading. Trade-out and early-lay forward steps were skipped again.
+- **GreyhoundAPI**: 11 runs created on 27 Dec, all succeeded; still quota-blocked: 12:16 (52107182491) and 23:38 (52189273678) months_fetched 0, races 0, "stopped": "quota (466,789 calls used this month)" (the later; 465,885 on 26 Dec). No HTTP 5xx read. **The horse jobs on the UK server**: the live trader (52061624481, ashcroft) worked 05:16:11 to 21:30:07 and succeeded; the evening live-record (52174920533) and the settle (52181473222) succeeded. Its runner did not stop. No horse run landed on vultr-us-paper (the two retries were skipped).
+- **The point-in-time tables were built, the run succeeded** (greyhound-pit.yml 52070622866, 06:44:41 to 07:09:25 UTC; four build jobs, all success): "GBGB runs read: 3,984,801 (2014-01-06 to 2026-12-26)"; lowest available **786 MB** (job 161005324244, most swap 4,941 MB), then 2,988 MB (161005324204), 3,254 MB (161005324187), 3,984 MB (161005324245). Above the 172 MB floor, none killed (580 MB on 26 Dec).
+
+Counted days: the stream lab's first family 52 days pooled (no candidate; top mean -0.308%), its late family 46 days; the residual's forward test 34 completed days, the gate read at 120 days; its challenger 24 paired days, mean difference -0.165; the close-lab lays on live books 6 of 60 days.
+
+### 28 Dec 2026 (close lab 52406041072, stream lab 52401073879, day replay 52414628112; read 29 Dec)
+
+- **The live lay at the SP, 28 Dec: -GBP29.74 at the trader's close on 52 win lays, nothing open; no place order sent, 60 paper place rows** (greyhound-sp-lay-status.yml 52414624887). 70 picks served of 764 runners in 135 races (ten meetings). First serve 2026-12-28T08:26:04Z; every ledger row that names a model reads 'monthly 2026-12', cut -0.04647. Ledger rows by action: lay 60 (all win), paper_place 60, skip 20 (10 picks with a removed runner). **8 of the 60 win lays were refused INSUFFICIENT_FUNDS** (0 on 27 Dec, 10 on 26 Dec); GBP2,600 of liability sent and taken. Picks never decided 0, holds 0, blocked null, stale_model false, freed_lays 1 (one lay Betfair voided, lapsed or cancelled). greyhound/sp_lay/STOP off. Not reconciled by Betfair's record at the read.
+- **27 Dec is settled by Betfair's record at +GBP104.71** (48 lays in 45 markets, all settled, gross +111.95; status run 52414622222), the trader's own figure to the penny. **Running total to 28 Dec: +GBP745.23 on 4,237 lays over 36 laying days**: win +1,781.36 on 2,274 (+1.567% of GBP113,700, benchmark +1.195%), place -1,036.13 on 1,963, frozen since 21 Dec. Win positive on 23 of 36 days; 14 of 36 days lost.
+- **The trader's own summary, 28 Dec** (paper-models 52234103219, job 161528348618; env "GREYHOUND_SP_LAY: live", GREYHOUND_EARLY_LAY, GREYHOUND_QUOTE_MID and GREYHOUND_TAKE_CLOSE paper, GREYHOUND_LIVE no): "greyhound lay at the SP (live) exited 0"; "mode": "live", "model": "monthly 2026-12", picks_served **70**, lays **60** (**lays_win 60, lays_place 0**), "place_mode": "paper", "place_paper": 60, skips 20, holds 0, settled_net **-29.74**, open_liability 0.0.
+- **The blend's paper test, 28 Dec** (greyhound-blend-forward.yml): twelve serves succeeded, each complete, all 135 races on the card from the first (52255549353) to the last (52360166806); code_changed_since_the_fit empty in each; no order. The settle (52302286648): **2 of 120 days** complete, days served on changed code none. No figure is read before its readings.
+- **The calibration to 27 Dec** (greyhound-sp-lay-calibration.yml 52298961049): live win lays A/E **0.9177** (90% 0.854 to 0.9814, 2,213 lays, 344 winners against 374.85 expected, z -1.84; gross a lay +0.0195; 0.9216 to 26 Dec). Paper place lays A/E **0.8412** (0.7811 to 0.9012, 232 lays over 4 days, 63 against 74.9 expected; gross a lay +0.1103). Challenger, every runner served: gain a race -0.000640 (-0.001698 to 0.000417, 2,935 races, 26 days); the same races (2,845, 25 days) challenger less frozen **-0.000139** (-0.000521 to 0.000244).
+
+| Live SP lay, net | Lays | Win | Place | Day |
+|---|---|---|---|---|
+| 21 Nov (final) | 146 | +170.67 | -17.59 | +GBP153.08 |
+| 22 Nov (final; 2 markets lapsed, no money) | 72 | +11.14 | +134.52 | +GBP145.67 |
+| 23 Nov (final; 2 markets voided, no money) | 132 | +436.40 | +259.80 | +GBP696.19 |
+| 24 Nov (final) | 116 | +209.88 | +274.57 | +GBP484.45 |
+| 25 Nov (final; 2 markets voided, no money) | 160 | +131.47 | +493.72 | +GBP625.19 |
+| 26 Nov (final) | 136 | +115.03 | +673.75 | +GBP788.77 |
+| 27 Nov (final) | 142 | +51.91 | -146.90 | -GBP94.99 |
+| 28 Nov (final) | 160 | +240.22 | -465.51 | -GBP225.29 |
+| 29 Nov (final) | 108 | +60.89 | -314.06 | -GBP253.17 |
+| 30 Nov (final) | 144 | +127.31 | +423.28 | +GBP550.58 |
+| 1 Dec (final; 2 markets lapsed, no money) | 94 | +177.74 | +56.02 | +GBP233.76 |
+| 2 Dec (final; 2 markets lapsed, no money) | 148 | -101.75 | -414.19 | -GBP515.94 |
+| 3 Dec (final) | 122 | -71.50 | +238.08 | +GBP166.59 |
+| 4 Dec (final; 2 markets lapsed, no money; 39 holds) | 134 | -128.43 | -659.17 | -GBP787.59 |
+| 5 Dec (final; 75 holds at the day limit) | 149 | -383.27 | -615.47 | -GBP998.74 |
+| 6 Dec (final; 0 holds; 1 lay FAILURE, nothing laid) | 87 | +105.04 | +291.62 | +GBP396.66 |
+| 7 Dec (final; 0 holds; the last frozen-model day) | 146 | +53.36 | +500.40 | +GBP553.77 |
+| 8 Dec (final; 0 holds; the first monthly-refit day) | 104 | +105.33 | -69.56 | +GBP35.77 |
+| 9 Dec (final; 0 holds; 9 picks skipped for removed runners) | 162 | +124.70 | -56.03 | +GBP68.67 |
+| 10 Dec (final; 0 holds; 7 picks skipped for removed runners) | 108 | -57.41 | +170.98 | +GBP113.57 |
+| 11 Dec (final; 0 holds; 5 picks skipped for removed runners) | 182 | -139.09 | +149.42 | +GBP10.32 |
+| 12 Dec (final; 2 markets voided, no money; 4 holds at the limit, each laid later; 6 picks skipped for removed runners) | 156 | +52.38 | +18.85 | +GBP71.23 |
+| 13 Dec (final; 0 holds; 4 picks skipped for removed runners) | 114 | +319.01 | +379.10 | +GBP698.12 |
+| 14 Dec (final; laying from 13:34 UTC only, GBGB's outage; 0 holds; 11 picks skipped for removed runners) | 92 | +12.76 | -41.85 | -GBP29.09 |
+| 15 Dec (final; 2 markets voided, no money; 0 holds; 5 picks skipped for removed runners) | 92 | -143.33 | -330.09 | -GBP473.42 |
+| 16 Dec (final; 2 holds at the limit, each laid later; 5 picks skipped for removed runners) | 196 | -41.09 | -509.73 | -GBP550.81 |
+| 17 Dec (final; 0 holds; 12 picks skipped for removed runners) | 126 | +69.96 | +74.57 | +GBP144.53 |
+| 18 Dec (final; 0 holds; 12 picks skipped for removed runners) | 138 | +132.85 | +18.87 | +GBP151.72 |
+| 19 Dec (final; 57 hold rows at the limit, 8 win and 16 place picks never laid; 9 picks skipped for removed runners) | 140 | -48.12 | -430.90 | -GBP479.02 |
+| 20 Dec (final; 2 hold rows, laid later; 4 picks skipped for removed runners) | 88 | -89.85 | -737.64 | -GBP827.49 |
+| 21 Dec (final; stopped by the owner at 16:28 UTC, 31 picks never laid; 1 pick skipped for a removed runner; the last day of live place lays) | 68 | -205.85 | -384.99 | -GBP590.84 |
+| 22 Dec (no lays: stopped all day, greyhound/sp_lay/STOP on; 46 picks served, 0 paper place rows) | 0 |  |  | GBP0.00 |
+| 23 Dec (final; win lays only from here, the place lays on paper: 80 paper rows; resumed by the owner 07:41 UTC; 0 holds; 7 picks skipped for removed runners) | 80 | +340.88 |  | +GBP340.88 |
+| 24 Dec (final; 0 holds; 2 picks skipped for removed runners; 41 paper place rows) | 41 | +134.85 |  | +GBP134.85 |
+| 25 Dec (no racing) | 0 |  |  | GBP0.00 |
+| 26 Dec (final; 10 further win lays refused INSUFFICIENT_FUNDS, nothing placed; 0 holds; 9 picks skipped for removed runners; 64 paper place rows) | 54 | -67.70 |  | -GBP67.70 |
+| 27 Dec (final; no order refused; 0 holds; 9 picks skipped for removed runners, 1 for a market already closed; 47 paper place rows) | 48 | +104.71 |  | +GBP104.71 |
+| 28 Dec (all settled, not yet reconciled; 8 more lays refused for want of funds; 1 lay voided or lapsed; 0 holds; 10 picks skipped for removed runners; 60 paper place rows) | 52 | -29.74 |  | -GBP29.74 |
+| Total (to 28 Dec) | 4,237 | +1,781.36 | -1,036.13 | +GBP745.23 |
+
+- **The paper traders, 28 Dec** (52234103219). Early lay pinned to paper ("early lay paper: daily loss limit GBP1000.00"; 128 markets priced, 134 closed, locked_pnl 0.0, open_liability 0): no live order. Take and close paper: 128 markets decided, 0 positions, 0 unsettled; one poll failed on a Betfair read time-out (16:27:07 UTC), none after it. Quotes around the mid paper: 0 markets quoted. Favourite back paper: 128 markets priced. The paper trader under greyhound/STOP logged "kill switch on: no new bets" (bets 0). Stream recorder: connects 1, errors 0, 270 markets, 515,199 lines.
+- **The day replay, 28 Dec** (52414628112, 134 races): live-key books: traded fill, greened **+1.41%** (576 lays, 295 matched, +413.84 on GBP29,247.00); the live rule (through fill, greened) **-1.56%** (157 matched, -243.39 on GBP15,600.00); spclose -0.89%; spclose3 -1.00%; m10 -1.82%; short20 -6.70% (4 matched); short10 -5.33% (18 matched). Recorder, re-timed: traded fill **+1.70%** (593 lays, 211 matched, +351.86 on GBP20,740.50); live rule **-2.34%** (94 matched, -217.34 on GBP9,299.50); spclose -1.83%; spclose3 -1.57%; m10 -2.62%; short20 -5.65% (7 matched); short10 -5.10% (28 matched). The live rule below zero on both books for the thirteenth racing day, the traded fill above.
+- **The SP-close paper test** (`greyhound-early-lay-sp-close-1114`): the owner has not yet answered on re-registering it. Nothing more read.
+- **The close lab scored 27 Dec** (52406041072, succeeded). BFSP: gbm_small_plus holds (strongest fresh challenger gbm_small_plus_bw: z -0.20, 5,637 races over 46 days). Win: gbm_book_flow holds; challenger gbm_all_small gain 0.00100 (0.00033 to 0.00166), z **2.44** (2.62 the night before; 6,028 races over 50 days, "needs 9279 races"), under the bar of 3.0: not a pass. Trade test: lay_60_0.06 flagged again (708 trades over 48 days, +6.860% at the SP, 4.863 to 8.196; to the result +38.661%; data only, no deflated Sharpe).
+- **The stream lab, 28 Dec** (52401073879; 515,199 stream lines, 264 markets, 8,797 trades; 53 days pooled, 85 rules, 170 tests): no candidate; **no rule above zero at the SP**: the top, gap_lay_10_0.1, -0.274% (-1.029 to 0.968, q 1.00, deflated Sharpe 0.0; -0.308% on 27 Dec). Late family (47 days): every cell negative at the SP (mom_back_late0_0.05 -1.314% the highest).
+- **The early-lay forward test, 28 Dec** (the stream lab's replay, 52401073879): its own figure (optimistic fill, the recorder's books) 134 races, 593 lays, 211 matched, GBP20,740.50 liability, +351.86, **+1.70%**; queue-aware at the printed volume 259 matched, GBP24,270.92, **+1.17% at the SP** (+283.65), **+2.73% to the result** (+651.41); at half the volume +1.17% and +2.85% (255 matched); **the trusted fill** 254 matched, GBP19,886.60, **+0.04% at the SP** (-0.53% on 27 Dec); resting until the market really closes +1.08% at the SP, +2.84% to the result (264 matched).
+
+| | 26 Dec | 27 Dec | 28 Dec |
+|---|---|---|---|
+| At the SP | +1.79% | +0.42% | +1.17% |
+| To the result | -2.51% | -0.13% | +2.73% |
+
+- **The residual on the BSP, forward on paper.** Four frozen serves succeeded on 28 Dec (52250951727, 52279183158, 52308400461, 52340700911): each 135 of 135 races, 764 runners, lay_bottom10 73 picks; **code_changed_since_freeze false in all four**. The settle (52295873979) succeeded: **35 of 120 days**, lay_bottom10 **+1.645%** (0.162 to 3.127, t 1.83, 2,236 bets), pooled +1.337%, deflated Sharpe 0.999741; 27 Dec 16 races left out of 120. No pass or fail is claimed before 120 days (one futility look at 45). **The challenger**: four serves succeeded (52251611331, 52279839172, 52309124399, 52341384305: complete true, why [], stale_model false, model_month 2026-12; 70 picks; the live lay then laid on "monthly 2026-12", which needs the day's pin). Its settle (52297382863): **25 paired days**, lay_bottom10 mean difference **-0.098** (-1.624 to 1.427). The switch check (greyhound-challenger-switch-1207) is read on 8 Jan 2027, not before.
+- **The live price runs, 28 Dec: 13 of 13 fired and 13 succeeded, no runner lost.** Lowest available memory **650 MB** (10:25 run 52275422679, at 11:55:00, swap 1,736 MB; 179 MB on 27 Dec), above the 147 MB floor. That low fell in the table `xtime` (11:50:59 to 11:55:46, 285 s; the build's process peaked at 14,738 MB inside it); the process's own highest, 15,109 MB, came at about 11:57 in the table `line` (18 s), where the one 60-second reading, at 11:57:02, showed 2,133 MB available. Per run (created; stage tables; runners; lowest available): 07:28 (52248060781) built 3,030 s, 764, 1,006 MB; 08:29 (52257069672) cached, 764, 1,759 MB; 09:29 (52266422383) partial 2,596 s, 763, 692 MB (also in `xtime`); 10:25 (52275422679) partial 2,590 s, 762, **650 MB**; 11:24 (52284927702) cached, 762, 2,227 MB; 12:30 (52295431539) cached, 762, 2,101 MB; 13:26 (52304667841) partial 1,886 s, 761, 833 MB; 14:26 (52315070339) partial 1,880 s, 759, 845 MB; 15:25 (52325604046) partial 1,715 s, 758, 695 MB (in the model frame stage, 15:50:08); 16:26 (52336556955) cached, 758, 1,914 MB; 17:24 (52347053213) partial 2,605 s, 751, 848 MB; 18:27 (52358144248) partial 2,557 s, 747, 1,205 MB; 19:24 (52368118549) cached, 747, 1,944 MB, ended 20:27:02. **135 markets and races_not_priced 0 in all thirteen.** Most swap 4,652 MB (07:28 run). All 85 greyhound-live runs created on 28 Dec succeeded. No HTTP 5xx read in the thirteen.
+- **greyhound-track.yml: 12 of its 13 runs failed on 28 Dec, all on the known KeyError** ("['trials_before', 'last_was_trial', 'hurdle'] not in index"; first 52287762851, last 52401741231). The 11:14 run (52283270173) succeeded because it had nothing to score: "races_resulted": 0, "no GBGB results yet". **The close-lab lays step ran** in the daily run (52287762851, 11:53:39 to 11:54:47, success) and added **26 and 27 Dec**. "Running: 8 of 60 days held"; signals and trades at the checkpoint / the next poll: lay_60_0.1 116, 101 / 56; lay_30_0.1 101, 80 / 58; lay_10_0.1 88, 68 / 44. Returns are withheld until the reading. Trade-out and early-lay forward steps were skipped again.
+- **The racecard recorder** (greyhound-cards.yml): 29 of 30 runs succeeded; the 17:01 run (52342806943) was cancelled at its 15-minute limit: its checkout's `git fetch` hung from 17:01:22 to 17:16:20, so it recorded nothing. The 17:31 run (52348179519) succeeded.
+- **GreyhoundAPI**: 15 runs created on 28 Dec, all succeeded. The 05:23 run (52231219788) fetched its 6 result months (15,987 races, 324 calls, 0 left); the runner history is still quota-blocked: 12:18 (52293389061) and 23:38 (52410028559) months_fetched 0, races 0, 735 months left at the later, "stopped": "quota (467,709 calls used this month)" (466,789 on 27 Dec). **The horse jobs on the UK server**: the live trader (52230468236, ashcroft) worked 05:18:11 to 21:30:22 and succeeded; the evening live-record (52390490130) and the settle (52399335292) succeeded. Its runner did not stop. No horse run landed on vultr-us-paper (the two retries were skipped).
+- **The point-in-time tables were built, the run succeeded** (greyhound-pit.yml 52243456363, 06:55:58 to 07:20:51 UTC; four build jobs, all success): "GBGB runs read: 3,985,452 (2014-01-06 to 2026-12-27)"; lowest available **486 MB** (job 161559318191, most swap 2,320 MB), then 908 MB (161559318142, most swap 5,038 MB), 3,551 MB (161559318241), 3,575 MB (161559318138). Above the 172 MB floor, none killed (786 MB on 27 Dec).
+
+Counted days: the stream lab's first family 53 days pooled (no candidate; top mean -0.274%), its late family 47 days; the residual's forward test 35 completed days, the gate read at 120 days; its challenger 25 paired days, mean difference -0.098; the close-lab lays on live books 8 of 60 days.
+
+### 29 Dec 2026 to 1 Jan 2027 (close labs 53053584828 and 53214398854, stream labs 52629114764, 52854634584, 53049704425, 53210541412; read 2 Jan)
+
+The check-in of 30 Dec was delivered on 2 Jan, so four days are read together.
+
+- **The live lay at the SP, 29 Dec to 1 Jan: -GBP7.35 on 155 win lays, every day settled by Betfair's record, no place order sent** (greyhound-sp-lay-status.yml 53308319727, 53308321679, 53308323722, 53308325760). 29 Dec -186.06 on 52 (64 picks; 6 more refused INSUFFICIENT_FUNDS; 1 voided or lapsed), 30 Dec +89.27 on 67 (76 picks), 31 Dec +65.52 on 33 (39 picks), 1 Jan +23.92 on 3 (3 picks). 28 Dec is settled at -GBP29.74 (53308317819), the trader's own figure. Lays by market: win only; place_mode 'paper'; paper place rows 58, 67, 33 and 3. blocked null and stale_model false on each day; greyhound/sp_lay/STOP off. **Running total to 1 Jan: +GBP737.88 on 4,392 lays over 40 laying days**: win +1,774.01 on 2,429 (+1.461% of GBP121,450, benchmark +1.195%), place -1,036.13 on 1,963, frozen since 21 Dec. Win positive on 26 of 40 days; 15 of 40 days lost.
+- **The January model lays almost nothing: its cut is on another model's scale.** The refit (53081557887, 1 Jan 03:21 to 05:30 UTC, 7,618 s, succeeded; recipe full, 20 seeds, 1,825,987 rows to 29 Dec) stored lay_bottom10 at -0.04486, read off December scored by a warm-up fit to 30 Nov. January's own fits stopped at 9 to 92 rounds, against 29 to 266 for the December model, so its residuals spread half as wide: SD 0.0188 on 1 Jan and 0.0196 on 2 Jan, against 0.0349 to 0.0403 for the December model on 26 to 31 Dec (read-only query 53308567951). Picks: **3 of 501 runners on 1 Jan, 3 of 857 on 2 Jan**, for a rule that lays a tenth. January's own early-stop cut, stored in the same meta and read the way every earlier month's was, is **-0.02286: 47 of 501 (9.4%) and 95 of 857 (11.1%)**. The refit-recipe study (greyhound-refit-recipe-1217) read log-loss, which a cut does not enter, so it did not show this. A fix is drafted on this branch (`own_cuts`: a month is served with its own cuts; a serve under 3% says so on the run's page) and waits for the owner. Whether a model fitted this lightly ranks the dogs as well as December's is not known: one settled day.
+- **The blend's paper test**: every serve of 29 Dec to 1 Jan succeeded and was complete; **7 of 120 days** complete at the 2 Jan settle (53301795373), days served on changed code none, no order. No figure is read before its readings.
+
+| Live SP lay, net | Lays | Win | Place | Day |
+|---|---|---|---|---|
+| 21 Nov (final) | 146 | +170.67 | -17.59 | +GBP153.08 |
+| 22 Nov (final; 2 markets lapsed, no money) | 72 | +11.14 | +134.52 | +GBP145.67 |
+| 23 Nov (final; 2 markets voided, no money) | 132 | +436.40 | +259.80 | +GBP696.19 |
+| 24 Nov (final) | 116 | +209.88 | +274.57 | +GBP484.45 |
+| 25 Nov (final; 2 markets voided, no money) | 160 | +131.47 | +493.72 | +GBP625.19 |
+| 26 Nov (final) | 136 | +115.03 | +673.75 | +GBP788.77 |
+| 27 Nov (final) | 142 | +51.91 | -146.90 | -GBP94.99 |
+| 28 Nov (final) | 160 | +240.22 | -465.51 | -GBP225.29 |
+| 29 Nov (final) | 108 | +60.89 | -314.06 | -GBP253.17 |
+| 30 Nov (final) | 144 | +127.31 | +423.28 | +GBP550.58 |
+| 1 Dec (final; 2 markets lapsed, no money) | 94 | +177.74 | +56.02 | +GBP233.76 |
+| 2 Dec (final; 2 markets lapsed, no money) | 148 | -101.75 | -414.19 | -GBP515.94 |
+| 3 Dec (final) | 122 | -71.50 | +238.08 | +GBP166.59 |
+| 4 Dec (final; 2 markets lapsed, no money; 39 holds) | 134 | -128.43 | -659.17 | -GBP787.59 |
+| 5 Dec (final; 75 holds at the day limit) | 149 | -383.27 | -615.47 | -GBP998.74 |
+| 6 Dec (final; 0 holds; 1 lay FAILURE, nothing laid) | 87 | +105.04 | +291.62 | +GBP396.66 |
+| 7 Dec (final; 0 holds; the last frozen-model day) | 146 | +53.36 | +500.40 | +GBP553.77 |
+| 8 Dec (final; 0 holds; the first monthly-refit day) | 104 | +105.33 | -69.56 | +GBP35.77 |
+| 9 Dec (final; 0 holds; 9 picks skipped for removed runners) | 162 | +124.70 | -56.03 | +GBP68.67 |
+| 10 Dec (final; 0 holds; 7 picks skipped for removed runners) | 108 | -57.41 | +170.98 | +GBP113.57 |
+| 11 Dec (final; 0 holds; 5 picks skipped for removed runners) | 182 | -139.09 | +149.42 | +GBP10.32 |
+| 12 Dec (final; 2 markets voided, no money; 4 holds at the limit, each laid later; 6 picks skipped for removed runners) | 156 | +52.38 | +18.85 | +GBP71.23 |
+| 13 Dec (final; 0 holds; 4 picks skipped for removed runners) | 114 | +319.01 | +379.10 | +GBP698.12 |
+| 14 Dec (final; laying from 13:34 UTC only, GBGB's outage; 0 holds; 11 picks skipped for removed runners) | 92 | +12.76 | -41.85 | -GBP29.09 |
+| 15 Dec (final; 2 markets voided, no money; 0 holds; 5 picks skipped for removed runners) | 92 | -143.33 | -330.09 | -GBP473.42 |
+| 16 Dec (final; 2 holds at the limit, each laid later; 5 picks skipped for removed runners) | 196 | -41.09 | -509.73 | -GBP550.81 |
+| 17 Dec (final; 0 holds; 12 picks skipped for removed runners) | 126 | +69.96 | +74.57 | +GBP144.53 |
+| 18 Dec (final; 0 holds; 12 picks skipped for removed runners) | 138 | +132.85 | +18.87 | +GBP151.72 |
+| 19 Dec (final; 57 hold rows at the limit, 8 win and 16 place picks never laid; 9 picks skipped for removed runners) | 140 | -48.12 | -430.90 | -GBP479.02 |
+| 20 Dec (final; 2 hold rows, laid later; 4 picks skipped for removed runners) | 88 | -89.85 | -737.64 | -GBP827.49 |
+| 21 Dec (final; stopped by the owner at 16:28 UTC, 31 picks never laid; 1 pick skipped for a removed runner; the last day of live place lays) | 68 | -205.85 | -384.99 | -GBP590.84 |
+| 22 Dec (no lays: stopped all day, greyhound/sp_lay/STOP on; 46 picks served, 0 paper place rows) | 0 |  |  | GBP0.00 |
+| 23 Dec (final; win lays only from here, the place lays on paper: 80 paper rows; resumed by the owner 07:41 UTC; 0 holds; 7 picks skipped for removed runners) | 80 | +340.88 |  | +GBP340.88 |
+| 24 Dec (final; 0 holds; 2 picks skipped for removed runners; 41 paper place rows) | 41 | +134.85 |  | +GBP134.85 |
+| 25 Dec (no racing) | 0 |  |  | GBP0.00 |
+| 26 Dec (final; 10 further win lays refused INSUFFICIENT_FUNDS, nothing placed; 0 holds; 9 picks skipped for removed runners; 64 paper place rows) | 54 | -67.70 |  | -GBP67.70 |
+| 27 Dec (final; no order refused; 0 holds; 9 picks skipped for removed runners, 1 for a market already closed; 47 paper place rows) | 48 | +104.71 |  | +GBP104.71 |
+| 28 Dec (final; 8 more lays refused for want of funds; 1 lay voided or lapsed; 0 holds; 10 picks skipped for removed runners; 60 paper place rows) | 52 | -29.74 |  | -GBP29.74 |
+| 29 Dec (final; 6 more lays refused for want of funds; 1 lay voided or lapsed; 58 paper place rows) | 52 | -186.06 |  | -GBP186.06 |
+| 30 Dec (final; 67 paper place rows) | 67 | +89.27 |  | +GBP89.27 |
+| 31 Dec (final; 33 paper place rows) | 33 | +65.52 |  | +GBP65.52 |
+| 1 Jan (final; the January model's first day, 3 picks; 3 paper place rows) | 3 | +23.92 |  | +GBP23.92 |
+| Total (to 1 Jan) | 4,392 | +1,774.01 | -1,036.13 | +GBP737.88 |
+
+- **The calibration to 1 Jan** (greyhound-sp-lay-calibration.yml 53300053992, 2 Jan): live win lays A/E **0.9235** (90% 0.8635 to 0.9835, 2,418 lays over 40 days, 379 winners against 410.4 expected, z -1.79; gross a lay +0.0178). Before it: 0.9222 (52524688036), 0.9296 (52754008496), 0.9265 (52968094058), 0.9244 (53141148871). Paper place lays A/E **0.8540** (0.8063 to 0.9018, 451 lays over 9 days; gross a lay +0.1007). Challenger less frozen, the same races: -0.000128 a race (-0.00051 to 0.000255, 3,335 races, 30 days).
+- **The close labs.** The runs of 29 and 30 Dec (52634458149, 52859662695) were cancelled at the job's 120-minute limit; the first had just logged 28 Dec's resting orders (01:12:37) and was stopped 5 seconds later, the second had logged only its stream lines. The run of 31 Dec (53053584828, 69 minutes) scored 29 and 30 Dec and its days recorded include 28 Dec; the run of 1 Jan (53214398854, 102 minutes) scored 31 Dec: no day is missing. At the last: BFSP gbm_small_plus holds (gbm_small_plus_bw z -0.37, 6,093 races over 50 days). Win gbm_book_flow holds; gbm_all_small gain 0.00089 (0.00023 to 0.00153), z **2.31** (2.27 the night before, 2.44 on 27 Dec; 6,481 races over 54 days, "needs 11189 races"), under the bar of 3.0: not a pass. Trade test: lay_60_0.06 flagged again (762 trades over 52 days, +5.965% at the SP, 4.125 to 7.278; to the result +38.669%; data only, no deflated Sharpe).
+- **The stream labs: no candidate on any night, no rule above zero at the SP.** The top rule, gap_lay_10_0.1, and the early lay's forward test at the trusted fill (paper):
+
+| Day | Run | Days pooled | gap_lay_10_0.1 at the SP | Early lay, trusted fill at the SP | Matched |
+|---|---|---|---|---|---|
+| 29 Dec | 52629114764 | 54 | -0.305% (-1.092 to 0.808) | +0.40% | 186 |
+| 30 Dec | 52854634584 | 55 | -0.535% (-1.218 to 0.676) | -0.40% | 241 |
+| 31 Dec | 53049704425 | 56 | -0.504% (-1.228 to 0.727) | -0.57% | 140 |
+| 1 Jan | 53210541412 | 57 | -0.470% (-1.147 to 0.736) | -0.67% | 185 |
+
+- **The day replays** of these four days were not run.
+- **The residual on the BSP, forward on paper.** All sixteen frozen serves succeeded, **code_changed_since_freeze false in each**. The settle of 2 Jan (53297608875): **40 of 120 days**, lay_bottom10 **+1.260%** (-0.170 to 2.691, t 1.45, 2,489 bets), pooled +1.324%, deflated Sharpe 0.999637. Before it: 36 days +1.568% (52521431724), 37 days +1.269% (52750819965), 38 days +1.268% (52965247108), 39 days +1.367% (53138960297); its interval has taken in zero since 37 days. No pass or fail is claimed before 120 days (one futility look at 45).
+- **The challenger.** Sixteen serves succeeded, each complete true and stale_model false; model_month 2026-12 to 31 Dec and 2027-01 from 1 Jan. Settles, lay_bottom10 mean difference: 26 paired days -0.022 (52523057212), 27 days +0.162 (52752366990), 28 days +0.207 (52966675643), 29 days +0.022 (53140037043), **30 days +0.752** (-1.043 to 2.547, 53298977995; 1 Jan is the January model's first day, 3 picks against the frozen model's 40). The switch check is read on 8 Jan, not before.
+- **The SP-close paper test** (`greyhound-early-lay-sp-close-1114`): the owner has not yet answered on re-registering it.
+- **The live price runs: 13 a day, 52 of 52 succeeded, no runner lost.** Lowest available memory: 602 MB on 29 Dec (52574425819), **265 MB** on 30 Dec (52791193928), **250 MB** on 31 Dec (52947737519), 439 MB on 1 Jan (53151504753); on 2 Jan by 14:10 UTC, six runs, **192 MB** (53297373737, 13:55:20). Floor 147 MB. Each of the lows under 300 MB (52791193928, 52947737519, 52923325571 at 277 MB, 52990227270 at 296 MB, 53297373737) fell inside the table `line`, where the build's process peaked at 14,755 to 15,119 MB. races_not_priced 0 on 29 Dec, and at most 2 on 30 Dec, 2 on 31 Dec and 1 on 1 Jan; the races were not traced.
+- **greyhound-track.yml**: 12 of 13 runs failed on 29 Dec, 13 of 13 on each of 30 Dec, 31 Dec and 1 Jan, all on the known KeyError; the one success (52508673715) had no results to score. **The close-lab lays step ran each day** and stands at **13 of 60 days** (19 Dec to 1 Jan, 53292511264, 2 Jan). Returns are withheld until the reading.
+- **The point-in-time tables were built every day**; lowest available 569 MB on 29 Dec (52467225147), 695 MB on 30 Dec (52697482347), **303 MB** on 31 Dec (52918447473), 489 MB on 1 Jan (53102682969), 344 MB on 2 Jan (53261899794). Above the 172 MB floor, none killed.
+- **The paper traders** (52459227514, 52689240218, 52910857842, 53096342336): every process exited 0, early lay pinned to paper, no live order but the SP lay's. Two polls failed on 29 Dec (14:01:03 and 21:01:11 UTC, connection closed by the remote end), none on the other days. Stream recorder: 1 connect and 0 errors a day.
+- **GreyhoundAPI**: every run succeeded. The runner history was quota-blocked to 31 Dec (53056614055: 470,481 calls, 735 months left) and moved again with the new month: 45 months fetched on 1 Jan (53217414511, 693 left, stopped on time).
+- **The UK server's runner did not stop**: the live trader worked from about 05:16 to 21:30 UTC each day; no horse run landed on vultr-us-paper. All 120 racecard recorder runs succeeded.
+
+Counted days: the stream lab's first family 57 days pooled (no candidate); the residual's forward test 40 completed days, the gate read at 120 days; its challenger 30 paired days; the close-lab lays on live books 13 of 60 days.
