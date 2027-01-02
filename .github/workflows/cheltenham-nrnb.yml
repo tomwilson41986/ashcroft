@@ -1,0 +1,40 @@
+name: Cheltenham 2027 bookmaker prices
+
+# Every firm's ante-post price for each Festival race beside Betfair's (sources/cheltenham_nrnb.py; the owner, 28 Dec
+# 2026: "Log Cheltenham prices"). Read-only, on GitHub's runner: no bet, no Betfair login. Needs the secret PARSE_API_KEY
+# and stops with an error without it. About 28 credits a run: Mondays until 25 Jan 2027, then daily to 19 Mar.
+
+on:
+  schedule:
+    - cron: '43 21 * * *'       # beside the recorder's evening snapshot of the ante-post books (live-record.yml, 21:31)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cheltenham-nrnb
+  cancel-in-progress: false
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Log the prices
+        env:
+          PARSE_API_KEY: ${{ secrets.PARSE_API_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          CAPTURE_BUCKET: ${{ vars.ULTRA_BETTING_S3_BUCKET || 'ashcroft' }}
+          CAPTURE_REGION: ${{ vars.AWS_DEFAULT_REGION || 'eu-west-2' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: |
+          set -o pipefail
+          python -m sources.cheltenham_nrnb --log --build $FORCE | tee -a "$GITHUB_STEP_SUMMARY"
