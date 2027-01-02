@@ -16,7 +16,9 @@ model's, the frozen model has decayed.
   passed: +0.000216 a race, 90% +0.000141 to +0.000291, Jan 2024 to Nov 2026; ``RECIPE_FROM``): the early-stopped
   fits above give only their rounds; each seed is then fitted again on ALL the fit days at round(best_iteration x
   1.1) rounds with no early stop (``research/greyhound/refit_recipe.py`` ``full_rounds``, ``fit_fixed``), and those
-  are the fits stored and served. The six rules' cuts are read off the month just ended, scored out of sample by the
+  are the fits stored and served. Served with the month's OWN cuts, read by its early-stopped fits on the last tenth of
+  the days (``own_cuts``, 2 Jan 2027). The refit also stores a second set (``cuts``), not served since then: off the
+  month just ended, scored out of sample by the
   previous month's full-recipe fits (stored, or, where the previous month was not fitted that way, a warm-up fit of the
   full recipe to the end of the month before it, as the study's warm-up month); the early-stop cuts only where the
   month just ended has no rows (``cut_source`` in the meta says which). ``--refit --dry-run`` fits the same and writes
@@ -176,7 +178,11 @@ class Redirect(_Parquet):
         return k
 
     def get(self, k: str):
-        return self.base.get(self.key(k))
+        raw = self.base.get(self.key(k))
+        if k == fw.META_KEY and raw:                # the month's meta with the cuts it is served with (own_cuts)
+            meta = json.loads(raw)
+            raw = json.dumps({**meta, "cuts": own_cuts(meta)}).encode()
+        return raw
 
     def put(self, k: str, data: bytes) -> None:
         to = self.key(k)
@@ -465,6 +471,28 @@ def refit(store, month: str, cache: str = "auto", seeds: tuple[int, ...] = fw.SE
 # Serve
 # --------------------------------------------------------------------------------------------------------------------
 
+def own_cuts(meta: dict) -> dict:
+    """The cuts a month's model is served with: its own. A full-recipe month holds two sets, and the one read off the
+    previous month's fits (``cuts``) is on that model's scale, not this one's: January 2027's fits stopped at 9 to 92
+    rounds against 29 to 266 in December, its residuals spread half as wide, and the borrowed cut (-0.0449) let 3
+    runners of 501 and of 857 through on 1 and 2 January for a rule that lays a tenth. ``cuts_early_stop`` is read
+    out of sample off this month's own fits, as every month before the full recipe was."""
+    return meta.get("cuts_early_stop") or meta["cuts"]
+
+
+#: a serve that lays under this share of the card's runners is said on the run's page (the rule lays about a tenth)
+LOW_PICK_SHARE = 0.03
+
+
+def low_picks(s, cut: float) -> str | None:
+    """The warning for a serve whose lay_bottom10 picks are far under a tenth of the runners, else None."""
+    v = pd.to_numeric(pd.Series(s), errors="coerce").dropna()
+    n = int((v <= cut).sum())
+    if len(v) < 100 or n >= LOW_PICK_SHARE * len(v):
+        return None
+    return f"lay_bottom10 picks {n} of {len(v)} runners: the cut {cut:.5f} does not fit this model's residuals"
+
+
 def serve(store, day: date, now: datetime | None = None, dry: bool = False) -> dict:
     """The frozen serve on the challenger's fits. The day's model is the one its first serve used."""
     ds = f"{day:%Y-%m-%d}"
@@ -490,9 +518,17 @@ def serve(store, day: date, now: datetime | None = None, dry: bool = False) -> d
             res = {**res, "health": {k: h[k] for k in ("complete", "why", "stale_model")}}
         except Exception as exc:                    # the serve stands; the trader reads no health as before
             log.warning("serve health not written: %s", exc)
+    if "note" not in res:
+        cut = (pin or {"cuts": own_cuts(json.loads(store.get(meta_key(month))))})["cuts"].get("lay_bottom10")
+        raw_s = store.get(served_key(ds, dry))
+        served = pd.read_csv(io.BytesIO(raw_s)) if raw_s else pd.DataFrame()
+        why = low_picks(served.s, cut) if cut is not None and "s" in served else None
+        if why:
+            res = {**res, "low_picks": why}
+            print(f"::warning title=The monthly model lays almost nothing::{why}", flush=True)
     if not pin and "note" not in res:
         meta = json.loads(store.get(meta_key(month)))
-        doc = {"day": ds, "month": month, "fit_to": meta.get("fit_to"), "cuts": meta["cuts"],
+        doc = {"day": ds, "month": month, "fit_to": meta.get("fit_to"), "cuts": own_cuts(meta),
                "first_serve_utc": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")}
         if missed:
             doc["gbgb_unavailable"] = missed

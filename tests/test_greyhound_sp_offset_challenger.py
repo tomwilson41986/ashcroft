@@ -332,7 +332,8 @@ def test_a_full_recipe_refit_fits_every_day_and_reads_its_cuts_off_the_month_jus
     assert meta["cuts"]["lay_bottom10"] < 0 < meta["cuts"]["back_top10"]
     # the served fits are the full ones: every round, each seed's full rounds
     models, back = ch.load_month(store, "2024-07")
-    assert [m.current_iteration() for m in models] == meta["full_rounds"] and back["cuts"] == meta["cuts"]
+    assert [m.current_iteration() for m in models] == meta["full_rounds"]
+    assert back["cuts"] == meta["cuts_early_stop"] != meta["cuts"]           # served with the month's own cuts
     # the next month reads the stored full fits on July, no warm-up
     nxt = ch.refit(store, "2024-08", seeds=(1, 2), today=date(2024, 8, 1), recipe="full")
     assert nxt["cut_source"] == "previous_month_stored (2024-07)"
@@ -405,3 +406,27 @@ def test_a_stored_copy_is_measured_against_its_weekdays_usual_races(tmp_path, mo
         gbgb.fetch_day(None, day)
     assert missed[0]["races"] == 12 and missed[0]["usual_races"] == 60.5
     assert not ch.serve_health(missed, "2026-12", date(2026, 12, 13))["complete"]
+
+
+def test_a_full_recipe_month_is_served_with_its_own_cuts_not_the_previous_months(tmp_path, monkeypatch):
+    """Made-up numbers in the shape of January 2027: the borrowed cut is twice the month's own."""
+    own, borrowed = {"lay_bottom10": -0.02}, {"lay_bottom10": -0.045}
+    assert ch.own_cuts({"cuts": borrowed, "cuts_early_stop": own}) == own
+    assert ch.own_cuts({"cuts": borrowed}) == borrowed                        # a month before the full recipe
+    store = Store(root=tmp_path)
+    store.put(ch.meta_key("2027-01"), json.dumps({"cuts": borrowed, "cuts_early_stop": own, "fit_to": "2026-12-29",
+                                                  "month": "2027-01", "cutoff": "2026-12-31"}).encode())
+    assert json.loads(ch.Redirect(store, "2027-01").get(fw.META_KEY))["cuts"] == own
+    s = np.tile(np.linspace(-0.03, 0.03, 50), 10)
+
+    def fake(redirect, day, now=None, dry=False):
+        redirect.put(f"{fw.PREFIX}/served/{day}.csv", pd.DataFrame({"s": s}).to_csv(index=False).encode())
+        return {"day": str(day)}
+    monkeypatch.setattr(fw, "serve", fake)
+    now = datetime(2027, 1, 3, 8, 0, tzinfo=timezone.utc)
+    res = ch.serve(store, date(2027, 1, 3), now=now)
+    assert json.loads(store.get(ch.pin_key("2027-01-03")))["cuts"] == own and "low_picks" not in res
+    # a day already pinned keeps its cut, and a serve that lays almost nothing says so
+    store.put(ch.pin_key("2027-01-02"), json.dumps({"month": "2027-01", "cuts": borrowed}).encode())
+    assert "picks 0 of 500" in ch.serve(store, date(2027, 1, 2), now=now)["low_picks"]
+    assert json.loads(store.get(ch.pin_key("2027-01-02")))["cuts"] == borrowed
