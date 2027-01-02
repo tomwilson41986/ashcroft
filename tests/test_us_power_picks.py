@@ -149,6 +149,44 @@ def _run(monkeypatch, session, store, rows_by_code, dry_run=False):
     return pp.run_day(date(2026, 12, 5), store, session, pause=0, dry_run=dry_run)
 
 
+class _Folders:
+    """HRN's bucket as a fixture, by folder: {"2026/12/GP_2027-01-01.pdf": reply}; anything else is not posted."""
+
+    def __init__(self, files):
+        self.files, self.calls = files, []
+
+    def get(self, url, timeout=60):
+        k = url.split("/uploads/", 1)[1]
+        self.calls.append(k)
+        return self.files.get(k, _Reply(403, b""))
+
+
+def test_a_card_posted_in_the_month_before_is_found(monkeypatch):
+    """1 Jan 2027: the day's seven cards were under 2026/12 and the download, asking 2027/01 alone, found none."""
+    monkeypatch.setattr(pp.time, "sleep", lambda s: None)
+    jan = date(2027, 1, 1)
+    assert pp.folders(jan) == ["2027/01", "2026/12"] and pp.folders(date(2027, 3, 2)) == ["2027/03", "2027/02"]
+    assert pp.folders(date(2026, 12, 31)) == ["2026/12"] and pp.folders(date(2027, 1, 4)) == ["2027/01"]
+    n = "GP_2027-01-01.pdf"
+    s = _Folders({f"2026/12/{n}": _Reply(200)})
+    assert pp.fetch_posted(s, jan, n) == (b"%PDF-fixture", "") and s.calls == [f"2027/01/{n}", f"2026/12/{n}"]
+    own = _Folders({f"2027/01/{n}": _Reply(200), f"2026/12/{n}": _Reply(200, b"%PDF-old")})
+    assert pp.fetch_posted(own, jan, n)[0] == b"%PDF-fixture" and len(own.calls) == 1      # its own month comes first
+    assert pp.fetch_posted(_Folders({}), jan, n) == (None, pp.NOT_POSTED)
+    for bad in (f"2027/01/{n}", f"2026/12/{n}"):                     # a failure in either is never "not posted"
+        assert pp.fetch_posted(_Folders({bad: _Reply(500, b"")}), jan, n) == (None, "fetch failed: status 500")
+
+
+def test_the_whole_day_is_built_from_the_month_before(monkeypatch):
+    parse = pytest.importorskip("us.power_picks_parse", reason="pdfplumber (us/requirements-picks.txt)")
+    monkeypatch.setattr(pp.time, "sleep", lambda s: None)
+    monkeypatch.setattr(parse, "parse_track", lambda path: _rows(path.stem.split("_")[0], "2027-01-01"))
+    store = _Store()
+    rep = pp.run_day(date(2027, 1, 1), store, _Folders({"2026/12/GP_2027-01-01.pdf": _Reply(200)}), pause=0)
+    assert list(rep["tracks"]) == ["GP"] and rep["picks"] == 1 and "GP" not in rep["not_posted"]
+    assert _tracks(store, "us/picks/2027-01-01.csv") == ["GP"]
+
+
 def _tracks(store, key="us/picks/2026-12-05.csv"):
     return sorted(pd.read_csv(io.BytesIO(store.held[key]), dtype=str).track.unique())
 
