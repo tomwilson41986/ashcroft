@@ -6,6 +6,9 @@ HRN posts each day's PDFs at about 02:00 UTC the day before, at public addresses
     https://production-picks-uploads.s3.amazonaws.com/uploads/<YYYY>/<MM>/<TRACK>_<YYYY-MM-DD>.pdf
     .../Horses-to-Single-<date>.pdf, Pace-<date>.pdf, First-Time-Power-Ratings-<date>.pdf, Post-Position-Bias-<date>.pdf
 
+<YYYY>/<MM> is the month HRN posted the file, not the month of the race: the cards of 1 Jan 2027 were posted on 31 Dec
+under 2026/12. So on the first days of a month a file not in its own month's folder is looked for in the month before.
+
 For each day asked (default today and tomorrow, US Eastern), every track code in TRACKS is tried (a 403 or 404 is
 a track not racing or not covered), each PDF found is kept in S3 (sources/us/power_picks/raw/<date>/) and the track
 PDFs parsed (us/power_picks_parse.py). The entries follow winchell_ea_ratings' rules (fixed 17-18 Nov 2026):
@@ -133,6 +136,30 @@ def fetch_why(session, url: str, tries: int = 2, pause: float = 2.0) -> tuple[by
     return None, why
 
 
+#: days into a month on which a file may still be in the month before's folder (HRN posts one to two days ahead)
+MONTH_START_DAYS = 3
+
+
+def folders(day: date) -> list[str]:
+    """The <YYYY>/<MM> folders a race day's files may be in: its own month's, then the month before's at its start."""
+    own = [f"{day:%Y/%m}"]
+    return own + [f"{day.replace(day=1) - timedelta(days=1):%Y/%m}"] if day.day <= MONTH_START_DAYS else own
+
+
+def fetch_posted(session, day: date, name: str, tries: int = 2, pause: float = 2.0, gap: float = 0.0) -> tuple[bytes | None, str]:
+    """fetch_why over folders(day), ``gap`` seconds apart. A failed fetch in any folder is told as failed, never as
+    not posted."""
+    failed = ""
+    for n, f in enumerate(folders(day)):
+        if n:
+            time.sleep(gap)
+        raw, why = fetch_why(session, f"{BASE}/{f}/{name}", tries=tries, pause=pause)
+        if raw is not None:
+            return raw, ""
+        failed = failed or (why if why != NOT_POSTED else "")
+    return None, failed or NOT_POSTED
+
+
 def fetch(session, url: str) -> bytes | None:
     return fetch_why(session, url, tries=1)[0]
 
@@ -193,7 +220,7 @@ def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False
     for code in TRACKS:
         name = f"{code}_{ds}.pdf"
         time.sleep(pause)
-        raw, why = fetch_why(session, f"{BASE}/{day:%Y/%m}/{name}", pause=max(pause, 0.0) * 2)
+        raw, why = fetch_posted(session, day, name, pause=max(pause, 0.0) * 2, gap=pause)
         if raw is None:
             if why == NOT_POSTED:
                 rep["not_posted"].append(code)
@@ -226,7 +253,7 @@ def run_day(day: date, store, session, pause: float = 1.0, dry_run: bool = False
     for r in REPORTS:
         name = f"{r}-{ds}.pdf"
         time.sleep(pause)
-        raw, why = fetch_why(session, f"{BASE}/{day:%Y/%m}/{name}", tries=1)
+        raw, why = fetch_posted(session, day, name, tries=1, gap=pause)
         rep["reports"][r] = bool(raw) or why
         if raw:
             put(f"{RAW_PREFIX}/{ds}/{name}", raw)
